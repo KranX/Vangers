@@ -16,13 +16,13 @@ constexpr std::size_t kMaxTextBytes = 256;
 constexpr std::size_t kMaxFields = 64;
 constexpr std::size_t kMaxCheckpoints = 256;
 constexpr std::size_t kMaxStages = 64;
-constexpr std::size_t kMaxAuthorityRules = 16;
+constexpr std::size_t kMaxAccessRules = 16;
 // Schema 2 mode limits from appendix B.2.
 constexpr std::size_t kMaxSchemaSlots = 32;
 constexpr std::size_t kMaxSchemaAccessRules = 32;
 // Bounded so the reserved config field name
-// "authority.<role>.<operation>" stays under the 64-byte wire limit.
-constexpr std::size_t kMaxAuthorityRoleBytes = 32;
+// "access.<role>.<operation>" stays under the 64-byte wire limit.
+constexpr std::size_t kMaxAccessSlotBytes = 32;
 constexpr int kMaxCoordinate = 1'000'000;
 constexpr int kMaxSpawnRadius = 1'000'000;
 constexpr std::uint16_t kMaxVersion = 0xffff;
@@ -109,9 +109,9 @@ bool IsSafeModel(std::string_view text) {
 	return true;
 }
 
-bool IsValidAuthority(GameModeAuthority authority) {
-	return authority == GameModeAuthority::Self || authority == GameModeAuthority::Host ||
-		   authority == GameModeAuthority::Shared;
+bool IsValidAuthority(GameModeAccess access) {
+	return access == GameModeAccess::Owner || access == GameModeAccess::Host ||
+		   access == GameModeAccess::Everyone;
 }
 
 bool ValidateCheckpoints(
@@ -356,63 +356,63 @@ bool ValidateStages(const GameModeDefinition &mode, std::string *error) {
 
 } // namespace
 
-const char *GameModeFieldTypeName(GameModeFieldType type) {
+const char *GameModeSettingTypeName(GameModeSettingType type) {
 	switch (type) {
-	case GameModeFieldType::Int:
+	case GameModeSettingType::Int:
 		return "int";
-	case GameModeFieldType::Bool:
+	case GameModeSettingType::Bool:
 		return "bool";
-	case GameModeFieldType::Text:
+	case GameModeSettingType::Text:
 		return "text";
 	}
 	return "int";
 }
 
-bool ParseGameModeFieldType(std::string_view text, GameModeFieldType *type) {
+bool ParseGameModeSettingType(std::string_view text, GameModeSettingType *type) {
 	if (type == nullptr) {
 		return false;
 	}
 	if (text == "int") {
-		*type = GameModeFieldType::Int;
+		*type = GameModeSettingType::Int;
 		return true;
 	}
 	if (text == "bool") {
-		*type = GameModeFieldType::Bool;
+		*type = GameModeSettingType::Bool;
 		return true;
 	}
 	if (text == "text") {
-		*type = GameModeFieldType::Text;
+		*type = GameModeSettingType::Text;
 		return true;
 	}
 	return false;
 }
 
-const char *GameModeAuthorityName(GameModeAuthority authority) {
-	switch (authority) {
-	case GameModeAuthority::Self:
-		return "self";
-	case GameModeAuthority::Host:
+const char *GameModeAccessName(GameModeAccess access) {
+	switch (access) {
+	case GameModeAccess::Owner:
+		return "owner";
+	case GameModeAccess::Host:
 		return "host";
-	case GameModeAuthority::Shared:
-		return "shared";
+	case GameModeAccess::Everyone:
+		return "everyone";
 	}
-	return "self";
+	return "owner";
 }
 
-bool ParseGameModeAuthority(std::string_view text, GameModeAuthority *authority) {
-	if (authority == nullptr) {
+bool ParseGameModeAccess(std::string_view text, GameModeAccess *access) {
+	if (access == nullptr) {
 		return false;
 	}
-	if (text == "self") {
-		*authority = GameModeAuthority::Self;
+	if (text == "owner") {
+		*access = GameModeAccess::Owner;
 		return true;
 	}
 	if (text == "host") {
-		*authority = GameModeAuthority::Host;
+		*access = GameModeAccess::Host;
 		return true;
 	}
-	if (text == "shared") {
-		*authority = GameModeAuthority::Shared;
+	if (text == "everyone") {
+		*access = GameModeAccess::Everyone;
 		return true;
 	}
 	return false;
@@ -445,55 +445,55 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		return false;
 	}
 	if (mode.kind != "checkpoint_race" && mode.kind != "timed_race" &&
-		mode.kind != "scripted") {
+		mode.kind != "lua") {
 		if (error != nullptr) {
 			*error = "unsupported game mode kind: " + mode.kind;
 		}
 		return false;
 	}
 	const bool timed_race = mode.kind == "timed_race";
-	const bool scripted = mode.kind == "scripted";
-	if (!IsSafeIdentifier(mode.checkpoint_role) ||
-		!IsSafeIdentifier(mode.progress_role) ||
+	const bool lua_mode = mode.kind == "lua";
+	if (!IsSafeIdentifier(mode.checkpoint_slot) ||
+		!IsSafeIdentifier(mode.progress_slot) ||
 		!IsSafeIdentifier(mode.progress_field) ||
-		!IsSafeIdentifier(mode.role_field) ||
-		!IsSafeIdentifier(mode.timer_role) ||
+		!IsSafeIdentifier(mode.slot_field) ||
+		!IsSafeIdentifier(mode.timer_slot) ||
 		!IsSafeIdentifier(mode.timer_field)) {
 		if (error != nullptr) {
-			*error = "game mode entity roles, progress field and role field must be safe identifiers";
+			*error = "game mode object slots, progress field and slot field must be safe identifiers";
 		}
 		return false;
 	}
-	if (!IsValidAuthority(mode.authority)) {
+	if (!IsValidAuthority(mode.default_access)) {
 		if (error != nullptr) {
-			*error = "game mode authority is out of range";
+			*error = "game mode access is out of range";
 		}
 		return false;
 	}
-	if (mode.authority_rules.size() > kMaxAuthorityRules) {
+	if (mode.slot_rules.size() > kMaxAccessRules) {
 		if (error != nullptr) {
-			*error = "game mode declares too many authority rules";
+			*error = "game mode declares too many access rules";
 		}
 		return false;
 	}
-	std::set<std::string> authority_roles;
-	for (const GameModeAuthorityRule &rule : mode.authority_rules) {
-		if (!IsSafeIdentifier(rule.role) || rule.role.size() > kMaxAuthorityRoleBytes) {
+	std::set<std::string> access_slots;
+	for (const GameModeAccessRule &rule : mode.slot_rules) {
+		if (!IsSafeIdentifier(rule.slot) || rule.slot.size() > kMaxAccessSlotBytes) {
 			if (error != nullptr) {
-				*error = "game mode authority rule role must be a safe identifier";
+				*error = "game mode access rule slot must be a safe identifier";
 			}
 			return false;
 		}
-		if (!authority_roles.insert(rule.role).second) {
+		if (!access_slots.insert(rule.slot).second) {
 			if (error != nullptr) {
-				*error = "duplicate game mode authority rule role: " + rule.role;
+				*error = "duplicate game mode access rule slot: " + rule.slot;
 			}
 			return false;
 		}
 		if (!IsValidAuthority(rule.create) || !IsValidAuthority(rule.update) ||
 			!IsValidAuthority(rule.remove)) {
 			if (error != nullptr) {
-				*error = "game mode authority rule is out of range";
+				*error = "game mode access rule is out of range";
 			}
 			return false;
 		}
@@ -533,9 +533,9 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			return false;
 		}
 	}
-	std::set<std::string> access_slots;
+	std::set<std::string> rule_slots;
 	for (const GameModeAccessRule &rule : mode.access_rules) {
-		if (!access_slots.insert(rule.slot).second) {
+		if (!rule_slots.insert(rule.slot).second) {
 			if (error != nullptr) {
 				*error = "duplicate game mode access rule: " + rule.slot;
 			}
@@ -568,28 +568,28 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			}
 			return false;
 		}
-		if (mode.timer_type.empty() || mode.timer_type.size() > 96 ||
-			mode.timer_type.find('\0') != std::string::npos ||
-			mode.timer_type.find(' ') != std::string::npos) {
+		if (mode.timer_object_type.empty() || mode.timer_object_type.size() > 96 ||
+			mode.timer_object_type.find('\0') != std::string::npos ||
+			mode.timer_object_type.find(' ') != std::string::npos) {
 			if (error != nullptr) {
 				*error = "timed_race needs a safe timer type";
 			}
 			return false;
 		}
-		if (mode.checkpoint_type.empty()) {
+		if (mode.checkpoint_object_type.empty()) {
 			if (error != nullptr) {
 				*error = "timed_race needs a progress entity type";
 			}
 			return false;
 		}
-	} else if (scripted) {
-		if (mode.win_condition != "scripted") {
+	} else if (lua_mode) {
+		if (mode.win_condition != "lua") {
 			if (error != nullptr) {
-				*error = "scripted win condition must be scripted";
+				*error = "lua win condition must be lua";
 			}
 			return false;
 		}
-		if (mode.time_limit_seconds != 0 || !mode.timer_type.empty()) {
+		if (mode.time_limit_seconds != 0 || !mode.timer_object_type.empty()) {
 			if (error != nullptr) {
 				*error = "timer fields are only valid for timed_race";
 			}
@@ -602,7 +602,7 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			}
 			return false;
 		}
-		if (mode.time_limit_seconds != 0 || !mode.timer_type.empty()) {
+		if (mode.time_limit_seconds != 0 || !mode.timer_object_type.empty()) {
 			if (error != nullptr) {
 				*error = "timer fields are only valid for timed_race";
 			}
@@ -615,16 +615,16 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (!mode.presentation.checkpoint_model.empty() &&
-		!IsSafeModel(mode.presentation.checkpoint_model)) {
+	if (!mode.view.checkpoint_model.empty() &&
+		!IsSafeModel(mode.view.checkpoint_model)) {
 		if (error != nullptr) {
 			*error = "game mode checkpoint model must be a safe model name";
 		}
 		return false;
 	}
-	if (mode.checkpoint_type.size() > 96 ||
-		mode.checkpoint_type.find('\0') != std::string::npos ||
-		mode.checkpoint_type.find(' ') != std::string::npos) {
+	if (mode.checkpoint_object_type.size() > 96 ||
+		mode.checkpoint_object_type.find('\0') != std::string::npos ||
+		mode.checkpoint_object_type.find(' ') != std::string::npos) {
 		if (error != nullptr) {
 			*error = "game mode checkpoint type must be a safe type name";
 		}
@@ -637,77 +637,77 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			break;
 		}
 	}
-	if (has_checkpoints && mode.checkpoint_type.empty()) {
+	if (has_checkpoints && mode.checkpoint_object_type.empty()) {
 		if (error != nullptr) {
 			*error = "game mode with checkpoints needs a checkpoint type";
 		}
 		return false;
 	}
-	if (mode.presentation.label_prefix.size() > 32 ||
-		mode.presentation.label_prefix.find('\0') != std::string::npos) {
+	if (mode.view.label_prefix.size() > 32 ||
+		mode.view.label_prefix.find('\0') != std::string::npos) {
 		if (error != nullptr) {
 			*error = "game mode label prefix is too long";
 		}
 		return false;
 	}
-	if (mode.presentation.start_message.size() > 256 ||
-		mode.presentation.start_message.find('\0') != std::string::npos) {
+	if (mode.view.start_message.size() > 256 ||
+		mode.view.start_message.find('\0') != std::string::npos) {
 		if (error != nullptr) {
 			*error = "game mode start message is too long";
 		}
 		return false;
 	}
-	if (mode.presentation.pass_effect.sound != "success" &&
-		mode.presentation.pass_effect.sound != "none") {
+	if (mode.view.pass_effect.sound != "success" &&
+		mode.view.pass_effect.sound != "none") {
 		if (error != nullptr) {
 			*error = "game mode pass effect sound must be success or none";
 		}
 		return false;
 	}
-	if (mode.presentation.pass_effect.light_radius < 0 ||
-		mode.presentation.pass_effect.light_radius > 2048) {
+	if (mode.view.pass_effect.light_radius < 0 ||
+		mode.view.pass_effect.light_radius > 2048) {
 		if (error != nullptr) {
 			*error = "game mode pass effect light radius is out of range";
 		}
 		return false;
 	}
-	if (mode.presentation.pass_effect.light_intensity < 0 ||
-		mode.presentation.pass_effect.light_intensity > 255) {
+	if (mode.view.pass_effect.light_intensity < 0 ||
+		mode.view.pass_effect.light_intensity > 255) {
 		if (error != nullptr) {
 			*error = "game mode pass effect light intensity is out of range";
 		}
 		return false;
 	}
-	if (mode.presentation.pass_effect.deform_count < 0 ||
-		mode.presentation.pass_effect.deform_count > 64) {
+	if (mode.view.pass_effect.deform_count < 0 ||
+		mode.view.pass_effect.deform_count > 64) {
 		if (error != nullptr) {
 			*error = "game mode pass effect deform count is out of range";
 		}
 		return false;
 	}
-	if (mode.presentation.pass_effect.deform_radius < 0 ||
-		mode.presentation.pass_effect.deform_radius > 2048) {
+	if (mode.view.pass_effect.deform_radius < 0 ||
+		mode.view.pass_effect.deform_radius > 2048) {
 		if (error != nullptr) {
 			*error = "game mode pass effect deform radius is out of range";
 		}
 		return false;
 	}
-	if (mode.presentation.finish.message.size() > 256 ||
-		mode.presentation.finish.message.find('\0') != std::string::npos) {
+	if (mode.view.finish.message.size() > 256 ||
+		mode.view.finish.message.find('\0') != std::string::npos) {
 		if (error != nullptr) {
 			*error = "game mode finish message is too long";
 		}
 		return false;
 	}
-	if (mode.presentation.finish.action != "network_end" &&
-		mode.presentation.finish.action != "stay") {
+	if (mode.view.finish.action != "network_end" &&
+		mode.view.finish.action != "stay") {
 		if (error != nullptr) {
 			*error = "game mode finish action must be network_end or stay";
 		}
 		return false;
 	}
-	if (mode.presentation.checkpoint_scale_percent < 10 ||
-		mode.presentation.checkpoint_scale_percent > 1000) {
+	if (mode.view.checkpoint_scale_percent < 10 ||
+		mode.view.checkpoint_scale_percent > 1000) {
 		if (error != nullptr) {
 			*error = "game mode checkpoint scale is out of range";
 		}
@@ -725,14 +725,14 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	if (mode.fields.size() > kMaxFields) {
+	if (mode.settings.size() > kMaxFields) {
 		if (error != nullptr) {
 			*error = "game mode declares too many fields";
 		}
 		return false;
 	}
 	std::set<std::string> names;
-	for (const GameModeField &field : mode.fields) {
+	for (const GameModeSetting &field : mode.settings) {
 		if (!IsSafeIdentifier(field.name)) {
 			if (error != nullptr) {
 				*error = "game mode field name must be a safe identifier";
@@ -745,20 +745,20 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			}
 			return false;
 		}
-		if (field.type == GameModeFieldType::Bool &&
+		if (field.type == GameModeSettingType::Bool &&
 			field.int_value != 0 && field.int_value != 1) {
 			if (error != nullptr) {
 				*error = "boolean game mode field must be 0 or 1";
 			}
 			return false;
 		}
-		if (field.type == GameModeFieldType::Int && field.min_value > field.max_value) {
+		if (field.type == GameModeSettingType::Int && field.min_value > field.max_value) {
 			if (error != nullptr) {
 				*error = "game mode integer field range is inverted";
 			}
 			return false;
 		}
-		if (field.type == GameModeFieldType::Text &&
+		if (field.type == GameModeSettingType::Text &&
 			(field.max_text_bytes < 1 || field.max_text_bytes > kMaxTextBytes)) {
 			if (error != nullptr) {
 				*error = "game mode text field limit is out of range";
@@ -773,8 +773,8 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 			return false;
 		}
 	}
-	if (scripted) {
-		// A scripted mode owns its rules and may ship no checkpoints at all.
+	if (lua_mode) {
+		// A lua mode owns its rules and may ship no checkpoints at all.
 		// Its host-side Lua module is validated when it registers and when the
 		// relay validates the entities it creates.
 		return true;
@@ -889,14 +889,14 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	HashU16(&hash, mode.version);
 	HashString(&hash, mode.compatibility.legacy_base);
 	HashString(&hash, mode.kind);
-	HashString(&hash, mode.checkpoint_role);
-	HashString(&hash, mode.progress_role);
+	HashString(&hash, mode.checkpoint_slot);
+	HashString(&hash, mode.progress_slot);
 	HashString(&hash, mode.progress_field);
-	HashString(&hash, mode.role_field);
-	HashU8(&hash, static_cast<std::uint8_t>(mode.authority));
-	HashU16(&hash, static_cast<std::uint16_t>(mode.authority_rules.size()));
-	for (const GameModeAuthorityRule &rule : mode.authority_rules) {
-		HashString(&hash, rule.role);
+	HashString(&hash, mode.slot_field);
+	HashU8(&hash, static_cast<std::uint8_t>(mode.default_access));
+	HashU16(&hash, static_cast<std::uint16_t>(mode.slot_rules.size()));
+	for (const GameModeAccessRule &rule : mode.slot_rules) {
+		HashString(&hash, rule.slot);
 		HashU8(&hash, static_cast<std::uint8_t>(rule.create));
 		HashU8(&hash, static_cast<std::uint8_t>(rule.update));
 		HashU8(&hash, static_cast<std::uint8_t>(rule.remove));
@@ -915,49 +915,49 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 	}
 	HashString(&hash, mode.win_condition);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.pass_radius)));
-	HashString(&hash, mode.presentation.checkpoint_model);
-	HashString(&hash, mode.checkpoint_type);
-	HashString(&hash, mode.presentation.label_prefix);
+	HashString(&hash, mode.view.checkpoint_model);
+	HashString(&hash, mode.checkpoint_object_type);
+	HashString(&hash, mode.view.label_prefix);
 	HashU64(
 		&hash,
 		static_cast<std::uint64_t>(
-			static_cast<std::int64_t>(mode.presentation.checkpoint_scale_percent)
+			static_cast<std::int64_t>(mode.view.checkpoint_scale_percent)
 		)
 	);
-	HashString(&hash, mode.presentation.start_message);
-	HashString(&hash, mode.presentation.pass_effect.sound);
+	HashString(&hash, mode.view.start_message);
+	HashString(&hash, mode.view.pass_effect.sound);
 	HashU64(
 		&hash,
 		static_cast<std::uint64_t>(
-			static_cast<std::int64_t>(mode.presentation.pass_effect.light_radius)
-		)
-	);
-	HashU64(
-		&hash,
-		static_cast<std::uint64_t>(
-			static_cast<std::int64_t>(mode.presentation.pass_effect.light_intensity)
+			static_cast<std::int64_t>(mode.view.pass_effect.light_radius)
 		)
 	);
 	HashU64(
 		&hash,
 		static_cast<std::uint64_t>(
-			static_cast<std::int64_t>(mode.presentation.pass_effect.deform_count)
+			static_cast<std::int64_t>(mode.view.pass_effect.light_intensity)
 		)
 	);
 	HashU64(
 		&hash,
 		static_cast<std::uint64_t>(
-			static_cast<std::int64_t>(mode.presentation.pass_effect.deform_radius)
+			static_cast<std::int64_t>(mode.view.pass_effect.deform_count)
 		)
 	);
-	HashString(&hash, mode.presentation.finish.message);
-	HashString(&hash, mode.presentation.finish.action);
+	HashU64(
+		&hash,
+		static_cast<std::uint64_t>(
+			static_cast<std::int64_t>(mode.view.pass_effect.deform_radius)
+		)
+	);
+	HashString(&hash, mode.view.finish.message);
+	HashString(&hash, mode.view.finish.action);
 	HashU64(&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_radius)));
 	HashU64(
 		&hash, static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.spawn_ring_slots))
 	);
-	HashU16(&hash, static_cast<std::uint16_t>(mode.fields.size()));
-	for (const GameModeField &field : mode.fields) {
+	HashU16(&hash, static_cast<std::uint16_t>(mode.settings.size()));
+	for (const GameModeSetting &field : mode.settings) {
 		HashString(&hash, field.name);
 		HashU8(&hash, static_cast<std::uint8_t>(field.type));
 		HashU64(&hash, static_cast<std::uint64_t>(field.int_value));
@@ -1018,8 +1018,8 @@ std::uint64_t ComputeGameModeSchemaHash(const GameModeDefinition &mode) {
 		&hash,
 		static_cast<std::uint64_t>(static_cast<std::int64_t>(mode.time_limit_seconds))
 	);
-	HashString(&hash, mode.timer_type);
-	HashString(&hash, mode.timer_role);
+	HashString(&hash, mode.timer_object_type);
+	HashString(&hash, mode.timer_slot);
 	HashString(&hash, mode.timer_field);
 	return hash == 0 ? 1 : hash;
 }

@@ -1,7 +1,7 @@
 #include "script/behavior_host.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
-#include "script/scripted_object.h"
+#include "script/lua_object.h"
 
 #include <iostream>
 #include <string>
@@ -37,13 +37,13 @@ int main() {
 		"register behavior",
 		error
 	);
-	ScriptedObjectStore objects(behaviors, 3);
+	LuaObjectStore objects(behaviors, 3);
 
 	const std::uint32_t first =
 		objects.Spawn("example:object/beacon", "Beacon", 10, 20, 30, &error);
 	Check(first == 1, "first scripted object id", error);
 	Check(objects.Count() == 1, "first scripted object count");
-	const ScriptedObject *beacon = objects.Get(first);
+	const LuaObject *beacon = objects.Get(first);
 	Check(
 		beacon != nullptr && beacon->type == "example:object/beacon" && beacon->x == 10 &&
 			beacon->y == 20 && beacon->z == 30,
@@ -56,7 +56,7 @@ int main() {
 	Check(objects.Count() == 2, "second scripted object count");
 
 	Check(objects.Tick(7, &error), "tick scripted objects", error);
-	ScriptedObject other;
+	LuaObject other;
 	other.id = 2;
 	other.type = "example:object/beacon";
 	other.name = "Other";
@@ -132,7 +132,7 @@ int main() {
 	);
 
 	const std::string snapshot = objects.Save();
-	ScriptedObjectStore restored(behaviors, 5);
+	LuaObjectStore restored(behaviors, 5);
 	Check(restored.Load(snapshot, &error), "load scripted object snapshot", error);
 	Check(restored.Count() == objects.Count(), "snapshot object count");
 	Check(restored.Get(2) != nullptr, "snapshot keeps ids");
@@ -157,9 +157,9 @@ int main() {
 	Check(registry.Register(record, &error), "register versioned type", error);
 	Check(registry.Seal(&error), "seal versioned registry", error);
 
-	ScriptedObjectStore recovered(behaviors, 5);
+	LuaObjectStore recovered(behaviors, 5);
 	recovered.SetRegistry(&registry);
-	ScriptedLoadReport report;
+	LuaLoadReport report;
 	error.clear();
 	Check(
 		recovered.Load("VSO2\n1\t1\tmissing:object/x\tX\t0\t0\t0\n", &error, true, &report),

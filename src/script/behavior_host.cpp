@@ -574,13 +574,13 @@ struct LiveBehaviorHost::Impl {
 		lua_newtable(L);
 		for (const PropertySchema &property : type.properties) {
 			switch (property.type) {
-			case EntityStateFieldType::Int:
+			case ObjectPropertyType::Int:
 				lua_pushinteger(L, 0);
 				break;
-			case EntityStateFieldType::Bool:
+			case ObjectPropertyType::Bool:
 				lua_pushboolean(L, 0);
 				break;
-			case EntityStateFieldType::Text:
+			case ObjectPropertyType::Text:
 				lua_pushliteral(L, "");
 				break;
 			}
@@ -1381,7 +1381,7 @@ struct LiveBehaviorHost::Impl {
 		value.name = name;
 		value.is_set = true;
 		switch (setting->type) {
-		case EntityStateFieldType::Int: {
+		case ObjectPropertyType::Int: {
 			if (!lua_isinteger(L, 3)) {
 				return luaL_error(
 					L,
@@ -1404,7 +1404,7 @@ struct LiveBehaviorHost::Impl {
 			value.int_value = static_cast<std::int64_t>(number);
 			break;
 		}
-		case EntityStateFieldType::Bool:
+		case ObjectPropertyType::Bool:
 			if (lua_type(L, 3) != LUA_TBOOLEAN) {
 				return luaL_error(
 					L,
@@ -1414,7 +1414,7 @@ struct LiveBehaviorHost::Impl {
 			}
 			value.int_value = lua_toboolean(L, 3) != 0 ? 1 : 0;
 			break;
-		case EntityStateFieldType::Text: {
+		case ObjectPropertyType::Text: {
 			std::size_t text_length = 0;
 			const char *text = luaL_checklstring(L, 3, &text_length);
 			if (static_cast<int>(text_length) > setting->max_text_bytes) {
@@ -2005,7 +2005,7 @@ struct LiveBehaviorHost::Impl {
 		std::string *error
 	) {
 		switch (property.type) {
-		case EntityStateFieldType::Int: {
+		case ObjectPropertyType::Int: {
 			if (!lua_isinteger(L, index)) {
 				*error = "property '" + property.name + "' must be an integer";
 				return false;
@@ -2019,13 +2019,13 @@ struct LiveBehaviorHost::Impl {
 			}
 			return true;
 		}
-		case EntityStateFieldType::Bool:
+		case ObjectPropertyType::Bool:
 			if (!lua_isboolean(L, index)) {
 				*error = "property '" + property.name + "' must be a boolean";
 				return false;
 			}
 			return true;
-		case EntityStateFieldType::Text: {
+		case ObjectPropertyType::Text: {
 			if (lua_type(L, index) != LUA_TSTRING) {
 				*error = "property '" + property.name + "' must be a string";
 				return false;
@@ -2709,13 +2709,13 @@ struct LiveBehaviorHost::Impl {
 		const int property_table = lua_gettop(L);
 		for (const PropertySchema &property : type->properties) {
 			switch (property.type) {
-			case EntityStateFieldType::Int:
+			case ObjectPropertyType::Int:
 				lua_pushinteger(L, 0);
 				break;
-			case EntityStateFieldType::Bool:
+			case ObjectPropertyType::Bool:
 				lua_pushboolean(L, 0);
 				break;
-			case EntityStateFieldType::Text:
+			case ObjectPropertyType::Text:
 				lua_pushliteral(L, "");
 				break;
 			}
@@ -2892,7 +2892,7 @@ struct LiveBehaviorHost::Impl {
 			);
 		}
 		switch (property->type) {
-		case EntityStateFieldType::Int: {
+		case ObjectPropertyType::Int: {
 			if (!lua_isinteger(L, 3)) {
 				return PushErrorTable(
 					L,
@@ -2912,7 +2912,7 @@ struct LiveBehaviorHost::Impl {
 			}
 			break;
 		}
-		case EntityStateFieldType::Bool:
+		case ObjectPropertyType::Bool:
 			if (!lua_isboolean(L, 3)) {
 				return PushErrorTable(
 					L,
@@ -2921,7 +2921,7 @@ struct LiveBehaviorHost::Impl {
 				);
 			}
 			break;
-		case EntityStateFieldType::Text: {
+		case ObjectPropertyType::Text: {
 			std::size_t text_length = 0;
 			if (lua_type(L, 3) != LUA_TSTRING) {
 				return PushErrorTable(
@@ -2962,7 +2962,7 @@ struct LiveBehaviorHost::Impl {
 	void AppendNetProperties(
 		lua_State *L,
 		const NetObject &object,
-		std::vector<LiveNetworkField> *properties
+		std::vector<LiveNetworkProperty> *properties
 	) {
 		const ObjectType *type = Find(object.type);
 		if (type == nullptr) {
@@ -2971,19 +2971,19 @@ struct LiveBehaviorHost::Impl {
 		lua_rawgeti(L, LUA_REGISTRYINDEX, object.properties);
 		for (const PropertySchema &property : type->properties) {
 			lua_getfield(L, -1, property.name.c_str());
-			LiveNetworkField field;
+			LiveNetworkProperty field;
 			field.name = property.name;
 			switch (property.type) {
-			case EntityStateFieldType::Int:
-				field.type = LiveNetworkFieldType::Int;
+			case ObjectPropertyType::Int:
+				field.type = LiveNetworkPropertyType::Int;
 				field.int_value = lua_isinteger(L, -1) ? lua_tointeger(L, -1) : 0;
 				break;
-			case EntityStateFieldType::Bool:
-				field.type = LiveNetworkFieldType::Bool;
+			case ObjectPropertyType::Bool:
+				field.type = LiveNetworkPropertyType::Bool;
 				field.int_value = lua_toboolean(L, -1) ? 1 : 0;
 				break;
-			case EntityStateFieldType::Text: {
-				field.type = LiveNetworkFieldType::Text;
+			case ObjectPropertyType::Text: {
+				field.type = LiveNetworkPropertyType::Text;
 				std::size_t length = 0;
 				const char *text =
 					lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : "";
@@ -2997,7 +2997,7 @@ struct LiveBehaviorHost::Impl {
 		lua_pop(L, 1);
 	}
 
-	void ApplyNetField(lua_State *L, NetObject &object, const LiveNetworkField &field) {
+	void ApplyNetField(lua_State *L, NetObject &object, const LiveNetworkProperty &field) {
 		const ObjectType *type = Find(object.type);
 		if (type == nullptr) {
 			return;
@@ -3008,13 +3008,13 @@ struct LiveBehaviorHost::Impl {
 		}
 		lua_rawgeti(L, LUA_REGISTRYINDEX, object.properties);
 		switch (property->type) {
-		case EntityStateFieldType::Int:
+		case ObjectPropertyType::Int:
 			lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
 			break;
-		case EntityStateFieldType::Bool:
+		case ObjectPropertyType::Bool:
 			lua_pushboolean(L, field.int_value != 0 ? 1 : 0);
 			break;
-		case EntityStateFieldType::Text:
+		case ObjectPropertyType::Text:
 			lua_pushlstring(L, field.text_value.data(), field.text_value.size());
 			break;
 		}
@@ -3022,11 +3022,11 @@ struct LiveBehaviorHost::Impl {
 		lua_pop(L, 1);
 	}
 
-	bool MakeNetObject(const LiveNetworkEntity &entity, NetObject *object) {
+	bool MakeNetObject(const LiveNetworkObject &entity, NetObject *object) {
 		if (object == nullptr || entity.id == 0 || entity.id > 0xffffffffu) {
 			return false;
 		}
-		ObjectType *type = FindMutable(entity.type);
+		ObjectType *type = FindMutable(entity.object_type);
 		if (type == nullptr) {
 			return false;
 		}
@@ -3048,7 +3048,7 @@ struct LiveBehaviorHost::Impl {
 		if (L == nullptr) {
 			return false;
 		}
-		for (const LiveNetworkField &field : entity.properties) {
+		for (const LiveNetworkProperty &field : entity.properties) {
 			ApplyNetField(L, *object, field);
 		}
 		return true;
@@ -3062,15 +3062,15 @@ struct LiveBehaviorHost::Impl {
 		if (L == nullptr) {
 			return;
 		}
-		const std::vector<LiveNetworkEntity> entities = network_sink->Entities();
-		std::map<std::uint32_t, const LiveNetworkEntity *> remote;
-		for (const LiveNetworkEntity &entity : entities) {
+		const std::vector<LiveNetworkObject> entities = network_sink->Objects();
+		std::map<std::uint32_t, const LiveNetworkObject *> remote;
+		for (const LiveNetworkObject &entity : entities) {
 			if (entity.id > 0 && entity.id <= 0xffffffffu) {
 				remote[static_cast<std::uint32_t>(entity.id)] = &entity;
 			}
 		}
 		for (const auto &entry : remote) {
-			const LiveNetworkEntity &entity = *entry.second;
+			const LiveNetworkObject &entity = *entry.second;
 			NetObject *existing = FindNetObject(entry.first);
 			if (existing == nullptr) {
 				NetObject object;
@@ -3114,7 +3114,7 @@ struct LiveBehaviorHost::Impl {
 					existing->team = entity.team;
 				}
 				existing->dirty = false;
-				for (const LiveNetworkField &field : entity.properties) {
+				for (const LiveNetworkProperty &field : entity.properties) {
 					ApplyNetField(L, *existing, field);
 				}
 				const std::uint32_t id = existing->id;
@@ -3300,7 +3300,7 @@ struct LiveBehaviorHost::Impl {
 				continue;
 			}
 			LiveNetworkCreateRequest request;
-			request.type = creation->object.type;
+			request.object_type = creation->object.type;
 			request.type_version = creation->object.type_version;
 			request.world = creation->object.world;
 			request.x = static_cast<std::int32_t>(creation->object.x);
@@ -3316,7 +3316,7 @@ struct LiveBehaviorHost::Impl {
 			AppendNetProperties(L, creation->object, &request.properties);
 			std::string submit_error;
 			if (network_sink->SubmitCreate(request, &submit_error)) {
-				// Stay pending until ENTITY_CREATED arrives through SyncFromSink.
+				// Stay pending until OBJECT_CREATED arrives through SyncFromSink.
 				// The terminal created callback is delivered after the server
 				// assigns the object id.
 			} else {

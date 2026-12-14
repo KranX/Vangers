@@ -2,7 +2,7 @@
 #include "core/universe.h"
 #include "script/live_session.h"
 #include "script/script_engine.h"
-#include "script/scripted_runtime.h"
+#include "script/lua_runtime.h"
 
 #include <algorithm>
 #include <iostream>
@@ -61,7 +61,7 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
   public:
 	struct SpawnCall {
 		vangers::script::TypeCategory category = vangers::script::TypeCategory::Object;
-		std::string type;
+		std::string object_type;
 		std::uint32_t id = 0;
 		std::int64_t x = 0;
 		std::int64_t y = 0;
@@ -77,7 +77,7 @@ class RecordingPhysicalSink: public vangers::script::LivePhysicalSink {
 		}
 		SpawnCall call;
 		call.category = spawn.category;
-		call.type = spawn.type;
+		call.object_type = spawn.object_type;
 		call.id = spawn.id;
 		call.x = spawn.x;
 		call.y = spawn.y;
@@ -172,7 +172,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		return map_size_y;
 	}
 
-	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
+	std::vector<vangers::script::LiveNetworkObject> Objects() override {
 		return entities;
 	}
 
@@ -185,9 +185,9 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 			creates.push_back(request);
 			return true;
 		}
-		vangers::script::LiveNetworkEntity entity;
+		vangers::script::LiveNetworkObject entity;
 		entity.id = next_id++;
-		entity.type = request.type;
+		entity.object_type = request.object_type;
 		entity.type_version = request.type_version;
 		entity.owner = static_cast<std::uint8_t>(station);
 		entity.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
@@ -209,7 +209,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		std::string *error
 	) override {
 		(void)error;
-		for (vangers::script::LiveNetworkEntity &entity : entities) {
+		for (vangers::script::LiveNetworkObject &entity : entities) {
 			if (entity.id != request.id) {
 				continue;
 			}
@@ -226,9 +226,9 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 			if (request.has_team) {
 				entity.team = request.team;
 			}
-			for (const vangers::script::LiveNetworkField &field : request.properties) {
+			for (const vangers::script::LiveNetworkProperty &field : request.properties) {
 				bool replaced = false;
-				for (vangers::script::LiveNetworkField &existing : entity.properties) {
+				for (vangers::script::LiveNetworkProperty &existing : entity.properties) {
 					if (existing.name == field.name) {
 						existing = field;
 						replaced = true;
@@ -257,7 +257,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 		return false;
 	}
 
-	std::vector<vangers::script::LiveNetworkEntity> entities;
+	std::vector<vangers::script::LiveNetworkObject> entities;
 	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
 	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
 	std::vector<std::uint64_t> deletes;
@@ -270,7 +270,7 @@ class RecordingNetworkSink: public vangers::script::LiveNetworkSink {
 };
 
 struct SharedRelay {
-	std::vector<vangers::script::LiveNetworkEntity> entities;
+	std::vector<vangers::script::LiveNetworkObject> entities;
 	std::uint64_t next_id = 1;
 	bool reject = false;
 	bool force_stale_once = false;
@@ -284,7 +284,7 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 	RelayNetworkSink(SharedRelay &relay_value, int station_value, int world_value)
 		: relay(relay_value), station(station_value), world(world_value) {}
 
-	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
+	std::vector<vangers::script::LiveNetworkObject> Objects() override {
 		return relay.entities;
 	}
 
@@ -298,9 +298,9 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 			}
 			return false;
 		}
-		vangers::script::LiveNetworkEntity entity;
+		vangers::script::LiveNetworkObject entity;
 		entity.id = relay.next_id++;
-		entity.type = request.type;
+		entity.object_type = request.object_type;
 		entity.type_version = request.type_version;
 		entity.owner = static_cast<std::uint8_t>(station);
 		entity.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
@@ -327,7 +327,7 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 			}
 			return false;
 		}
-		for (vangers::script::LiveNetworkEntity &entity : relay.entities) {
+		for (vangers::script::LiveNetworkObject &entity : relay.entities) {
 			if (entity.id != request.id) {
 				continue;
 			}
@@ -358,9 +358,9 @@ class RelayNetworkSink final: public vangers::script::LiveNetworkSink {
 			if (request.has_team) {
 				entity.team = request.team;
 			}
-			for (const vangers::script::LiveNetworkField &field : request.properties) {
+			for (const vangers::script::LiveNetworkProperty &field : request.properties) {
 				bool replaced = false;
-				for (vangers::script::LiveNetworkField &existing : entity.properties) {
+				for (vangers::script::LiveNetworkProperty &existing : entity.properties) {
 					if (existing.name == field.name) {
 						existing = field;
 						replaced = true;
@@ -1534,16 +1534,16 @@ int main() {
 		Check(mod.hash != 0, "network mod content hash is set");
 	}
 	Check(
-		types_session.ScriptedObjects() != nullptr,
+		types_session.LuaObjects() != nullptr,
 		"ext-types session creates the scripted runtime",
-		types_session.LastScriptedError()
+		types_session.LastLuaError()
 	);
-	if (types_session.ScriptedObjects() != nullptr) {
+	if (types_session.LuaObjects() != nullptr) {
 		Check(
-			types_session.ScriptedObjects()->Objects().Count() == 0, "scripted runtime starts empty"
+			types_session.LuaObjects()->Objects().Count() == 0, "scripted runtime starts empty"
 		);
 		Check(
-			types_session.ScriptedObjects()->Behaviors().Has("behaviorpack:object/beacon"),
+			types_session.LuaObjects()->Behaviors().Has("behaviorpack:object/beacon"),
 			"live scripted behavior is registered from the pack"
 		);
 		const vangers::script::TypeRecord *beacon_record = types_session.Data().Types().Find(
@@ -1554,41 +1554,41 @@ int main() {
 			"live pack object model is defined"
 		);
 		const auto find_beacon_field = [&](const char *name)
-			-> const vangers::script::EntityStateFieldSchema * {
+			-> const vangers::script::ObjectPropertySchema * {
 			if (beacon_record == nullptr) {
 				return nullptr;
 			}
-			for (const auto &field : beacon_record->state_schema) {
+			for (const auto &field : beacon_record->properties_schema) {
 				if (field.name == name) {
 					return &field;
 				}
 			}
 			return nullptr;
 		};
-		const auto beacon_state = find_beacon_field("state");
+		const auto beacon_level = find_beacon_field("level");
 		const auto beacon_label = find_beacon_field("label");
 		Check(
-			beacon_record != nullptr && beacon_record->state_schema.size() == 2 &&
-				beacon_state != nullptr &&
-				beacon_state->type == vangers::script::EntityStateFieldType::Int &&
-				beacon_state->min_value == 0 && beacon_state->max_value == 2 &&
+			beacon_record != nullptr && beacon_record->properties_schema.size() == 2 &&
+				beacon_level != nullptr &&
+				beacon_level->type == vangers::script::ObjectPropertyType::Int &&
+				beacon_level->min_value == 0 && beacon_level->max_value == 2 &&
 				beacon_label != nullptr &&
-				beacon_label->type == vangers::script::EntityStateFieldType::Text &&
+				beacon_label->type == vangers::script::ObjectPropertyType::Text &&
 				beacon_label->max_text_bytes == 32,
-			"live pack object state schema is defined"
+			"live pack object properties schema is defined"
 		);
 		Check(
 			types_session.Engine().LoadString(
 				"local beacon = vangers.content.types.get('object', 'behaviorpack:beacon'); "
-				"assert(#beacon.state == 2); "
-				"local fields = {}; for _, field in ipairs(beacon.state) do "
+				"assert(#beacon.properties == 2); "
+				"local fields = {}; for _, field in ipairs(beacon.properties) do "
 				"  fields[field.name] = field end; "
-				"assert(fields.state and fields.state.type == 'int'); "
+				"assert(fields.level and fields.level.type == 'int'); "
 				"assert(fields.label and fields.label.max_length == 32)",
-				"types state schema query",
+				"types properties schema query",
 				&error
 			),
-			"vangers.content.types exposes the object state schema",
+			"vangers.content.types exposes the object properties schema",
 			error
 		);
 		Check(
@@ -1801,11 +1801,11 @@ int main() {
 			error
 		);
 		Check(types_session.Tick(1, &error), "tick spawned object", error);
-		Check(types_session.ScriptedObjects()->Objects().Count() == 1, "live spawn applies");
-		Check(types_session.ScriptedObjects()->Objects().Get(1) != nullptr, "live spawn id");
+		Check(types_session.LuaObjects()->Objects().Count() == 1, "live spawn applies");
+		Check(types_session.LuaObjects()->Objects().Get(1) != nullptr, "live spawn id");
 		Check(
 			types_physical.spawns.size() == 1 &&
-				types_physical.spawns[0].type == "behaviorpack:object/beacon" &&
+				types_physical.spawns[0].object_type == "behaviorpack:object/beacon" &&
 				types_physical.spawns[0].id == 1 && types_physical.spawns[0].x == 1 &&
 				types_physical.spawns[0].y == 2 && types_physical.spawns[0].z == 3,
 			"live spawn reaches the physical sink"
@@ -1883,8 +1883,8 @@ int main() {
 		);
 		Check(!recover_session.LastSaveWarnings().empty(), "catalog recovery reports a warning");
 		Check(
-			recover_session.ScriptedObjects() != nullptr &&
-				recover_session.ScriptedObjects()->Objects().Get(1) != nullptr,
+			recover_session.LuaObjects() != nullptr &&
+				recover_session.LuaObjects()->Objects().Get(1) != nullptr,
 			"catalog recovery keeps known scripted objects"
 		);
 		Check(
@@ -1905,19 +1905,19 @@ int main() {
 			restored_types.LoadScriptState(saved_state, &error), "load scripted object state", error
 		);
 		Check(
-			restored_types.ScriptedObjects() != nullptr &&
-				restored_types.ScriptedObjects()->Objects().Get(1) != nullptr,
+			restored_types.LuaObjects() != nullptr &&
+				restored_types.LuaObjects()->Objects().Get(1) != nullptr,
 			"scripted object survives save/load"
 		);
 		Check(
 			restored_physical.resets == 1 && restored_physical.spawns.size() == 1 &&
-				restored_physical.spawns[0].type == "behaviorpack:object/beacon" &&
+				restored_physical.spawns[0].object_type == "behaviorpack:object/beacon" &&
 				restored_physical.spawns[0].id == 1,
 			"save/load restores the physical object",
 			"resets=" + std::to_string(restored_physical.resets) +
 				" spawns=" + std::to_string(restored_physical.spawns.size()) + " type=" +
 				(restored_physical.spawns.empty() ? std::string()
-												  : restored_physical.spawns[0].type) +
+												  : restored_physical.spawns[0].object_type) +
 				" id=" +
 				(restored_physical.spawns.empty() ? std::string()
 												  : std::to_string(restored_physical.spawns[0].id))
@@ -1931,7 +1931,7 @@ int main() {
 			error
 		);
 		Check(types_session.Tick(2, &error), "tick despawned object", error);
-		Check(types_session.ScriptedObjects()->Objects().Count() == 0, "live despawn applies");
+		Check(types_session.LuaObjects()->Objects().Count() == 0, "live despawn applies");
 		Check(
 			types_physical.despawns.size() == 1 && types_physical.despawns[0] == 1,
 			"live despawn reaches the physical sink"
@@ -1948,7 +1948,7 @@ int main() {
 		);
 		Check(types_session.Tick(3, &error), "tick rejected physical spawn", error);
 		Check(
-			types_session.ScriptedObjects()->Objects().Count() == 0,
+			types_session.LuaObjects()->Objects().Count() == 0,
 			"failed physical spawn rolls back the scripted store"
 		);
 		Check(
@@ -1960,7 +1960,7 @@ int main() {
 		);
 		types_physical.reject = false;
 		Check(
-			types_session.ScriptedEffects() != nullptr,
+			types_session.LuaEffects() != nullptr,
 			"ext-types session creates the scripted effect runtime"
 		);
 		Check(
@@ -1974,8 +1974,8 @@ int main() {
 		);
 		Check(types_session.Tick(3, &error), "tick spawned effect", error);
 		Check(
-			types_session.ScriptedEffects()->Objects().Count() == 1 &&
-				types_session.ScriptedEffects()->Objects().Get(1) != nullptr,
+			types_session.LuaEffects()->Objects().Count() == 1 &&
+				types_session.LuaEffects()->Objects().Get(1) != nullptr,
 			"live effect spawn applies"
 		);
 		Check(
@@ -1987,7 +1987,7 @@ int main() {
 		);
 		Check(types_session.Tick(4, &error), "tick despawned effect", error);
 		Check(
-			types_session.ScriptedEffects()->Objects().Count() == 0, "live effect despawn applies"
+			types_session.LuaEffects()->Objects().Count() == 0, "live effect despawn applies"
 		);
 		Check(
 			types_session.Data().ModHasCapability("behaviorpack", "object.spawn"),
@@ -2008,7 +2008,7 @@ int main() {
 		);
 		Check(types_session.Tick(5, &error), "tick denied spawn", error);
 		Check(
-			types_session.ScriptedObjects()->Objects().Count() == 0,
+			types_session.LuaObjects()->Objects().Count() == 0,
 			"spawn without capability is rejected"
 		);
 		Check(
@@ -2029,7 +2029,7 @@ int main() {
 		);
 		Check(types_session.Tick(6, &error), "tick denied effect spawn", error);
 		Check(
-			types_session.ScriptedEffects()->Objects().Count() == 0,
+			types_session.LuaEffects()->Objects().Count() == 0,
 			"effect spawn without capability is rejected"
 		);
 		Check(
@@ -2049,13 +2049,13 @@ int main() {
 	Check(multi_session.Initialize(&error), "initialize multi-runtime session", error);
 	Check(
 		multi_session.Engine().LoadString(
-			"assert(vangers.world.command.spawn_scripted('sensor', 'behaviorpack:sensor', 1, 2, "
+			"assert(vangers.world.command.spawn_lua('sensor', 'behaviorpack:sensor', 1, 2, "
 			"3))\n"
-			"assert(vangers.world.command.spawn_scripted('engine', 'behaviorpack:engine', 4, 5, "
+			"assert(vangers.world.command.spawn_lua('engine', 'behaviorpack:engine', 4, 5, "
 			"6))\n"
-			"assert(vangers.world.command.spawn_scripted('bullet', 'behaviorpack:bullet', 7, 8, "
+			"assert(vangers.world.command.spawn_lua('bullet', 'behaviorpack:bullet', 7, 8, "
 			"9))\n"
-			"assert(vangers.world.command.spawn_scripted('device', 'behaviorpack:device', 10, 11, "
+			"assert(vangers.world.command.spawn_lua('device', 'behaviorpack:device', 10, 11, "
 			"12))\n",
 			"multi-runtime spawn commands",
 			&error
@@ -2071,7 +2071,7 @@ int main() {
 		TypeCategory::Device,
 	};
 	for (TypeCategory category : categories) {
-		ScriptedObjectRuntime *runtime = multi_session.ScriptedRuntime(category);
+		LuaObjectRuntime *runtime = multi_session.LuaRuntime(category);
 		Check(runtime != nullptr, "multi-runtime category exists");
 		Check(
 			runtime != nullptr && runtime->Objects().Count() == 1, "multi-runtime object spawned"
@@ -2098,7 +2098,7 @@ int main() {
 	Check(multi_restored.Initialize(&error), "initialize restored multi-runtime session", error);
 	Check(multi_restored.LoadScriptState(multi_state, &error), "load multi-runtime state", error);
 	for (TypeCategory category : categories) {
-		ScriptedObjectRuntime *runtime = multi_restored.ScriptedRuntime(category);
+		LuaObjectRuntime *runtime = multi_restored.LuaRuntime(category);
 		Check(
 			runtime != nullptr && runtime->Objects().Count() == 1, "multi-runtime object restored"
 		);
@@ -2112,7 +2112,7 @@ int main() {
 	);
 	Check(
 		multi_restored.Engine().LoadString(
-			"assert(vangers.world.command.despawn_scripted('sensor', 1))",
+			"assert(vangers.world.command.despawn_lua('sensor', 1))",
 			"multi-runtime despawn command",
 			&error
 		),
@@ -2121,8 +2121,8 @@ int main() {
 	);
 	Check(multi_restored.Tick(2, &error), "multi-runtime despawn tick", error);
 	Check(
-		multi_restored.ScriptedRuntime(TypeCategory::Sensor) != nullptr &&
-			multi_restored.ScriptedRuntime(TypeCategory::Sensor)->Objects().Count() == 0,
+		multi_restored.LuaRuntime(TypeCategory::Sensor) != nullptr &&
+			multi_restored.LuaRuntime(TypeCategory::Sensor)->Objects().Count() == 0,
 		"multi-runtime object despawned"
 	);
 	Check(
@@ -2143,10 +2143,10 @@ int main() {
 	schema2_session.SetNetworkSink(&schema2_network);
 	error.clear();
 	Check(schema2_session.Initialize(&error), "initialize schema2 live session", error);
-	Check(schema2_session.ScriptedObjects() != nullptr, "schema2 live runtime exists");
-	if (schema2_session.ScriptedObjects() != nullptr) {
+	Check(schema2_session.LuaObjects() != nullptr, "schema2 live runtime exists");
+	if (schema2_session.LuaObjects() != nullptr) {
 		Check(
-			schema2_session.ScriptedObjects()->Behaviors().Has("net:object/marker"),
+			schema2_session.LuaObjects()->Behaviors().Has("net:object/marker"),
 			"schema2 live mod type is registered"
 		);
 	}
@@ -2163,7 +2163,7 @@ int main() {
 	Check(schema2_network.creates.size() == 1, "schema2 live create reaches the sink");
 	if (schema2_network.creates.size() == 1) {
 		Check(
-			schema2_network.creates[0].type == "net:object/marker",
+			schema2_network.creates[0].object_type == "net:object/marker",
 			"schema2 live create type"
 		);
 		Check(
@@ -2181,8 +2181,8 @@ int main() {
 		error
 	);
 	Check(
-		schema2_session.ScriptedObjects() != nullptr &&
-			schema2_session.ScriptedObjects()->FlushNetwork(&error),
+		schema2_session.LuaObjects() != nullptr &&
+			schema2_session.LuaObjects()->FlushNetwork(&error),
 		"schema2 live create settle",
 		error
 	);
@@ -2217,7 +2217,7 @@ int main() {
 	Check(schema2_network.updates.size() == 1, "schema2 live update reaches the sink");
 	if (schema2_network.updates.size() == 1) {
 		bool value_ok = false;
-		for (const vangers::script::LiveNetworkField &field :
+		for (const vangers::script::LiveNetworkProperty &field :
 			 schema2_network.updates[0].properties) {
 			if (field.name == "value" && field.int_value == 42) {
 				value_ok = true;
@@ -2271,8 +2271,8 @@ int main() {
 	schema2_network.defer_accept = false;
 
 	std::vector<std::string> schema2_logs;
-	if (schema2_session.ScriptedObjects() != nullptr) {
-		schema2_session.ScriptedObjects()->Behaviors().SetLogCallback(
+	if (schema2_session.LuaObjects() != nullptr) {
+		schema2_session.LuaObjects()->Behaviors().SetLogCallback(
 			[&](std::string_view module, std::string_view line) {
 				schema2_logs.push_back(std::string(module) + ":" + std::string(line));
 			}
@@ -2355,8 +2355,8 @@ int main() {
 	Check(client_a.Initialize(&error), "initialize relay client A", error);
 	Check(client_b.Initialize(&error), "initialize relay client B", error);
 	std::vector<std::string> logs_a;
-	if (client_a.ScriptedObjects() != nullptr) {
-		client_a.ScriptedObjects()->Behaviors().SetLogCallback(
+	if (client_a.LuaObjects() != nullptr) {
+		client_a.LuaObjects()->Behaviors().SetLogCallback(
 			[&](std::string_view module, std::string_view line) {
 				logs_a.push_back(std::string(module) + ":" + std::string(line));
 			}
@@ -2374,8 +2374,8 @@ int main() {
 	Check(client_a.Tick(1, &error), "relay client A create tick", error);
 	Check(relay.entities.size() == 1, "relay stores the created entity");
 	Check(
-		client_a.ScriptedObjects() != nullptr &&
-			client_a.ScriptedObjects()->FlushNetwork(&error),
+		client_a.LuaObjects() != nullptr &&
+			client_a.LuaObjects()->FlushNetwork(&error),
 		"relay client A create settle",
 		error
 	);
@@ -2469,9 +2469,9 @@ int main() {
 		relay_log_dump += line;
 		relay_log_dump += '\n';
 	}
-	if (client_a.ScriptedObjects() != nullptr) {
+	if (client_a.LuaObjects() != nullptr) {
 		for (const std::string &warning :
-			 client_a.ScriptedObjects()->Behaviors().Warnings()) {
+			 client_a.LuaObjects()->Behaviors().Warnings()) {
 			relay_log_dump += "warning: ";
 			relay_log_dump += warning;
 			relay_log_dump += '\n';

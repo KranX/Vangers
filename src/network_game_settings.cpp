@@ -1,4 +1,4 @@
-#include "network_game_config.h"
+#include "network_game_settings.h"
 
 #include "multiplayer.h"
 #include "script/game_mode.h"
@@ -150,19 +150,19 @@ bool IsSafeText(std::string_view text, std::size_t max) {
 	return text.size() <= max && text.find('\0') == std::string_view::npos;
 }
 
-NetworkGameAccess ToAccess(script::GameModeAuthority authority) {
+NetworkGameAccess ToAccess(script::GameModeAccess authority) {
 	switch (authority) {
-	case script::GameModeAuthority::Self:
+	case script::GameModeAccess::Owner:
 		return NetworkGameAccess::Owner;
-	case script::GameModeAuthority::Host:
+	case script::GameModeAccess::Host:
 		return NetworkGameAccess::Host;
-	case script::GameModeAuthority::Shared:
+	case script::GameModeAccess::Everyone:
 		return NetworkGameAccess::Everyone;
 	}
 	return NetworkGameAccess::Owner;
 }
 
-void NormalizeValue(NetworkGameConfigSettingValue *value) {
+void NormalizeValue(NetworkGameSettingValue *value) {
 	if (value->type == 2) {
 		value->int_value = value->int_value != 0 ? 1 : 0;
 		value->text_value.clear();
@@ -181,23 +181,23 @@ bool Fail(const std::string &message, std::string *error) {
 }
 
 void AddLegacySetting(
-	NetworkGameConfig *config,
+	NetworkGameSettings *config,
 	const std::string &name,
 	std::int64_t value
 ) {
-	NetworkGameConfigSettingSchema schema;
+	NetworkGameSettingSchema schema;
 	schema.name = name;
 	schema.type = 1;
 	config->settings_schema.push_back(std::move(schema));
 
-	NetworkGameConfigSettingValue setting;
+	NetworkGameSettingValue setting;
 	setting.name = name;
 	setting.type = 1;
 	setting.int_value = value;
 	config->settings_values.push_back(std::move(setting));
 }
 
-void AddModeFields(const NetworkGameConfigSource &source, NetworkGameConfig *config) {
+void AddModeFields(const NetworkGameSettingsSource &source, NetworkGameSettings *config) {
 	switch (source.game_type) {
 	case 0: // VAN_WAR
 		AddLegacySetting(config, "nascency", source.mode_values[0]);
@@ -287,52 +287,52 @@ bool ParseNetworkGameAccess(std::string_view text, NetworkGameAccess *access) {
 	return false;
 }
 
-void FinalizeNetworkGameConfig(NetworkGameConfig *config) {
+void FinalizeNetworkGameSettings(NetworkGameSettings *config) {
 	if (config == nullptr) {
 		return;
 	}
 	std::sort(
 		config->slots.begin(),
 		config->slots.end(),
-		[](const NetworkGameConfigSlot &a, const NetworkGameConfigSlot &b) {
+		[](const NetworkGameSlot &a, const NetworkGameSlot &b) {
 			return a.slot < b.slot;
 		}
 	);
 	std::sort(
 		config->access.begin(),
 		config->access.end(),
-		[](const NetworkGameConfigAccess &a, const NetworkGameConfigAccess &b) {
+		[](const NetworkGameAccessRule &a, const NetworkGameAccessRule &b) {
 			return a.slot < b.slot;
 		}
 	);
 	std::sort(
 		config->settings_schema.begin(),
 		config->settings_schema.end(),
-		[](const NetworkGameConfigSettingSchema &a, const NetworkGameConfigSettingSchema &b) {
+		[](const NetworkGameSettingSchema &a, const NetworkGameSettingSchema &b) {
 			return a.name < b.name;
 		}
 	);
 	std::sort(
 		config->settings_values.begin(),
 		config->settings_values.end(),
-		[](const NetworkGameConfigSettingValue &a, const NetworkGameConfigSettingValue &b) {
+		[](const NetworkGameSettingValue &a, const NetworkGameSettingValue &b) {
 			return a.name < b.name;
 		}
 	);
-	config->rules_hash = ComputeNetworkGameConfigHash(*config);
+	config->rules_hash = ComputeNetworkGameSettingsHash(*config);
 }
 
-std::uint64_t ComputeNetworkGameConfigHash(const NetworkGameConfig &config) {
+std::uint64_t ComputeNetworkGameSettingsHash(const NetworkGameSettings &config) {
 	std::uint64_t hash = kFnvOffset;
 	HashString(&hash, config.mode_name);
 	HashU16(&hash, config.mode_version);
 	HashU16(&hash, static_cast<std::uint16_t>(config.slots.size()));
-	for (const NetworkGameConfigSlot &slot : config.slots) {
+	for (const NetworkGameSlot &slot : config.slots) {
 		HashString(&hash, slot.slot);
 		HashString(&hash, slot.object_name);
 	}
 	HashU16(&hash, static_cast<std::uint16_t>(config.access.size()));
-	for (const NetworkGameConfigAccess &access : config.access) {
+	for (const NetworkGameAccessRule &access : config.access) {
 		HashString(&hash, access.slot);
 		HashU8(&hash, static_cast<std::uint8_t>(access.create));
 		HashU8(&hash, static_cast<std::uint8_t>(access.update));
@@ -340,7 +340,7 @@ std::uint64_t ComputeNetworkGameConfigHash(const NetworkGameConfig &config) {
 	}
 	HashU8(&hash, static_cast<std::uint8_t>(config.default_access));
 	HashU16(&hash, static_cast<std::uint16_t>(config.settings_schema.size()));
-	for (const NetworkGameConfigSettingSchema &setting : config.settings_schema) {
+	for (const NetworkGameSettingSchema &setting : config.settings_schema) {
 		HashString(&hash, setting.name);
 		HashU8(&hash, setting.type);
 		HashI64(&hash, setting.min_value);
@@ -348,7 +348,7 @@ std::uint64_t ComputeNetworkGameConfigHash(const NetworkGameConfig &config) {
 		HashU16(&hash, setting.max_text_bytes);
 	}
 	HashU16(&hash, static_cast<std::uint16_t>(config.settings_values.size()));
-	for (const NetworkGameConfigSettingValue &value : config.settings_values) {
+	for (const NetworkGameSettingValue &value : config.settings_values) {
 		HashString(&hash, value.name);
 		HashU8(&hash, value.type);
 		HashI64(&hash, value.int_value);
@@ -359,18 +359,18 @@ std::uint64_t ComputeNetworkGameConfigHash(const NetworkGameConfig &config) {
 	return hash;
 }
 
-bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *error) {
-	if (config.mode_name.empty() || !IsSafeText(config.mode_name, kMaxGameConfigNameBytes)) {
+bool ValidateNetworkGameSettings(const NetworkGameSettings &config, std::string *error) {
+	if (config.mode_name.empty() || !IsSafeText(config.mode_name, kMaxGameSettingsNameBytes)) {
 		return Fail("game config mode name is empty or too long", error);
 	}
-	if (config.slots.size() > kMaxGameConfigSlots) {
+	if (config.slots.size() > kMaxGameSettingsSlots) {
 		return Fail("game config has too many slots", error);
 	}
-	if (config.access.size() > kMaxGameConfigSlots) {
+	if (config.access.size() > kMaxGameSettingsSlots) {
 		return Fail("game config has too many access rules", error);
 	}
-	if (config.settings_schema.size() > kMaxGameConfigSettings ||
-		config.settings_values.size() > kMaxGameConfigSettings) {
+	if (config.settings_schema.size() > kMaxGameSettingsCount ||
+		config.settings_values.size() > kMaxGameSettingsCount) {
 		return Fail("game config has too many settings", error);
 	}
 	if (!IsAccess(config.default_access)) {
@@ -378,11 +378,11 @@ bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *err
 	}
 
 	std::set<std::string> slot_names;
-	for (const NetworkGameConfigSlot &slot : config.slots) {
-		if (slot.slot.empty() || !IsSafeText(slot.slot, kMaxGameConfigNameBytes)) {
+	for (const NetworkGameSlot &slot : config.slots) {
+		if (slot.slot.empty() || !IsSafeText(slot.slot, kMaxGameSettingsNameBytes)) {
 			return Fail("game config slot name is empty or too long", error);
 		}
-		if (!IsSafeText(slot.object_name, kMaxGameConfigObjectNameBytes) ||
+		if (!IsSafeText(slot.object_name, kMaxGameSettingsObjectNameBytes) ||
 			slot.object_name.empty()) {
 			return Fail("game config slot object name is empty or too long", error);
 		}
@@ -392,7 +392,7 @@ bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *err
 	}
 
 	std::set<std::string> access_slots;
-	for (const NetworkGameConfigAccess &access : config.access) {
+	for (const NetworkGameAccessRule &access : config.access) {
 		if (access_slots.find(access.slot) != access_slots.end()) {
 			return Fail("game config has duplicate access rule '" + access.slot + "'", error);
 		}
@@ -406,15 +406,15 @@ bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *err
 		access_slots.insert(access.slot);
 	}
 
-	std::unordered_map<std::string, const NetworkGameConfigSettingSchema *> schema;
-	for (const NetworkGameConfigSettingSchema &setting : config.settings_schema) {
-		if (setting.name.empty() || !IsSafeText(setting.name, kMaxGameConfigNameBytes)) {
+	std::unordered_map<std::string, const NetworkGameSettingSchema *> schema;
+	for (const NetworkGameSettingSchema &setting : config.settings_schema) {
+		if (setting.name.empty() || !IsSafeText(setting.name, kMaxGameSettingsNameBytes)) {
 			return Fail("game config setting name is empty or too long", error);
 		}
 		if (!IsValueType(setting.type)) {
 			return Fail("game config setting type is invalid", error);
 		}
-		if (setting.max_text_bytes == 0 || setting.max_text_bytes > kMaxGameConfigTextBytes) {
+		if (setting.max_text_bytes == 0 || setting.max_text_bytes > kMaxGameSettingsTextBytes) {
 			return Fail("game config setting max text is out of range", error);
 		}
 		if (setting.type == 1 && setting.min_value > setting.max_value) {
@@ -426,7 +426,7 @@ bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *err
 	}
 
 	std::set<std::string> value_names;
-	for (const NetworkGameConfigSettingValue &value : config.settings_values) {
+	for (const NetworkGameSettingValue &value : config.settings_values) {
 		const auto found = schema.find(value.name);
 		if (found == schema.end()) {
 			return Fail("game config value references an unknown setting '" + value.name + "'", error);
@@ -434,7 +434,7 @@ bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *err
 		if (!value_names.insert(value.name).second) {
 			return Fail("game config has duplicate value '" + value.name + "'", error);
 		}
-		const NetworkGameConfigSettingSchema &declared = *found->second;
+		const NetworkGameSettingSchema &declared = *found->second;
 		if (value.type != declared.type) {
 			return Fail("game config value type differs from setting '" + value.name + "'", error);
 		}
@@ -458,7 +458,7 @@ bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *err
 	return true;
 }
 
-bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &b) {
+bool SameNetworkGameSettings(const NetworkGameSettings &a, const NetworkGameSettings &b) {
 	if (a.mode_name != b.mode_name || a.mode_version != b.mode_version ||
 		a.default_access != b.default_access ||
 		a.mod_schema_hash != b.mod_schema_hash || a.behavior_hash != b.behavior_hash ||
@@ -472,7 +472,7 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 			   a.slots.begin(),
 			   a.slots.end(),
 			   b.slots.begin(),
-			   [](const NetworkGameConfigSlot &left, const NetworkGameConfigSlot &right) {
+			   [](const NetworkGameSlot &left, const NetworkGameSlot &right) {
 				   return left.slot == right.slot && left.object_name == right.object_name;
 			   }
 		   ) &&
@@ -480,7 +480,7 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 			   a.access.begin(),
 			   a.access.end(),
 			   b.access.begin(),
-			   [](const NetworkGameConfigAccess &left, const NetworkGameConfigAccess &right) {
+			   [](const NetworkGameAccessRule &left, const NetworkGameAccessRule &right) {
 				   return left.slot == right.slot && left.create == right.create &&
 						  left.update == right.update && left.remove == right.remove;
 			   }
@@ -489,8 +489,8 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 			   a.settings_schema.begin(),
 			   a.settings_schema.end(),
 			   b.settings_schema.begin(),
-			   [](const NetworkGameConfigSettingSchema &left,
-				  const NetworkGameConfigSettingSchema &right) {
+			   [](const NetworkGameSettingSchema &left,
+				  const NetworkGameSettingSchema &right) {
 				   return left.name == right.name && left.type == right.type &&
 						  left.min_value == right.min_value &&
 						  left.max_value == right.max_value &&
@@ -501,8 +501,8 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 			   a.settings_values.begin(),
 			   a.settings_values.end(),
 			   b.settings_values.begin(),
-			   [](const NetworkGameConfigSettingValue &left,
-				  const NetworkGameConfigSettingValue &right) {
+			   [](const NetworkGameSettingValue &left,
+				  const NetworkGameSettingValue &right) {
 				   return left.name == right.name && left.type == right.type &&
 						  left.int_value == right.int_value &&
 						  left.text_value == right.text_value;
@@ -510,9 +510,9 @@ bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &
 		   );
 }
 
-std::string DescribeNetworkGameConfigDifference(
-	const NetworkGameConfig &expected,
-	const NetworkGameConfig &actual
+std::string DescribeNetworkGameSettingsDifference(
+	const NetworkGameSettings &expected,
+	const NetworkGameSettings &actual
 ) {
 	if (expected.mode_name != actual.mode_name) {
 		return "mode expected `" + expected.mode_name + "`, got `" + actual.mode_name + "`";
@@ -522,11 +522,11 @@ std::string DescribeNetworkGameConfigDifference(
 			   std::to_string(expected.mode_version) + ", got " +
 			   std::to_string(actual.mode_version);
 	}
-	for (const NetworkGameConfigSlot &left : expected.slots) {
+	for (const NetworkGameSlot &left : expected.slots) {
 		const auto found = std::find_if(
 			actual.slots.begin(),
 			actual.slots.end(),
-			[&](const NetworkGameConfigSlot &right) { return right.slot == left.slot; }
+			[&](const NetworkGameSlot &right) { return right.slot == left.slot; }
 		);
 		if (found == actual.slots.end()) {
 			return "slot `" + left.slot + "` (`" + left.object_name + "`) is missing";
@@ -536,21 +536,21 @@ std::string DescribeNetworkGameConfigDifference(
 				   "`, got `" + found->object_name + "`";
 		}
 	}
-	for (const NetworkGameConfigSlot &right : actual.slots) {
+	for (const NetworkGameSlot &right : actual.slots) {
 		const auto found = std::find_if(
 			expected.slots.begin(),
 			expected.slots.end(),
-			[&](const NetworkGameConfigSlot &left) { return left.slot == right.slot; }
+			[&](const NetworkGameSlot &left) { return left.slot == right.slot; }
 		);
 		if (found == expected.slots.end()) {
 			return "unexpected slot `" + right.slot + "` (`" + right.object_name + "`)";
 		}
 	}
-	for (const NetworkGameConfigAccess &left : expected.access) {
+	for (const NetworkGameAccessRule &left : expected.access) {
 		const auto found = std::find_if(
 			actual.access.begin(),
 			actual.access.end(),
-			[&](const NetworkGameConfigAccess &right) { return right.slot == left.slot; }
+			[&](const NetworkGameAccessRule &right) { return right.slot == left.slot; }
 		);
 		if (found == actual.access.end()) {
 			return "access rule for slot `" + left.slot + "` is missing";
@@ -565,11 +565,11 @@ std::string DescribeNetworkGameConfigDifference(
 			   NetworkGameAccessName(expected.default_access) + ", got " +
 			   NetworkGameAccessName(actual.default_access);
 	}
-	for (const NetworkGameConfigSettingSchema &left : expected.settings_schema) {
+	for (const NetworkGameSettingSchema &left : expected.settings_schema) {
 		const auto found = std::find_if(
 			actual.settings_schema.begin(),
 			actual.settings_schema.end(),
-			[&](const NetworkGameConfigSettingSchema &right) { return right.name == left.name; }
+			[&](const NetworkGameSettingSchema &right) { return right.name == left.name; }
 		);
 		if (found == actual.settings_schema.end()) {
 			return "setting `" + left.name + "` schema is missing";
@@ -579,11 +579,11 @@ std::string DescribeNetworkGameConfigDifference(
 			return "setting `" + left.name + "` schema differs";
 		}
 	}
-	for (const NetworkGameConfigSettingValue &left : expected.settings_values) {
+	for (const NetworkGameSettingValue &left : expected.settings_values) {
 		const auto found = std::find_if(
 			actual.settings_values.begin(),
 			actual.settings_values.end(),
-			[&](const NetworkGameConfigSettingValue &right) { return right.name == left.name; }
+			[&](const NetworkGameSettingValue &right) { return right.name == left.name; }
 		);
 		if (found == actual.settings_values.end()) {
 			return "setting `" + left.name + "` value is missing";
@@ -608,8 +608,8 @@ std::string DescribeNetworkGameConfigDifference(
 	return {};
 }
 
-bool NetworkGameConfigAllows(
-	const NetworkGameConfig &config,
+bool NetworkGameSettingsAllows(
+	const NetworkGameSettings &config,
 	std::string_view object_name,
 	NetworkGameOperation operation,
 	bool is_host,
@@ -617,7 +617,7 @@ bool NetworkGameConfigAllows(
 ) {
 	const std::string canonical = CanonicalObjectName(object_name);
 	std::string slot;
-	for (const NetworkGameConfigSlot &entry : config.slots) {
+	for (const NetworkGameSlot &entry : config.slots) {
 		if (CanonicalObjectName(entry.object_name) == canonical) {
 			slot = entry.slot;
 			break;
@@ -625,7 +625,7 @@ bool NetworkGameConfigAllows(
 	}
 	NetworkGameAccess access = config.default_access;
 	if (!slot.empty()) {
-		for (const NetworkGameConfigAccess &rule : config.access) {
+		for (const NetworkGameAccessRule &rule : config.access) {
 			if (rule.slot != slot) {
 				continue;
 			}
@@ -650,11 +650,11 @@ bool NetworkGameConfigAllows(
 	return false;
 }
 
-NetworkGameConfig BuildNetworkGameConfig(
-	const NetworkGameConfigSource &source,
-	const NetworkGameConfigHashes &hashes
+NetworkGameSettings BuildNetworkGameSettings(
+	const NetworkGameSettingsSource &source,
+	const NetworkGameSettingsHashes &hashes
 ) {
-	NetworkGameConfig config;
+	NetworkGameSettings config;
 	config.mode_name = ModeName(source.game_type);
 	config.mode_version = 1;
 	config.mod_schema_hash = hashes.mod_schema_hash;
@@ -665,39 +665,39 @@ NetworkGameConfig BuildNetworkGameConfig(
 	AddLegacySetting(&config, "in_escave_time", source.in_escave_time);
 	AddLegacySetting(&config, "initial_cash", source.initial_cash);
 	AddModeFields(source, &config);
-	FinalizeNetworkGameConfig(&config);
-	if (!ValidateNetworkGameConfig(config, nullptr)) {
-		return NetworkGameConfig{};
+	FinalizeNetworkGameSettings(&config);
+	if (!ValidateNetworkGameSettings(config, nullptr)) {
+		return NetworkGameSettings{};
 	}
 	return config;
 }
 
-NetworkGameConfig BuildNetworkGameConfig(
+NetworkGameSettings BuildNetworkGameSettings(
 	const script::GameModeDefinition &mode,
-	const std::vector<NetworkGameConfigSettingValue> &overrides,
-	const NetworkGameConfigHashes &hashes,
+	const std::vector<NetworkGameSettingValue> &overrides,
+	const NetworkGameSettingsHashes &hashes,
 	std::string *error
 ) {
 	if (error != nullptr) {
 		error->clear();
 	}
-	NetworkGameConfig config;
+	NetworkGameSettings config;
 	config.mode_name = mode.name;
 	config.mode_version = mode.version;
 	config.mod_schema_hash = hashes.mod_schema_hash;
 	config.behavior_hash = hashes.behavior_hash;
-	config.default_access = ToAccess(mode.authority);
+	config.default_access = ToAccess(mode.default_access);
 
 	config.slots.reserve(mode.object_slots.size());
 	for (const script::GameModeObjectSlot &slot : mode.object_slots) {
-		NetworkGameConfigSlot config_slot;
+		NetworkGameSlot config_slot;
 		config_slot.slot = slot.slot;
 		config_slot.object_name = slot.object_type;
 		config.slots.push_back(std::move(config_slot));
 	}
 	config.access.reserve(mode.access_rules.size());
 	for (const script::GameModeAccessRule &rule : mode.access_rules) {
-		NetworkGameConfigAccess access;
+		NetworkGameAccessRule access;
 		access.slot = rule.slot;
 		access.create = ToAccess(rule.create);
 		access.update = ToAccess(rule.update);
@@ -705,20 +705,20 @@ NetworkGameConfig BuildNetworkGameConfig(
 		config.access.push_back(std::move(access));
 	}
 
-	config.settings_schema.reserve(mode.fields.size());
-	config.settings_values.reserve(mode.fields.size());
-	for (const script::GameModeField &field : mode.fields) {
-		NetworkGameConfigSettingSchema schema;
+	config.settings_schema.reserve(mode.settings.size());
+	config.settings_values.reserve(mode.settings.size());
+	for (const script::GameModeSetting &field : mode.settings) {
+		NetworkGameSettingSchema schema;
 		schema.name = field.name;
 		schema.type = static_cast<std::uint8_t>(field.type);
 		schema.min_value = field.min_value;
 		schema.max_value = field.max_value;
 		schema.max_text_bytes = static_cast<std::uint16_t>(
-			std::max(0, std::min(field.max_text_bytes, static_cast<int>(kMaxGameConfigTextBytes)))
+			std::max(0, std::min(field.max_text_bytes, static_cast<int>(kMaxGameSettingsTextBytes)))
 		);
 		config.settings_schema.push_back(std::move(schema));
 
-		NetworkGameConfigSettingValue value;
+		NetworkGameSettingValue value;
 		value.name = field.name;
 		value.type = static_cast<std::uint8_t>(field.type);
 		value.int_value = field.int_value;
@@ -727,11 +727,11 @@ NetworkGameConfig BuildNetworkGameConfig(
 		config.settings_values.push_back(std::move(value));
 	}
 
-	for (const NetworkGameConfigSettingValue &override_value : overrides) {
+	for (const NetworkGameSettingValue &override_value : overrides) {
 		const auto found = std::find_if(
 			config.settings_values.begin(),
 			config.settings_values.end(),
-			[&](const NetworkGameConfigSettingValue &value) {
+			[&](const NetworkGameSettingValue &value) {
 				return value.name == override_value.name;
 			}
 		);
@@ -739,34 +739,34 @@ NetworkGameConfig BuildNetworkGameConfig(
 			if (error != nullptr) {
 				*error = "game mode " + mode.name + " has no setting " + override_value.name;
 			}
-			return NetworkGameConfig{};
+			return NetworkGameSettings{};
 		}
 		if (found->type != override_value.type) {
 			if (error != nullptr) {
 				*error = "game mode setting " + override_value.name + " has a different type";
 			}
-			return NetworkGameConfig{};
+			return NetworkGameSettings{};
 		}
-		NetworkGameConfigSettingValue value = override_value;
+		NetworkGameSettingValue value = override_value;
 		NormalizeValue(&value);
 		*found = std::move(value);
 	}
 
-	FinalizeNetworkGameConfig(&config);
+	FinalizeNetworkGameSettings(&config);
 	std::string validation_error;
-	if (!ValidateNetworkGameConfig(config, &validation_error)) {
+	if (!ValidateNetworkGameSettings(config, &validation_error)) {
 		if (error != nullptr) {
 			*error = "game mode " + mode.name + ": " + validation_error;
 		}
-		return NetworkGameConfig{};
+		return NetworkGameSettings{};
 	}
 	return config;
 }
 
-std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &config) {
-	NetworkGameConfig sorted = config;
-	FinalizeNetworkGameConfig(&sorted);
-	if (!ValidateNetworkGameConfig(sorted, nullptr)) {
+std::vector<std::uint8_t> SerializeNetworkGameSettings(const NetworkGameSettings &config) {
+	NetworkGameSettings sorted = config;
+	FinalizeNetworkGameSettings(&sorted);
+	if (!ValidateNetworkGameSettings(sorted, nullptr)) {
 		return {};
 	}
 
@@ -775,18 +775,18 @@ std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &co
 		64 + sorted.slots.size() * 160 + sorted.settings_schema.size() * 40 +
 		sorted.settings_values.size() * 96
 	);
-	AppendU16(&out, kGameConfigVersion);
+	AppendU16(&out, kGameSettingsVersion);
 	AppendString(&out, sorted.mode_name);
 	AppendU16(&out, sorted.mode_version);
 
 	AppendU16(&out, static_cast<std::uint16_t>(sorted.slots.size()));
-	for (const NetworkGameConfigSlot &slot : sorted.slots) {
+	for (const NetworkGameSlot &slot : sorted.slots) {
 		AppendString(&out, slot.slot);
 		AppendString(&out, slot.object_name);
 	}
 
 	AppendU16(&out, static_cast<std::uint16_t>(sorted.access.size()));
-	for (const NetworkGameConfigAccess &access : sorted.access) {
+	for (const NetworkGameAccessRule &access : sorted.access) {
 		AppendString(&out, access.slot);
 		AppendU8(&out, static_cast<std::uint8_t>(access.create));
 		AppendU8(&out, static_cast<std::uint8_t>(access.update));
@@ -795,7 +795,7 @@ std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &co
 	AppendU8(&out, static_cast<std::uint8_t>(sorted.default_access));
 
 	AppendU16(&out, static_cast<std::uint16_t>(sorted.settings_schema.size()));
-	for (const NetworkGameConfigSettingSchema &setting : sorted.settings_schema) {
+	for (const NetworkGameSettingSchema &setting : sorted.settings_schema) {
 		AppendString(&out, setting.name);
 		AppendU8(&out, setting.type);
 		AppendI64(&out, setting.min_value);
@@ -804,7 +804,7 @@ std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &co
 	}
 
 	AppendU16(&out, static_cast<std::uint16_t>(sorted.settings_values.size()));
-	for (const NetworkGameConfigSettingValue &value : sorted.settings_values) {
+	for (const NetworkGameSettingValue &value : sorted.settings_values) {
 		AppendString(&out, value.name);
 		AppendU8(&out, value.type);
 		AppendI64(&out, value.int_value);
@@ -816,10 +816,10 @@ std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &co
 	return out;
 }
 
-bool ParseNetworkGameConfig(
+bool ParseNetworkGameSettings(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkGameConfig *config,
+	NetworkGameSettings *config,
 	std::string *error
 ) {
 	if (config == nullptr) {
@@ -836,11 +836,11 @@ bool ParseNetworkGameConfig(
 	std::uint8_t default_access = 0;
 	std::uint16_t schema_count = 0;
 	std::uint16_t value_count = 0;
-	NetworkGameConfig parsed;
-	if (!cursor.ReadU16(&version) || version != kGameConfigVersion ||
-		!cursor.ReadString(kMaxGameConfigNameBytes, &parsed.mode_name) ||
+	NetworkGameSettings parsed;
+	if (!cursor.ReadU16(&version) || version != kGameSettingsVersion ||
+		!cursor.ReadString(kMaxGameSettingsNameBytes, &parsed.mode_name) ||
 		!cursor.ReadU16(&mode_version) || !cursor.ReadU16(&slot_count) ||
-		slot_count > kMaxGameConfigSlots) {
+		slot_count > kMaxGameSettingsSlots) {
 		if (error != nullptr) {
 			*error = "game config payload is malformed";
 		}
@@ -849,9 +849,9 @@ bool ParseNetworkGameConfig(
 	parsed.mode_version = mode_version;
 	parsed.slots.reserve(slot_count);
 	for (std::uint16_t index = 0; index < slot_count; ++index) {
-		NetworkGameConfigSlot slot;
-		if (!cursor.ReadString(kMaxGameConfigNameBytes, &slot.slot) ||
-			!cursor.ReadString(kMaxGameConfigObjectNameBytes, &slot.object_name)) {
+		NetworkGameSlot slot;
+		if (!cursor.ReadString(kMaxGameSettingsNameBytes, &slot.slot) ||
+			!cursor.ReadString(kMaxGameSettingsObjectNameBytes, &slot.object_name)) {
 			if (error != nullptr) {
 				*error = "game config slot is truncated";
 			}
@@ -860,7 +860,7 @@ bool ParseNetworkGameConfig(
 		parsed.slots.push_back(std::move(slot));
 	}
 
-	if (!cursor.ReadU16(&access_count) || access_count > kMaxGameConfigSlots) {
+	if (!cursor.ReadU16(&access_count) || access_count > kMaxGameSettingsSlots) {
 		if (error != nullptr) {
 			*error = "game config access list is malformed";
 		}
@@ -868,11 +868,11 @@ bool ParseNetworkGameConfig(
 	}
 	parsed.access.reserve(access_count);
 	for (std::uint16_t index = 0; index < access_count; ++index) {
-		NetworkGameConfigAccess access;
+		NetworkGameAccessRule access;
 		std::uint8_t create = 0;
 		std::uint8_t update = 0;
 		std::uint8_t remove = 0;
-		if (!cursor.ReadString(kMaxGameConfigNameBytes, &access.slot) ||
+		if (!cursor.ReadString(kMaxGameSettingsNameBytes, &access.slot) ||
 			!cursor.ReadU8(&create) || !cursor.ReadU8(&update) ||
 			!cursor.ReadU8(&remove)) {
 			if (error != nullptr) {
@@ -893,7 +893,7 @@ bool ParseNetworkGameConfig(
 	}
 	parsed.default_access = static_cast<NetworkGameAccess>(default_access);
 
-	if (!cursor.ReadU16(&schema_count) || schema_count > kMaxGameConfigSettings) {
+	if (!cursor.ReadU16(&schema_count) || schema_count > kMaxGameSettingsCount) {
 		if (error != nullptr) {
 			*error = "game config settings schema is malformed";
 		}
@@ -901,8 +901,8 @@ bool ParseNetworkGameConfig(
 	}
 	parsed.settings_schema.reserve(schema_count);
 	for (std::uint16_t index = 0; index < schema_count; ++index) {
-		NetworkGameConfigSettingSchema setting;
-		if (!cursor.ReadString(kMaxGameConfigNameBytes, &setting.name) ||
+		NetworkGameSettingSchema setting;
+		if (!cursor.ReadString(kMaxGameSettingsNameBytes, &setting.name) ||
 			!cursor.ReadU8(&setting.type) || !cursor.ReadI64(&setting.min_value) ||
 			!cursor.ReadI64(&setting.max_value) ||
 			!cursor.ReadU16(&setting.max_text_bytes)) {
@@ -914,7 +914,7 @@ bool ParseNetworkGameConfig(
 		parsed.settings_schema.push_back(std::move(setting));
 	}
 
-	if (!cursor.ReadU16(&value_count) || value_count > kMaxGameConfigSettings) {
+	if (!cursor.ReadU16(&value_count) || value_count > kMaxGameSettingsCount) {
 		if (error != nullptr) {
 			*error = "game config settings values are malformed";
 		}
@@ -922,10 +922,10 @@ bool ParseNetworkGameConfig(
 	}
 	parsed.settings_values.reserve(value_count);
 	for (std::uint16_t index = 0; index < value_count; ++index) {
-		NetworkGameConfigSettingValue value;
-		if (!cursor.ReadString(kMaxGameConfigNameBytes, &value.name) ||
+		NetworkGameSettingValue value;
+		if (!cursor.ReadString(kMaxGameSettingsNameBytes, &value.name) ||
 			!cursor.ReadU8(&value.type) || !cursor.ReadI64(&value.int_value) ||
-			!cursor.ReadString(kMaxGameConfigTextBytes, &value.text_value)) {
+			!cursor.ReadString(kMaxGameSettingsTextBytes, &value.text_value)) {
 			if (error != nullptr) {
 				*error = "game config setting value is truncated";
 			}
@@ -948,9 +948,9 @@ bool ParseNetworkGameConfig(
 		return false;
 	}
 
-	FinalizeNetworkGameConfig(&parsed);
+	FinalizeNetworkGameSettings(&parsed);
 	std::string validation_error;
-	if (!ValidateNetworkGameConfig(parsed, &validation_error)) {
+	if (!ValidateNetworkGameSettings(parsed, &validation_error)) {
 		if (error != nullptr) {
 			*error = "game config: " + validation_error;
 		}

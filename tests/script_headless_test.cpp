@@ -95,8 +95,8 @@ int main() {
 	ScriptHost host(engine, TEST_SCRIPTS_DIR);
 	Check(host.Load("headless/scenario.lua", &error), "load scenario", error);
 
-	const EntityHandle buyer = world.Spawn("Buyer", "buyer", 0, 0, 10, 250);
-	const EntityHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0);
+	const ObjectHandle buyer = world.Spawn("Buyer", "buyer", 0, 0, 10, 250);
+	const ObjectHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0);
 	Check(world.Alive(buyer), "buyer spawned");
 	Check(world.Alive(npc), "npc spawned");
 
@@ -162,8 +162,8 @@ int main() {
 	Check(replay_world.Apply(&error), "replay apply stage", error);
 	ScriptHost replay_host(replay_engine, TEST_SCRIPTS_DIR);
 	Check(replay_host.Load("headless/scenario.lua", &error), "load replay scenario", error);
-	const EntityHandle replay_buyer = replay_world.Spawn("Buyer", "buyer", 0, 0, 10, 250);
-	const EntityHandle replay_npc = replay_world.Spawn("Npc", "npc", 0, 0, 100, 0);
+	const ObjectHandle replay_buyer = replay_world.Spawn("Buyer", "buyer", 0, 0, 10, 250);
+	const ObjectHandle replay_npc = replay_world.Spawn("Npc", "npc", 0, 0, 100, 0);
 	LuaGameplayHooks replay_hooks(replay_engine);
 	Check(replay_world.Tick(replay_hooks, 1, &error), "replay tick 1", error);
 	Check(replay_world.Tick(replay_hooks, 2, &error), "replay tick 2", error);
@@ -255,7 +255,7 @@ int main() {
 
 	// Mech trade uses the headless shop mech pool seeded from car.prm. The Lua
 	// binding mutates the entity's current mech and the shop credits atomically.
-	const EntityHandle pilot = restored.Spawn("Pilot", "pilot", 0, 0, 10, 5000);
+	const ObjectHandle pilot = restored.Spawn("Pilot", "pilot", 0, 0, 10, 5000);
 	Check(restored.Alive(pilot), "pilot spawned");
 	Check(restored.EnterTown(pilot, "TestTown", &error), "pilot enters town", error);
 	const std::string pilot_id = std::to_string(pilot.index);
@@ -341,7 +341,7 @@ int main() {
 	Check(value == 4500.0, "lua credits after mech sell", std::to_string(value));
 
 	// Off-screen/universe orders advance one passage leg per tick.
-	const EntityHandle courier = restored.Spawn("Courier", "courier", 0, 0, 10, 0);
+	const ObjectHandle courier = restored.Spawn("Courier", "courier", 0, 0, 10, 0);
 	Check(restored.Alive(courier), "courier spawned");
 	Check(restored.EnterTown(courier, "TestTown", &error), "courier enters town", error);
 	const std::string courier_id = std::to_string(courier.index);

@@ -1,4 +1,4 @@
-#include "network_entity_store.h"
+#include "network_object_store.h"
 
 #include <iostream>
 
@@ -14,13 +14,13 @@ void Check(bool condition, const char *name) {
 	std::cerr << "FAIL: " << name << '\n';
 }
 
-vangers::network::NetworkEntityRecord Record(
+vangers::network::NetworkObjectRecord Record(
 	std::uint32_t index,
 	std::uint16_t world
 ) {
 	using namespace vangers::network;
-	NetworkEntityRecord record;
-	record.id = NetworkEntityId{index, 1};
+	NetworkObjectRecord record;
+	record.id = NetworkObjectId{index, 1};
 	record.type_symbol = 1;
 	record.type_version = 1;
 	record.owner = 7;
@@ -29,7 +29,7 @@ vangers::network::NetworkEntityRecord Record(
 	record.y = 20;
 	record.radius = 4;
 	record.revision = 1;
-	record.properties = {NetworkGameConfigField{"index", 1, 1, ""}};
+	record.properties = {NetworkObjectProperty{"index", 1, 1, ""}};
 	return record;
 }
 
@@ -38,9 +38,9 @@ vangers::network::NetworkEntityRecord Record(
 int main() {
 	using namespace vangers::network;
 
-	NetworkEntityStore store;
-	const NetworkEntityRecord first = Record(5, 3);
-	const std::vector<std::uint8_t> first_bytes = SerializeNetworkEntityRecord(first);
+	NetworkObjectStore store;
+	const NetworkObjectRecord first = Record(5, 3);
+	const std::vector<std::uint8_t> first_bytes = SerializeNetworkObjectRecord(first);
 	std::string error;
 	Check(store.ApplyRecord(first_bytes.data(), first_bytes.size(), &error), "apply record");
 	Check(store.Count() == 1, "record count");
@@ -48,15 +48,15 @@ int main() {
 	Check(store.Snapshot(3).size() == 1, "world snapshot");
 	Check(store.Snapshot(4).empty(), "empty other world");
 
-	NetworkEntityRecord second = first;
+	NetworkObjectRecord second = first;
 	second.x = 99;
 	second.revision = 2;
-	const std::vector<std::uint8_t> second_bytes = SerializeNetworkEntityRecord(second);
+	const std::vector<std::uint8_t> second_bytes = SerializeNetworkObjectRecord(second);
 	Check(store.ApplyRecord(second_bytes.data(), second_bytes.size(), &error), "update record");
 	Check(store.Find(first.id.ToU64())->x == 99, "update applied");
 
-	const NetworkEntityDeleteRequest remove{first.id};
-	const std::vector<std::uint8_t> remove_bytes = SerializeNetworkEntityDelete(remove);
+	const NetworkObjectDeleteRequest remove{first.id};
+	const std::vector<std::uint8_t> remove_bytes = SerializeNetworkObjectDelete(remove);
 	Check(store.ApplyRemoved(remove_bytes.data(), remove_bytes.size(), &error), "remove record");
 	Check(store.Count() == 0, "remove applied");
 

@@ -1018,15 +1018,39 @@ repo может отличаться.
   - **Готово:** loader не содержит schema 1 TOML-схему; старые тесты и
     фикстуры удалены; `script_|network_` ctest зелёный.
 
-- [ ] **P3-03. Переименовать C++ термины.**
+- [x] **P3-03. Переименовать C++ термины.**
   - `entity` → `object` (экземпляр), `type` → `object_type` (схема),
     `Object` (schema handle) → `ObjectType`, `state` → `properties`,
     `permission` → `access`, `config` → `settings`, `role` → `slot`,
     `presentation` → `view`, `scripted` → `lua` (где это публичное имя).
   - **Файлы:** `src/network_entity*` → `src/network_object*`,
     `src/script/*`.
-  - **Готово:** в public headers нет старых терминов; base type names
-    не тронуты.
+  - **Сделано:** `network_entity*` и тесты переименованы в
+    `network_object*`; удалены transitional-алиасы `NetworkEntity*`/
+    `kEntity*`/`kMaxEntity*`; `NetworkGameConfig*` →
+    `NetworkGameSettings*` (`network_game_config*` →
+    `network_game_settings*`); `NetworkGameConfigField` заменён на
+    `NetworkObjectProperty`; `EntityStateField*`/`state_schema` →
+    `ObjectProperty*`/`properties_schema`; `GameModeField*`/`fields` →
+    `GameModeSetting*`/`settings`; `GameModeAuthority*` →
+    `GameModeAccess*` (`Owner`/`Host`/`Everyone`),
+    `authority_rules`/`role` → `slot_rules`/`slot`, `*_role`/`role_field`
+    → `*_slot`/`slot_field`; `GameModePresentation*` →
+    `GameModeView*`; `GameModeDefinition.kind`/`win_condition` `"scripted"`
+    → `"lua"`; `LiveNetworkEntity`/`Field` → `LiveNetworkObject`/
+    `Property`, `Entities()` → `Objects()`; `ScriptedObject*`/
+    `ScriptedObjectRuntime` → `LuaObject*`/`LuaObjectRuntime` (файлы
+    `lua_object.*`, `lua_runtime.*`); `EntityHandle`/`entity_handle.*` →
+    `ObjectHandle`/`object_handle.*`; публичные Lua-поля
+    `content.types`/`vangers.net` `state`/`role`/`type` →
+    `properties`/`slot`/`object_type`, legacy-команды
+    `spawn_scripted`/`despawn_scripted` → `spawn_lua`/`despawn_lua`.
+  - **Готово:** заголовки `network_object*`, `network_game_settings*`,
+    `network_game_mode_runtime*`, `units/hobj` и `src/script/*`
+    используют новые термины; тесты `network_object*`,
+    `network_game_settings`, `script_lua_object`, `script_lua_runtime`
+    обновлены; `build-msvc` и `ctest -R "script_|network_"` — 87/87
+    passed. As-built docs синхронизируются в C-02.
 
 - [x] **P3-04. Запретить запись в `vangers.*`.**
   - Read-only metatable; sandbox; ошибка `ctx_read_only`.

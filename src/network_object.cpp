@@ -1,4 +1,4 @@
-#include "network_entity.h"
+#include "network_object.h"
 
 #include <algorithm>
 #include <set>
@@ -109,7 +109,7 @@ void SortProperties(std::vector<NetworkObjectProperty> *properties) {
 }
 
 bool ValidSchemaField(const NetworkObjectPropertySchema &property) {
-	if (property.name.empty() || property.name.size() > kMaxEntityFieldNameBytes ||
+	if (property.name.empty() || property.name.size() > kMaxObjectFieldNameBytes ||
 		property.name.find('\0') != std::string::npos) {
 		return false;
 	}
@@ -120,7 +120,7 @@ bool ValidSchemaField(const NetworkObjectPropertySchema &property) {
 	}
 	if (property.max_text_bytes < 1 ||
 		property.max_text_bytes >
-			static_cast<std::uint16_t>(kMaxEntitySchemaTextBytes)) {
+			static_cast<std::uint16_t>(kMaxObjectSchemaTextBytes)) {
 		return false;
 	}
 	if (property.type == NetworkObjectPropertyType::Int &&
@@ -131,7 +131,7 @@ bool ValidSchemaField(const NetworkObjectPropertySchema &property) {
 }
 
 bool ValidSchema(const std::vector<NetworkObjectPropertySchema> &schema) {
-	if (schema.size() > kMaxEntitySchemaFields) {
+	if (schema.size() > kMaxObjectSchemaFields) {
 		return false;
 	}
 	std::set<std::string> names;
@@ -144,7 +144,7 @@ bool ValidSchema(const std::vector<NetworkObjectPropertySchema> &schema) {
 }
 
 bool ValidObjectType(const NetworkObjectType &type) {
-	return !type.name.empty() && type.name.size() <= kMaxEntityTypeNameBytes &&
+	return !type.name.empty() && type.name.size() <= kMaxObjectTypeNameBytes &&
 		   type.name.find('\0') == std::string::npos && ValidVisibility(type.visible_to) &&
 		   ValidTeam(type.team) && ValidSchema(type.properties);
 }
@@ -326,16 +326,16 @@ struct Cursor {
 
 	bool ReadProperties(std::vector<NetworkObjectProperty> *properties) {
 		std::uint16_t count = 0;
-		if (!ReadU16(&count) || count > kMaxEntityFields) {
+		if (!ReadU16(&count) || count > kMaxObjectFields) {
 			return false;
 		}
 		properties->reserve(count);
 		for (std::uint16_t i = 0; i < count; ++i) {
 			NetworkObjectProperty property;
 			std::uint64_t int_value = 0;
-			if (!ReadString(kMaxEntityFieldNameBytes, &property.name) ||
+			if (!ReadString(kMaxObjectFieldNameBytes, &property.name) ||
 				!ReadU8(&property.type) || !ReadU64(&int_value) ||
-				!ReadString(kMaxEntityFieldTextBytes, &property.text_value)) {
+				!ReadString(kMaxObjectFieldTextBytes, &property.text_value)) {
 				return false;
 			}
 			property.int_value = static_cast<std::int64_t>(int_value);
@@ -347,7 +347,7 @@ struct Cursor {
 
 	bool ReadSchema(std::vector<NetworkObjectPropertySchema> *schema) {
 		std::uint16_t count = 0;
-		if (!ReadU16(&count) || count > kMaxEntitySchemaFields) {
+		if (!ReadU16(&count) || count > kMaxObjectSchemaFields) {
 			return false;
 		}
 		schema->reserve(count);
@@ -359,7 +359,7 @@ struct Cursor {
 			std::uint8_t has_max_text = 0;
 			std::uint8_t required = 0;
 			std::uint8_t opaque = 0;
-			if (!ReadString(kMaxEntityFieldNameBytes, &property.name) ||
+			if (!ReadString(kMaxObjectFieldNameBytes, &property.name) ||
 				!ReadU8(&type) || !ReadU8(&has_min)) {
 				return false;
 			}
@@ -623,12 +623,12 @@ bool ValidateNetworkObjectProperties(
 		}
 		return false;
 	};
-	if (properties.size() > kMaxEntityFields) {
+	if (properties.size() > kMaxObjectFields) {
 		return fail("object has too many properties");
 	}
 	std::set<std::string> names;
 	for (const NetworkObjectProperty &property : properties) {
-		if (property.name.empty() || property.name.size() > kMaxEntityFieldNameBytes ||
+		if (property.name.empty() || property.name.size() > kMaxObjectFieldNameBytes ||
 			property.name.find('\0') != std::string::npos) {
 			return fail("object property name must be 1..96 bytes");
 		}
@@ -690,7 +690,7 @@ bool ValidateNetworkObjectProperties(
 std::vector<std::uint8_t> SerializeNetworkObjectTypes(
 	const NetworkObjectTypeRegistry &registry
 ) {
-	if (registry.types.size() > kMaxEntityTypes) {
+	if (registry.types.size() > kMaxObjectTypes) {
 		return {};
 	}
 	NetworkObjectTypeRegistry sorted = registry;
@@ -711,7 +711,7 @@ std::vector<std::uint8_t> SerializeNetworkObjectTypes(
 		AppendSchema(&out, type.properties);
 		AppendU64(&out, type.content_hash);
 	}
-	if (out.size() > kMaxEntityTypeRegistryBytes) {
+	if (out.size() > kMaxObjectTypeRegistryBytes) {
 		return {};
 	}
 	return out;
@@ -731,7 +731,7 @@ bool ParseNetworkObjectTypes(
 	}
 	Cursor cursor{data, size, 0};
 	std::uint16_t count = 0;
-	if (!cursor.ReadU16(&count) || count > kMaxEntityTypes) {
+	if (!cursor.ReadU16(&count) || count > kMaxObjectTypes) {
 		if (error != nullptr) {
 			*error = "object type registry header is malformed";
 		}
@@ -743,7 +743,7 @@ bool ParseNetworkObjectTypes(
 		NetworkObjectType type;
 		std::uint8_t raw_visibility = 0;
 		std::uint8_t has_team = 0;
-		if (!cursor.ReadString(kMaxEntityTypeNameBytes, &type.name) ||
+		if (!cursor.ReadString(kMaxObjectTypeNameBytes, &type.name) ||
 			!cursor.ReadU16(&type.version) || !cursor.ReadU8(&raw_visibility) ||
 			!cursor.ReadU8(&has_team)) {
 			if (error != nullptr) {

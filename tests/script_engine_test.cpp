@@ -211,7 +211,7 @@ int main() {
 		"subscribe to entity event",
 		error
 	);
-	Check(engine.Emit("script.entity", 1, EntityHandle{7, 3}, &error), "emit entity event", error);
+	Check(engine.Emit("script.entity", 1, ObjectHandle{7, 3}, &error), "emit entity event", error);
 	Check(
 		engine.EvaluateNumber("script_entity_index", &value, &error), "entity event index", error
 	);

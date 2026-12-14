@@ -59,13 +59,13 @@ vangers::script::CompiledModSchema MakeModeSchema() {
 	mode.slots.push_back(ObjectTypeSlot{"progress", "example:progress"});
 	SettingSchema hold;
 	hold.name = "hold_ms";
-	hold.type = EntityStateFieldType::Int;
+	hold.type = ObjectPropertyType::Int;
 	hold.min_value = 0;
 	hold.max_value = 60000;
 	mode.settings.push_back(hold);
 	SettingSchema checkpoints;
 	checkpoints.name = "checkpoints_number";
-	checkpoints.type = EntityStateFieldType::Int;
+	checkpoints.type = ObjectPropertyType::Int;
 	checkpoints.min_value = 1;
 	checkpoints.max_value = 64;
 	mode.settings.push_back(checkpoints);

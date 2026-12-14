@@ -80,7 +80,7 @@ int main() {
 		error
 	);
 
-	const EntityHandle entity = world.Spawn("Courier", "courier", 0, 0, 0, 0);
+	const ObjectHandle entity = world.Spawn("Courier", "courier", 0, 0, 0, 0);
 	Check(world.Alive(entity), "spawn courier");
 	LuaGameplayHooks hooks(engine);
 	Check(world.Tick(hooks, 1, &error), "tick 1", error);

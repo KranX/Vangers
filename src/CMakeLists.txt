@@ -60,10 +60,10 @@ SET(vangers_SRCS
 	iscreen/smooth.cpp
 	network.cpp
 	network_cancel.cpp
-	network_entity.cpp
-	network_entity_store.cpp
-	network_entity_world.cpp
-	network_game_config.cpp
+	network_object.cpp
+	network_object_store.cpp
+	network_object_world.cpp
+	network_game_settings.cpp
 	network_game_mode_runtime.cpp
 	network_mod_manifest.cpp
 	palette.cpp

@@ -39,33 +39,33 @@ const char *TypeCategorySlug(TypeCategory category);
 bool ParseTypeCategory(std::string_view text, TypeCategory *category);
 // Categories whose records may carry a Lua behavior module and participate in
 // behavior-host registration.
-bool IsScriptedTypeCategory(TypeCategory category);
+bool IsLuaTypeCategory(TypeCategory category);
 
-// Declarative schema of the replicated state carried by entities of a scripted
-// type. The server validates state against this sealed schema and relays it;
-// it never interprets the field values as gameplay.
-enum class EntityStateFieldType {
+// Declarative schema of the replicated properties carried by objects of a Lua
+// type. The server validates properties against this sealed schema and relays
+// them; it never interprets the property values as gameplay.
+enum class ObjectPropertyType {
 	Int = 1,
 	Bool = 2,
 	Text = 3,
 };
 
-inline constexpr std::size_t kMaxEntityStateSchemaFields = 64;
-inline constexpr std::size_t kMaxEntityStateFieldNameBytes = 96;
-inline constexpr std::size_t kMaxEntityStateTextBytes = 256;
+inline constexpr std::size_t kMaxObjectPropertySchemaFields = 64;
+inline constexpr std::size_t kMaxObjectPropertyNameBytes = 96;
+inline constexpr std::size_t kMaxObjectPropertyTextBytes = 256;
 
-const char *EntityStateFieldTypeName(EntityStateFieldType type);
-bool ParseEntityStateFieldType(std::string_view text, EntityStateFieldType *type);
+const char *ObjectPropertyTypeName(ObjectPropertyType type);
+bool ParseObjectPropertyType(std::string_view text, ObjectPropertyType *type);
 
-struct EntityStateFieldSchema {
+struct ObjectPropertySchema {
 	std::string name;
-	EntityStateFieldType type = EntityStateFieldType::Int;
+	ObjectPropertyType type = ObjectPropertyType::Int;
 	// Inclusive range for Int fields. Ignored for Bool/Text.
 	std::int64_t min_value = 0;
 	std::int64_t max_value = 0;
 	// Maximum UTF-8 byte length for Text fields.
 	int max_text_bytes = 256;
-	// Required fields must be present in create and update state.
+	// Required properties must be present in create and update records.
 	bool required = false;
 	// Opaque fields keep their declared wire type but their value is not
 	// range/length checked by the relay: only the owning client interprets it.
@@ -83,10 +83,10 @@ struct TypeRecord {
 	std::uint32_t runtime_id = 0;
 	std::int32_t legacy_id = -1;
 	std::uint32_t version = 1;
-	// Optional Lua behavior module for scripted object types. Empty for base
+	// Optional Lua behavior module for Lua object types. Empty for base
 	// and data-only types without hooks.
 	std::string behavior;
-	// Optional game.lst model name for a rendered/physical scripted object, or
+	// Optional game.lst model name for a rendered/physical Lua object, or
 	// a mobile-location (.vot) name for a physical Engine driver. Empty keeps
 	// the type headless (behavior-only).
 	std::string model;
@@ -118,10 +118,10 @@ struct TypeRecord {
 	int device_energy = 0;
 	int device_cooldown = 0;
 	int device_ammo = 0;
-	// Declarative schema for the replicated entity state of this type. Empty
+	// Declarative schema for the replicated properties of this type. Empty
 	// keeps the legacy untyped behavior: the relay only enforces generic field
-	// limits. A non-empty schema makes state validation strict.
-	std::vector<EntityStateFieldSchema> state_schema;
+	// limits. A non-empty schema makes property validation strict.
+	std::vector<ObjectPropertySchema> properties_schema;
 	// Object wire visibility (`ObjectVisibility` values 1..4) and optional
 	// team. Content packs keep the same-world default with no team.
 	std::uint8_t visible_to = 1;

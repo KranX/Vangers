@@ -32,7 +32,7 @@ vangers::script::CompiledModSchema MakeValidSchema() {
 	checkpoint.visible_to = ObjectVisibility::Everyone;
 	PropertySchema index;
 	index.name = "index";
-	index.type = EntityStateFieldType::Int;
+	index.type = ObjectPropertyType::Int;
 	index.min_value = 0;
 	index.max_value = 63;
 	index.required = true;
@@ -44,7 +44,7 @@ vangers::script::CompiledModSchema MakeValidSchema() {
 	progress.visible_to = ObjectVisibility::Owner;
 	PropertySchema expected;
 	expected.name = "expected";
-	expected.type = EntityStateFieldType::Int;
+	expected.type = ObjectPropertyType::Int;
 	expected.min_value = -1;
 	expected.max_value = 63;
 	progress.properties.push_back(expected);
@@ -63,7 +63,7 @@ vangers::script::CompiledModSchema MakeValidSchema() {
 	mode.access.push_back(access);
 	SettingSchema setting;
 	setting.name = "checkpoints_number";
-	setting.type = EntityStateFieldType::Int;
+	setting.type = ObjectPropertyType::Int;
 	setting.min_value = 1;
 	setting.max_value = 64;
 	mode.settings.push_back(setting);
@@ -126,9 +126,9 @@ int main() {
 	Check(!IsReservedPropertyName("index"), "normal property");
 	Check(IsReservedSettingName("time_ms"), "reserved setting");
 	Check(!IsReservedSettingName("hold_ms"), "normal setting");
-	Check(SchemaFieldTypeTag(EntityStateFieldType::Int) == 'i', "int type tag");
-	Check(SchemaFieldTypeTag(EntityStateFieldType::Bool) == 'b', "bool type tag");
-	Check(SchemaFieldTypeTag(EntityStateFieldType::Text) == 't', "text type tag");
+	Check(SchemaFieldTypeTag(ObjectPropertyType::Int) == 'i', "int type tag");
+	Check(SchemaFieldTypeTag(ObjectPropertyType::Bool) == 'b', "bool type tag");
+	Check(SchemaFieldTypeTag(ObjectPropertyType::Text) == 't', "text type tag");
 
 	ObjectVisibility visibility = ObjectVisibility::SameWorld;
 	Check(ParseObjectVisibility("everyone", &visibility), "parse everyone");
@@ -246,7 +246,7 @@ int main() {
 			 ++index) {
 			PropertySchema property;
 			property.name = "extra_" + std::to_string(index);
-			property.type = EntityStateFieldType::Bool;
+			property.type = ObjectPropertyType::Bool;
 			schema.object_types.front().properties.push_back(std::move(property));
 		}
 		ExpectInvalid(schema, "mod_schema_limit_exceeded", "property limit");
@@ -254,7 +254,7 @@ int main() {
 	{
 		CompiledModSchema schema = MakeValidSchema();
 		schema.object_types.front().properties.front().type =
-			static_cast<EntityStateFieldType>(99);
+			static_cast<ObjectPropertyType>(99);
 		ExpectInvalid(schema, "mod_schema_bad_property", "bad property type");
 	}
 	{
@@ -275,7 +275,7 @@ int main() {
 	}
 	{
 		CompiledModSchema schema = MakeValidSchema();
-		schema.object_types.front().properties.front().type = EntityStateFieldType::Text;
+		schema.object_types.front().properties.front().type = ObjectPropertyType::Text;
 		schema.object_types.front().properties.front().max_text_bytes = 0;
 		ExpectInvalid(schema, "mod_schema_bad_range", "bad text range");
 	}
@@ -351,7 +351,7 @@ int main() {
 		while (schema.modes.front().settings.size() <= kMaxModeSettings) {
 			SettingSchema setting;
 			setting.name = "extra_" + std::to_string(schema.modes.front().settings.size());
-			setting.type = EntityStateFieldType::Bool;
+			setting.type = ObjectPropertyType::Bool;
 			schema.modes.front().settings.push_back(std::move(setting));
 		}
 		ExpectInvalid(schema, "mod_schema_limit_exceeded", "setting limit");
@@ -364,7 +364,7 @@ int main() {
 	{
 		CompiledModSchema schema = MakeValidSchema();
 		schema.modes.front().settings.front().type =
-			static_cast<EntityStateFieldType>(99);
+			static_cast<ObjectPropertyType>(99);
 		ExpectInvalid(schema, "mod_schema_bad_setting", "bad setting type");
 	}
 	{

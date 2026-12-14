@@ -1,5 +1,5 @@
 #include "script/command_buffer.h"
-#include "script/entity_handle.h"
+#include "script/object_handle.h"
 #include "script/script_engine.h"
 
 #include <cstdint>
@@ -30,19 +30,19 @@ std::uint32_t Next(std::uint32_t &state) {
 
 void FuzzHandles() {
 	vangers::script::HandleRegistry registry;
-	std::vector<vangers::script::EntityHandle> all;
+	std::vector<vangers::script::ObjectHandle> all;
 	std::uint32_t state = 0x51A7E123u;
 
 	for (int step = 0; step < 5000; ++step) {
 		const std::uint32_t roll = Next(state) % 100;
 		if (roll < 50 || all.empty()) {
-			const vangers::script::EntityHandle handle = registry.Create();
+			const vangers::script::ObjectHandle handle = registry.Create();
 			Check(handle.IsValid(), "handle create is valid");
 			Check(registry.Alive(handle), "created handle is alive");
 			all.push_back(handle);
 		} else if (roll < 80) {
 			const std::size_t index = Next(state) % all.size();
-			const vangers::script::EntityHandle handle = all[index];
+			const vangers::script::ObjectHandle handle = all[index];
 			const bool was_alive = registry.Alive(handle);
 			const bool destroyed = registry.Destroy(handle);
 			Check(destroyed == was_alive, "destroy result matches alive state");
@@ -50,7 +50,7 @@ void FuzzHandles() {
 			Check(!registry.Destroy(handle), "destroy twice fails");
 		} else if (roll < 96) {
 			const std::size_t index = Next(state) % all.size();
-			const vangers::script::EntityHandle handle = all[index];
+			const vangers::script::ObjectHandle handle = all[index];
 			const bool restored = registry.Restore(handle);
 			if (restored) {
 				Check(registry.Alive(handle), "restored handle is alive");
@@ -62,7 +62,7 @@ void FuzzHandles() {
 		}
 	}
 
-	const vangers::script::EntityHandle invalid;
+	const vangers::script::ObjectHandle invalid;
 	Check(!registry.Restore(invalid), "invalid handle cannot be restored");
 	Check(!registry.Destroy(invalid), "invalid handle cannot be destroyed");
 

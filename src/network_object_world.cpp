@@ -1,7 +1,7 @@
-#include "network_entity_world.h"
+#include "network_object_world.h"
 
 #include "network.h"
-#include "network_entity_store.h"
+#include "network_object_store.h"
 #include "units/scripted_world_object.h"
 
 #include <cstdint>
@@ -26,8 +26,8 @@ struct RenderedEntity {
 std::map<std::uint64_t, RenderedEntity> rendered;
 int rendered_world = -1;
 
-const NetworkGameConfigField *FindField(const NetworkEntityRecord &record, const char *name) {
-	for (const NetworkGameConfigField &field : record.properties) {
+const NetworkObjectProperty *FindField(const NetworkObjectRecord &record, const char *name) {
+	for (const NetworkObjectProperty &field : record.properties) {
 		if (field.name == name) {
 			return &field;
 		}
@@ -35,17 +35,17 @@ const NetworkGameConfigField *FindField(const NetworkEntityRecord &record, const
 	return nullptr;
 }
 
-std::string FieldText(const NetworkEntityRecord &record, const char *name) {
-	const NetworkGameConfigField *field = FindField(record, name);
+std::string FieldText(const NetworkObjectRecord &record, const char *name) {
+	const NetworkObjectProperty *field = FindField(record, name);
 	return field != nullptr && field->type == 3 ? field->text_value : std::string();
 }
 
-std::int64_t FieldInt(const NetworkEntityRecord &record, const char *name, std::int64_t fallback) {
-	const NetworkGameConfigField *field = FindField(record, name);
+std::int64_t FieldInt(const NetworkObjectRecord &record, const char *name, std::int64_t fallback) {
+	const NetworkObjectProperty *field = FindField(record, name);
 	return field != nullptr && (field->type == 1 || field->type == 2) ? field->int_value : fallback;
 }
 
-RenderedEntity Describe(const NetworkEntityRecord &record) {
+RenderedEntity Describe(const NetworkObjectRecord &record) {
 	RenderedEntity description;
 	description.revision = record.revision;
 	description.x = record.x;
@@ -81,16 +81,16 @@ void Clear() {
 
 } // namespace
 
-void NetworkEntityWorldQuant(int world) {
+void NetworkObjectWorldQuant(int world) {
 	if (rendered_world != world) {
 		Clear();
 		rendered_world = world;
 	}
 
-	const std::vector<NetworkEntityRecord> snapshot =
-		network_entity_store.Snapshot(static_cast<std::uint16_t>(world));
+	const std::vector<NetworkObjectRecord> snapshot =
+		network_object_store.Snapshot(static_cast<std::uint16_t>(world));
 	std::map<std::uint64_t, bool> seen;
-	for (const NetworkEntityRecord &record : snapshot) {
+	for (const NetworkObjectRecord &record : snapshot) {
 		const std::uint64_t id = record.id.ToU64();
 		seen[id] = true;
 		const RenderedEntity description = Describe(record);
@@ -116,7 +116,7 @@ void NetworkEntityWorldQuant(int world) {
 		std::string error;
 		if (!vangers::uvs::ScriptedWorldSpawn(request, &error)) {
 			network_log_printf(
-				"ENTITY_WORLD",
+				"OBJECT_WORLD",
 				"result=spawn_failed id=%llu model=%s error=%s",
 				static_cast<unsigned long long>(id),
 				description.model.c_str(),
@@ -139,7 +139,7 @@ void NetworkEntityWorldQuant(int world) {
 	NetworkGameModeQuant();
 }
 
-void NetworkEntityWorldReset() {
+void NetworkObjectWorldReset() {
 	Clear();
 }
 

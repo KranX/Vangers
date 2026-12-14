@@ -35,7 +35,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	checkpoint.visible_to = ObjectVisibility::Everyone;
 	PropertySchema index;
 	index.name = "index";
-	index.type = EntityStateFieldType::Int;
+	index.type = ObjectPropertyType::Int;
 	index.min_value = 0;
 	index.max_value = 63;
 	index.required = true;
@@ -54,7 +54,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	mode.access.push_back(access);
 	SettingSchema setting;
 	setting.name = "checkpoints_number";
-	setting.type = EntityStateFieldType::Int;
+	setting.type = ObjectPropertyType::Int;
 	setting.min_value = 1;
 	setting.max_value = 64;
 	mode.settings.push_back(setting);

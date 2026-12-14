@@ -66,10 +66,10 @@ int main() {
 	HeadlessWorld world(data);
 	Check(world.RegisterLua(engine, &error), "register simulation", error);
 
-	const EntityHandle a = world.Spawn("a", "vanger", 100, 100, 100, 100, "TestWorld");
-	const EntityHandle b = world.Spawn("b", "vanger", 103, 104, 100, 100, "TestWorld");
-	const EntityHandle c = world.Spawn("c", "vanger", 100, 100, 100, 100, "Second");
-	const EntityHandle d = world.Spawn("d", "vanger", 200, 200, 100, 100, "TestWorld");
+	const ObjectHandle a = world.Spawn("a", "vanger", 100, 100, 100, 100, "TestWorld");
+	const ObjectHandle b = world.Spawn("b", "vanger", 103, 104, 100, 100, "TestWorld");
+	const ObjectHandle c = world.Spawn("c", "vanger", 100, 100, 100, 100, "Second");
+	const ObjectHandle d = world.Spawn("d", "vanger", 200, 200, 100, 100, "TestWorld");
 
 	const std::string args_a = std::to_string(a.index) + ", " + std::to_string(a.generation);
 	double value = 0;

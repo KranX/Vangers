@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "entity_handle.h"
+#include "object_handle.h"
 
 struct lua_State;
 
@@ -186,12 +186,12 @@ class ScriptEngine {
 		std::string *error = nullptr
 	);
 
-	// Dispatches an entity-scoped event. The event table also contains an
+	// Dispatches an actor-scoped event. The event table also contains an
 	// `entity` table with `index` and `generation`.
 	bool Emit(
 		std::string_view event_name,
 		std::uint64_t tick,
-		EntityHandle entity,
+		ObjectHandle object,
 		std::string *error = nullptr
 	);
 
@@ -281,7 +281,7 @@ class ScriptEngine {
 	bool EmitImpl(
 		std::string_view event_name,
 		std::uint64_t tick,
-		const EntityHandle *entity,
+		const ObjectHandle *object,
 		std::string *error
 	);
 };

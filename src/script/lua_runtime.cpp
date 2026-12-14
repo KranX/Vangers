@@ -1,4 +1,4 @@
-#include "scripted_runtime.h"
+#include "lua_runtime.h"
 
 #include "game_data.h"
 #include "script_engine.h"
@@ -6,7 +6,7 @@
 
 namespace vangers::script {
 
-ScriptedObjectRuntime::ScriptedObjectRuntime(
+LuaObjectRuntime::LuaObjectRuntime(
 	ScriptEngine &engine,
 	ScriptHost &host,
 	GameData &data,
@@ -15,13 +15,13 @@ ScriptedObjectRuntime::ScriptedObjectRuntime(
 	: engine_(engine), host_(host), data_(data), category_(category),
 	  behaviors_(engine, host), objects_(behaviors_, 256, category) {}
 
-bool ScriptedObjectRuntime::Initialize(std::string *error) {
+bool LuaObjectRuntime::Initialize(std::string *error) {
 	if (initialized_) {
 		return true;
 	}
 	if (!data_.Types().IsSealed()) {
 		if (error != nullptr) {
-			*error = "scripted object runtime requires a sealed type registry";
+			*error = "lua object runtime requires a sealed type registry";
 		}
 		return false;
 	}
@@ -58,7 +58,7 @@ bool ScriptedObjectRuntime::Initialize(std::string *error) {
 	return true;
 }
 
-bool ScriptedObjectRuntime::Stop(std::string *error) {
+bool LuaObjectRuntime::Stop(std::string *error) {
 	if (!initialized_) {
 		return true;
 	}
@@ -67,7 +67,7 @@ bool ScriptedObjectRuntime::Stop(std::string *error) {
 	return stopped;
 }
 
-std::uint32_t ScriptedObjectRuntime::Spawn(
+std::uint32_t LuaObjectRuntime::Spawn(
 	std::string_view type,
 	std::string_view name,
 	std::int64_t x,
@@ -77,48 +77,48 @@ std::uint32_t ScriptedObjectRuntime::Spawn(
 ) {
 	if (!initialized_) {
 		if (error != nullptr) {
-			*error = "scripted object runtime is not initialized";
+			*error = "lua object runtime is not initialized";
 		}
 		return 0;
 	}
 	return objects_.Spawn(type, name, x, y, z, error);
 }
 
-bool ScriptedObjectRuntime::Despawn(std::uint32_t id, std::string *error) {
+bool LuaObjectRuntime::Despawn(std::uint32_t id, std::string *error) {
 	if (!initialized_) {
 		if (error != nullptr) {
-			*error = "scripted object runtime is not initialized";
+			*error = "lua object runtime is not initialized";
 		}
 		return false;
 	}
 	return objects_.Despawn(id, error);
 }
 
-bool ScriptedObjectRuntime::Tick(std::uint64_t tick, std::string *error) {
+bool LuaObjectRuntime::Tick(std::uint64_t tick, std::string *error) {
 	if (!initialized_) {
 		if (error != nullptr) {
-			*error = "scripted object runtime is not initialized";
+			*error = "lua object runtime is not initialized";
 		}
 		return false;
 	}
 	return objects_.Tick(tick, error);
 }
 
-bool ScriptedObjectRuntime::Touch(
+bool LuaObjectRuntime::Touch(
 	std::uint32_t id,
-	const ScriptedObject &other,
+	const LuaObject &other,
 	std::string *error
 ) {
 	if (!initialized_) {
 		if (error != nullptr) {
-			*error = "scripted object runtime is not initialized";
+			*error = "lua object runtime is not initialized";
 		}
 		return false;
 	}
 	return objects_.Touch(id, other, error);
 }
 
-bool ScriptedObjectRuntime::Damage(
+bool LuaObjectRuntime::Damage(
 	std::uint32_t id,
 	int amount,
 	std::uint32_t source_actor_id,
@@ -126,26 +126,26 @@ bool ScriptedObjectRuntime::Damage(
 ) {
 	if (!initialized_) {
 		if (error != nullptr) {
-			*error = "scripted object runtime is not initialized";
+			*error = "lua object runtime is not initialized";
 		}
 		return false;
 	}
 	return objects_.Damage(id, amount, source_actor_id, error);
 }
 
-std::string ScriptedObjectRuntime::Save() const {
+std::string LuaObjectRuntime::Save() const {
 	return objects_.Save();
 }
 
-bool ScriptedObjectRuntime::Load(
+bool LuaObjectRuntime::Load(
 	std::string_view blob,
 	std::string *error,
 	bool recover,
-	ScriptedLoadReport *report
+	LuaLoadReport *report
 ) {
 	if (!initialized_) {
 		if (error != nullptr) {
-			*error = "scripted object runtime is not initialized";
+			*error = "lua object runtime is not initialized";
 		}
 		return false;
 	}

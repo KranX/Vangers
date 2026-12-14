@@ -1,11 +1,11 @@
-#include "entity_handle.h"
+#include "object_handle.h"
 
 #include <algorithm>
 
 namespace vangers::script {
 
-EntityHandle HandleRegistry::Create() {
-	EntityHandle handle;
+ObjectHandle HandleRegistry::Create() {
+	ObjectHandle handle;
 	if (free_indices_.empty()) {
 		handle.index = static_cast<std::uint32_t>(slots_.size());
 		slots_.emplace_back();
@@ -21,7 +21,7 @@ EntityHandle HandleRegistry::Create() {
 	return handle;
 }
 
-bool HandleRegistry::Alive(EntityHandle handle) const noexcept {
+bool HandleRegistry::Alive(ObjectHandle handle) const noexcept {
 	if (!handle.IsValid() || handle.index >= slots_.size()) {
 		return false;
 	}
@@ -29,7 +29,7 @@ bool HandleRegistry::Alive(EntityHandle handle) const noexcept {
 	return slot.alive && slot.generation == handle.generation;
 }
 
-bool HandleRegistry::Restore(EntityHandle handle) {
+bool HandleRegistry::Restore(ObjectHandle handle) {
 	if (!handle.IsValid()) {
 		return false;
 	}
@@ -53,7 +53,7 @@ bool HandleRegistry::Restore(EntityHandle handle) {
 	return true;
 }
 
-bool HandleRegistry::Destroy(EntityHandle handle) {
+bool HandleRegistry::Destroy(ObjectHandle handle) {
 	if (!Alive(handle)) {
 		return false;
 	}

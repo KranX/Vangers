@@ -1,8 +1,8 @@
-#ifndef VANGERS_SCRIPT_SCRIPTED_RUNTIME_H
-#define VANGERS_SCRIPT_SCRIPTED_RUNTIME_H
+#ifndef VANGERS_SCRIPT_LUA_RUNTIME_H
+#define VANGERS_SCRIPT_LUA_RUNTIME_H
 
 #include "behavior_host.h"
-#include "scripted_object.h"
+#include "lua_object.h"
 
 #include <cstdint>
 #include <string>
@@ -15,20 +15,20 @@ class GameData;
 class ScriptEngine;
 class ScriptHost;
 
-// Startup factory for scripted object types. It binds a sealed GameData type
+// Startup factory for Lua object types. It binds a sealed GameData type
 // catalog to behavior modules and owns the headless object store. Live hosts
 // can hold one runtime next to their session; C++ still owns world physics and
 // rendering.
-class ScriptedObjectRuntime {
+class LuaObjectRuntime {
   public:
-	ScriptedObjectRuntime(
+	LuaObjectRuntime(
 		ScriptEngine &engine,
 		ScriptHost &host,
 		GameData &data,
 		TypeCategory category = TypeCategory::Object
 	);
 
-	// Requires a sealed type registry. Registers every scripted record with a
+	// Requires a sealed type registry. Registers every Lua record with a
 	// non-empty behavior module and enables registry-backed spawning for the
 	// configured category.
 	bool Initialize(std::string *error = nullptr);
@@ -40,7 +40,7 @@ class ScriptedObjectRuntime {
 	// the live callback binding. Safe to call more than once.
 	bool Stop(std::string *error = nullptr);
 
-	// Live replicated-entity channel for schema 2 `ctx.net.objects`.
+	// Live replicated-object channel for schema 2 `ctx.net.objects`.
 	void SetNetworkSink(LiveNetworkSink *sink) noexcept {
 		behaviors_.SetNetworkSink(sink);
 	}
@@ -92,7 +92,7 @@ class ScriptedObjectRuntime {
 	);
 	bool Despawn(std::uint32_t id, std::string *error = nullptr);
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
-	bool Touch(std::uint32_t id, const ScriptedObject &other, std::string *error = nullptr);
+	bool Touch(std::uint32_t id, const LuaObject &other, std::string *error = nullptr);
 	bool Damage(
 		std::uint32_t id,
 		int amount,
@@ -103,10 +103,10 @@ class ScriptedObjectRuntime {
 	BehaviorHost &Behaviors() noexcept {
 		return behaviors_;
 	}
-	ScriptedObjectStore &Objects() noexcept {
+	LuaObjectStore &Objects() noexcept {
 		return objects_;
 	}
-	const ScriptedObjectStore &Objects() const noexcept {
+	const LuaObjectStore &Objects() const noexcept {
 		return objects_;
 	}
 
@@ -115,7 +115,7 @@ class ScriptedObjectRuntime {
 		std::string_view blob,
 		std::string *error = nullptr,
 		bool recover = false,
-		ScriptedLoadReport *report = nullptr
+		LuaLoadReport *report = nullptr
 	);
 
   private:
@@ -124,11 +124,11 @@ class ScriptedObjectRuntime {
 	GameData &data_;
 	TypeCategory category_ = TypeCategory::Object;
 	BehaviorHost behaviors_;
-	ScriptedObjectStore objects_;
+	LuaObjectStore objects_;
 	std::vector<std::string> behavior_warnings_;
 	bool initialized_ = false;
 };
 
 } // namespace vangers::script
 
-#endif // VANGERS_SCRIPT_SCRIPTED_RUNTIME_H
+#endif // VANGERS_SCRIPT_LUA_RUNTIME_H

@@ -146,40 +146,40 @@ TARGET_INCLUDE_DIRECTORIES(network_mod_manifest_test PRIVATE
 
 ADD_TEST(NAME network_mod_manifest COMMAND network_mod_manifest_test)
 
-ADD_EXECUTABLE(network_game_config_test
-	network_game_config_test.cpp
-	../src/network_game_config.cpp
+ADD_EXECUTABLE(network_game_settings_test
+	network_game_settings_test.cpp
+	../src/network_game_settings.cpp
 	../src/script/game_mode.cpp
 )
 
-TARGET_INCLUDE_DIRECTORIES(network_game_config_test PRIVATE
+TARGET_INCLUDE_DIRECTORIES(network_game_settings_test PRIVATE
 	${PROJECT_SOURCE_DIR}/src
 )
 
-ADD_TEST(NAME network_game_config COMMAND network_game_config_test)
+ADD_TEST(NAME network_game_settings COMMAND network_game_settings_test)
 
-ADD_EXECUTABLE(network_entity_test
-	network_entity_test.cpp
-	../src/network_entity.cpp
+ADD_EXECUTABLE(network_object_test
+	network_object_test.cpp
+	../src/network_object.cpp
 )
 
-TARGET_INCLUDE_DIRECTORIES(network_entity_test PRIVATE
+TARGET_INCLUDE_DIRECTORIES(network_object_test PRIVATE
 	${PROJECT_SOURCE_DIR}/src
 )
 
-ADD_TEST(NAME network_entity COMMAND network_entity_test)
+ADD_TEST(NAME network_object COMMAND network_object_test)
 
-ADD_EXECUTABLE(network_entity_store_test
-	network_entity_store_test.cpp
-	../src/network_entity.cpp
-	../src/network_entity_store.cpp
+ADD_EXECUTABLE(network_object_store_test
+	network_object_store_test.cpp
+	../src/network_object.cpp
+	../src/network_object_store.cpp
 )
 
-TARGET_INCLUDE_DIRECTORIES(network_entity_store_test PRIVATE
+TARGET_INCLUDE_DIRECTORIES(network_object_store_test PRIVATE
 	${PROJECT_SOURCE_DIR}/src
 )
 
-ADD_TEST(NAME network_entity_store COMMAND network_entity_store_test)
+ADD_TEST(NAME network_object_store COMMAND network_object_store_test)
 
 ADD_EXECUTABLE(network_game_mode_runtime_test
 	network_game_mode_runtime_test.cpp
@@ -732,7 +732,7 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_EXECUTABLE(script_game_mode_test
 		script_game_mode_test.cpp
-		../src/network_game_config.cpp
+		../src/network_game_settings.cpp
 	)
 
 	TARGET_INCLUDE_DIRECTORIES(script_game_mode_test PRIVATE
@@ -825,41 +825,41 @@ TARGET_LINK_LIBRARIES(script_pack_fuzz_test PRIVATE
 
 ADD_TEST(NAME script_pack_fuzz COMMAND script_pack_fuzz_test)
 
-ADD_EXECUTABLE(script_scripted_object_test
-	script_scripted_object_test.cpp
+ADD_EXECUTABLE(script_lua_object_test
+	script_lua_object_test.cpp
 )
 
-TARGET_INCLUDE_DIRECTORIES(script_scripted_object_test PRIVATE
+TARGET_INCLUDE_DIRECTORIES(script_lua_object_test PRIVATE
 	${PROJECT_SOURCE_DIR}/src
 )
 
-TARGET_COMPILE_DEFINITIONS(script_scripted_object_test PRIVATE
+TARGET_COMPILE_DEFINITIONS(script_lua_object_test PRIVATE
 	TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
 )
 
-TARGET_LINK_LIBRARIES(script_scripted_object_test PRIVATE
+TARGET_LINK_LIBRARIES(script_lua_object_test PRIVATE
 	vangers_script
 )
 
-ADD_TEST(NAME script_scripted_object COMMAND script_scripted_object_test)
+ADD_TEST(NAME script_lua_object COMMAND script_lua_object_test)
 
-ADD_EXECUTABLE(script_scripted_runtime_test
-	script_scripted_runtime_test.cpp
+ADD_EXECUTABLE(script_lua_runtime_test
+	script_lua_runtime_test.cpp
 )
 
-TARGET_INCLUDE_DIRECTORIES(script_scripted_runtime_test PRIVATE
+TARGET_INCLUDE_DIRECTORIES(script_lua_runtime_test PRIVATE
 	${PROJECT_SOURCE_DIR}/src
 )
 
-TARGET_COMPILE_DEFINITIONS(script_scripted_runtime_test PRIVATE
+TARGET_COMPILE_DEFINITIONS(script_lua_runtime_test PRIVATE
 	TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
 )
 
-TARGET_LINK_LIBRARIES(script_scripted_runtime_test PRIVATE
+TARGET_LINK_LIBRARIES(script_lua_runtime_test PRIVATE
 	vangers_script
 )
 
-ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
+ADD_TEST(NAME script_lua_runtime COMMAND script_lua_runtime_test)
 
 	ADD_EXECUTABLE(script_rule_shadow_test
 		script_rule_shadow_test.cpp

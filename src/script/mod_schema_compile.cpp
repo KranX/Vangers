@@ -44,28 +44,28 @@ std::uint64_t HashSigned(std::int64_t value) {
 	return static_cast<std::uint64_t>(value);
 }
 
-GameModeFieldType ToModeFieldType(EntityStateFieldType type) {
+GameModeSettingType ToModeSettingType(ObjectPropertyType type) {
 	switch (type) {
-	case EntityStateFieldType::Int:
-		return GameModeFieldType::Int;
-	case EntityStateFieldType::Bool:
-		return GameModeFieldType::Bool;
-	case EntityStateFieldType::Text:
-		return GameModeFieldType::Text;
+	case ObjectPropertyType::Int:
+		return GameModeSettingType::Int;
+	case ObjectPropertyType::Bool:
+		return GameModeSettingType::Bool;
+	case ObjectPropertyType::Text:
+		return GameModeSettingType::Text;
 	}
-	return GameModeFieldType::Int;
+	return GameModeSettingType::Int;
 }
 
-GameModeAuthority ToAuthority(ModAccess access) {
+GameModeAccess ToGameModeAccess(ModAccess access) {
 	switch (access) {
 	case ModAccess::Owner:
-		return GameModeAuthority::Self;
+		return GameModeAccess::Owner;
 	case ModAccess::Host:
-		return GameModeAuthority::Host;
+		return GameModeAccess::Host;
 	case ModAccess::Everyone:
-		return GameModeAuthority::Shared;
+		return GameModeAccess::Everyone;
 	}
-	return GameModeAuthority::Self;
+	return GameModeAccess::Owner;
 }
 
 bool Fail(const std::string &message, std::string *error) {
@@ -166,9 +166,9 @@ bool CompileModSchema(
 		record.version = object.version;
 		record.visible_to = static_cast<std::uint8_t>(object.visible_to);
 		record.team = object.team.has_value() ? static_cast<int>(*object.team) : -1;
-		record.state_schema.reserve(object.properties.size());
+		record.properties_schema.reserve(object.properties.size());
 		for (const PropertySchema &property : object.properties) {
-			EntityStateFieldSchema field;
+			ObjectPropertySchema field;
 			field.name = property.name;
 			field.type = property.type;
 			field.min_value = property.min_value;
@@ -176,7 +176,7 @@ bool CompileModSchema(
 			field.max_text_bytes = property.max_text_bytes;
 			field.required = property.required;
 			field.opaque = property.opaque;
-			record.state_schema.push_back(std::move(field));
+			record.properties_schema.push_back(std::move(field));
 		}
 		if (behavior != nullptr) {
 			for (const BehaviorObjectType &behavior_type : behavior->object_types) {
@@ -202,30 +202,30 @@ bool CompileModSchema(
 		GameModeDefinition definition;
 		definition.name = mode.name;
 		definition.version = mode.version;
-		definition.kind = "scripted";
-		definition.win_condition = "scripted";
-		definition.authority = ToAuthority(mode.default_access);
+		definition.kind = "lua";
+		definition.win_condition = "lua";
+		definition.default_access = ToGameModeAccess(mode.default_access);
 		for (const ObjectTypeSlot &slot : mode.slots) {
 			GameModeObjectSlot object_slot;
 			object_slot.slot = slot.slot;
 			object_slot.object_type = slot.object_type_name;
 			definition.object_slots.push_back(std::move(object_slot));
-			if (slot.slot == "checkpoint" && definition.checkpoint_type.empty()) {
-				definition.checkpoint_type = slot.object_type_name;
+			if (slot.slot == "checkpoint" && definition.checkpoint_object_type.empty()) {
+				definition.checkpoint_object_type = slot.object_type_name;
 			}
 		}
 		for (const AccessEntry &entry : mode.access) {
 			GameModeAccessRule rule;
 			rule.slot = entry.slot;
-			rule.create = ToAuthority(entry.access.create);
-			rule.update = ToAuthority(entry.access.update);
-			rule.remove = ToAuthority(entry.access.remove);
+			rule.create = ToGameModeAccess(entry.access.create);
+			rule.update = ToGameModeAccess(entry.access.update);
+			rule.remove = ToGameModeAccess(entry.access.remove);
 			definition.access_rules.push_back(std::move(rule));
 		}
 		for (const SettingSchema &setting : mode.settings) {
-			GameModeField field;
+			GameModeSetting field;
 			field.name = setting.name;
-			field.type = ToModeFieldType(setting.type);
+			field.type = ToModeSettingType(setting.type);
 			field.min_value = setting.min_value;
 			field.max_value = setting.max_value;
 			field.max_text_bytes = setting.max_text_bytes;
@@ -244,7 +244,7 @@ bool CompileModSchema(
 					}
 				}
 			}
-			definition.fields.push_back(std::move(field));
+			definition.settings.push_back(std::move(field));
 		}
 		std::string add_error;
 		if (!modes->Add(std::move(definition), &add_error)) {

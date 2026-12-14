@@ -1,7 +1,7 @@
 #ifndef VANGERS_NETWORK_GAME_MODE_RUNTIME_H
 #define VANGERS_NETWORK_GAME_MODE_RUNTIME_H
 
-#include "network_entity.h"
+#include "network_object.h"
 
 #include <cstdint>
 #include <set>
@@ -32,22 +32,22 @@ struct GameModeRuntimeContext {
 
 // Transport seam used by the mode driver. The server never runs this code; it
 // only exists on a client and forwards creates/updates to the relay.
-class GameModeEntityBackend {
+class GameModeObjectBackend {
   public:
-	virtual ~GameModeEntityBackend() = default;
+	virtual ~GameModeObjectBackend() = default;
 	virtual std::uint32_t NextClientSequence() = 0;
 	virtual bool ResolveType(
 		const std::string &name,
 		std::uint16_t *symbol,
 		std::uint16_t *version
 	) = 0;
-	virtual bool CreateEntity(const NetworkEntityCreateRequest &request) = 0;
-	virtual bool UpdateEntity(const NetworkEntityUpdateRequest &request) = 0;
-	virtual const NetworkEntityRecord *FindEntity(std::uint64_t id) const = 0;
-	virtual std::vector<NetworkEntityRecord> Snapshot(std::uint16_t world) const = 0;
+	virtual bool CreateObject(const NetworkObjectCreateRequest &request) = 0;
+	virtual bool UpdateObject(const NetworkObjectUpdateRequest &request) = 0;
+	virtual const NetworkObjectRecord *FindObject(std::uint64_t id) const = 0;
+	virtual std::vector<NetworkObjectRecord> Snapshot(std::uint16_t world) const = 0;
 	// Every replicated record, regardless of world. Stage progress and shared
 	// timers live outside the local player's current world.
-	virtual std::vector<NetworkEntityRecord> SnapshotAll() const = 0;
+	virtual std::vector<NetworkObjectRecord> SnapshotAll() const = 0;
 	virtual std::uint64_t Now() const = 0;
 	virtual void Log(const char *event, const std::string &message) = 0;
 };
@@ -60,7 +60,7 @@ struct GameModePassEvent {
 	int y = 0;
 };
 
-// One-shot race-finish presentation. The runtime reports the completion and
+// One-shot race-finish view. The runtime reports the completion and
 // the descriptor values; the world layer applies the engine transition.
 struct GameModeFinishEvent {
 	bool finished = false;
@@ -71,54 +71,54 @@ struct GameModeFinishEvent {
 };
 
 // Mode-scoped state machine for the networked checkpoint race. It owns
-// checkpoint/progress creation, expected-progress tracking, the compass target,
-// spawn ring placement, pass detection and the one-shot finish report. The
-// world layer applies the presentation descriptor but does not own race state.
+// checkpoint/progress object creation, expected-progress tracking, the compass
+// target, spawn ring placement, pass detection and the one-shot finish report.
+// The world layer applies the view descriptor but does not own race state.
 class GameModeRuntime {
   public:
 	void Reset();
 	// Recomputes the deterministic cluster origin when the world changes.
 	void WorldEnter(const GameModeRuntimeContext &context);
-	// Lifecycle tick: retries pending progress, creates missing entities and
+	// Lifecycle tick: retries pending progress, creates missing objects and
 	// advances the expected checkpoint from the relayed progress record.
-	void Tick(GameModeEntityBackend &backend, const GameModeRuntimeContext &context);
+	void Tick(GameModeObjectBackend &backend, const GameModeRuntimeContext &context);
 	// Consumes one replicated record as it arrives from the relay. Progress
 	// records update the local pending/retry state immediately instead of
 	// waiting for the next polling tick.
-	void OnEntityChanged(
+	void OnObjectChanged(
 		const GameModeRuntimeContext &context,
-		const NetworkEntityRecord &record
+		const NetworkObjectRecord &record
 	);
 	int ExpectedCheckpoint(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
 	// Number of checkpoints passed in chain order, derived from the relayed
 	// expected checkpoint. Returns the full count when the chain is finished.
 	int PassedCheckpointCount(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
-	// Passed count for any station from its replicated progress entity, or -1
+	// Passed count for any station from its replicated progress object, or -1
 	// when the station has no progress record yet.
 	int StationPassedCheckpointCount(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
 		int station
 	) const;
 	bool Finished(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
 	// Reports the finish exactly once per race/world. Returns true on the tick
-	// that the chain becomes complete and fills the presentation event.
+	// that the chain becomes complete and fills the view event.
 	bool PollFinish(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
 		GameModeFinishEvent *event
 	);
 	int CompassTarget(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
 		int *x,
 		int *y,
@@ -128,18 +128,18 @@ class GameModeRuntime {
 		int *world = nullptr
 	);
 	bool SpawnPoint(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
 		int *x,
 		int *y
 	);
 	bool PassCheckpoint(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
 		int checkpoint_index
 	);
 	bool CheckPass(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
 		int x,
 		int y,
@@ -156,12 +156,12 @@ class GameModeRuntime {
   private:
 	void EnsureOrigin(const GameModeRuntimeContext &context);
 	void TickTimer(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context,
-		const std::vector<NetworkEntityRecord> &snapshot
+		const std::vector<NetworkObjectRecord> &snapshot
 	);
 	bool TimedRaceFinished(
-		GameModeEntityBackend &backend,
+		GameModeObjectBackend &backend,
 		const GameModeRuntimeContext &context
 	) const;
 
@@ -180,7 +180,7 @@ class GameModeRuntime {
 	std::uint64_t progress_request_ticks_ = 0;
 	std::uint32_t quant_tick_ = 0;
 	bool pending_progress_ = false;
-	NetworkEntityId pending_progress_id_;
+	NetworkObjectId pending_progress_id_;
 	int pending_progress_next_ = -1;
 	std::string pending_progress_stage_;
 	std::uint64_t pending_progress_sent_ticks_ = 0;

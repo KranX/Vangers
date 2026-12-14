@@ -43,15 +43,15 @@ const int DIRECT_SENDING = 0x95;  //  Mask(4), SendData
 const int ITEM_TRANSFER =
 	0x96; // TransferType(1), OldID(4), OldTime(4), DeleteBody(1), NewCreateObjectBody
 const int MOD_MANIFEST = 0x97; // Version(2), Game(4), Count(2), Hash(8), Entries
-const int GAME_CONFIG_QUERY = 0x98;
-const int ENTITY_TYPES = 0x99;
-const int ENTITY_CREATE = 0x9A;
-const int ENTITY_UPDATE = 0x9B;
-const int ENTITY_DELETE = 0x9C;
+const int GAME_SETTINGS_QUERY = 0x98;
+const int OBJECT_TYPES = 0x99;
+const int OBJECT_CREATE = 0x9A;
+const int OBJECT_UPDATE = 0x9B;
+const int OBJECT_DELETE = 0x9C;
 
 const char MOD_MANIFEST_CAPABILITY[] = "VANGERS-MODS/2";
-const char GAME_CONFIG_CAPABILITY[] = "VANGERS-GAMECONFIG/4";
-const char ENTITY_CAPABILITY[] = "VANGERS-OBJECTS/4";
+const char GAME_SETTINGS_CAPABILITY[] = "VANGERS-GAMECONFIG/4";
+const char OBJECT_CAPABILITY[] = "VANGERS-OBJECTS/4";
 const char NETWORK_CAPABILITIES[] =
 	"VANGERS-MODS/2,VANGERS-OBJECTS/4,VANGERS-GAMECONFIG/4";
 
@@ -84,12 +84,12 @@ const int WORLD_SNAPSHOT_END = 0xD7;   // World(1)
 const int ITEM_STATE = 0xD8;		   // ItemState(1), PreviousID(4), NewUpdateObjectData
 const int ITEM_REMOVED = 0xD9;		   // ItemID(4), PairedID(4), Reason(1)
 const int MOD_MANIFEST_ACK = 0xDA;	   // Status(1), Game(4), ExpectedHash(8), Reason(1)
-const int GAME_CONFIG_RESPONSE = 0xDB; // typed game_config payload
-const int ENTITY_TYPES_ACK = 0xDC;	   // Status(1), Count(2), Hash(8)
-const int ENTITY_CREATED = 0xDD;	   // ClientSeq(4), full object record
-const int ENTITY_UPDATED = 0xDE;	   // full object record
-const int ENTITY_REMOVED = 0xDF;	   // Entity ID(8)
-const int ENTITY_SNAPSHOT = 0xE0;	   // full object record
+const int GAME_SETTINGS_RESPONSE = 0xDB; // typed game settings payload
+const int OBJECT_TYPES_ACK = 0xDC;	   // Status(1), Count(2), Hash(8)
+const int OBJECT_CREATED = 0xDD;	   // ClientSeq(4), full object record
+const int OBJECT_UPDATED = 0xDE;	   // full object record
+const int OBJECT_REMOVED = 0xDF;	   // Object ID(8)
+const int OBJECT_SNAPSHOT = 0xE0;	   // full object record
 const int HOST_CHANGED = 0xE6;		   // new host station(1)
 const int OBJECT_REJECTED = 0xE7;	   // Operation(1), ClientSeq(4), ObjectID(8), Code(str), Message(str)
 
@@ -235,7 +235,7 @@ struct ServerData {
 };
 
 // Protocol 6 freezes this wire size. The server uses the same 44-byte offset
-// when a capability-gated typed game config is appended after ServerData.
+// when a capability-gated typed game settings payload is appended after ServerData.
 static_assert(sizeof(ServerData) == 44, "ServerData wire size must stay 44 bytes");
 
 // zmod fixed.

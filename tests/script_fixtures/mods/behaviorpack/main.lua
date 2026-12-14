@@ -4,7 +4,7 @@ function mod:init(mod_schema)
 	mod_schema:add_object_type("behaviorpack:beacon", {
 		visible_to = "everyone",
 		properties = {
-			state = { type = "int", min = 0, max = 2 },
+			level = { type = "int", min = 0, max = 2 },
 			label = { type = "text", max_text = 32 },
 		},
 	})

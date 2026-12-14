@@ -346,15 +346,15 @@ void destroy_server();
 int connect_to_server(ServerFindChain *p);
 
 namespace vangers::script {
-struct GameModePresentation;
+struct GameModeView;
 }
 
 // Selects a mod-declared game mode (for example "example:snake") for games
 // created by this client. An empty name restores the legacy mode.
 void network_set_game_mode(const char *name);
 const char *network_get_game_mode();
-// Mod-mode relay hooks. The host creates the shared checkpoint entities; every
-// client creates a private progress entity and advances it in snake order.
+// Mod-mode relay hooks. The host creates the shared checkpoint objects; every
+// client creates a private progress object and advances it in snake order.
 void NetworkGameModeQuant();
 int NetworkGameModeExpectedCheckpoint();
 bool NetworkGameModePassCheckpoint(int checkpoint_index);
@@ -369,24 +369,24 @@ int NetworkGameModeCompassTarget(
 	int *world = nullptr
 );
 // Relays a checkpoint pass when the local vanger is inside the expected
-// checkpoint entity. Returns true when this call advanced the progress.
+// checkpoint object. Returns true when this call advanced the progress.
 bool NetworkGameModeCheckPass(int x, int y);
 // Number of checkpoints passed in chain order, derived from the relayed
 // progress record. Equals the full count after the chain is complete.
 int NetworkGameModePassedCheckpointCount();
-// Passed count for any station from its replicated progress entity, or -1
-// while that entity is not available.
+// Passed count for any station from its replicated progress object, or -1
+// while that object is not available.
 int NetworkGameModeCheckpointProgress(int station);
 // Number of checkpoints in the active mod mode, or 0 when no mod mode is
 // active. Legacy Passembloss arrays are sized from this so the compass and
-// ranking code see the same chain as the relay entities.
+// ranking code see the same chain as the relay objects.
 int NetworkGameModeCheckpointCount();
 // True when a mod game mode is active, independent of the legacy adapter.
 bool NetworkGameModeActive();
-// Optional world-enter prompt from the active mode presentation.
+// Optional world-enter prompt from the active mode view.
 const char *NetworkGameModeStartMessage();
-// Presentation descriptor of the active mod mode, or nullptr outside a mode.
-const vangers::script::GameModePresentation *NetworkGameModePresentation();
+// View descriptor of the active mod mode, or nullptr outside a mode.
+const vangers::script::GameModeView *NetworkGameModeView();
 // One-shot race-finish report. Returns true on the tick the relayed chain
 // completes and writes the full checkpoint count. The world layer applies the
 // descriptor's finish action and message.

@@ -19,11 +19,11 @@ void Check(bool condition, const char *name) {
 	std::cerr << "FAIL: " << name << '\n';
 }
 
-const vangers::network::NetworkGameConfigField *Field(
-	const std::vector<vangers::network::NetworkGameConfigField> &state,
+const vangers::network::NetworkObjectProperty *Field(
+	const std::vector<vangers::network::NetworkObjectProperty> &state,
 	const char *name
 ) {
-	for (const vangers::network::NetworkGameConfigField &field : state) {
+	for (const vangers::network::NetworkObjectProperty &field : state) {
 		if (field.name == name) {
 			return &field;
 		}
@@ -32,10 +32,10 @@ const vangers::network::NetworkGameConfigField *Field(
 }
 
 std::string Text(
-	const std::vector<vangers::network::NetworkGameConfigField> &state,
+	const std::vector<vangers::network::NetworkObjectProperty> &state,
 	const char *name
 ) {
-	const vangers::network::NetworkGameConfigField *field = Field(state, name);
+	const vangers::network::NetworkObjectProperty *field = Field(state, name);
 	return field != nullptr && field->type == 3 ? field->text_value : std::string();
 }
 
@@ -45,11 +45,11 @@ vangers::script::GameModeDefinition SnakeMode() {
 	mode.name = "example:snake";
 	mode.title = "Snake";
 	mode.version = 1;
-	mode.checkpoint_type = "example:snake_checkpoint";
-	mode.presentation.checkpoint_model = "Teleport";
-	mode.presentation.checkpoint_scale_percent = 250;
-	mode.presentation.finish.message = "Snake complete";
-	mode.presentation.finish.action = "network_end";
+	mode.checkpoint_object_type = "example:snake_checkpoint";
+	mode.view.checkpoint_model = "Teleport";
+	mode.view.checkpoint_scale_percent = 250;
+	mode.view.finish.message = "Snake complete";
+	mode.view.finish.action = "network_end";
 	mode.spawn_radius = 50;
 	mode.spawn_ring_slots = 4;
 	mode.checkpoints = {
@@ -69,7 +69,7 @@ vangers::script::GameModeDefinition ShortcutMode() {
 	mode.name = "example:shortcut";
 	mode.title = "Shortcut";
 	mode.version = 1;
-	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.checkpoint_object_type = "example:snake_checkpoint";
 	mode.spawn_radius = 50;
 	mode.spawn_ring_slots = 4;
 	mode.checkpoints = {
@@ -91,12 +91,12 @@ vangers::script::GameModeDefinition TwoStageMode() {
 	mode.name = "example:two_stage";
 	mode.title = "Two Stage";
 	mode.version = 1;
-	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.checkpoint_object_type = "example:snake_checkpoint";
 	mode.spawn_radius = 50;
 	mode.spawn_ring_slots = 4;
 	mode.start_stage = "stage_1";
-	mode.presentation.finish.message = "Campaign complete";
-	mode.presentation.finish.action = "network_end";
+	mode.view.finish.message = "Campaign complete";
+	mode.view.finish.action = "network_end";
 	GameModeStage stage_one;
 	stage_one.name = "stage_1";
 	stage_one.world = 3;
@@ -127,19 +127,19 @@ vangers::script::GameModeDefinition TimedRaceMode() {
 	mode.kind = "timed_race";
 	mode.win_condition = "time_expired";
 	mode.time_limit_seconds = 2;
-	mode.timer_type = "example:race_timer";
-	mode.checkpoint_type = "example:snake_checkpoint";
+	mode.timer_object_type = "example:race_timer";
+	mode.checkpoint_object_type = "example:snake_checkpoint";
 	mode.spawn_radius = 50;
 	mode.spawn_ring_slots = 4;
 	mode.checkpoints = {
 		GameModeCheckpoint{0, 0, 0, -1},
 	};
-	mode.presentation.finish.message = "Time is up";
-	mode.presentation.finish.action = "network_end";
+	mode.view.finish.message = "Time is up";
+	mode.view.finish.action = "network_end";
 	return mode;
 }
 
-class FakeBackend final : public vangers::network::GameModeEntityBackend {
+class FakeBackend final : public vangers::network::GameModeObjectBackend {
   public:
 	std::uint32_t next_seq = 0;
 	std::uint64_t now_ms = 1000;
@@ -151,10 +151,10 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 	bool delay_updates = false;
 	int create_calls = 0;
 	int update_calls = 0;
-	std::map<std::uint64_t, vangers::network::NetworkEntityRecord> records;
+	std::map<std::uint64_t, vangers::network::NetworkObjectRecord> records;
 	std::map<std::uint64_t, std::uint64_t> sequences;
-	std::vector<vangers::network::NetworkEntityCreateRequest> create_requests;
-	std::vector<vangers::network::NetworkEntityUpdateRequest> update_requests;
+	std::vector<vangers::network::NetworkObjectCreateRequest> create_requests;
+	std::vector<vangers::network::NetworkObjectUpdateRequest> update_requests;
 	std::vector<std::string> logs;
 
 	std::uint32_t NextClientSequence() override {
@@ -174,13 +174,13 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		return true;
 	}
 
-	bool CreateEntity(const vangers::network::NetworkEntityCreateRequest &request) override {
+	bool CreateObject(const vangers::network::NetworkObjectCreateRequest &request) override {
 		++create_calls;
 		if (create_calls == fail_on_create_call) {
 			create_requests.push_back(request);
 			return false;
 		}
-		const bool progress = Text(request.properties, "role") == "progress";
+		const bool progress = Text(request.properties, "slot") == "progress";
 		const std::uint8_t owner = progress ? 1 : 0;
 		const std::uint64_t key =
 			(static_cast<std::uint64_t>(owner) << 32) | request.client_seq;
@@ -190,8 +190,8 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 			create_requests.push_back(request);
 			return true;
 		}
-		vangers::network::NetworkEntityRecord record;
-		record.id = vangers::network::NetworkEntityId{next_id++, 1};
+		vangers::network::NetworkObjectRecord record;
+		record.id = vangers::network::NetworkObjectId{next_id++, 1};
 		record.type_symbol = request.type_symbol;
 		record.type_version = request.type_version;
 		record.owner = owner;
@@ -209,7 +209,7 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		return true;
 	}
 
-	bool UpdateEntity(const vangers::network::NetworkEntityUpdateRequest &request) override {
+	bool UpdateObject(const vangers::network::NetworkObjectUpdateRequest &request) override {
 		++update_calls;
 		update_requests.push_back(request);
 		const auto found = records.find(request.id.ToU64());
@@ -229,13 +229,13 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		return true;
 	}
 
-	const vangers::network::NetworkEntityRecord *FindEntity(std::uint64_t id) const override {
+	const vangers::network::NetworkObjectRecord *FindObject(std::uint64_t id) const override {
 		const auto found = records.find(id);
 		return found != records.end() ? &found->second : nullptr;
 	}
 
-	std::vector<vangers::network::NetworkEntityRecord> Snapshot(std::uint16_t world) const override {
-		std::vector<vangers::network::NetworkEntityRecord> result;
+	std::vector<vangers::network::NetworkObjectRecord> Snapshot(std::uint16_t world) const override {
+		std::vector<vangers::network::NetworkObjectRecord> result;
 		for (const auto &entry : records) {
 			if (entry.second.world == world) {
 				result.push_back(entry.second);
@@ -244,8 +244,8 @@ class FakeBackend final : public vangers::network::GameModeEntityBackend {
 		return result;
 	}
 
-	std::vector<vangers::network::NetworkEntityRecord> SnapshotAll() const override {
-		std::vector<vangers::network::NetworkEntityRecord> result;
+	std::vector<vangers::network::NetworkObjectRecord> SnapshotAll() const override {
+		std::vector<vangers::network::NetworkObjectRecord> result;
 		for (const auto &entry : records) {
 			result.push_back(entry.second);
 		}
@@ -289,12 +289,12 @@ void TickTimes(
 	}
 }
 
-const vangers::network::NetworkEntityRecord *FindRole(
+const vangers::network::NetworkObjectRecord *FindSlot(
 	FakeBackend &backend,
-	const char *role
+	const char *slot
 ) {
 	for (const auto &entry : backend.records) {
-		if (Text(entry.second.properties, "role") == role) {
+		if (Text(entry.second.properties, "slot") == slot) {
 			return &entry.second;
 		}
 	}
@@ -338,7 +338,7 @@ int main() {
 
 	Check(runtime.ExpectedCheckpoint(backend, context) == 0, "initial expected checkpoint");
 	TickTimes(runtime, backend, context, 30);
-	const NetworkEntityRecord *progress = FindRole(backend, "progress");
+	const NetworkObjectRecord *progress = FindSlot(backend, "progress");
 	Check(progress != nullptr, "progress entity created");
 	Check(progress != nullptr && progress->owner == 1, "progress owner is the local station");
 	Check(
@@ -427,7 +427,7 @@ int main() {
 	);
 	Check(
 		finish_event.message == "Snake complete" && finish_event.action == "network_end",
-		"finish event carries the presentation descriptor"
+		"finish event carries the view descriptor"
 	);
 	Check(
 		!runtime.PollFinish(backend, context, &finish_event),
@@ -518,7 +518,7 @@ int main() {
 	int world3_checkpoints = 0;
 	int world4_checkpoints = 0;
 	for (const auto &entry : campaign_backend.records) {
-		if (Text(entry.second.properties, "role") != "checkpoint") {
+		if (Text(entry.second.properties, "slot") != "checkpoint") {
 			continue;
 		}
 		if (entry.second.world == 3) {
@@ -533,7 +533,7 @@ int main() {
 		"campaign checkpoint worlds"
 	);
 	TickTimes(campaign_runtime, campaign_backend, campaign_context, 30);
-	const NetworkEntityRecord *campaign_progress = FindRole(campaign_backend, "progress");
+	const NetworkObjectRecord *campaign_progress = FindSlot(campaign_backend, "progress");
 	Check(campaign_progress != nullptr, "campaign progress created");
 	Check(
 		campaign_progress != nullptr && Text(campaign_progress->properties, "stage") == "stage_1",
@@ -562,7 +562,7 @@ int main() {
 		campaign_runtime.ExpectedCheckpoint(campaign_backend, campaign_context) == 0,
 		"campaign stage 2 expected 0"
 	);
-	const NetworkEntityRecord *campaign_progress2 = FindRole(campaign_backend, "progress");
+	const NetworkObjectRecord *campaign_progress2 = FindSlot(campaign_backend, "progress");
 	Check(
 		campaign_progress2 != nullptr && Text(campaign_progress2->properties, "stage") == "stage_2",
 		"campaign advanced to stage 2"
@@ -633,7 +633,7 @@ int main() {
 	FakeBackend timed_backend;
 	timed_backend.now_ms = 1000;
 	TickTimes(timed_runtime, timed_backend, timed_context, 30);
-	const NetworkEntityRecord *timer = FindRole(timed_backend, "timer");
+	const NetworkObjectRecord *timer = FindSlot(timed_backend, "timer");
 	Check(timer != nullptr, "timed race creates a timer entity");
 	Check(
 		timer != nullptr && Field(timer->properties, "remaining_ms") != nullptr &&
@@ -641,7 +641,7 @@ int main() {
 		"timed race starts with the full limit"
 	);
 	TickTimes(timed_runtime, timed_backend, timed_context, 30);
-	Check(FindRole(timed_backend, "progress") != nullptr, "timed race creates progress");
+	Check(FindSlot(timed_backend, "progress") != nullptr, "timed race creates progress");
 	GameModeFinishEvent timed_finish;
 	Check(
 		!timed_runtime.PollFinish(timed_backend, timed_context, &timed_finish),
@@ -649,7 +649,7 @@ int main() {
 	);
 	timed_backend.now_ms += 1000;
 	TickTimes(timed_runtime, timed_backend, timed_context, 1);
-	timer = FindRole(timed_backend, "timer");
+	timer = FindSlot(timed_backend, "timer");
 	Check(
 		timer != nullptr && Field(timer->properties, "remaining_ms") != nullptr &&
 			Field(timer->properties, "remaining_ms")->int_value == 1000,
@@ -658,7 +658,7 @@ int main() {
 	Check(!timed_runtime.Finished(timed_backend, timed_context), "timed race runs at 1s");
 	timed_backend.now_ms += 2000;
 	TickTimes(timed_runtime, timed_backend, timed_context, 1);
-	timer = FindRole(timed_backend, "timer");
+	timer = FindSlot(timed_backend, "timer");
 	Check(
 		timer != nullptr && Field(timer->properties, "remaining_ms") != nullptr &&
 			Field(timer->properties, "remaining_ms")->int_value == 0,
@@ -671,7 +671,7 @@ int main() {
 	);
 	Check(
 		timed_finish.message == "Time is up",
-		"timed race carries its finish presentation"
+		"timed race carries its finish view"
 	);
 
 	// A relay event clears the pending progress immediately instead of waiting
@@ -686,16 +686,16 @@ int main() {
 		"event hook pass"
 	);
 	Check(event_backend.update_calls == 1, "event hook update sent");
-	const NetworkEntityRecord *event_progress = FindRole(event_backend, "progress");
+	const NetworkObjectRecord *event_progress = FindSlot(event_backend, "progress");
 	Check(event_progress != nullptr, "event hook progress exists");
 	if (event_progress != nullptr) {
-		NetworkEntityRecord relayed = *event_progress;
-		for (NetworkGameConfigField &field : relayed.properties) {
+		NetworkObjectRecord relayed = *event_progress;
+		for (NetworkObjectProperty &field : relayed.properties) {
 			if (field.name == "expected") {
 				field.int_value = 1;
 			}
 		}
-		event_runtime.OnEntityChanged(context, relayed);
+		event_runtime.OnObjectChanged(context, relayed);
 		event_backend.now_ms += 2000;
 		TickTimes(event_runtime, event_backend, context, 30);
 		Check(
@@ -735,8 +735,8 @@ int main() {
 	GameModeRuntime declarative_runtime;
 	FakeBackend declarative_backend;
 	TickTimes(declarative_runtime, declarative_backend, declarative_context, 60);
-	const NetworkEntityRecord *declarative_progress =
-		FindRole(declarative_backend, "progress");
+	const NetworkObjectRecord *declarative_progress =
+		FindSlot(declarative_backend, "progress");
 	Check(
 		declarative_progress != nullptr &&
 			Field(declarative_progress->properties, "stage") != nullptr &&

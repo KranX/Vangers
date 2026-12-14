@@ -31,7 +31,7 @@ int StableTradePriceWord(std::string_view town, std::string_view item) {
 	return core::RollPriceWord(state);
 }
 
-bool ReadHandle(lua_State *L, HeadlessWorld &world, int index_argument, EntityHandle *handle) {
+bool ReadHandle(lua_State *L, HeadlessWorld &world, int index_argument, ObjectHandle *handle) {
 	const lua_Integer index = luaL_checkinteger(L, index_argument);
 	const lua_Integer generation = luaL_checkinteger(L, index_argument + 1);
 	if (index < 0 || generation < 0) {
@@ -51,13 +51,13 @@ class HeadlessWorldAdapter : public WorldReadAdapter {
   public:
 	explicit HeadlessWorldAdapter(HeadlessWorld &world): world_(world) {}
 
-	bool HasEntityHandles() const override {
+	bool HasObjectHandles() const override {
 		return true;
 	}
 	void ForEachActor(
-		const std::function<void(const core::ActorState &, EntityHandle)> &visit
+		const std::function<void(const core::ActorState &, ObjectHandle)> &visit
 	) const override {
-		for (EntityHandle handle : world_.Handles()) {
+		for (ObjectHandle handle : world_.Handles()) {
 			const HeadlessEntity *entity = world_.Get(handle);
 			if (entity != nullptr) {
 				visit(*entity, handle);
@@ -65,20 +65,20 @@ class HeadlessWorldAdapter : public WorldReadAdapter {
 		}
 	}
 	const core::ActorState *FindActor(std::uint32_t id) const override {
-		const EntityHandle handle = HandleFor(id);
+		const ObjectHandle handle = HandleFor(id);
 		return handle.IsValid() ? world_.Get(handle) : nullptr;
 	}
 	const core::ActorState *
 	FindActorByHandle(std::uint32_t index, std::uint32_t generation) const override {
-		return world_.Get(EntityHandle{index, generation});
+		return world_.Get(ObjectHandle{index, generation});
 	}
-	EntityHandle HandleFor(std::uint32_t id) const override {
-		for (EntityHandle handle : world_.Handles()) {
+	ObjectHandle HandleFor(std::uint32_t id) const override {
+		for (ObjectHandle handle : world_.Handles()) {
 			if (handle.index == id && world_.Get(handle) != nullptr) {
 				return handle;
 			}
 		}
-		return EntityHandle{};
+		return ObjectHandle{};
 	}
 	std::uint64_t CurrentTick() const override {
 		return world_.CurrentTick();
@@ -517,14 +517,14 @@ const core::Shop *HeadlessWorld::FindShop(std::string_view town) const {
 	return universe_.FindShop(town);
 }
 
-HeadlessEntity *HeadlessWorld::Mutable(EntityHandle handle) {
+HeadlessEntity *HeadlessWorld::Mutable(ObjectHandle handle) {
 	if (!registry_.Alive(handle)) {
 		return nullptr;
 	}
 	return universe_.FindActor(handle.index);
 }
 
-std::vector<HeadlessNeighbor> HeadlessWorld::Neighbors(EntityHandle source, int radius) const {
+std::vector<HeadlessNeighbor> HeadlessWorld::Neighbors(ObjectHandle source, int radius) const {
 	std::vector<HeadlessNeighbor> result;
 	const HeadlessEntity *origin = Get(source);
 	if (origin == nullptr || radius < 0) {
@@ -532,7 +532,7 @@ std::vector<HeadlessNeighbor> HeadlessWorld::Neighbors(EntityHandle source, int 
 	}
 
 	const long long radius_squared = static_cast<long long>(radius) * radius;
-	for (EntityHandle handle : order_) {
+	for (ObjectHandle handle : order_) {
 		if (handle == source) {
 			continue;
 		}
@@ -570,7 +570,7 @@ std::vector<HeadlessNeighbor> HeadlessWorld::Neighbors(EntityHandle source, int 
 	return result;
 }
 
-bool HeadlessWorld::EnterTown(EntityHandle handle, const std::string &town, std::string *error) {
+bool HeadlessWorld::EnterTown(ObjectHandle handle, const std::string &town, std::string *error) {
 	if (!registry_.Alive(handle)) {
 		if (error != nullptr) {
 			*error = "headless command targets a stale entity";
@@ -580,7 +580,7 @@ bool HeadlessWorld::EnterTown(EntityHandle handle, const std::string &town, std:
 	return universe_.EnterTown(handle.index, town, error);
 }
 
-bool HeadlessWorld::Travel(EntityHandle handle, const std::string &world, std::string *error) {
+bool HeadlessWorld::Travel(ObjectHandle handle, const std::string &world, std::string *error) {
 	if (!registry_.Alive(handle)) {
 		if (error != nullptr) {
 			*error = "headless command targets a stale entity";
@@ -590,7 +590,7 @@ bool HeadlessWorld::Travel(EntityHandle handle, const std::string &world, std::s
 	return universe_.Travel(handle.index, world, error);
 }
 
-EntityHandle HeadlessWorld::Spawn(
+ObjectHandle HeadlessWorld::Spawn(
 	std::string name,
 	std::string kind,
 	int x,
@@ -599,7 +599,7 @@ EntityHandle HeadlessWorld::Spawn(
 	int credits,
 	std::string world
 ) {
-	const EntityHandle handle = registry_.Create();
+	const ObjectHandle handle = registry_.Create();
 
 	core::ActorState entity;
 	entity.id = handle.index;
@@ -617,17 +617,17 @@ EntityHandle HeadlessWorld::Spawn(
 	std::string error;
 	if (!universe_.AddActor(std::move(entity), &error)) {
 		registry_.Destroy(handle);
-		return EntityHandle{};
+		return ObjectHandle{};
 	}
 	order_.push_back(handle);
 	return handle;
 }
 
-bool HeadlessWorld::Alive(EntityHandle handle) const {
+bool HeadlessWorld::Alive(ObjectHandle handle) const {
 	return registry_.Alive(handle) && universe_.FindActor(handle.index) != nullptr;
 }
 
-const HeadlessEntity *HeadlessWorld::Get(EntityHandle handle) const {
+const HeadlessEntity *HeadlessWorld::Get(ObjectHandle handle) const {
 	if (!Alive(handle)) {
 		return nullptr;
 	}
@@ -841,11 +841,11 @@ bool HeadlessWorld::Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *
 	if (!hooks.OnTickStart(tick, error) || !hooks.OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
-	for (EntityHandle handle : order_) {
+	for (ObjectHandle handle : order_) {
 		if (!Alive(handle)) {
 			continue;
 		}
-		if (!hooks.OnEntityTick(handle, tick, error)) {
+		if (!hooks.OnObjectTick(handle, tick, error)) {
 			return false;
 		}
 	}
@@ -867,8 +867,8 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 		return false;
 	}
 
-	std::vector<EntityHandle> entities;
-	for (EntityHandle handle : order_) {
+	std::vector<ObjectHandle> entities;
+	for (ObjectHandle handle : order_) {
 		if (Get(handle) != nullptr) {
 			entities.push_back(handle);
 		}
@@ -877,7 +877,7 @@ bool HeadlessWorld::Save(std::string *data, std::string *error) const {
 	std::ostringstream output;
 	output << "VANGERS_HEADLESS 5\n";
 	output << entities.size() << '\n';
-	for (EntityHandle handle : entities) {
+	for (ObjectHandle handle : entities) {
 		const HeadlessEntity *entity = Get(handle);
 		output << handle.index << ' ' << handle.generation << ' ' << std::quoted(entity->name)
 			   << ' ' << std::quoted(entity->kind) << ' ' << std::quoted(entity->world) << ' '
@@ -988,7 +988,7 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 		}
 		entity.id = index;
 
-		EntityHandle handle;
+		ObjectHandle handle;
 		handle.index = index;
 		handle.generation = generation;
 		if (!registry_.Restore(handle)) {

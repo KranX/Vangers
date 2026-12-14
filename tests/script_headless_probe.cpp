@@ -139,8 +139,8 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	const EntityHandle buyer = world.Spawn("Buyer", "buyer", 0, 0, 10, shop_buy * 2, shop_world);
-	const EntityHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0, shop_world);
+	const ObjectHandle buyer = world.Spawn("Buyer", "buyer", 0, 0, 10, shop_buy * 2, shop_world);
+	const ObjectHandle npc = world.Spawn("Npc", "npc", 0, 0, 100, 0, shop_world);
 
 	LuaGameplayHooks hooks(engine);
 	for (int tick = 1; tick <= ticks; ++tick) {

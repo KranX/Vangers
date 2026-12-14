@@ -271,7 +271,7 @@ void ReadProperty(lua_State *L, int index, PropertySchema *property) {
 	);
 	const std::string type =
 		GetString(L, index, "type", true, {}, "mod_schema_bad_property");
-	if (!ParseEntityStateFieldType(type, &property->type)) {
+	if (!ParseObjectPropertyType(type, &property->type)) {
 		luaL_error(
 			L,
 			"mod_schema_bad_property: property '%s': unknown type '%s'",
@@ -279,7 +279,7 @@ void ReadProperty(lua_State *L, int index, PropertySchema *property) {
 			type.c_str()
 		);
 	}
-	if (property->type == EntityStateFieldType::Int) {
+	if (property->type == ObjectPropertyType::Int) {
 		const std::int64_t min =
 			GetInteger(L, index, "min", true, 0, "mod_schema_bad_property");
 		const std::int64_t max =
@@ -293,7 +293,7 @@ void ReadProperty(lua_State *L, int index, PropertySchema *property) {
 			"int property",
 			"mod_schema_bad_property"
 		);
-	} else if (property->type == EntityStateFieldType::Text) {
+	} else if (property->type == ObjectPropertyType::Text) {
 		property->max_text_bytes = static_cast<int>(
 			GetInteger(L, index, "max_text", true, 0, "mod_schema_bad_property")
 		);
@@ -326,7 +326,7 @@ void ReadSetting(lua_State *L, int index, SettingSchema *setting) {
 	);
 	const std::string type =
 		GetString(L, index, "type", true, {}, "mod_schema_bad_setting");
-	if (!ParseEntityStateFieldType(type, &setting->type)) {
+	if (!ParseObjectPropertyType(type, &setting->type)) {
 		luaL_error(
 			L,
 			"mod_schema_bad_setting: setting '%s': unknown type '%s'",
@@ -334,13 +334,13 @@ void ReadSetting(lua_State *L, int index, SettingSchema *setting) {
 			type.c_str()
 		);
 	}
-	if (setting->type == EntityStateFieldType::Int) {
+	if (setting->type == ObjectPropertyType::Int) {
 		setting->min_value =
 			GetInteger(L, index, "min", true, 0, "mod_schema_bad_setting");
 		setting->max_value =
 			GetInteger(L, index, "max", true, 0, "mod_schema_bad_setting");
 		RejectField(L, index, "max_text", "int setting", "mod_schema_bad_setting");
-	} else if (setting->type == EntityStateFieldType::Text) {
+	} else if (setting->type == ObjectPropertyType::Text) {
 		setting->max_text_bytes = static_cast<int>(
 			GetInteger(L, index, "max_text", true, 0, "mod_schema_bad_setting")
 		);

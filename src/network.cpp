@@ -12,9 +12,9 @@
 
 #include "network.h"
 #include "network_cancel.h"
-#include "network_entity.h"
-#include "network_entity_store.h"
-#include "network_game_config.h"
+#include "network_object.h"
+#include "network_object_store.h"
+#include "network_game_settings.h"
 #include "network_game_mode_runtime.h"
 #include "network_live.h"
 #include "network_mod_manifest.h"
@@ -53,8 +53,8 @@ int zserver_version = 0;
 int server_supports_mods = 0;
 int server_supports_game_config = 0;
 int server_supports_entities = 0;
-static vangers::network::NetworkGameConfig active_game_config;
-static bool active_game_config_valid = false;
+static vangers::network::NetworkGameSettings active_game_settings;
+static bool active_game_settings_valid = false;
 
 int NetworkON = 0;
 NetRndType NetRnd;
@@ -244,16 +244,16 @@ static const char *network_event_name(int event_ID) {
 		return "ITEM_TRANSFER";
 	case MOD_MANIFEST:
 		return "MOD_MANIFEST";
-	case GAME_CONFIG_QUERY:
-		return "GAME_CONFIG_QUERY";
-	case ENTITY_TYPES:
-		return "ENTITY_TYPES";
-	case ENTITY_CREATE:
-		return "ENTITY_CREATE";
-	case ENTITY_UPDATE:
-		return "ENTITY_UPDATE";
-	case ENTITY_DELETE:
-		return "ENTITY_DELETE";
+	case GAME_SETTINGS_QUERY:
+		return "GAME_SETTINGS_QUERY";
+	case OBJECT_TYPES:
+		return "OBJECT_TYPES";
+	case OBJECT_CREATE:
+		return "OBJECT_CREATE";
+	case OBJECT_UPDATE:
+		return "OBJECT_UPDATE";
+	case OBJECT_DELETE:
+		return "OBJECT_DELETE";
 	case GAMES_LIST_RESPONSE:
 		return "GAMES_LIST_RESPONSE";
 	case TOP_LIST_RESPONSE:
@@ -296,18 +296,18 @@ static const char *network_event_name(int event_ID) {
 		return "ITEM_REMOVED";
 	case MOD_MANIFEST_ACK:
 		return "MOD_MANIFEST_ACK";
-	case GAME_CONFIG_RESPONSE:
-		return "GAME_CONFIG_RESPONSE";
-	case ENTITY_TYPES_ACK:
-		return "ENTITY_TYPES_ACK";
-	case ENTITY_CREATED:
-		return "ENTITY_CREATED";
-	case ENTITY_UPDATED:
-		return "ENTITY_UPDATED";
-	case ENTITY_REMOVED:
-		return "ENTITY_REMOVED";
-	case ENTITY_SNAPSHOT:
-		return "ENTITY_SNAPSHOT";
+	case GAME_SETTINGS_RESPONSE:
+		return "GAME_SETTINGS_RESPONSE";
+	case OBJECT_TYPES_ACK:
+		return "OBJECT_TYPES_ACK";
+	case OBJECT_CREATED:
+		return "OBJECT_CREATED";
+	case OBJECT_UPDATED:
+		return "OBJECT_UPDATED";
+	case OBJECT_REMOVED:
+		return "OBJECT_REMOVED";
+	case OBJECT_SNAPSHOT:
+		return "OBJECT_SNAPSHOT";
 	case OBJECT_REJECTED:
 		return "OBJECT_REJECTED";
 	case HOST_CHANGED:
@@ -1111,7 +1111,7 @@ static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
 #endif
 }
 
-static vangers::network::NetworkGameConfigHashes LocalModHashes() {
+static vangers::network::NetworkGameSettingsHashes LocalModHashes() {
 #ifdef VANGERS_SCRIPTING
 	if (auto *session = uvsLiveScriptingSession()) {
 		const vangers::script::ModHashSet hashes = session->AggregateModHashes();
@@ -1121,10 +1121,10 @@ static vangers::network::NetworkGameConfigHashes LocalModHashes() {
 	return {};
 }
 
-static vangers::network::NetworkGameConfig BuildLegacyNetworkGameConfig(
-	const vangers::network::NetworkGameConfigHashes &hashes
+static vangers::network::NetworkGameSettings BuildLegacyNetworkGameSettings(
+	const vangers::network::NetworkGameSettingsHashes &hashes
 ) {
-	vangers::network::NetworkGameConfigSource source;
+	vangers::network::NetworkGameSettingsSource source;
 	source.game_type = my_server_data.GameType;
 	switch (my_server_data.GameType) {
 	case VAN_WAR:
@@ -1174,12 +1174,12 @@ static vangers::network::NetworkGameConfig BuildLegacyNetworkGameConfig(
 	default:
 		break;
 	}
-	return vangers::network::BuildNetworkGameConfig(source, hashes);
+	return vangers::network::BuildNetworkGameSettings(source, hashes);
 }
 
-static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
-	const vangers::network::NetworkGameConfigHashes hashes = LocalModHashes();
-	const vangers::network::NetworkGameConfig legacy = BuildLegacyNetworkGameConfig(hashes);
+static vangers::network::NetworkGameSettings BuildLocalNetworkGameSettings() {
+	const vangers::network::NetworkGameSettingsHashes hashes = LocalModHashes();
+	const vangers::network::NetworkGameSettings legacy = BuildLegacyNetworkGameSettings(hashes);
 	const vangers::script::GameModeDefinition *mode = ActiveNetworkGameMode();
 	if (mode == nullptr) {
 		return legacy;
@@ -1188,12 +1188,12 @@ static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
 	// Legacy fields keep their UI values; mode-only settings fall back to the
 	// schema/default values. Types must match so a schema change cannot silently
 	// reuse an unrelated legacy value.
-	std::vector<vangers::network::NetworkGameConfigSettingValue> overrides;
-	for (const vangers::script::GameModeField &schema_field : mode->fields) {
+	std::vector<vangers::network::NetworkGameSettingValue> overrides;
+	for (const vangers::script::GameModeSetting &schema_field : mode->settings) {
 		const auto found = std::find_if(
 			legacy.settings_values.begin(),
 			legacy.settings_values.end(),
-			[&](const vangers::network::NetworkGameConfigSettingValue &value) {
+			[&](const vangers::network::NetworkGameSettingValue &value) {
 				return value.name == schema_field.name &&
 					   value.type == static_cast<std::uint8_t>(schema_field.type);
 			}
@@ -1204,8 +1204,8 @@ static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
 	}
 
 	std::string error;
-	vangers::network::NetworkGameConfig config =
-		vangers::network::BuildNetworkGameConfig(*mode, overrides, hashes, &error);
+	vangers::network::NetworkGameSettings config =
+		vangers::network::BuildNetworkGameSettings(*mode, overrides, hashes, &error);
 	if (config.mode_name.empty()) {
 		network_log_printf(
 			"GAME_CONFIG", "result=build_failed mode=%s error=%s", mode->name.c_str(), error.c_str()
@@ -1215,15 +1215,15 @@ static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
 	return config;
 }
 
-static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfigForServer(
-	const vangers::network::NetworkGameConfig &server_config
+static vangers::network::NetworkGameSettings BuildLocalNetworkGameSettingsForServer(
+	const vangers::network::NetworkGameSettings &server_config
 ) {
 #ifdef VANGERS_SCRIPTING
 	if (const vangers::script::GameModeDefinition *mode =
 			FindNetworkGameMode(server_config.mode_name)) {
 		std::string error;
-		vangers::network::NetworkGameConfig config =
-			vangers::network::BuildNetworkGameConfig(
+		vangers::network::NetworkGameSettings config =
+			vangers::network::BuildNetworkGameSettings(
 				*mode, server_config.settings_values, LocalModHashes(), &error
 			);
 		if (config.mode_name.empty()) {
@@ -1237,23 +1237,23 @@ static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfigForServer(
 		return config;
 	}
 #endif
-	return BuildLocalNetworkGameConfig();
+	return BuildLocalNetworkGameSettings();
 }
 
-static bool VerifyNetworkGameConfig() {
+static bool VerifyNetworkGameSettings() {
 	if (!server_supports_game_config) {
 		return true;
 	}
-	events_out.begin_event(GAME_CONFIG_QUERY);
+	events_out.begin_event(GAME_SETTINGS_QUERY);
 	events_out.end_body();
 	events_out.send(1);
 
 	const int received = events_in.receive_waiting_for_event(
-		GAME_CONFIG_RESPONSE,
+		GAME_SETTINGS_RESPONSE,
 		main_socket,
 		1
 	);
-	if (received != GAME_CONFIG_RESPONSE) {
+	if (received != GAME_SETTINGS_RESPONSE) {
 		network_log_printf(
 			"GAME_CONFIG",
 			"result=no_response received=%s",
@@ -1269,9 +1269,9 @@ static bool VerifyNetworkGameConfig() {
 	}
 	events_in.ignore_event();
 
-	vangers::network::NetworkGameConfig server_config;
+	vangers::network::NetworkGameSettings server_config;
 	std::string error;
-	if (!vangers::network::ParseNetworkGameConfig(
+	if (!vangers::network::ParseNetworkGameSettings(
 			payload.data(),
 			payload.size(),
 			&server_config,
@@ -1282,17 +1282,17 @@ static bool VerifyNetworkGameConfig() {
 			"result=invalid error=%s",
 			error.c_str()
 		);
-		active_game_config_valid = false;
+		active_game_settings_valid = false;
 		return false;
 	}
 
-	const vangers::network::NetworkGameConfig local_config =
-		BuildLocalNetworkGameConfigForServer(server_config);
-	if (local_config.mode_name.empty() || !vangers::network::SameNetworkGameConfig(
+	const vangers::network::NetworkGameSettings local_config =
+		BuildLocalNetworkGameSettingsForServer(server_config);
+	if (local_config.mode_name.empty() || !vangers::network::SameNetworkGameSettings(
 											server_config, local_config
 										)) {
 		const std::string difference =
-			vangers::network::DescribeNetworkGameConfigDifference(
+			vangers::network::DescribeNetworkGameSettingsDifference(
 				local_config, server_config
 			);
 		if (local_config.mode_name.empty()) {
@@ -1343,11 +1343,11 @@ static bool VerifyNetworkGameConfig() {
 				"The server uses a different game configuration: " + difference +
 				". Check the mod versions.";
 		}
-		active_game_config_valid = false;
+		active_game_settings_valid = false;
 		return false;
 	}
-	active_game_config = server_config;
-	active_game_config_valid = true;
+	active_game_settings = server_config;
+	active_game_settings_valid = true;
 	// Keep the displayed/selected mode in sync with the server. Base modes
 	// clear a stale mod override from an earlier server-browser session.
 	selected_mod_game_mode =
@@ -1365,15 +1365,15 @@ static bool VerifyNetworkGameConfig() {
 	return true;
 }
 
-static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes() {
-	vangers::network::NetworkEntityTypeRegistry registry;
+static vangers::network::NetworkObjectTypeRegistry BuildLocalNetworkObjectTypes() {
+	vangers::network::NetworkObjectTypeRegistry registry;
 #ifdef VANGERS_SCRIPTING
 	if (auto *session = uvsLiveScriptingSession()) {
 		std::set<std::string> added;
 		auto add_records = [&](const vangers::script::TypeRegistry &source) {
 			for (const vangers::script::TypeRecord &record : source.Records()) {
 				if (record.source_mod == "base" ||
-					!vangers::script::IsScriptedTypeCategory(record.category) ||
+					!vangers::script::IsLuaTypeCategory(record.category) ||
 					record.version > 0xffffu || !added.insert(record.name).second) {
 					continue;
 				}
@@ -1383,19 +1383,19 @@ static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes(
 				type.visible_to =
 					static_cast<vangers::network::NetworkObjectVisibility>(record.visible_to);
 				type.team = record.team;
-				type.properties.reserve(record.state_schema.size());
-				for (const vangers::script::EntityStateFieldSchema &schema :
-					 record.state_schema) {
+				type.properties.reserve(record.properties_schema.size());
+				for (const vangers::script::ObjectPropertySchema &schema :
+					 record.properties_schema) {
 					vangers::network::NetworkObjectPropertySchema property;
 					property.name = schema.name;
 					switch (schema.type) {
-					case vangers::script::EntityStateFieldType::Int:
+					case vangers::script::ObjectPropertyType::Int:
 						property.type = vangers::network::NetworkObjectPropertyType::Int;
 						break;
-					case vangers::script::EntityStateFieldType::Bool:
+					case vangers::script::ObjectPropertyType::Bool:
 						property.type = vangers::network::NetworkObjectPropertyType::Bool;
 						break;
-					case vangers::script::EntityStateFieldType::Text:
+					case vangers::script::ObjectPropertyType::Text:
 						property.type = vangers::network::NetworkObjectPropertyType::Text;
 						break;
 					}
@@ -1420,16 +1420,16 @@ static vangers::network::NetworkEntityTypeRegistry BuildLocalNetworkEntityTypes(
 	return registry;
 }
 
-static bool SendNetworkEntityTypes(int game_id) {
-	const vangers::network::NetworkEntityTypeRegistry registry =
-		BuildLocalNetworkEntityTypes();
+static bool SendNetworkObjectTypes(int game_id) {
+	const vangers::network::NetworkObjectTypeRegistry registry =
+		BuildLocalNetworkObjectTypes();
 	if (!server_supports_entities) {
 		if (!registry.types.empty()) {
 			network_last_connect_error =
 				"The server does not support mod entities. Disable the mod or use a "
 				"compatible server.";
 			network_log_printf(
-				"ENTITY_TYPES",
+				"OBJECT_TYPES",
 				"result=server_unsupported types=%d",
 				static_cast<int>(registry.types.size())
 			);
@@ -1444,15 +1444,15 @@ static bool SendNetworkEntityTypes(int game_id) {
 		payload.push_back(static_cast<std::uint8_t>((game >> (i * 8)) & 0xff));
 	}
 	const std::vector<std::uint8_t> encoded =
-		vangers::network::SerializeNetworkEntityTypes(registry);
+		vangers::network::SerializeNetworkObjectTypes(registry);
 	if (encoded.empty() && !registry.types.empty()) {
 		network_last_connect_error = "Unable to encode the local entity type registry.";
-		network_log_printf("ENTITY_TYPES", "result=encode_failed");
+		network_log_printf("OBJECT_TYPES", "result=encode_failed");
 		return false;
 	}
 	payload.insert(payload.end(), encoded.begin(), encoded.end());
 
-	events_out.begin_event(ENTITY_TYPES);
+	events_out.begin_event(OBJECT_TYPES);
 	if (!payload.empty()) {
 		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
 	}
@@ -1460,15 +1460,15 @@ static bool SendNetworkEntityTypes(int game_id) {
 	events_out.send(1);
 
 	const int received = events_in.receive_waiting_for_event(
-		ENTITY_TYPES_ACK,
+		OBJECT_TYPES_ACK,
 		main_socket,
 		1
 	);
-	if (received != ENTITY_TYPES_ACK) {
+	if (received != OBJECT_TYPES_ACK) {
 		network_last_connect_error =
 			"The server did not confirm the entity type registry.";
 		network_log_printf(
-			"ENTITY_TYPES",
+			"OBJECT_TYPES",
 			"result=no_ack received=%s",
 			network_event_name(received)
 		);
@@ -1482,20 +1482,20 @@ static bool SendNetworkEntityTypes(int game_id) {
 	}
 	events_in.ignore_event();
 
-	vangers::network::NetworkEntityTypeAck ack;
+	vangers::network::NetworkObjectTypeAck ack;
 	std::string error;
-	if (!vangers::network::ParseNetworkEntityTypeAck(
+	if (!vangers::network::ParseNetworkObjectTypeAck(
 			ack_data.data(),
 			ack_data.size(),
 			&ack,
 			&error
 		)) {
 		network_last_connect_error = "The server sent an invalid entity type reply.";
-		network_log_printf("ENTITY_TYPES", "result=invalid_ack error=%s", error.c_str());
+		network_log_printf("OBJECT_TYPES", "result=invalid_ack error=%s", error.c_str());
 		return false;
 	}
 	network_log_printf(
-		"ENTITY_TYPES",
+		"OBJECT_TYPES",
 		"result=%s count=%d hash=%llu",
 		ack.status == 1 ? "accepted" : "rejected",
 		static_cast<int>(ack.count),
@@ -1514,11 +1514,11 @@ namespace {
 bool network_game_is_host = false;
 std::uint32_t entity_client_seq = 0;
 
-bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &request);
-bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &request);
-bool SendEntityDelete(const vangers::network::NetworkEntityId &id);
+bool SendEntityCreate(const vangers::network::NetworkObjectCreateRequest &request);
+bool SendEntityUpdate(const vangers::network::NetworkObjectUpdateRequest &request);
+bool SendEntityDelete(const vangers::network::NetworkObjectId &id);
 
-class NetworkGameModeBackend final : public vangers::network::GameModeEntityBackend {
+class NetworkGameModeBackend final : public vangers::network::GameModeObjectBackend {
   public:
 	std::uint32_t NextClientSequence() override {
 		return ++entity_client_seq;
@@ -1532,10 +1532,10 @@ class NetworkGameModeBackend final : public vangers::network::GameModeEntityBack
 		if (symbol == nullptr || version == nullptr) {
 			return false;
 		}
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
+		const vangers::network::NetworkObjectTypeRegistry registry =
+			BuildLocalNetworkObjectTypes();
 		const std::uint16_t found =
-			vangers::network::NetworkEntityTypeSymbol(registry, name);
+			vangers::network::NetworkObjectTypeSymbol(registry, name);
 		if (found == 0xffff) {
 			return false;
 		}
@@ -1544,30 +1544,30 @@ class NetworkGameModeBackend final : public vangers::network::GameModeEntityBack
 		return true;
 	}
 
-	bool CreateEntity(const vangers::network::NetworkEntityCreateRequest &request) override {
+	bool CreateObject(const vangers::network::NetworkObjectCreateRequest &request) override {
 		return SendEntityCreate(request);
 	}
 
-	bool UpdateEntity(const vangers::network::NetworkEntityUpdateRequest &request) override {
-		const vangers::network::NetworkEntityRecord *record =
-			vangers::network::network_entity_store.Find(request.id.ToU64());
+	bool UpdateObject(const vangers::network::NetworkObjectUpdateRequest &request) override {
+		const vangers::network::NetworkObjectRecord *record =
+			vangers::network::network_object_store.Find(request.id.ToU64());
 		if (record == nullptr) {
 			return false;
 		}
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
+		const vangers::network::NetworkObjectTypeRegistry registry =
+			BuildLocalNetworkObjectTypes();
 		if (record->type_symbol >= registry.types.size()) {
 			return false;
 		}
-		const vangers::network::NetworkEntityType &type =
+		const vangers::network::NetworkObjectType &type =
 			registry.types[record->type_symbol];
 		if (type.version != record->type_version) {
 			return false;
 		}
 		std::string state_error;
-		if (!vangers::network::ValidateNetworkEntityState(type, request.properties, &state_error)) {
+		if (!vangers::network::ValidateNetworkObjectProperties(type, request.properties, &state_error)) {
 			network_log_printf(
-				"ENTITY_UPDATE",
+				"OBJECT_UPDATE",
 				"result=state_invalid type=%s error=%s",
 				type.name.c_str(),
 				state_error.c_str()
@@ -1577,16 +1577,16 @@ class NetworkGameModeBackend final : public vangers::network::GameModeEntityBack
 		return SendEntityUpdate(request);
 	}
 
-	const vangers::network::NetworkEntityRecord *FindEntity(std::uint64_t id) const override {
-		return vangers::network::network_entity_store.Find(id);
+	const vangers::network::NetworkObjectRecord *FindObject(std::uint64_t id) const override {
+		return vangers::network::network_object_store.Find(id);
 	}
 
-	std::vector<vangers::network::NetworkEntityRecord> Snapshot(std::uint16_t world) const override {
-		return vangers::network::network_entity_store.Snapshot(world);
+	std::vector<vangers::network::NetworkObjectRecord> Snapshot(std::uint16_t world) const override {
+		return vangers::network::network_object_store.Snapshot(world);
 	}
 
-	std::vector<vangers::network::NetworkEntityRecord> SnapshotAll() const override {
-		return vangers::network::network_entity_store.All();
+	std::vector<vangers::network::NetworkObjectRecord> SnapshotAll() const override {
+		return vangers::network::network_object_store.All();
 	}
 
 	std::uint64_t Now() const override {
@@ -1602,7 +1602,7 @@ NetworkGameModeBackend network_game_mode_backend;
 vangers::network::GameModeRuntime game_mode_runtime;
 
 #ifdef VANGERS_SCRIPTING
-// Local presentation intents of a scripted Lua mode. Durable gameplay state
+// Local view intents of a Lua mode. Durable gameplay data
 // still lives in replicated entities; this bridge only feeds the legacy
 // compass/finish/spawn hooks.
 class LiveGameModeBridge final: public vangers::script::LiveModeSink {
@@ -1669,8 +1669,8 @@ vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
 }
 
 void ResetNetworkGameModeRuntime() {
-	active_game_config = vangers::network::NetworkGameConfig{};
-	active_game_config_valid = false;
+	active_game_settings = vangers::network::NetworkGameSettings{};
+	active_game_settings_valid = false;
 	network_game_is_host = false;
 	entity_client_seq = 0;
 	game_mode_runtime.Reset();
@@ -1681,20 +1681,20 @@ void ResetNetworkGameModeRuntime() {
 
 const vangers::script::GameModeDefinition *ModeForActiveConfig() {
 #ifdef VANGERS_SCRIPTING
-	if (!active_game_config_valid) {
+	if (!active_game_settings_valid) {
 		return nullptr;
 	}
 	auto *session = uvsLiveScriptingSession();
 	if (session == nullptr) {
 		return nullptr;
 	}
-	return FindNetworkGameMode(active_game_config.mode_name);
+	return FindNetworkGameMode(active_game_settings.mode_name);
 #else
 	return nullptr;
 #endif
 }
 
-bool IsScriptedMode(const vangers::script::GameModeDefinition *mode) {
+bool IsLuaMode(const vangers::script::GameModeDefinition *mode) {
 	return mode != nullptr && mode->kind == "scripted";
 }
 
@@ -1702,7 +1702,7 @@ bool IsScriptedMode(const vangers::script::GameModeDefinition *mode) {
 
 int NetworkGameModeCheckpointCount() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return 0;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -1716,12 +1716,12 @@ bool NetworkGameModeActive() {
 
 const char *NetworkGameModeStartMessage() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	return mode != nullptr ? mode->presentation.start_message.c_str() : "";
+	return mode != nullptr ? mode->view.start_message.c_str() : "";
 }
 
-const vangers::script::GameModePresentation *NetworkGameModePresentation() {
+const vangers::script::GameModeView *NetworkGameModeView() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	return mode != nullptr ? &mode->presentation : nullptr;
+	return mode != nullptr ? &mode->view : nullptr;
 }
 
 bool NetworkGameModePollFinish(int *passed_checkpoints) {
@@ -1729,7 +1729,7 @@ bool NetworkGameModePollFinish(int *passed_checkpoints) {
 		*passed_checkpoints = 0;
 	}
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
 		if (!live_game_mode_bridge.finish_requested) {
 			return false;
@@ -1737,7 +1737,7 @@ bool NetworkGameModePollFinish(int *passed_checkpoints) {
 		live_game_mode_bridge.finish_requested = false;
 		network_log_printf(
 			"GAME_MODE",
-			"result=scripted_finish reason=%s",
+			"result=lua_finish reason=%s",
 			live_game_mode_bridge.finish_reason.c_str()
 		);
 		return true;
@@ -1770,7 +1770,7 @@ int NetworkGameModeCompassTarget(
 	int *world
 ) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
 		if (!live_game_mode_bridge.compass_valid) {
 			return -1;
@@ -1814,19 +1814,19 @@ int NetworkGameModeCompassTarget(
 
 namespace {
 
-bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &request) {
-	const vangers::network::NetworkEntityTypeRegistry registry =
-		BuildLocalNetworkEntityTypes();
+bool SendEntityCreate(const vangers::network::NetworkObjectCreateRequest &request) {
+	const vangers::network::NetworkObjectTypeRegistry registry =
+		BuildLocalNetworkObjectTypes();
 	if (request.type_symbol >= registry.types.size()) {
 		network_log_printf(
-			"ENTITY_CREATE", "result=unknown_type symbol=%d", static_cast<int>(request.type_symbol)
+			"OBJECT_CREATE", "result=unknown_type symbol=%d", static_cast<int>(request.type_symbol)
 		);
 		return false;
 	}
-	const vangers::network::NetworkEntityType &type = registry.types[request.type_symbol];
+	const vangers::network::NetworkObjectType &type = registry.types[request.type_symbol];
 	if (type.version != request.type_version) {
 		network_log_printf(
-			"ENTITY_CREATE",
+			"OBJECT_CREATE",
 			"result=type_version type=%s expected=%d actual=%d",
 			type.name.c_str(),
 			static_cast<int>(type.version),
@@ -1835,9 +1835,9 @@ bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &reques
 		return false;
 	}
 	std::string state_error;
-	if (!vangers::network::ValidateNetworkEntityState(type, request.properties, &state_error)) {
+	if (!vangers::network::ValidateNetworkObjectProperties(type, request.properties, &state_error)) {
 		network_log_printf(
-			"ENTITY_CREATE",
+			"OBJECT_CREATE",
 			"result=state_invalid type=%s error=%s",
 			type.name.c_str(),
 			state_error.c_str()
@@ -1845,39 +1845,39 @@ bool SendEntityCreate(const vangers::network::NetworkEntityCreateRequest &reques
 		return false;
 	}
 	const std::vector<std::uint8_t> payload =
-		vangers::network::SerializeNetworkEntityCreate(request);
+		vangers::network::SerializeNetworkObjectCreate(request);
 	if (payload.empty()) {
 		return false;
 	}
-	events_out.begin_event(ENTITY_CREATE);
+	events_out.begin_event(OBJECT_CREATE);
 	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
 	events_out.end_body();
 	events_out.send(1);
 	return true;
 }
 
-bool SendEntityUpdate(const vangers::network::NetworkEntityUpdateRequest &request) {
+bool SendEntityUpdate(const vangers::network::NetworkObjectUpdateRequest &request) {
 	const std::vector<std::uint8_t> payload =
-		vangers::network::SerializeNetworkEntityUpdate(request);
+		vangers::network::SerializeNetworkObjectUpdate(request);
 	if (payload.empty()) {
 		return false;
 	}
-	events_out.begin_event(ENTITY_UPDATE);
+	events_out.begin_event(OBJECT_UPDATE);
 	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
 	events_out.end_body();
 	events_out.send(1);
 	return true;
 }
 
-bool SendEntityDelete(const vangers::network::NetworkEntityId &id) {
-	vangers::network::NetworkEntityDeleteRequest request;
+bool SendEntityDelete(const vangers::network::NetworkObjectId &id) {
+	vangers::network::NetworkObjectDeleteRequest request;
 	request.id = id;
 	const std::vector<std::uint8_t> payload =
-		vangers::network::SerializeNetworkEntityDelete(request);
+		vangers::network::SerializeNetworkObjectDelete(request);
 	if (payload.empty()) {
 		return false;
 	}
-	events_out.begin_event(ENTITY_DELETE);
+	events_out.begin_event(OBJECT_DELETE);
 	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
 	events_out.end_body();
 	events_out.send(1);
@@ -1890,17 +1890,17 @@ bool SendEntityDelete(const vangers::network::NetworkEntityId &id) {
 
 namespace {
 
-enum class LiveEntityOperation {
+enum class LiveObjectOperation {
 	Create,
 	Update,
 	Delete,
 };
 
-std::string NetworkStateText(
-	const std::vector<vangers::network::NetworkGameConfigField> &state,
+std::string NetworkPropertyText(
+	const std::vector<vangers::network::NetworkObjectProperty> &state,
 	const std::string &name
 ) {
-	for (const vangers::network::NetworkGameConfigField &field : state) {
+	for (const vangers::network::NetworkObjectProperty &field : state) {
 		if (field.name == name) {
 			return field.type == 3 ? field.text_value : std::string();
 		}
@@ -1908,17 +1908,17 @@ std::string NetworkStateText(
 	return {};
 }
 
-vangers::network::NetworkGameConfigField ToWireField(
-	const vangers::script::LiveNetworkField &field
+vangers::network::NetworkObjectProperty ToWireProperty(
+	const vangers::script::LiveNetworkProperty &field
 ) {
-	vangers::network::NetworkGameConfigField result;
+	vangers::network::NetworkObjectProperty result;
 	result.name = field.name;
 	switch (field.type) {
-	case vangers::script::LiveNetworkFieldType::Bool:
+	case vangers::script::LiveNetworkPropertyType::Bool:
 		result.type = 2;
 		result.int_value = field.int_value != 0 ? 1 : 0;
 		break;
-	case vangers::script::LiveNetworkFieldType::Text:
+	case vangers::script::LiveNetworkPropertyType::Text:
 		result.type = 3;
 		result.text_value = field.text_value;
 		break;
@@ -1930,34 +1930,34 @@ vangers::network::NetworkGameConfigField ToWireField(
 	return result;
 }
 
-vangers::script::LiveNetworkField ToLiveField(
-	const vangers::network::NetworkGameConfigField &field
+vangers::script::LiveNetworkProperty ToLiveProperty(
+	const vangers::network::NetworkObjectProperty &field
 ) {
-	vangers::script::LiveNetworkField result;
+	vangers::script::LiveNetworkProperty result;
 	result.name = field.name;
 	if (field.type == 2) {
-		result.type = vangers::script::LiveNetworkFieldType::Bool;
+		result.type = vangers::script::LiveNetworkPropertyType::Bool;
 		result.int_value = field.int_value != 0 ? 1 : 0;
 	} else if (field.type == 3) {
-		result.type = vangers::script::LiveNetworkFieldType::Text;
+		result.type = vangers::script::LiveNetworkPropertyType::Text;
 		result.text_value = field.text_value;
 	} else {
-		result.type = vangers::script::LiveNetworkFieldType::Int;
+		result.type = vangers::script::LiveNetworkPropertyType::Int;
 		result.int_value = field.int_value;
 	}
 	return result;
 }
 
 bool MakeLiveEntity(
-	const vangers::network::NetworkEntityRecord &record,
-	const vangers::network::NetworkEntityTypeRegistry &registry,
-	vangers::script::LiveNetworkEntity *entity
+	const vangers::network::NetworkObjectRecord &record,
+	const vangers::network::NetworkObjectTypeRegistry &registry,
+	vangers::script::LiveNetworkObject *entity
 ) {
 	if (entity == nullptr || record.type_symbol >= registry.types.size()) {
 		return false;
 	}
 	entity->id = record.id.ToU64();
-	entity->type = registry.types[record.type_symbol].name;
+	entity->object_type = registry.types[record.type_symbol].name;
 	entity->type_version = record.type_version;
 	entity->owner = record.owner;
 	entity->world = record.world;
@@ -1969,47 +1969,47 @@ bool MakeLiveEntity(
 	entity->visible_to = vangers::network::NetworkObjectVisibilityName(record.visible_to);
 	entity->team = record.team;
 	entity->properties.clear();
-	for (const vangers::network::NetworkGameConfigField &field : record.properties) {
-		entity->properties.push_back(ToLiveField(field));
+	for (const vangers::network::NetworkObjectProperty &field : record.properties) {
+		entity->properties.push_back(ToLiveProperty(field));
 	}
 	return true;
 }
 
-std::vector<vangers::network::NetworkGameConfigField> MergeLiveState(
-	const std::vector<vangers::network::NetworkGameConfigField> &stored,
-	const std::vector<vangers::script::LiveNetworkField> &overrides
+std::vector<vangers::network::NetworkObjectProperty> MergeLiveProperties(
+	const std::vector<vangers::network::NetworkObjectProperty> &stored,
+	const std::vector<vangers::script::LiveNetworkProperty> &overrides
 ) {
-	std::vector<vangers::network::NetworkGameConfigField> merged = stored;
-	for (const vangers::script::LiveNetworkField &field : overrides) {
+	std::vector<vangers::network::NetworkObjectProperty> merged = stored;
+	for (const vangers::script::LiveNetworkProperty &field : overrides) {
 		bool replaced = false;
-		for (vangers::network::NetworkGameConfigField &existing : merged) {
+		for (vangers::network::NetworkObjectProperty &existing : merged) {
 			if (existing.name == field.name) {
-				existing = ToWireField(field);
+				existing = ToWireProperty(field);
 				replaced = true;
 				break;
 			}
 		}
 		if (!replaced) {
-			merged.push_back(ToWireField(field));
+			merged.push_back(ToWireProperty(field));
 		}
 	}
 	return merged;
 }
 
-bool AuthorizeLiveRole(
+bool AuthorizeLiveSlot(
 	const vangers::script::GameModeDefinition &mode,
-	const std::string &role,
-	LiveEntityOperation operation,
+	const std::string &slot,
+	LiveObjectOperation operation,
 	std::uint8_t owner
 ) {
-	vangers::script::GameModeAuthority authority = mode.authority;
-	for (const vangers::script::GameModeAuthorityRule &rule : mode.authority_rules) {
-		if (rule.role != role) {
+	vangers::script::GameModeAccess authority = mode.default_access;
+	for (const vangers::script::GameModeAccessRule &rule : mode.slot_rules) {
+		if (rule.slot != slot) {
 			continue;
 		}
-		if (operation == LiveEntityOperation::Create) {
+		if (operation == LiveObjectOperation::Create) {
 			authority = rule.create;
-		} else if (operation == LiveEntityOperation::Update) {
+		} else if (operation == LiveObjectOperation::Update) {
 			authority = rule.update;
 		} else {
 			authority = rule.remove;
@@ -2017,21 +2017,21 @@ bool AuthorizeLiveRole(
 		break;
 	}
 	switch (authority) {
-	case vangers::script::GameModeAuthority::Host:
+	case vangers::script::GameModeAccess::Host:
 		return network_game_is_host;
-	case vangers::script::GameModeAuthority::Self:
-		return operation == LiveEntityOperation::Create ||
+	case vangers::script::GameModeAccess::Owner:
+		return operation == LiveObjectOperation::Create ||
 			   owner == static_cast<std::uint8_t>(GlobalStationID);
-	case vangers::script::GameModeAuthority::Shared:
+	case vangers::script::GameModeAccess::Everyone:
 	default:
 		return true;
 	}
 }
 
-bool AuthorizeLiveEntity(
-	const std::string &stored_role,
-	const std::string &incoming_role,
-	LiveEntityOperation operation,
+bool AuthorizeLiveObject(
+	const std::string &stored_slot,
+	const std::string &incoming_slot,
+	LiveObjectOperation operation,
 	std::uint8_t owner,
 	std::string *error
 ) {
@@ -2039,18 +2039,18 @@ bool AuthorizeLiveEntity(
 	if (mode == nullptr) {
 		return true;
 	}
-	const std::string &role =
-		operation == LiveEntityOperation::Create ? incoming_role : stored_role;
-	if (!AuthorizeLiveRole(*mode, role, operation, owner)) {
+	const std::string &slot =
+		operation == LiveObjectOperation::Create ? incoming_slot : stored_slot;
+	if (!AuthorizeLiveSlot(*mode, slot, operation, owner)) {
 		if (error != nullptr) {
-			*error = "authority denied for role `" + role + "`";
+			*error = "access denied for slot `" + slot + "`";
 		}
 		return false;
 	}
-	if (operation == LiveEntityOperation::Update && incoming_role != stored_role &&
-		!AuthorizeLiveRole(*mode, incoming_role, operation, owner)) {
+	if (operation == LiveObjectOperation::Update && incoming_slot != stored_slot &&
+		!AuthorizeLiveSlot(*mode, incoming_slot, operation, owner)) {
 		if (error != nullptr) {
-			*error = "authority denied for role `" + incoming_role + "`";
+			*error = "access denied for slot `" + incoming_slot + "`";
 		}
 		return false;
 	}
@@ -2060,7 +2060,7 @@ bool AuthorizeLiveEntity(
 bool AuthorizeLiveObjectAccess(
 	const vangers::script::GameModeDefinition &mode,
 	const std::string &type_name,
-	LiveEntityOperation operation,
+	LiveObjectOperation operation,
 	std::uint8_t owner,
 	std::string *error
 ) {
@@ -2069,14 +2069,14 @@ bool AuthorizeLiveObjectAccess(
 	}
 	vangers::network::NetworkGameOperation game_operation =
 		vangers::network::NetworkGameOperation::Delete;
-	if (operation == LiveEntityOperation::Create) {
+	if (operation == LiveObjectOperation::Create) {
 		game_operation = vangers::network::NetworkGameOperation::Create;
-	} else if (operation == LiveEntityOperation::Update) {
+	} else if (operation == LiveObjectOperation::Update) {
 		game_operation = vangers::network::NetworkGameOperation::Update;
 	}
 	const bool owner_match = owner == static_cast<std::uint8_t>(GlobalStationID);
-	if (vangers::network::NetworkGameConfigAllows(
-			active_game_config,
+	if (vangers::network::NetworkGameSettingsAllows(
+			active_game_settings,
 			type_name,
 			game_operation,
 			network_game_is_host,
@@ -2112,13 +2112,13 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		return static_cast<int>(map_size_y);
 	}
 
-	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
-		std::vector<vangers::script::LiveNetworkEntity> result;
-		for (const vangers::network::NetworkEntityRecord &record :
-			 vangers::network::network_entity_store.All()) {
-			vangers::script::LiveNetworkEntity entity;
+	std::vector<vangers::script::LiveNetworkObject> Objects() override {
+		const vangers::network::NetworkObjectTypeRegistry registry =
+			BuildLocalNetworkObjectTypes();
+		std::vector<vangers::script::LiveNetworkObject> result;
+		for (const vangers::network::NetworkObjectRecord &record :
+			 vangers::network::network_object_store.All()) {
+			vangers::script::LiveNetworkObject entity;
 			if (MakeLiveEntity(record, registry, &entity)) {
 				result.push_back(std::move(entity));
 			}
@@ -2130,24 +2130,24 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		const vangers::script::LiveNetworkCreateRequest &request,
 		std::string *error
 	) override {
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
+		const vangers::network::NetworkObjectTypeRegistry registry =
+			BuildLocalNetworkObjectTypes();
 		const std::uint16_t symbol =
-			vangers::network::NetworkEntityTypeSymbol(registry, request.type);
+			vangers::network::NetworkObjectTypeSymbol(registry, request.object_type);
 		if (symbol == 0xffff) {
 			if (error != nullptr) {
-				*error = "unknown entity type `" + request.type + "`";
+				*error = "unknown entity type `" + request.object_type + "`";
 			}
 			return false;
 		}
-		const vangers::network::NetworkEntityType &type = registry.types[symbol];
+		const vangers::network::NetworkObjectType &type = registry.types[symbol];
 		if (request.type_version != 0 && request.type_version != type.version) {
 			if (error != nullptr) {
 				*error = "entity type version mismatch";
 			}
 			return false;
 		}
-		vangers::network::NetworkEntityCreateRequest wire;
+		vangers::network::NetworkObjectCreateRequest wire;
 		wire.client_seq = request.client_seq != 0
 							  ? request.client_seq
 							  : network_game_mode_backend.NextClientSequence();
@@ -2173,30 +2173,30 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 			}
 			return false;
 		}
-		for (const vangers::script::LiveNetworkField &field : request.properties) {
-			wire.properties.push_back(ToWireField(field));
+		for (const vangers::script::LiveNetworkProperty &field : request.properties) {
+			wire.properties.push_back(ToWireProperty(field));
 		}
 		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 		if (mode != nullptr && !mode->object_slots.empty()) {
 			if (!AuthorizeLiveObjectAccess(
 					*mode,
 					type.name,
-					LiveEntityOperation::Create,
+					LiveObjectOperation::Create,
 					static_cast<std::uint8_t>(GlobalStationID),
 					error
 				)) {
 				return false;
 			}
 		} else {
-			const std::string role = NetworkStateText(
+			const std::string slot = NetworkPropertyText(
 				wire.properties,
-				mode != nullptr ? mode->role_field : std::string("role")
+				mode != nullptr ? mode->slot_field : std::string("slot")
 			);
-			if (!AuthorizeLiveEntity("", role, LiveEntityOperation::Create, 0, error)) {
+			if (!AuthorizeLiveObject("", slot, LiveObjectOperation::Create, 0, error)) {
 				return false;
 			}
 		}
-		if (!vangers::network::ValidateNetworkEntityState(type, wire.properties, error)) {
+		if (!vangers::network::ValidateNetworkObjectProperties(type, wire.properties, error)) {
 			return false;
 		}
 		return SendEntityCreate(wire);
@@ -2206,16 +2206,16 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		const vangers::script::LiveNetworkUpdateRequest &request,
 		std::string *error
 	) override {
-		const vangers::network::NetworkEntityRecord *record =
-			vangers::network::network_entity_store.Find(request.id);
+		const vangers::network::NetworkObjectRecord *record =
+			vangers::network::network_object_store.Find(request.id);
 		if (record == nullptr) {
 			if (error != nullptr) {
 				*error = "entity not found";
 			}
 			return false;
 		}
-		const vangers::network::NetworkEntityTypeRegistry registry =
-			BuildLocalNetworkEntityTypes();
+		const vangers::network::NetworkObjectTypeRegistry registry =
+			BuildLocalNetworkObjectTypes();
 		if (record->type_symbol >= registry.types.size()) {
 			if (error != nullptr) {
 				*error = "entity type is not installed";
@@ -2223,33 +2223,33 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 			return false;
 		}
 		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-		const std::vector<vangers::network::NetworkGameConfigField> merged =
-			MergeLiveState(record->properties, request.properties);
+		const std::vector<vangers::network::NetworkObjectProperty> merged =
+			MergeLiveProperties(record->properties, request.properties);
 		if (mode != nullptr && !mode->object_slots.empty()) {
 			if (!AuthorizeLiveObjectAccess(
 					*mode,
 					registry.types[record->type_symbol].name,
-					LiveEntityOperation::Update,
+					LiveObjectOperation::Update,
 					record->owner,
 					error
 				)) {
 				return false;
 			}
 		} else {
-			const std::string role_field = mode != nullptr ? mode->role_field : "role";
-			const std::string stored_role = NetworkStateText(record->properties, role_field);
-			const std::string incoming_role = NetworkStateText(merged, role_field);
-			if (!AuthorizeLiveEntity(
-					stored_role,
-					incoming_role,
-					LiveEntityOperation::Update,
+			const std::string slot_field = mode != nullptr ? mode->slot_field : "slot";
+			const std::string stored_slot = NetworkPropertyText(record->properties, slot_field);
+			const std::string incoming_slot = NetworkPropertyText(merged, slot_field);
+			if (!AuthorizeLiveObject(
+					stored_slot,
+					incoming_slot,
+					LiveObjectOperation::Update,
 					record->owner,
 					error
 				)) {
 				return false;
 			}
 		}
-		vangers::network::NetworkEntityUpdateRequest wire;
+		vangers::network::NetworkObjectUpdateRequest wire;
 		wire.id = record->id;
 		wire.revision = request.revision != 0 ? request.revision : record->revision;
 		wire.x = request.has_position ? request.x : record->x;
@@ -2273,7 +2273,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 			return false;
 		}
 		wire.properties = merged;
-		if (!vangers::network::ValidateNetworkEntityState(
+		if (!vangers::network::ValidateNetworkObjectProperties(
 				registry.types[record->type_symbol], wire.properties, error
 			)) {
 			return false;
@@ -2282,8 +2282,8 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 	}
 
 	bool SubmitDelete(std::uint64_t id, std::string *error) override {
-		const vangers::network::NetworkEntityRecord *record =
-			vangers::network::network_entity_store.Find(id);
+		const vangers::network::NetworkObjectRecord *record =
+			vangers::network::network_object_store.Find(id);
 		if (record == nullptr) {
 			if (error != nullptr) {
 				*error = "entity not found";
@@ -2292,13 +2292,13 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		}
 		const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 		if (mode != nullptr && !mode->object_slots.empty()) {
-			const vangers::network::NetworkEntityTypeRegistry registry =
-				BuildLocalNetworkEntityTypes();
+			const vangers::network::NetworkObjectTypeRegistry registry =
+				BuildLocalNetworkObjectTypes();
 			if (record->type_symbol >= registry.types.size() ||
 				!AuthorizeLiveObjectAccess(
 					*mode,
 					registry.types[record->type_symbol].name,
-					LiveEntityOperation::Delete,
+					LiveObjectOperation::Delete,
 					record->owner,
 					error
 				)) {
@@ -2308,11 +2308,11 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 				return false;
 			}
 		} else {
-			const std::string role = NetworkStateText(
-				record->properties, mode != nullptr ? mode->role_field : std::string("role")
+			const std::string slot = NetworkPropertyText(
+				record->properties, mode != nullptr ? mode->slot_field : std::string("slot")
 			);
-			if (!AuthorizeLiveEntity(
-					role, role, LiveEntityOperation::Delete, record->owner, error
+			if (!AuthorizeLiveObject(
+					slot, slot, LiveObjectOperation::Delete, record->owner, error
 				)) {
 				return false;
 			}
@@ -2354,15 +2354,15 @@ LiveNetworkBridge live_network_bridge;
 
 void QueueLiveEntityEvent(
 	vangers::script::LiveNetworkEventKind kind,
-	const vangers::network::NetworkEntityRecord &record
+	const vangers::network::NetworkObjectRecord &record
 ) {
 	vangers::script::LiveScriptSession *session = uvsLiveScriptingSession();
 	if (session == nullptr) {
 		return;
 	}
-	const vangers::network::NetworkEntityTypeRegistry registry =
-		BuildLocalNetworkEntityTypes();
-	vangers::script::LiveNetworkEntity entity;
+	const vangers::network::NetworkObjectTypeRegistry registry =
+		BuildLocalNetworkObjectTypes();
+	vangers::script::LiveNetworkObject entity;
 	if (!MakeLiveEntity(record, registry, &entity)) {
 		return;
 	}
@@ -2406,22 +2406,22 @@ void NetworkGameModeSyncLiveSession(
 		context.station = GlobalStationID;
 		context.tick = tick;
 		context.now_ms = SDL_GetTicks();
-		context.role_field = mode->role_field;
-		for (const vangers::network::NetworkGameConfigSettingValue &field :
-			 active_game_config.settings_values) {
-			vangers::script::LiveNetworkField value;
+		context.slot_field = mode->slot_field;
+		for (const vangers::network::NetworkGameSettingValue &field :
+			 active_game_settings.settings_values) {
+			vangers::script::LiveNetworkProperty value;
 			value.name = field.name;
 			if (field.type == 2) {
-				value.type = vangers::script::LiveNetworkFieldType::Bool;
+				value.type = vangers::script::LiveNetworkPropertyType::Bool;
 				value.int_value = field.int_value != 0 ? 1 : 0;
 			} else if (field.type == 3) {
-				value.type = vangers::script::LiveNetworkFieldType::Text;
+				value.type = vangers::script::LiveNetworkPropertyType::Text;
 				value.text_value = field.text_value;
 			} else {
-				value.type = vangers::script::LiveNetworkFieldType::Int;
+				value.type = vangers::script::LiveNetworkPropertyType::Int;
 				value.int_value = field.int_value;
 			}
-			context.fields.push_back(std::move(value));
+			context.settings.push_back(std::move(value));
 		}
 	}
 	session->SetGameModeContext(std::move(context));
@@ -2433,7 +2433,7 @@ void NetworkGameModeSyncLiveSession(
 
 void NetworkGameModeQuant() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -2443,7 +2443,7 @@ void NetworkGameModeQuant() {
 
 int NetworkGameModeExpectedCheckpoint() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return -1;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -2491,7 +2491,7 @@ const char *network_game_mode_title(const char *mode_name) {
 
 bool NetworkGameModeSpawnPoint(int *x, int *y) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
 		if (!live_game_mode_bridge.spawn_valid || x == nullptr || y == nullptr) {
 			return false;
@@ -2521,7 +2521,7 @@ bool NetworkGameModeSpawnPoint(int *x, int *y) {
 
 bool NetworkGameModePassCheckpoint(int checkpoint_index) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return false;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -2533,7 +2533,7 @@ bool NetworkGameModePassCheckpoint(int checkpoint_index) {
 
 bool NetworkGameModeCheckPass(int x, int y) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return false;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -2543,7 +2543,7 @@ bool NetworkGameModeCheckPass(int x, int y) {
 
 int NetworkGameModePassedCheckpointCount() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return 0;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -2553,7 +2553,7 @@ int NetworkGameModePassedCheckpointCount() {
 
 int NetworkGameModeCheckpointProgress(int station) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
-	if (IsScriptedMode(mode)) {
+	if (IsLuaMode(mode)) {
 		return -1;
 	}
 	const vangers::network::GameModeRuntimeContext context =
@@ -2681,9 +2681,9 @@ int identification(XSocket &socket) {
 			server_supports_mods =
 				capabilities.find(MOD_MANIFEST_CAPABILITY) != std::string::npos;
 			server_supports_game_config =
-				capabilities.find(GAME_CONFIG_CAPABILITY) != std::string::npos;
+				capabilities.find(GAME_SETTINGS_CAPABILITY) != std::string::npos;
 			server_supports_entities =
-				capabilities.find(ENTITY_CAPABILITY) != std::string::npos;
+				capabilities.find(OBJECT_CAPABILITY) != std::string::npos;
 		}
 	}
 
@@ -3641,32 +3641,32 @@ int InputEventBuffer::next_event() {
 			);
 			break;
 
-		case GAME_CONFIG_RESPONSE:
+		case GAME_SETTINGS_RESPONSE:
 			body_size = event_size - 1;
 			network_log_printf(
-				"IN", "GAME_CONFIG_RESPONSE body_size=%d", static_cast<int>(body_size)
+				"IN", "GAME_SETTINGS_RESPONSE body_size=%d", static_cast<int>(body_size)
 			);
 			break;
 
-		case ENTITY_TYPES_ACK:
+		case OBJECT_TYPES_ACK:
 			body_size = event_size - 1;
 			network_log_printf(
-				"IN", "ENTITY_TYPES_ACK body_size=%d", static_cast<int>(body_size)
+				"IN", "OBJECT_TYPES_ACK body_size=%d", static_cast<int>(body_size)
 			);
 			break;
 
-		case ENTITY_CREATED:
-		case ENTITY_UPDATED:
-		case ENTITY_SNAPSHOT: {
+		case OBJECT_CREATED:
+		case OBJECT_UPDATED:
+		case OBJECT_SNAPSHOT: {
 			const unsigned int body = event_size - 1;
 			std::vector<std::uint8_t> payload(body);
 			if (body != 0) {
 				read(payload.data(), body);
 			}
 			std::string error;
-			vangers::network::NetworkEntityRecord record;
+			vangers::network::NetworkObjectRecord record;
 			bool parsed = false;
-			if (event_ID == ENTITY_CREATED) {
+			if (event_ID == OBJECT_CREATED) {
 				std::uint32_t client_seq = 0;
 				parsed = vangers::network::ParseNetworkObjectCreated(
 					payload.data(),
@@ -3688,7 +3688,7 @@ int InputEventBuffer::next_event() {
 			}
 			const bool existed =
 				parsed &&
-				vangers::network::network_entity_store.Find(record.id.ToU64()) != nullptr;
+				vangers::network::network_object_store.Find(record.id.ToU64()) != nullptr;
 			if (!parsed) {
 				network_log_printf(
 					"IN",
@@ -3697,18 +3697,18 @@ int InputEventBuffer::next_event() {
 					error.c_str()
 				);
 			} else {
-				vangers::network::network_entity_store.ApplyParsedRecord(record);
-				if (event_ID == ENTITY_SNAPSHOT) {
-					vangers::network::network_entity_store.SetSnapshotReceived(true);
+				vangers::network::network_object_store.ApplyParsedRecord(record);
+				if (event_ID == OBJECT_SNAPSHOT) {
+					vangers::network::network_object_store.SetSnapshotReceived(true);
 				}
 #ifdef VANGERS_SCRIPTING
-				game_mode_runtime.OnEntityChanged(
+				game_mode_runtime.OnObjectChanged(
 					BuildGameModeRuntimeContext(ModeForActiveConfig()), record
 				);
 				vangers::script::LiveNetworkEventKind kind =
 					vangers::script::LiveNetworkEventKind::Updated;
-				if (event_ID == ENTITY_SNAPSHOT ||
-					(event_ID == ENTITY_CREATED && !existed)) {
+				if (event_ID == OBJECT_SNAPSHOT ||
+					(event_ID == OBJECT_CREATED && !existed)) {
 					kind = vangers::script::LiveNetworkEventKind::Created;
 				}
 				QueueLiveEntityEvent(kind, record);
@@ -3720,7 +3720,7 @@ int InputEventBuffer::next_event() {
 			break;
 		}
 
-		case ENTITY_REMOVED: {
+		case OBJECT_REMOVED: {
 			const unsigned int body = event_size - 1;
 			std::vector<std::uint8_t> payload(body);
 			if (body != 0) {
@@ -3728,31 +3728,31 @@ int InputEventBuffer::next_event() {
 			}
 			std::string error;
 #ifdef VANGERS_SCRIPTING
-			vangers::network::NetworkEntityDeleteRequest live_request;
-			const bool live_parsed = vangers::network::ParseNetworkEntityDelete(
+			vangers::network::NetworkObjectDeleteRequest live_request;
+			const bool live_parsed = vangers::network::ParseNetworkObjectDelete(
 				payload.data(),
 				payload.size(),
 				&live_request,
 				&error
 			);
-			const vangers::network::NetworkEntityRecord *live_stored =
+			const vangers::network::NetworkObjectRecord *live_stored =
 				live_parsed
-					? vangers::network::network_entity_store.Find(live_request.id.ToU64())
+					? vangers::network::network_object_store.Find(live_request.id.ToU64())
 					: nullptr;
-			vangers::script::LiveNetworkEntity live_removed;
+			vangers::script::LiveNetworkObject live_removed;
 			const bool live_have_removed =
 				live_stored != nullptr &&
 				MakeLiveEntity(
-					*live_stored, BuildLocalNetworkEntityTypes(), &live_removed
+					*live_stored, BuildLocalNetworkObjectTypes(), &live_removed
 				);
 #endif
-			if (!vangers::network::network_entity_store.ApplyRemoved(
+			if (!vangers::network::network_object_store.ApplyRemoved(
 					payload.data(),
 					payload.size(),
 					&error
 				)) {
 				network_log_printf(
-					"IN", "ENTITY_REMOVED result=invalid error=%s", error.c_str()
+					"IN", "OBJECT_REMOVED result=invalid error=%s", error.c_str()
 				);
 			}
 #ifdef VANGERS_SCRIPTING
@@ -3867,7 +3867,7 @@ void network_rollback_cancelled_connection(const char *stage) {
 	reset_network_session_state(
 		NetworkON, main_socket, events_out, events_in, players_list, my_player_data
 	);
-	vangers::network::network_entity_store.Reset();
+	vangers::network::network_object_store.Reset();
 	ResetNetworkGameModeRuntime();
 	total_players_data_list_query_pending = 0;
 	network_log_printf("CONNECT_CANCEL", "stage=%s", stage);
@@ -3889,13 +3889,13 @@ int connect_to_server(ServerFindChain *p) {
 		events_out.clear();
 		events_in.reset();
 		network_snapshot_reset("connect_to_server");
-		vangers::network::network_entity_store.Reset();
+		vangers::network::network_object_store.Reset();
 		ResetNetworkGameModeRuntime();
 		if (!SendNetworkModManifest(current_server_addr.game_ID)) {
 			network_rollback_cancelled_connection("mod_manifest");
 			return 0;
 		}
-		if (!SendNetworkEntityTypes(current_server_addr.game_ID)) {
+		if (!SendNetworkObjectTypes(current_server_addr.game_ID)) {
 			network_rollback_cancelled_connection("entity_types");
 			return 0;
 		}
@@ -4001,7 +4001,7 @@ int restore_connection() {
 		network_log_printf("RECONNECT_FAIL", "stage=mod_manifest");
 		return 0;
 	}
-	if (!SendNetworkEntityTypes(current_server_addr.game_ID)) {
+	if (!SendNetworkObjectTypes(current_server_addr.game_ID)) {
 		main_socket.close();
 		network_log_printf(
 			"SOCKET_CLOSED",
@@ -4052,7 +4052,7 @@ void disconnect_from_server() {
 	network_log_printf("SOCKET_CLOSED", "reason=disconnect_from_server");
 	events_out.clear();
 	events_in.reset();
-	vangers::network::network_entity_store.Reset();
+	vangers::network::network_object_store.Reset();
 	ResetNetworkGameModeRuntime();
 	network_log_close("disconnect_from_server");
 }
@@ -4387,7 +4387,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 						if (events_in.current_body_size()) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
-							if (!VerifyNetworkGameConfig()) {
+							if (!VerifyNetworkGameSettings()) {
 								network_rollback_cancelled_connection("game_config");
 								return -1;
 							}
@@ -4398,7 +4398,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 					}
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
-				if (!VerifyNetworkGameConfig()) {
+				if (!VerifyNetworkGameSettings()) {
 					network_rollback_cancelled_connection("game_config");
 					return -1;
 				}
@@ -4438,7 +4438,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 						if (events_in.current_body_size()) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
-							if (!VerifyNetworkGameConfig()) {
+							if (!VerifyNetworkGameSettings()) {
 								network_rollback_cancelled_connection("game_config");
 								return -1;
 							}
@@ -4449,7 +4449,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 					}
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
-				if (!VerifyNetworkGameConfig()) {
+				if (!VerifyNetworkGameSettings()) {
 					network_rollback_cancelled_connection("game_config");
 					return -1;
 				}
@@ -4470,13 +4470,13 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 			network_rollback_cancelled_connection("game_config_unsupported");
 			return -1;
 		}
-		const vangers::network::NetworkGameConfig config = BuildLocalNetworkGameConfig();
+		const vangers::network::NetworkGameSettings config = BuildLocalNetworkGameSettings();
 		if (config.mode_name != mode->name) {
 			network_rollback_cancelled_connection("game_config_build");
 			return -1;
 		}
 		const std::vector<std::uint8_t> payload =
-			vangers::network::SerializeNetworkGameConfig(config);
+			vangers::network::SerializeNetworkGameSettings(config);
 		if (payload.empty()) {
 			network_last_connect_error = "Unable to encode the game configuration.";
 			network_rollback_cancelled_connection("game_config_encode");
@@ -4520,7 +4520,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 		events_in.ignore_event();
 	}
 	//---------------------------zMod net packet zGAME_DATA_RESPONSE
-	if (!VerifyNetworkGameConfig()) {
+	if (!VerifyNetworkGameSettings()) {
 		network_rollback_cancelled_connection("game_config");
 		return -1;
 	}

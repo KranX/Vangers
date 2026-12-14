@@ -444,13 +444,13 @@ void PushTypeRecord(lua_State *L, const TypeRecord &record) {
 	lua_setfield(L, -2, "sim_hash");
 	lua_pushinteger(L, static_cast<lua_Integer>(record.content_hash));
 	lua_setfield(L, -2, "content_hash");
-	if (!record.state_schema.empty()) {
+	if (!record.properties_schema.empty()) {
 		lua_newtable(L);
-		for (std::size_t i = 0; i < record.state_schema.size(); ++i) {
-			const EntityStateFieldSchema &field = record.state_schema[i];
+		for (std::size_t i = 0; i < record.properties_schema.size(); ++i) {
+			const ObjectPropertySchema &field = record.properties_schema[i];
 			lua_newtable(L);
 			SetStringField(L, "name", field.name);
-			SetStringField(L, "type", EntityStateFieldTypeName(field.type));
+			SetStringField(L, "type", ObjectPropertyTypeName(field.type));
 			lua_pushinteger(L, static_cast<lua_Integer>(field.min_value));
 			lua_setfield(L, -2, "min");
 			lua_pushinteger(L, static_cast<lua_Integer>(field.max_value));
@@ -462,7 +462,7 @@ void PushTypeRecord(lua_State *L, const TypeRecord &record) {
 			lua_setfield(L, -2, "opaque");
 			lua_seti(L, -2, static_cast<lua_Integer>(i + 1));
 		}
-		lua_setfield(L, -2, "state");
+		lua_setfield(L, -2, "properties");
 	}
 }
 
@@ -1641,7 +1641,7 @@ bool GameData::LoadContentPacks(
 						return false;
 					}
 
-					if (IsScriptedTypeCategory(category)) {
+					if (IsLuaTypeCategory(category)) {
 						const auto behavior_entry = fields.find("behavior");
 						if (behavior_entry != fields.end()) {
 							const std::string behavior = behavior_entry->second.is_string()

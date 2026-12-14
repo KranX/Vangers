@@ -1,5 +1,5 @@
-#ifndef VANGERS_NETWORK_GAME_CONFIG_H
-#define VANGERS_NETWORK_GAME_CONFIG_H
+#ifndef VANGERS_NETWORK_GAME_SETTINGS_H
+#define VANGERS_NETWORK_GAME_SETTINGS_H
 
 #include <cstddef>
 #include <cstdint>
@@ -15,21 +15,12 @@ namespace vangers::network {
 
 // VANGERS-GAMECONFIG/4. The wire layout is documented in
 // docs/spec/mod-api/08-multiplayer.md, 8.5.
-inline constexpr std::uint16_t kGameConfigVersion = 4;
-inline constexpr std::size_t kMaxGameConfigSlots = 64;
-inline constexpr std::size_t kMaxGameConfigSettings = 64;
-inline constexpr std::size_t kMaxGameConfigNameBytes = 64;
-inline constexpr std::size_t kMaxGameConfigObjectNameBytes = 96;
-inline constexpr std::size_t kMaxGameConfigTextBytes = 256;
-
-// Shared typed field of a replicated object record. It stays in this header
-// until the object wire migration (`VANGERS-OBJECTS/4`) renames it.
-struct NetworkGameConfigField {
-	std::string name;
-	std::uint8_t type = 1; // 1 int, 2 bool, 3 text
-	std::int64_t int_value = 0;
-	std::string text_value;
-};
+inline constexpr std::uint16_t kGameSettingsVersion = 4;
+inline constexpr std::size_t kMaxGameSettingsSlots = 64;
+inline constexpr std::size_t kMaxGameSettingsCount = 64;
+inline constexpr std::size_t kMaxGameSettingsNameBytes = 64;
+inline constexpr std::size_t kMaxGameSettingsObjectNameBytes = 96;
+inline constexpr std::size_t kMaxGameSettingsTextBytes = 256;
 
 enum class NetworkGameAccess : std::uint8_t {
 	Owner = 1,
@@ -40,12 +31,12 @@ enum class NetworkGameAccess : std::uint8_t {
 const char *NetworkGameAccessName(NetworkGameAccess access);
 bool ParseNetworkGameAccess(std::string_view text, NetworkGameAccess *access);
 
-struct NetworkGameConfigSlot {
+struct NetworkGameSlot {
 	std::string slot;
 	std::string object_name;
 };
 
-struct NetworkGameConfigAccess {
+struct NetworkGameAccessRule {
 	std::string slot;
 	NetworkGameAccess create = NetworkGameAccess::Owner;
 	NetworkGameAccess update = NetworkGameAccess::Owner;
@@ -54,7 +45,7 @@ struct NetworkGameConfigAccess {
 
 // Declarative settings schema. Legacy content modes leave min=max=0; schema 2
 // settings always declare a real range. Text settings use max_text_bytes.
-struct NetworkGameConfigSettingSchema {
+struct NetworkGameSettingSchema {
 	std::string name;
 	std::uint8_t type = 1; // 1 int, 2 bool, 3 text
 	std::int64_t min_value = 0;
@@ -62,7 +53,7 @@ struct NetworkGameConfigSettingSchema {
 	std::uint16_t max_text_bytes = 256;
 };
 
-struct NetworkGameConfigSettingValue {
+struct NetworkGameSettingValue {
 	std::string name;
 	std::uint8_t type = 1;
 	std::int64_t int_value = 0;
@@ -71,19 +62,19 @@ struct NetworkGameConfigSettingValue {
 
 // Aggregate hashes of the enabled mod set, from 08-multiplayer.md, 8.6. They
 // are gates for join; zero means "no mod set" and is only used by local tests.
-struct NetworkGameConfigHashes {
+struct NetworkGameSettingsHashes {
 	std::uint64_t mod_schema_hash = 0;
 	std::uint64_t behavior_hash = 0;
 };
 
-struct NetworkGameConfig {
+struct NetworkGameSettings {
 	std::string mode_name;
 	std::uint16_t mode_version = 1;
-	std::vector<NetworkGameConfigSlot> slots;
-	std::vector<NetworkGameConfigAccess> access;
+	std::vector<NetworkGameSlot> slots;
+	std::vector<NetworkGameAccessRule> access;
 	NetworkGameAccess default_access = NetworkGameAccess::Owner;
-	std::vector<NetworkGameConfigSettingSchema> settings_schema;
-	std::vector<NetworkGameConfigSettingValue> settings_values;
+	std::vector<NetworkGameSettingSchema> settings_schema;
+	std::vector<NetworkGameSettingValue> settings_values;
 	std::uint64_t mod_schema_hash = 0;
 	std::uint64_t behavior_hash = 0;
 	// Derived from the normalized payload. It is not serialized; both peers
@@ -91,29 +82,29 @@ struct NetworkGameConfig {
 	std::uint64_t rules_hash = 0;
 };
 
-void FinalizeNetworkGameConfig(NetworkGameConfig *config);
-std::uint64_t ComputeNetworkGameConfigHash(const NetworkGameConfig &config);
+void FinalizeNetworkGameSettings(NetworkGameSettings *settings);
+std::uint64_t ComputeNetworkGameSettingsHash(const NetworkGameSettings &settings);
 
 // Checks limits, ordering-independent duplicates, access references and
 // setting values against the declared schema. The input does not have to be
 // sorted or finalized.
-bool ValidateNetworkGameConfig(const NetworkGameConfig &config, std::string *error = nullptr);
+bool ValidateNetworkGameSettings(const NetworkGameSettings &settings, std::string *error = nullptr);
 
-std::vector<std::uint8_t> SerializeNetworkGameConfig(const NetworkGameConfig &config);
-bool ParseNetworkGameConfig(
+std::vector<std::uint8_t> SerializeNetworkGameSettings(const NetworkGameSettings &settings);
+bool ParseNetworkGameSettings(
 	const std::uint8_t *data,
 	std::size_t size,
-	NetworkGameConfig *config,
+	NetworkGameSettings *settings,
 	std::string *error = nullptr
 );
 
-bool SameNetworkGameConfig(const NetworkGameConfig &a, const NetworkGameConfig &b);
+bool SameNetworkGameSettings(const NetworkGameSettings &a, const NetworkGameSettings &b);
 
-// Human-readable first difference between two normalized configs, naming the
+// Human-readable first difference between two normalized settings, naming the
 // mode, slot, object type or setting that differs. Empty when both are equal.
-std::string DescribeNetworkGameConfigDifference(
-	const NetworkGameConfig &expected,
-	const NetworkGameConfig &actual
+std::string DescribeNetworkGameSettingsDifference(
+	const NetworkGameSettings &expected,
+	const NetworkGameSettings &actual
 );
 
 enum class NetworkGameOperation : std::uint8_t {
@@ -125,8 +116,8 @@ enum class NetworkGameOperation : std::uint8_t {
 // Resolves the active mode's `slots`/`access`/`default_access` policy for an
 // object type and caller. A type not declared in any slot uses default_access
 // (side mods). `is_owner` is only consulted for owner access on update/delete.
-bool NetworkGameConfigAllows(
-	const NetworkGameConfig &config,
+bool NetworkGameSettingsAllows(
+	const NetworkGameSettings &settings,
 	std::string_view object_name,
 	NetworkGameOperation operation,
 	bool is_host,
@@ -139,8 +130,8 @@ bool NetworkGameConfigAllows(
 // max_kills, max_time], Mechosoma [world, product1, product2, one_at_a_time,
 // team_mode], Passembloss [checkpoints_number, random_escave], Mustodont
 // [name, team_mode]. The RNG seed stays in ServerData and is not part of the
-// mod game config.
-struct NetworkGameConfigSource {
+// mod game settings.
+struct NetworkGameSettingsSource {
 	int game_type = -1;
 	int initial_cash = 0;
 	int artefacts_using = 0;
@@ -149,21 +140,21 @@ struct NetworkGameConfigSource {
 	std::int64_t mode_values[5] = {};
 };
 
-NetworkGameConfig BuildNetworkGameConfig(
-	const NetworkGameConfigSource &source,
-	const NetworkGameConfigHashes &hashes = {}
+NetworkGameSettings BuildNetworkGameSettings(
+	const NetworkGameSettingsSource &source,
+	const NetworkGameSettingsHashes &hashes = {}
 );
 
-// Builds a typed configuration for a game mode from its schema defaults and
+// Builds a typed settings for a game mode from its schema defaults and
 // optional caller overrides. Overrides must match a declared setting name and
-// type. Returns a config with an empty mode_name on error.
-NetworkGameConfig BuildNetworkGameConfig(
+// type. Returns a settings object with an empty mode_name on error.
+NetworkGameSettings BuildNetworkGameSettings(
 	const script::GameModeDefinition &mode,
-	const std::vector<NetworkGameConfigSettingValue> &overrides,
-	const NetworkGameConfigHashes &hashes = {},
+	const std::vector<NetworkGameSettingValue> &overrides,
+	const NetworkGameSettingsHashes &hashes = {},
 	std::string *error = nullptr
 );
 
 } // namespace vangers::network
 
-#endif // VANGERS_NETWORK_GAME_CONFIG_H
+#endif // VANGERS_NETWORK_GAME_SETTINGS_H

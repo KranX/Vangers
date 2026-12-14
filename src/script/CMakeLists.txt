@@ -1,6 +1,6 @@
 ADD_LIBRARY(vangers_script STATIC
 	behavior_host.cpp
-	entity_handle.cpp
+	object_handle.cpp
 	game_data.cpp
 	game_mode.cpp
 	gameplay_hooks.cpp
@@ -18,8 +18,8 @@ ADD_LIBRARY(vangers_script STATIC
 	mod_tool.cpp
 	script_engine.cpp
 	script_host.cpp
-	scripted_object.cpp
-	scripted_runtime.cpp
+	lua_object.cpp
+	lua_runtime.cpp
 	tabutask_host.cpp
 	type_registry.cpp
 	ui_model.cpp

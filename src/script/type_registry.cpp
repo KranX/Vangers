@@ -9,7 +9,7 @@
 namespace vangers::script {
 namespace {
 
-constexpr std::uint32_t kFirstScriptedRuntimeId = 0x10000;
+constexpr std::uint32_t kFirstLuaRuntimeId = 0x10000;
 constexpr std::uint64_t kFnvOffset = 14695981039346656037ull;
 constexpr std::uint64_t kFnvPrime = 1099511628211ull;
 
@@ -165,9 +165,9 @@ std::uint64_t HashRecordContent(const TypeRecord &record) {
 			hash = HashInteger(hash, static_cast<std::uint64_t>(record.visible_to));
 			hash = HashInteger(hash, static_cast<std::uint64_t>(record.team));
 		}
-		if (!record.state_schema.empty()) {
-			hash = HashInteger(hash, static_cast<std::uint64_t>(record.state_schema.size()));
-			for (const EntityStateFieldSchema &field : record.state_schema) {
+		if (!record.properties_schema.empty()) {
+			hash = HashInteger(hash, static_cast<std::uint64_t>(record.properties_schema.size()));
+			for (const ObjectPropertySchema &field : record.properties_schema) {
 				hash = HashBytes(hash, field.name);
 				hash = HashInteger(hash, static_cast<std::uint64_t>(field.type));
 				hash = HashInteger(hash, static_cast<std::uint64_t>(field.min_value));
@@ -266,7 +266,7 @@ bool ParseTypeCategory(std::string_view text, TypeCategory *category) {
 	return false;
 }
 
-bool IsScriptedTypeCategory(TypeCategory category) {
+bool IsLuaTypeCategory(TypeCategory category) {
 	switch (category) {
 	case TypeCategory::Object:
 	case TypeCategory::Effect:
@@ -280,32 +280,32 @@ bool IsScriptedTypeCategory(TypeCategory category) {
 	}
 }
 
-const char *EntityStateFieldTypeName(EntityStateFieldType type) {
+const char *ObjectPropertyTypeName(ObjectPropertyType type) {
 	switch (type) {
-	case EntityStateFieldType::Int:
+	case ObjectPropertyType::Int:
 		return "int";
-	case EntityStateFieldType::Bool:
+	case ObjectPropertyType::Bool:
 		return "bool";
-	case EntityStateFieldType::Text:
+	case ObjectPropertyType::Text:
 		return "text";
 	}
 	return "int";
 }
 
-bool ParseEntityStateFieldType(std::string_view text, EntityStateFieldType *type) {
+bool ParseObjectPropertyType(std::string_view text, ObjectPropertyType *type) {
 	if (type == nullptr) {
 		return false;
 	}
 	if (text == "int") {
-		*type = EntityStateFieldType::Int;
+		*type = ObjectPropertyType::Int;
 		return true;
 	}
 	if (text == "bool") {
-		*type = EntityStateFieldType::Bool;
+		*type = ObjectPropertyType::Bool;
 		return true;
 	}
 	if (text == "text") {
-		*type = EntityStateFieldType::Text;
+		*type = ObjectPropertyType::Text;
 		return true;
 	}
 	return false;
@@ -314,16 +314,16 @@ bool ParseEntityStateFieldType(std::string_view text, EntityStateFieldType *type
 namespace {
 
 bool ValidateStateSchema(
-	const std::vector<EntityStateFieldSchema> &schema,
+	const std::vector<ObjectPropertySchema> &schema,
 	std::string *error
 ) {
-	if (schema.size() > kMaxEntityStateSchemaFields) {
-		Fail(error, "entity state schema has too many fields");
+	if (schema.size() > kMaxObjectPropertySchemaFields) {
+		Fail(error, "object properties schema has too many properties");
 		return false;
 	}
 	std::set<std::string> names;
-	for (const EntityStateFieldSchema &field : schema) {
-		if (field.name.empty() || field.name.size() > kMaxEntityStateFieldNameBytes ||
+	for (const ObjectPropertySchema &field : schema) {
+		if (field.name.empty() || field.name.size() > kMaxObjectPropertyNameBytes ||
 			field.name.find('\0') != std::string::npos) {
 			Fail(error, "entity state field name must be 1..96 bytes");
 			return false;
@@ -339,7 +339,7 @@ bool ValidateStateSchema(
 			return false;
 		}
 		if (field.max_text_bytes < 1 ||
-			field.max_text_bytes > static_cast<int>(kMaxEntityStateTextBytes)) {
+			field.max_text_bytes > static_cast<int>(kMaxObjectPropertyTextBytes)) {
 			Fail(error, "entity state text limit must be 1..256 bytes");
 			return false;
 		}
@@ -439,12 +439,12 @@ bool TypeRegistry::Register(TypeRecord record, std::string *error) {
 		Fail(error, "base types require a non-negative legacy id");
 		return false;
 	}
-	if (!record.state_schema.empty()) {
-		if (!IsScriptedTypeCategory(record.category)) {
+	if (!record.properties_schema.empty()) {
+		if (!IsLuaTypeCategory(record.category)) {
 			Fail(error, "entity state schema is only valid for entity type categories");
 			return false;
 		}
-		if (!ValidateStateSchema(record.state_schema, error)) {
+		if (!ValidateStateSchema(record.properties_schema, error)) {
 			return false;
 		}
 	}
@@ -501,18 +501,18 @@ bool TypeRegistry::Seal(std::string *error) {
 		return true;
 	}
 
-	std::vector<std::size_t> scripted;
+	std::vector<std::size_t> lua;
 	for (std::size_t index = 0; index < records_.size(); ++index) {
 		if (records_[index].source_mod != "base") {
-			scripted.push_back(index);
+			lua.push_back(index);
 		}
 	}
-	std::sort(scripted.begin(), scripted.end(), [this](std::size_t left, std::size_t right) {
+	std::sort(lua.begin(), lua.end(), [this](std::size_t left, std::size_t right) {
 		return records_[left].name < records_[right].name;
 	});
 
-	std::uint32_t next_id = kFirstScriptedRuntimeId;
-	for (std::size_t index : scripted) {
+	std::uint32_t next_id = kFirstLuaRuntimeId;
+	for (std::size_t index : lua) {
 		TypeRecord &record = records_[index];
 		while (by_runtime_.find(RuntimeKey(record.category, next_id)) != by_runtime_.end()) {
 			if (next_id == 0xffffffffu) {

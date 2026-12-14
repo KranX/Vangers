@@ -111,7 +111,7 @@ class LiveBehaviorHost {
 	void SetLogCallback(LogCallback callback);
 	const std::vector<std::string> &Warnings() const noexcept;
 
-	// Live replicated-entity channel for schema 2 `ctx.net.objects`. Null keeps
+	// Live replicated-object channel for schema 2 `ctx.net.objects`. Null keeps
 	// the local headless object store and resolves creations immediately.
 	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
 	LiveNetworkSink *NetworkSink() const noexcept;
@@ -125,7 +125,7 @@ class LiveBehaviorHost {
 		std::string message,
 		std::string *error = nullptr
 	);
-	// Local presentation intents from schema 2 `ctx.multiplayer_mode`.
+	// Local view intents from schema 2 `ctx.multiplayer_mode`.
 	using CompassIntent = std::function<void(int x, int y, int world)>;
 	using SpawnIntent = std::function<void(int x, int y)>;
 	void SetModeIntentCallbacks(CompassIntent compass, SpawnIntent spawn);
@@ -145,14 +145,14 @@ class LiveBehaviorHost {
 	std::unique_ptr<Impl> impl_;
 };
 
-// Headless behavior registry for scripted types. It keeps the legacy module
+// Headless behavior registry for Lua types. It keeps the legacy module
 // hook contract (`spawn`/`tick`/`touch`/`destroy`) and delegates schema 2
 // object types to LiveBehaviorHost.
 class BehaviorHost {
   public:
 	BehaviorHost(ScriptEngine &engine, ScriptHost &host);
 
-	// Registers one canonical scripted type such as "example:object/beacon".
+	// Registers one canonical Lua type such as "example:object/beacon".
 	// The module is loaded immediately so missing files or bad hook values fail
 	// at startup, not on the first tick.
 	bool Register(
@@ -162,7 +162,7 @@ class BehaviorHost {
 		TypeCategory category = TypeCategory::Object
 	);
 
-	// Registers every sealed scripted record (object/effect/sensor/engine/
+	// Registers every sealed Lua record (object/effect/sensor/engine/
 	// bullet/device) with a non-empty `behavior` module. Errors are reported per
 	// type without unloading previously registered behaviors. Returns the
 	// number registered.

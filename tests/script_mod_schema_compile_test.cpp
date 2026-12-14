@@ -38,14 +38,14 @@ vangers::script::CompiledModSchema MakeSchema() {
 	checkpoint.team = 3;
 	PropertySchema index;
 	index.name = "index";
-	index.type = EntityStateFieldType::Int;
+	index.type = ObjectPropertyType::Int;
 	index.min_value = 0;
 	index.max_value = 63;
 	index.required = true;
 	checkpoint.properties.push_back(index);
 	PropertySchema label;
 	label.name = "label";
-	label.type = EntityStateFieldType::Text;
+	label.type = ObjectPropertyType::Text;
 	label.max_text_bytes = 64;
 	checkpoint.properties.push_back(label);
 	schema.object_types.push_back(checkpoint);
@@ -55,7 +55,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	progress.visible_to = ObjectVisibility::Owner;
 	PropertySchema expected;
 	expected.name = "expected";
-	expected.type = EntityStateFieldType::Int;
+	expected.type = ObjectPropertyType::Int;
 	expected.min_value = -1;
 	expected.max_value = 63;
 	progress.properties.push_back(expected);
@@ -74,7 +74,7 @@ vangers::script::CompiledModSchema MakeSchema() {
 	mode.access.push_back(access);
 	SettingSchema setting;
 	setting.name = "checkpoints_number";
-	setting.type = EntityStateFieldType::Int;
+	setting.type = ObjectPropertyType::Int;
 	setting.min_value = 1;
 	setting.max_value = 64;
 	mode.settings.push_back(setting);
@@ -110,10 +110,10 @@ int main() {
 					checkpoint->team == 3,
 				"compiled type visibility and team"
 			);
-			Check(checkpoint->state_schema.size() == 2, "compiled property count");
-			Check(checkpoint->state_schema[0].name == "index", "compiled int property");
+			Check(checkpoint->properties_schema.size() == 2, "compiled property count");
+			Check(checkpoint->properties_schema[0].name == "index", "compiled int property");
 			Check(
-				checkpoint->state_schema[1].type == EntityStateFieldType::Text,
+				checkpoint->properties_schema[1].type == ObjectPropertyType::Text,
 				"compiled text property"
 			);
 		}
@@ -121,20 +121,20 @@ int main() {
 		const GameModeDefinition *mode = modes.Find("example:snake");
 		Check(mode != nullptr, "compiled mode");
 		if (mode != nullptr) {
-			Check(mode->kind == "scripted", "compiled mode kind");
-			Check(mode->win_condition == "scripted", "compiled mode win condition");
+			Check(mode->kind == "lua", "compiled mode kind");
+			Check(mode->win_condition == "lua", "compiled mode win condition");
 			Check(mode->version == 1, "compiled mode version");
 			Check(mode->object_slots.size() == 2, "compiled mode slots");
 			Check(mode->access_rules.size() == 1, "compiled mode access");
-			Check(mode->fields.size() == 1, "compiled mode settings");
-			Check(mode->checkpoint_type == "example:snake_checkpoint", "checkpoint slot type");
-			if (!mode->fields.empty()) {
-				Check(mode->fields[0].min_value == 1, "compiled setting min");
-				Check(mode->fields[0].max_value == 64, "compiled setting max");
+			Check(mode->settings.size() == 1, "compiled mode settings");
+			Check(mode->checkpoint_object_type == "example:snake_checkpoint", "checkpoint slot type");
+			if (!mode->settings.empty()) {
+				Check(mode->settings[0].min_value == 1, "compiled setting min");
+				Check(mode->settings[0].max_value == 64, "compiled setting max");
 			}
 			if (!mode->access_rules.empty()) {
 				Check(
-					mode->access_rules[0].create == GameModeAuthority::Host,
+					mode->access_rules[0].create == GameModeAccess::Host,
 					"compiled access rule"
 				);
 			}

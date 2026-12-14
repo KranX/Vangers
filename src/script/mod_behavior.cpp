@@ -571,7 +571,7 @@ int SetSettingDefault(lua_State *L) {
 	value.name = name;
 	value.is_set = true;
 	switch (setting->type) {
-	case EntityStateFieldType::Int: {
+	case ObjectPropertyType::Int: {
 		if (!lua_isinteger(L, 3)) {
 			return luaL_error(
 				L,
@@ -594,7 +594,7 @@ int SetSettingDefault(lua_State *L) {
 		value.int_value = static_cast<std::int64_t>(number);
 		break;
 	}
-	case EntityStateFieldType::Bool:
+	case ObjectPropertyType::Bool:
 		if (lua_type(L, 3) != LUA_TBOOLEAN) {
 			return luaL_error(
 				L,
@@ -604,7 +604,7 @@ int SetSettingDefault(lua_State *L) {
 		}
 		value.int_value = lua_toboolean(L, 3) != 0 ? 1 : 0;
 		break;
-	case EntityStateFieldType::Text: {
+	case ObjectPropertyType::Text: {
 		std::size_t text_length = 0;
 		const char *text = luaL_checklstring(L, 3, &text_length);
 		if (static_cast<int>(text_length) > setting->max_text_bytes) {

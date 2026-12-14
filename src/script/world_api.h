@@ -2,7 +2,7 @@
 #define VANGERS_SCRIPT_WORLD_API_H
 
 #include "core/universe.h"
-#include "entity_handle.h"
+#include "object_handle.h"
 
 #include <cstdint>
 #include <functional>
@@ -21,11 +21,11 @@ class WorldReadAdapter {
 	virtual ~WorldReadAdapter() = default;
 
 	// True when actors can also be addressed by (index, generation).
-	virtual bool HasEntityHandles() const {
+	virtual bool HasObjectHandles() const {
 		return false;
 	}
 	virtual void ForEachActor(
-		const std::function<void(const core::ActorState &, EntityHandle)> &visit
+		const std::function<void(const core::ActorState &, ObjectHandle)> &visit
 	) const = 0;
 	virtual const core::ActorState *FindActor(std::uint32_t id) const = 0;
 	virtual const core::ActorState *FindActorByHandle(
@@ -36,9 +36,9 @@ class WorldReadAdapter {
 		(void)generation;
 		return nullptr;
 	}
-	virtual EntityHandle HandleFor(std::uint32_t id) const {
+	virtual ObjectHandle HandleFor(std::uint32_t id) const {
 		(void)id;
-		return EntityHandle{};
+		return ObjectHandle{};
 	}
 	virtual std::uint64_t CurrentTick() const = 0;
 	virtual std::int64_t TimeMs() const = 0;
@@ -48,14 +48,14 @@ class WorldReadAdapter {
 
 struct WorldActorRow {
 	const core::ActorState *actor = nullptr;
-	EntityHandle handle;
+	ObjectHandle handle;
 };
 
 std::vector<WorldActorRow> CollectWorldActors(const WorldReadAdapter &adapter);
 void PushWorldActorTable(
 	lua_State *L,
 	const core::ActorState &actor,
-	EntityHandle handle = EntityHandle{}
+	ObjectHandle handle = ObjectHandle{}
 );
 std::string WorldHashToHex(std::uint64_t value);
 

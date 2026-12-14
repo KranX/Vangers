@@ -26,7 +26,7 @@ namespace vangers::script {
 
 class LuaGameplayHooks;
 class ScriptHost;
-class ScriptedObjectRuntime;
+class LuaObjectRuntime;
 class WorldReadAdapter;
 
 enum class LiveCommandType {
@@ -59,8 +59,8 @@ enum class LiveCommandType {
 	DespawnObject,
 	SpawnEffect,
 	DespawnEffect,
-	SpawnScripted,
-	DespawnScripted,
+	SpawnLua,
+	DespawnLua,
 	Teleport,
 };
 
@@ -192,20 +192,20 @@ class LiveAudioSink {
 	virtual bool Apply(const AudioRequest &request, std::string *error) = 0;
 };
 
-// One scripted object that should exist in the rendered/physical world. The
-// bridge resolves the type's model and creates the legacy object; the scripted
-// store remains the authority for ids and saved state.
+// One Lua object that should exist in the rendered/physical world. The
+// bridge resolves the type's model and creates the legacy object; the lua
+// store remains the owner of ids and saved data.
 struct LivePhysicalSpawn {
 	TypeCategory category = TypeCategory::Object;
-	std::string type;
+	std::string object_type;
 	std::uint32_t id = 0;
 	std::int64_t x = 0;
 	std::int64_t y = 0;
 	std::int64_t z = 0;
 };
 
-// Optional host sink for rendered/physical scripted objects. Spawn failures
-// roll back the scripted store entry; a type without a model is accepted as a
+// Optional host sink for rendered/physical Lua objects. Spawn failures
+// roll back the Lua store entry; a type without a model is accepted as a
 // headless no-op. Reset removes every physical object, e.g. before a save load
 // or a world change.
 class LivePhysicalSink {
@@ -214,8 +214,8 @@ class LivePhysicalSink {
 	virtual bool Spawn(const LivePhysicalSpawn &spawn, std::string *error) = 0;
 	virtual bool Despawn(TypeCategory category, std::uint32_t id, std::string *error) = 0;
 	virtual void Reset() = 0;
-	// Optional physical state owned by the driver (for example scripted engine
-	// phases and timers). The default is empty state, so headless sessions and
+	// Optional physical state owned by the driver (for example Lua engine
+	// phases and timers). The default is empty, so headless sessions and
 	// test sinks keep the legacy save shape.
 	virtual bool SaveState(std::string *data, std::string *error) {
 		(void)error;
@@ -232,8 +232,8 @@ class LivePhysicalSink {
 };
 
 // Durable state of the active mod mode. The host-side Lua mode sees this in
-// every hook; clients get the same shape. `fields` are the typed game-config
-// values from the mode schema, so rules can stay data-driven.
+// every hook; clients get the same shape. `settings` are the typed gameplay
+// settings from the mode schema, so rules can stay data-driven.
 struct LiveGameModeContext {
 	bool active = false;
 	bool host = false;
@@ -246,14 +246,14 @@ struct LiveGameModeContext {
 	int station = 0;
 	std::uint64_t tick = 0;
 	std::uint64_t now_ms = 0;
-	std::string role_field = "role";
-	std::vector<LiveNetworkField> fields;
+	std::string slot_field = "slot";
+	std::vector<LiveNetworkProperty> settings;
 };
 
-// Presentation intents from a scripted Lua mode. They are local sinks: the
+// View intents from a Lua mode. They are local sinks: the
 // network layer stores them for the legacy world/compass/HUD code and never
-// relays them as gameplay state. Durable mode state still lives in replicated
-// entities.
+// relays them as gameplay data. Durable mode data still lives in replicated
+// objects.
 class LiveModeSink {
   public:
 	virtual ~LiveModeSink() = default;
@@ -266,7 +266,7 @@ class LiveModeSink {
 
 // Bridge from a running game's uvsVanger list into the scripting layer. It
 // owns the Lua VM, publishes vangers.world snapshots and emits the normal
-// entity/world tick events. Scripts may queue a bounded set of commands through
+// object/world tick events. Scripts may queue a bounded set of commands through
 // vangers.world.command; commands are applied after the events through the
 // registered sink.
 class LiveScriptSession {
@@ -316,7 +316,7 @@ class LiveScriptSession {
 	void SetPhysicalSink(LivePhysicalSink *sink) noexcept {
 		physical_sink_ = sink;
 	}
-	// Replicated mod entities exposed to Lua. Null keeps vangers.net available
+	// Replicated mod objects exposed to Lua. Null keeps vangers.net available
 	// but empty and rejects create/update/delete intents.
 	void SetNetworkSink(LiveNetworkSink *sink) noexcept;
 	LiveNetworkSink *NetworkSink() const noexcept {
@@ -336,7 +336,7 @@ class LiveScriptSession {
 	std::int64_t NowMs() const noexcept {
 		return now_ms_;
 	}
-	// Local presentation intents from vangers.mode.finish/set_compass/set_spawn.
+	// Local view intents from multiplayer_mode.finish/set_compass/set_spawn.
 	// Null keeps the Lua API available but drops the intents.
 	void SetModeSink(LiveModeSink *sink) noexcept;
 	LiveModeSink *ModeSink() const noexcept {
@@ -348,12 +348,12 @@ class LiveScriptSession {
 	const std::string &LastModeError() const noexcept {
 		return last_mode_error_;
 	}
-	// Queues an entity lifecycle event for the next Tick(). Network parsing
+	// Queues an object lifecycle event for the next Tick(). Network parsing
 	// must not re-enter Lua, so events are buffered and delivered before
 	// pre_tick in a deterministic order.
-	void QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkEntity entity);
+	void QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkObject object);
 	// Asynchronous OBJECT_REJECTED for a pending ObjectCreation. Delivered
-	// before the scripted runtime's next network flush.
+	// before the lua runtime's next network flush.
 	void QueueNetworkRejection(LiveNetworkRejection rejection);
 	// Lua-facing queues. The requests are drained through the sink at the end
 	// of Tick(); each queue is bounded so a runaway script cannot grow memory.
@@ -468,7 +468,7 @@ class LiveScriptSession {
 	bool SaveScriptState(std::string *data, std::string *error = nullptr);
 	bool LoadScriptState(std::string_view data, std::string *error = nullptr);
 	// Full-game recovery mode. A save whose type catalog or pack list differs is
-	// still loaded; unknown scripted entities are dropped and type-version
+	// still loaded; unknown Lua objects are dropped and type-version
 	// changes are accepted with warnings instead of failing the whole save.
 	// Strict mode remains the default for tests and explicit callers.
 	void SetSaveRecoveryEnabled(bool enabled) noexcept {
@@ -501,21 +501,21 @@ class LiveScriptSession {
 	const TypeRegistry &ModTypes() const noexcept {
 		return mod_types_;
 	}
-	// Aggregate VANGERS-MODS/2 hashes of the loaded mod set. The game config
-	// sends them as join gates; an uninitialized session returns zeros.
+	// Aggregate VANGERS-MODS/2 hashes of the loaded mod set. The game settings
+	// send them as join gates; an uninitialized session returns zeros.
 	ModHashSet AggregateModHashes() const;
 	// Null when the type registry is not sealed or behavior registration failed.
-	ScriptedObjectRuntime *ScriptedObjects() noexcept {
-		return scripted_runtime_.get();
+	LuaObjectRuntime *LuaObjects() noexcept {
+		return lua_runtime_.get();
 	}
-	ScriptedObjectRuntime *ScriptedEffects() noexcept {
-		return scripted_effects_.get();
+	LuaObjectRuntime *LuaEffects() noexcept {
+		return lua_effects_.get();
 	}
-	// Null when the category has no scripted runtime or the registry is not
+	// Null when the category has no lua runtime or the registry is not
 	// sealed. Categories: Object, Effect, Sensor, Engine, Bullet, Device.
-	ScriptedObjectRuntime *ScriptedRuntime(TypeCategory category) noexcept;
-	const std::string &LastScriptedError() const noexcept {
-		return last_scripted_error_;
+	LuaObjectRuntime *LuaRuntime(TypeCategory category) noexcept;
+	const std::string &LastLuaError() const noexcept {
+		return last_lua_error_;
 	}
 
 	// Registers a tabutask notification or completion condition. The Lua
@@ -601,18 +601,18 @@ class LiveScriptSession {
 	LiveShop shop_;
 	std::unique_ptr<LuaGameplayHooks> hooks_;
 	std::unique_ptr<ScriptHost> host_;
-	std::unique_ptr<ScriptedObjectRuntime> scripted_runtime_;
-	std::unique_ptr<ScriptedObjectRuntime> scripted_effects_;
-	std::unique_ptr<ScriptedObjectRuntime> scripted_sensors_;
-	std::unique_ptr<ScriptedObjectRuntime> scripted_engines_;
-	std::unique_ptr<ScriptedObjectRuntime> scripted_bullets_;
-	std::unique_ptr<ScriptedObjectRuntime> scripted_devices_;
+	std::unique_ptr<LuaObjectRuntime> lua_runtime_;
+	std::unique_ptr<LuaObjectRuntime> lua_effects_;
+	std::unique_ptr<LuaObjectRuntime> lua_sensors_;
+	std::unique_ptr<LuaObjectRuntime> lua_engines_;
+	std::unique_ptr<LuaObjectRuntime> lua_bullets_;
+	std::unique_ptr<LuaObjectRuntime> lua_devices_;
 	std::unique_ptr<TabutaskHost> tabutask_;
 	std::vector<TabutaskState> tabutasks_;
 	std::vector<int> completed_tabutasks_;
 	std::uint64_t tabutask_failures_ = 0;
 	std::string last_tabutask_error_;
-	std::string last_scripted_error_;
+	std::string last_lua_error_;
 	bool save_recovery_enabled_ = false;
 	std::vector<std::string> last_save_warnings_;
 	std::vector<LiveCommand> commands_;
@@ -649,7 +649,7 @@ class LiveScriptSession {
 	std::vector<LiveNetworkAction> net_actions_;
 	struct QueuedNetworkEvent {
 		LiveNetworkEventKind kind = LiveNetworkEventKind::Created;
-		LiveNetworkEntity entity;
+		LiveNetworkObject object;
 	};
 	std::vector<QueuedNetworkEvent> network_events_;
 	std::vector<LiveNetworkRejection> network_rejections_;

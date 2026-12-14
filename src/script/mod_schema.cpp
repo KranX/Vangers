@@ -23,9 +23,9 @@ bool Fail(
 	return false;
 }
 
-bool IsValueType(EntityStateFieldType type) {
-	return type == EntityStateFieldType::Int || type == EntityStateFieldType::Bool ||
-		   type == EntityStateFieldType::Text;
+bool IsValueType(ObjectPropertyType type) {
+	return type == ObjectPropertyType::Int || type == ObjectPropertyType::Bool ||
+		   type == ObjectPropertyType::Text;
 }
 
 bool IsVisibility(ObjectVisibility visibility) {
@@ -186,13 +186,13 @@ bool IsReservedSettingName(std::string_view name) {
 	return reserved.find(std::string(name)) != reserved.end();
 }
 
-char SchemaFieldTypeTag(EntityStateFieldType type) {
+char SchemaFieldTypeTag(ObjectPropertyType type) {
 	switch (type) {
-	case EntityStateFieldType::Int:
+	case ObjectPropertyType::Int:
 		return 'i';
-	case EntityStateFieldType::Bool:
+	case ObjectPropertyType::Bool:
 		return 'b';
-	case EntityStateFieldType::Text:
+	case ObjectPropertyType::Text:
 		return 't';
 	}
 	return 'i';
@@ -414,7 +414,7 @@ bool ValidateModSchema(
 					diagnostic
 				);
 			}
-			if (property.type == EntityStateFieldType::Int &&
+			if (property.type == ObjectPropertyType::Int &&
 				property.min_value > property.max_value) {
 				return Fail(
 					"mod_schema_bad_range",
@@ -423,7 +423,7 @@ bool ValidateModSchema(
 					diagnostic
 				);
 			}
-			if (property.type == EntityStateFieldType::Text &&
+			if (property.type == ObjectPropertyType::Text &&
 				(property.max_text_bytes < 1 ||
 				 property.max_text_bytes > kMaxSchemaTextBytes)) {
 				return Fail(
@@ -563,7 +563,7 @@ bool ValidateModSchema(
 					diagnostic
 				);
 			}
-			if (setting.type == EntityStateFieldType::Int &&
+			if (setting.type == ObjectPropertyType::Int &&
 				setting.min_value > setting.max_value) {
 				return Fail(
 					"mod_schema_bad_range",
@@ -572,7 +572,7 @@ bool ValidateModSchema(
 					diagnostic
 				);
 			}
-			if (setting.type == EntityStateFieldType::Text &&
+			if (setting.type == ObjectPropertyType::Text &&
 				(setting.max_text_bytes < 1 ||
 				 setting.max_text_bytes > kMaxSchemaTextBytes)) {
 				return Fail(

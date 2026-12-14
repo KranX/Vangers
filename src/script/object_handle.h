@@ -1,5 +1,5 @@
-#ifndef VANGERS_SCRIPT_ENTITY_HANDLE_H
-#define VANGERS_SCRIPT_ENTITY_HANDLE_H
+#ifndef VANGERS_SCRIPT_OBJECT_HANDLE_H
+#define VANGERS_SCRIPT_OBJECT_HANDLE_H
 
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +10,7 @@ namespace vangers::script {
 // Stable, generation-checked reference to a game object. Scripts never see
 // raw pointers or container indices; a destroyed/reused slot invalidates old
 // handles automatically.
-struct EntityHandle {
+struct ObjectHandle {
 	static constexpr std::uint32_t INVALID_INDEX = 0xFFFFFFFFu;
 
 	std::uint32_t index = INVALID_INDEX;
@@ -20,21 +20,21 @@ struct EntityHandle {
 		return index != INVALID_INDEX && generation != 0;
 	}
 
-	friend bool operator==(EntityHandle left, EntityHandle right) noexcept {
+	friend bool operator==(ObjectHandle left, ObjectHandle right) noexcept {
 		return left.index == right.index && left.generation == right.generation;
 	}
 
-	friend bool operator!=(EntityHandle left, EntityHandle right) noexcept {
+	friend bool operator!=(ObjectHandle left, ObjectHandle right) noexcept {
 		return !(left == right);
 	}
 };
 
 class HandleRegistry {
   public:
-	EntityHandle Create();
-	bool Restore(EntityHandle handle);
-	bool Alive(EntityHandle handle) const noexcept;
-	bool Destroy(EntityHandle handle);
+	ObjectHandle Create();
+	bool Restore(ObjectHandle handle);
+	bool Alive(ObjectHandle handle) const noexcept;
+	bool Destroy(ObjectHandle handle);
 	std::size_t AliveCount() const noexcept;
 	void Clear();
 
@@ -51,4 +51,4 @@ class HandleRegistry {
 
 } // namespace vangers::script
 
-#endif // VANGERS_SCRIPT_ENTITY_HANDLE_H
+#endif // VANGERS_SCRIPT_OBJECT_HANDLE_H

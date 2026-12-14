@@ -15,11 +15,11 @@ constexpr std::uint64_t kProgressCreateRetryMs = 1000;
 constexpr std::uint64_t kProgressUpdateRetryMs = 1500;
 constexpr std::uint32_t kQuantInterval = 30;
 
-const NetworkGameConfigField *EntityField(
-	const NetworkEntityRecord &record,
+const NetworkObjectProperty *ObjectField(
+	const NetworkObjectRecord &record,
 	std::string_view name
 ) {
-	for (const NetworkGameConfigField &field : record.properties) {
+	for (const NetworkObjectProperty &field : record.properties) {
 		if (field.name == name) {
 			return &field;
 		}
@@ -27,51 +27,51 @@ const NetworkGameConfigField *EntityField(
 	return nullptr;
 }
 
-std::string EntityText(const NetworkEntityRecord &record, std::string_view name) {
-	const NetworkGameConfigField *field = EntityField(record, name);
+std::string ObjectText(const NetworkObjectRecord &record, std::string_view name) {
+	const NetworkObjectProperty *field = ObjectField(record, name);
 	return field != nullptr && field->type == 3 ? field->text_value : std::string();
 }
 
 std::int64_t EntityInt(
-	const NetworkEntityRecord &record,
+	const NetworkObjectRecord &record,
 	std::string_view name,
 	std::int64_t fallback
 ) {
-	const NetworkGameConfigField *field = EntityField(record, name);
+	const NetworkObjectProperty *field = ObjectField(record, name);
 	return field != nullptr && (field->type == 1 || field->type == 2) ? field->int_value : fallback;
 }
 
 void AddEntityInt(
-	std::vector<NetworkGameConfigField> *state,
+	std::vector<NetworkObjectProperty> *state,
 	std::string_view name,
 	std::int64_t value
 ) {
-	NetworkGameConfigField field;
+	NetworkObjectProperty field;
 	field.name = std::string(name);
 	field.type = 1;
 	field.int_value = value;
 	state->push_back(std::move(field));
 }
 
-void AddEntityText(
-	std::vector<NetworkGameConfigField> *state,
+void AddObjectText(
+	std::vector<NetworkObjectProperty> *state,
 	std::string_view name,
 	const std::string &value
 ) {
-	NetworkGameConfigField field;
+	NetworkObjectProperty field;
 	field.name = std::string(name);
 	field.type = 3;
 	field.text_value = value;
 	state->push_back(std::move(field));
 }
 
-bool IsModeEntity(
-	const NetworkEntityRecord &record,
+bool IsModeObject(
+	const NetworkObjectRecord &record,
 	const vangers::script::GameModeDefinition &mode,
-	const std::string &role
+	const std::string &slot
 ) {
-	return EntityText(record, "mode") == mode.name &&
-		   EntityText(record, mode.role_field) == role;
+	return ObjectText(record, "mode") == mode.name &&
+		   ObjectText(record, mode.slot_field) == slot;
 }
 
 const vangers::script::GameModeCheckpoint *FindCheckpoint(
@@ -138,13 +138,13 @@ const vangers::script::GameModeStageTransition *StageTransition(
 	return nullptr;
 }
 
-const NetworkEntityRecord *FindOwnedProgress(
-	const std::vector<NetworkEntityRecord> &snapshot,
+const NetworkObjectRecord *FindOwnedProgress(
+	const std::vector<NetworkObjectRecord> &snapshot,
 	const vangers::script::GameModeDefinition &mode,
 	int station
 ) {
-	for (const NetworkEntityRecord &record : snapshot) {
-		if (IsModeEntity(record, mode, mode.progress_role) &&
+	for (const NetworkObjectRecord &record : snapshot) {
+		if (IsModeObject(record, mode, mode.progress_slot) &&
 			record.owner == static_cast<std::uint8_t>(station)) {
 			return &record;
 		}
@@ -152,17 +152,17 @@ const NetworkEntityRecord *FindOwnedProgress(
 	return nullptr;
 }
 
-const NetworkEntityRecord *FindCheckpointRecord(
-	const std::vector<NetworkEntityRecord> &snapshot,
+const NetworkObjectRecord *FindCheckpointRecord(
+	const std::vector<NetworkObjectRecord> &snapshot,
 	const vangers::script::GameModeDefinition &mode,
 	const std::string &stage_name,
 	int checkpoint_index
 ) {
-	for (const NetworkEntityRecord &record : snapshot) {
-		if (!IsModeEntity(record, mode, mode.checkpoint_role)) {
+	for (const NetworkObjectRecord &record : snapshot) {
+		if (!IsModeObject(record, mode, mode.checkpoint_slot)) {
 			continue;
 		}
-		if (EntityText(record, "stage") != stage_name) {
+		if (ObjectText(record, "stage") != stage_name) {
 			continue;
 		}
 		if (static_cast<int>(EntityInt(record, "checkpoint_index", -1)) !=
@@ -174,12 +174,12 @@ const NetworkEntityRecord *FindCheckpointRecord(
 	return nullptr;
 }
 
-const NetworkEntityRecord *FindTimerRecord(
-	const std::vector<NetworkEntityRecord> &snapshot,
+const NetworkObjectRecord *FindTimerRecord(
+	const std::vector<NetworkObjectRecord> &snapshot,
 	const vangers::script::GameModeDefinition &mode
 ) {
-	for (const NetworkEntityRecord &record : snapshot) {
-		if (IsModeEntity(record, mode, mode.timer_role)) {
+	for (const NetworkObjectRecord &record : snapshot) {
+		if (IsModeObject(record, mode, mode.timer_slot)) {
 			return &record;
 		}
 	}
@@ -309,14 +309,14 @@ int CheckpointCountForExpected(
 }
 
 bool SendProgressUpdate(
-	GameModeEntityBackend &backend,
-	const NetworkEntityRecord &record,
+	GameModeObjectBackend &backend,
+	const NetworkObjectRecord &record,
 	const std::string &progress_field,
 	int next_checkpoint,
 	const std::string &stage_name,
 	bool update_stage
 ) {
-	NetworkEntityUpdateRequest request;
+	NetworkObjectUpdateRequest request;
 	request.id = record.id;
 	request.revision = record.revision;
 	request.x = record.x;
@@ -325,7 +325,7 @@ bool SendProgressUpdate(
 	request.visible_to = record.visible_to;
 	request.team = record.team;
 	request.properties = record.properties;
-	for (NetworkGameConfigField &field : request.properties) {
+	for (NetworkObjectProperty &field : request.properties) {
 		if (field.name == progress_field) {
 			field.int_value = next_checkpoint;
 		}
@@ -334,7 +334,7 @@ bool SendProgressUpdate(
 			field.text_value = stage_name;
 		}
 	}
-	return backend.UpdateEntity(request);
+	return backend.UpdateObject(request);
 }
 
 } // namespace
@@ -391,14 +391,14 @@ void GameModeRuntime::WorldEnter(const GameModeRuntimeContext &context) {
 }
 
 bool GameModeRuntime::TimedRaceFinished(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context
 ) const {
 	if (context.mode == nullptr || context.mode->kind != "timed_race") {
 		return false;
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *timer = FindTimerRecord(all, *context.mode);
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *timer = FindTimerRecord(all, *context.mode);
 	if (timer == nullptr) {
 		return false;
 	}
@@ -406,9 +406,9 @@ bool GameModeRuntime::TimedRaceFinished(
 }
 
 void GameModeRuntime::TickTimer(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
-	const std::vector<NetworkEntityRecord> &snapshot
+	const std::vector<NetworkObjectRecord> &snapshot
 ) {
 	const vangers::script::GameModeDefinition *mode = context.mode;
 	if (mode == nullptr || mode->kind != "timed_race") {
@@ -416,7 +416,7 @@ void GameModeRuntime::TickTimer(
 	}
 	const int limit_ms = mode->time_limit_seconds * 1000;
 	const std::uint64_t now = backend.Now();
-	const NetworkEntityRecord *timer = FindTimerRecord(snapshot, *mode);
+	const NetworkObjectRecord *timer = FindTimerRecord(snapshot, *mode);
 	if (timer == nullptr) {
 		timer_remaining_ms_ = limit_ms;
 		if (!context.is_host) {
@@ -428,8 +428,8 @@ void GameModeRuntime::TickTimer(
 		}
 		std::uint16_t symbol = 0;
 		std::uint16_t version = 0;
-		if (!backend.ResolveType(mode->timer_type, &symbol, &version)) {
-			backend.Log("GAME_MODE", "result=no_timer_type type=" + mode->timer_type);
+		if (!backend.ResolveType(mode->timer_object_type, &symbol, &version)) {
+			backend.Log("GAME_MODE", "result=no_timer_object_type type=" + mode->timer_object_type);
 			return;
 		}
 		if (timer_client_seq_ == 0) {
@@ -443,7 +443,7 @@ void GameModeRuntime::TickTimer(
 				timer_world = start->world >= 0 ? start->world : context.world;
 			}
 		}
-		NetworkEntityCreateRequest request;
+		NetworkObjectCreateRequest request;
 		request.client_seq = timer_client_seq_;
 		request.type_symbol = symbol;
 		request.type_version = version;
@@ -452,15 +452,15 @@ void GameModeRuntime::TickTimer(
 		request.y = context.map_size_y / 2;
 		request.radius = 1;
 		request.visible_to = NetworkObjectVisibility::Everyone;
-		AddEntityText(&request.properties, "mode", mode->name);
-		AddEntityText(&request.properties, mode->role_field, mode->timer_role);
-		AddEntityText(&request.properties, "visibility", "global");
+		AddObjectText(&request.properties, "mode", mode->name);
+		AddObjectText(&request.properties, mode->slot_field, mode->timer_slot);
+		AddObjectText(&request.properties, "visibility", "global");
 		AddEntityInt(&request.properties, mode->timer_field, limit_ms);
 		AddEntityInt(&request.properties, "limit_ms", limit_ms);
 		timer_request_world_ = static_cast<std::uint32_t>(context.world);
 		timer_request_armed_ = true;
 		timer_request_ticks_ = now;
-		if (backend.CreateEntity(request)) {
+		if (backend.CreateObject(request)) {
 			timer_started_ = true;
 			timer_started_ticks_ = now;
 			timer_base_ms_ = static_cast<std::uint64_t>(limit_ms);
@@ -494,7 +494,7 @@ void GameModeRuntime::TickTimer(
 		next = limit_ms;
 	}
 	if (next != remaining && (next == 0 || remaining - next >= 1000)) {
-		NetworkEntityUpdateRequest request;
+		NetworkObjectUpdateRequest request;
 		request.id = timer->id;
 		request.revision = timer->revision;
 		request.x = timer->x;
@@ -503,12 +503,12 @@ void GameModeRuntime::TickTimer(
 		request.visible_to = timer->visible_to;
 		request.team = timer->team;
 		request.properties = timer->properties;
-		for (NetworkGameConfigField &field : request.properties) {
+		for (NetworkObjectProperty &field : request.properties) {
 			if (field.name == mode->timer_field) {
 				field.int_value = next;
 			}
 		}
-		if (backend.UpdateEntity(request)) {
+		if (backend.UpdateObject(request)) {
 			timer_last_update_ms_ = now;
 		}
 	}
@@ -518,7 +518,7 @@ void GameModeRuntime::TickTimer(
 }
 
 void GameModeRuntime::Tick(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context
 ) {
 	const vangers::script::GameModeDefinition *mode = context.mode;
@@ -530,11 +530,11 @@ void GameModeRuntime::Tick(
 	}
 	WorldEnter(context);
 
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *mode, context.local_station);
 	const std::string progress_stage =
-		progress != nullptr ? EntityText(*progress, "stage") : std::string();
+		progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 	vangers::script::GameModeStage stage = StageForProgress(*mode, progress_stage, context.world);
 	TickTimer(backend, context, all);
 
@@ -543,14 +543,14 @@ void GameModeRuntime::Tick(
 			progress != nullptr ? static_cast<int>(EntityInt(*progress, mode->progress_field, 0))
 								: 0;
 		const std::string current_stage =
-			progress != nullptr ? EntityText(*progress, "stage") : std::string();
+			progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 		const std::uint64_t now = backend.Now();
 		if (current_expected == pending_progress_next_ &&
 			current_stage == pending_progress_stage_) {
 			pending_progress_ = false;
 		} else if (now - pending_progress_sent_ticks_ >= kProgressUpdateRetryMs) {
-			const NetworkEntityRecord *record =
-				backend.FindEntity(pending_progress_id_.ToU64());
+			const NetworkObjectRecord *record =
+				backend.FindObject(pending_progress_id_.ToU64());
 			if (record != nullptr &&
 				SendProgressUpdate(
 					backend,
@@ -647,10 +647,10 @@ void GameModeRuntime::Tick(
 	}
 
 	std::set<std::pair<std::string, int>> found_checkpoints;
-	for (const NetworkEntityRecord &record : all) {
-		if (IsModeEntity(record, *mode, mode->checkpoint_role)) {
+	for (const NetworkObjectRecord &record : all) {
+		if (IsModeObject(record, *mode, mode->checkpoint_slot)) {
 			found_checkpoints.insert(
-				{EntityText(record, "stage"),
+				{ObjectText(record, "stage"),
 				 static_cast<int>(EntityInt(record, "checkpoint_index", -1))}
 			);
 		}
@@ -679,10 +679,10 @@ void GameModeRuntime::Tick(
 		}
 		std::uint16_t symbol = 0;
 		std::uint16_t version = 0;
-		if (!backend.ResolveType(mode->checkpoint_type, &symbol, &version)) {
+		if (!backend.ResolveType(mode->checkpoint_object_type, &symbol, &version)) {
 			backend.Log(
 				"GAME_MODE",
-				"result=no_checkpoint_type type=" + mode->checkpoint_type
+				"result=no_checkpoint_object_type type=" + mode->checkpoint_object_type
 			);
 			return;
 		}
@@ -701,7 +701,7 @@ void GameModeRuntime::Tick(
 			if (checkpoint_client_sequences_[i] == 0) {
 				checkpoint_client_sequences_[i] = backend.NextClientSequence();
 			}
-			NetworkEntityCreateRequest request;
+			NetworkObjectCreateRequest request;
 			request.client_seq = checkpoint_client_sequences_[i];
 			request.type_symbol = symbol;
 			request.type_version = version;
@@ -710,11 +710,11 @@ void GameModeRuntime::Tick(
 			request.y = ref.origin_y + ref.checkpoint->y;
 			request.radius = 16;
 			request.visible_to = NetworkObjectVisibility::Everyone;
-			AddEntityText(&request.properties, "mode", mode->name);
-			AddEntityText(&request.properties, mode->role_field, mode->checkpoint_role);
-			AddEntityText(&request.properties, "visibility", "global");
+			AddObjectText(&request.properties, "mode", mode->name);
+			AddObjectText(&request.properties, mode->slot_field, mode->checkpoint_slot);
+			AddObjectText(&request.properties, "visibility", "global");
 			if (!ref.stage.empty()) {
-				AddEntityText(&request.properties, "stage", ref.stage);
+				AddObjectText(&request.properties, "stage", ref.stage);
 			}
 			AddEntityInt(&request.properties, "checkpoint_index", ref.checkpoint->index);
 			AddEntityInt(
@@ -731,16 +731,16 @@ void GameModeRuntime::Tick(
 			AddEntityInt(
 				&request.properties,
 				"scale_percent",
-				mode->presentation.checkpoint_scale_percent
+				mode->view.checkpoint_scale_percent
 			);
-			AddEntityText(
+			AddObjectText(
 				&request.properties,
 				"label",
-				mode->presentation.label_prefix +
+				mode->view.label_prefix +
 					std::to_string(ref.checkpoint->index + 1)
 			);
-			AddEntityText(&request.properties, "model", mode->presentation.checkpoint_model);
-			if (!backend.CreateEntity(request)) {
+			AddObjectText(&request.properties, "model", mode->view.checkpoint_model);
+			if (!backend.CreateObject(request)) {
 				backend.Log(
 					"GAME_MODE",
 					"result=checkpoint_create_failed stage=" + ref.stage +
@@ -770,13 +770,13 @@ void GameModeRuntime::Tick(
 		}
 		std::uint16_t symbol = 0;
 		std::uint16_t version = 0;
-		if (!backend.ResolveType(mode->checkpoint_type, &symbol, &version)) {
+		if (!backend.ResolveType(mode->checkpoint_object_type, &symbol, &version)) {
 			return;
 		}
 		if (progress_client_seq_ == 0) {
 			progress_client_seq_ = backend.NextClientSequence();
 		}
-		NetworkEntityCreateRequest request;
+		NetworkObjectCreateRequest request;
 		request.client_seq = progress_client_seq_;
 		request.type_symbol = symbol;
 		request.type_version = version;
@@ -785,17 +785,17 @@ void GameModeRuntime::Tick(
 		request.y = context.local_y;
 		request.radius = 1;
 		request.visible_to = NetworkObjectVisibility::Owner;
-		AddEntityText(&request.properties, "mode", mode->name);
-		AddEntityText(&request.properties, mode->role_field, mode->progress_role);
-		AddEntityText(&request.properties, "visibility", "owner");
+		AddObjectText(&request.properties, "mode", mode->name);
+		AddObjectText(&request.properties, mode->slot_field, mode->progress_slot);
+		AddObjectText(&request.properties, "visibility", "owner");
 		if (!mode->stages.empty()) {
-			AddEntityText(&request.properties, "stage", stage.name);
+			AddObjectText(&request.properties, "stage", stage.name);
 		}
 		AddEntityInt(&request.properties, mode->progress_field, StageStartExpected(stage));
 		progress_request_world_ = static_cast<std::uint32_t>(context.world);
 		progress_request_armed_ = true;
 		progress_request_ticks_ = now;
-		if (backend.CreateEntity(request)) {
+		if (backend.CreateObject(request)) {
 			backend.Log(
 				"GAME_MODE",
 				"result=progress_created mode=" + mode->name +
@@ -805,14 +805,14 @@ void GameModeRuntime::Tick(
 	}
 }
 
-void GameModeRuntime::OnEntityChanged(
+void GameModeRuntime::OnObjectChanged(
 	const GameModeRuntimeContext &context,
-	const NetworkEntityRecord &record
+	const NetworkObjectRecord &record
 ) {
 	if (context.mode == nullptr) {
 		return;
 	}
-	if (!IsModeEntity(record, *context.mode, context.mode->progress_role) ||
+	if (!IsModeObject(record, *context.mode, context.mode->progress_slot) ||
 		record.owner != static_cast<std::uint8_t>(context.local_station)) {
 		return;
 	}
@@ -823,21 +823,21 @@ void GameModeRuntime::OnEntityChanged(
 	}
 	const int expected =
 		static_cast<int>(EntityInt(record, context.mode->progress_field, -1));
-	const std::string stage = EntityText(record, "stage");
+	const std::string stage = ObjectText(record, "stage");
 	if (expected == pending_progress_next_ && stage == pending_progress_stage_) {
 		pending_progress_ = false;
 	}
 }
 
 int GameModeRuntime::ExpectedCheckpoint(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context
 ) const {
 	if (context.mode == nullptr) {
 		return -1;
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *context.mode, context.local_station);
 	if (progress != nullptr) {
 		return static_cast<int>(EntityInt(*progress, context.mode->progress_field, 0));
@@ -846,7 +846,7 @@ int GameModeRuntime::ExpectedCheckpoint(
 }
 
 bool GameModeRuntime::Finished(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context
 ) const {
 	if (context.mode == nullptr) {
@@ -855,11 +855,11 @@ bool GameModeRuntime::Finished(
 	if (context.mode->kind == "timed_race") {
 		return TimedRaceFinished(backend, context);
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *context.mode, context.local_station);
 	const std::string stage_name =
-		progress != nullptr ? EntityText(*progress, "stage") : std::string();
+		progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 	const vangers::script::GameModeStage stage =
 		StageForProgress(*context.mode, stage_name, context.world);
 	const int expected =
@@ -872,7 +872,7 @@ bool GameModeRuntime::Finished(
 }
 
 bool GameModeRuntime::PollFinish(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
 	GameModeFinishEvent *event
 ) {
@@ -898,17 +898,17 @@ bool GameModeRuntime::PollFinish(
 			event->finished = true;
 			event->passed_checkpoints = PassedCheckpointCount(backend, context);
 			event->checkpoint_count = event->passed_checkpoints;
-			event->message = mode->presentation.finish.message;
-			event->action = mode->presentation.finish.action;
+			event->message = mode->view.finish.message;
+			event->action = mode->view.finish.action;
 		}
 		return true;
 	}
 	WorldEnter(context);
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *mode, context.local_station);
 	const std::string stage_name =
-		progress != nullptr ? EntityText(*progress, "stage") : std::string();
+		progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 	const vangers::script::GameModeStage stage =
 		StageForProgress(*mode, stage_name, context.world);
 	const int expected =
@@ -932,24 +932,24 @@ bool GameModeRuntime::PollFinish(
 			CompletedStageCount(*mode, stage.name) +
 			CheckpointCountForExpected(stage, expected);
 		event->checkpoint_count = event->passed_checkpoints;
-		event->message = mode->presentation.finish.message;
-		event->action = mode->presentation.finish.action;
+		event->message = mode->view.finish.message;
+		event->action = mode->view.finish.action;
 	}
 	return true;
 }
 
 int GameModeRuntime::PassedCheckpointCount(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context
 ) const {
 	if (context.mode == nullptr) {
 		return 0;
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *context.mode, context.local_station);
 	std::string stage_name =
-		progress != nullptr ? EntityText(*progress, "stage") : std::string();
+		progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 	int expected =
 		progress != nullptr ? static_cast<int>(EntityInt(*progress, context.mode->progress_field, 0))
 							: 0;
@@ -964,20 +964,20 @@ int GameModeRuntime::PassedCheckpointCount(
 }
 
 int GameModeRuntime::StationPassedCheckpointCount(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
 	int station
 ) const {
 	if (context.mode == nullptr) {
 		return -1;
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *context.mode, station);
 	if (progress == nullptr) {
 		return -1;
 	}
-	const std::string stage_name = EntityText(*progress, "stage");
+	const std::string stage_name = ObjectText(*progress, "stage");
 	const vangers::script::GameModeStage stage =
 		StageForProgress(*context.mode, stage_name, context.world);
 	const int expected =
@@ -987,7 +987,7 @@ int GameModeRuntime::StationPassedCheckpointCount(
 }
 
 int GameModeRuntime::CompassTarget(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
 	int *x,
 	int *y,
@@ -1002,11 +1002,11 @@ int GameModeRuntime::CompassTarget(
 		return -1;
 	}
 	WorldEnter(context);
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *mode, context.local_station);
 	const std::string progress_stage =
-		progress != nullptr ? EntityText(*progress, "stage") : std::string();
+		progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 	vangers::script::GameModeStage stage = StageForProgress(*mode, progress_stage, context.world);
 	int expected =
 		progress != nullptr ? static_cast<int>(EntityInt(*progress, mode->progress_field, 0))
@@ -1067,10 +1067,10 @@ int GameModeRuntime::CompassTarget(
 		int target_x = origin_x + checkpoint->x;
 		int target_y = origin_y + checkpoint->y;
 		int target_z = 32;
-		for (const NetworkEntityRecord &record : all) {
-			if (!IsModeEntity(record, *mode, mode->checkpoint_role) ||
+		for (const NetworkObjectRecord &record : all) {
+			if (!IsModeObject(record, *mode, mode->checkpoint_slot) ||
 				record.world != static_cast<std::uint16_t>(target_world) ||
-				EntityText(record, "stage") != stage.name ||
+				ObjectText(record, "stage") != stage.name ||
 				static_cast<int>(EntityInt(record, "checkpoint_index", -1)) != expected) {
 				continue;
 			}
@@ -1089,7 +1089,7 @@ int GameModeRuntime::CompassTarget(
 }
 
 bool GameModeRuntime::SpawnPoint(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
 	int *x,
 	int *y
@@ -1133,10 +1133,10 @@ bool GameModeRuntime::SpawnPoint(
 	int origin_x = 0;
 	int origin_y = 0;
 	ComputeStageOrigin(stage, context.map_size_x, context.map_size_y, &origin_x, &origin_y);
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	for (const NetworkEntityRecord &record : all) {
-		if (IsModeEntity(record, *context.mode, context.mode->checkpoint_role) &&
-			EntityText(record, "stage") == stage.name &&
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	for (const NetworkObjectRecord &record : all) {
+		if (IsModeObject(record, *context.mode, context.mode->checkpoint_slot) &&
+			ObjectText(record, "stage") == stage.name &&
 			record.world == static_cast<std::uint16_t>(StageWorld(stage, context.world))) {
 			origin_x = static_cast<int>(EntityInt(record, "origin_x", origin_x));
 			origin_y = static_cast<int>(EntityInt(record, "origin_y", origin_y));
@@ -1163,7 +1163,7 @@ bool GameModeRuntime::SpawnPoint(
 }
 
 bool GameModeRuntime::PassCheckpoint(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
 	int checkpoint_index
 ) {
@@ -1171,13 +1171,13 @@ bool GameModeRuntime::PassCheckpoint(
 	if (mode == nullptr || !context.network_active) {
 		return false;
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *mode, context.local_station);
 	if (progress == nullptr) {
 		return false;
 	}
-	const std::string stage_name = EntityText(*progress, "stage");
+	const std::string stage_name = ObjectText(*progress, "stage");
 	const vangers::script::GameModeStage stage =
 		StageForProgress(*mode, stage_name, context.world);
 	if (ExpectedCheckpoint(backend, context) != checkpoint_index) {
@@ -1215,7 +1215,7 @@ bool GameModeRuntime::PassCheckpoint(
 }
 
 bool GameModeRuntime::CheckPass(
-	GameModeEntityBackend &backend,
+	GameModeObjectBackend &backend,
 	const GameModeRuntimeContext &context,
 	int x,
 	int y,
@@ -1227,11 +1227,11 @@ bool GameModeRuntime::CheckPass(
 	if (!context.network_active || context.world < 0 || context.mode == nullptr) {
 		return false;
 	}
-	const std::vector<NetworkEntityRecord> all = backend.SnapshotAll();
-	const NetworkEntityRecord *progress =
+	const std::vector<NetworkObjectRecord> all = backend.SnapshotAll();
+	const NetworkObjectRecord *progress =
 		FindOwnedProgress(all, *context.mode, context.local_station);
 	const std::string stage_name =
-		progress != nullptr ? EntityText(*progress, "stage") : std::string();
+		progress != nullptr ? ObjectText(*progress, "stage") : std::string();
 	const vangers::script::GameModeStage stage =
 		StageForProgress(*context.mode, stage_name, context.world);
 	const int expected =
@@ -1248,7 +1248,7 @@ bool GameModeRuntime::CheckPass(
 	if (target_world != context.world) {
 		return false;
 	}
-	const NetworkEntityRecord *record =
+	const NetworkObjectRecord *record =
 		FindCheckpointRecord(all, *context.mode, stage.name, expected);
 	if (record == nullptr ||
 		record->world != static_cast<std::uint16_t>(target_world)) {

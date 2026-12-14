@@ -1976,7 +1976,7 @@ bool ScriptEngine::Emit(std::string_view event_name, std::uint64_t tick, std::st
 bool ScriptEngine::Emit(
 	std::string_view event_name,
 	std::uint64_t tick,
-	EntityHandle entity,
+	ObjectHandle entity,
 	std::string *error
 ) {
 	return EmitImpl(event_name, tick, &entity, error);
@@ -2022,7 +2022,7 @@ bool ScriptEngine::Emit(
 bool ScriptEngine::EmitImpl(
 	std::string_view event_name,
 	std::uint64_t tick,
-	const EntityHandle *entity,
+	const ObjectHandle *entity,
 	std::string *error
 ) {
 	if (!impl_->initialized) {

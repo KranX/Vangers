@@ -62,11 +62,11 @@ void WriteStringArray(
 void WriteProperty(std::ostringstream &output, const PropertySchema &property) {
 	output << "\n[[object_types.properties]]\n";
 	output << "name = " << Quote(property.name) << "\n";
-	output << "type = " << Quote(EntityStateFieldTypeName(property.type)) << "\n";
-	if (property.type == EntityStateFieldType::Int) {
+	output << "type = " << Quote(ObjectPropertyTypeName(property.type)) << "\n";
+	if (property.type == ObjectPropertyType::Int) {
 		output << "min = " << property.min_value << "\n";
 		output << "max = " << property.max_value << "\n";
-	} else if (property.type == EntityStateFieldType::Text) {
+	} else if (property.type == ObjectPropertyType::Text) {
 		output << "max_text = " << property.max_text_bytes << "\n";
 	}
 	if (property.required) {
@@ -80,11 +80,11 @@ void WriteProperty(std::ostringstream &output, const PropertySchema &property) {
 void WriteSetting(std::ostringstream &output, const SettingSchema &setting) {
 	output << "\n[[multiplayer_modes.settings]]\n";
 	output << "name = " << Quote(setting.name) << "\n";
-	output << "type = " << Quote(EntityStateFieldTypeName(setting.type)) << "\n";
-	if (setting.type == EntityStateFieldType::Int) {
+	output << "type = " << Quote(ObjectPropertyTypeName(setting.type)) << "\n";
+	if (setting.type == ObjectPropertyType::Int) {
 		output << "min = " << setting.min_value << "\n";
 		output << "max = " << setting.max_value << "\n";
-	} else if (setting.type == EntityStateFieldType::Text) {
+	} else if (setting.type == ObjectPropertyType::Text) {
 		output << "max_text = " << setting.max_text_bytes << "\n";
 	}
 }
@@ -141,10 +141,10 @@ void WriteJsonStringArray(
 
 void WriteJsonProperty(std::ostringstream &output, const PropertySchema &property) {
 	output << "{\"name\": " << JsonQuote(property.name)
-		   << ", \"type\": " << JsonQuote(EntityStateFieldTypeName(property.type));
-	if (property.type == EntityStateFieldType::Int) {
+		   << ", \"type\": " << JsonQuote(ObjectPropertyTypeName(property.type));
+	if (property.type == ObjectPropertyType::Int) {
 		output << ", \"min\": " << property.min_value << ", \"max\": " << property.max_value;
-	} else if (property.type == EntityStateFieldType::Text) {
+	} else if (property.type == ObjectPropertyType::Text) {
 		output << ", \"max_text\": " << property.max_text_bytes;
 	}
 	if (property.required) {
@@ -158,10 +158,10 @@ void WriteJsonProperty(std::ostringstream &output, const PropertySchema &propert
 
 void WriteJsonSetting(std::ostringstream &output, const SettingSchema &setting) {
 	output << "{\"name\": " << JsonQuote(setting.name)
-		   << ", \"type\": " << JsonQuote(EntityStateFieldTypeName(setting.type));
-	if (setting.type == EntityStateFieldType::Int) {
+		   << ", \"type\": " << JsonQuote(ObjectPropertyTypeName(setting.type));
+	if (setting.type == ObjectPropertyType::Int) {
 		output << ", \"min\": " << setting.min_value << ", \"max\": " << setting.max_value;
-	} else if (setting.type == EntityStateFieldType::Text) {
+	} else if (setting.type == ObjectPropertyType::Text) {
 		output << ", \"max_text\": " << setting.max_text_bytes;
 	}
 	output << '}';

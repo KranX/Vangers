@@ -55,7 +55,7 @@ bool MakeSession(
 }
 
 struct Spawned {
-	vangers::script::EntityHandle handle;
+	vangers::script::ObjectHandle handle;
 	std::string world;
 	std::string town;
 };
@@ -64,13 +64,13 @@ std::vector<Spawned> SpawnNpcs(vangers::script::HeadlessWorld &world) {
 	std::vector<Spawned> npcs;
 	for (int i = 0; i < 6; ++i) {
 		const std::string name = "TestNpc" + std::to_string(i);
-		vangers::script::EntityHandle handle =
+		vangers::script::ObjectHandle handle =
 			world.Spawn(name, "npc", i * 10, -i * 10, 100, 0, "TestWorld");
 		npcs.push_back({handle, "TestWorld", ""});
 	}
 	for (int i = 0; i < 4; ++i) {
 		const std::string name = "SecondNpc" + std::to_string(i);
-		vangers::script::EntityHandle handle =
+		vangers::script::ObjectHandle handle =
 			world.Spawn(name, "npc", i * 10, i * 10, 100, 0, "Second");
 		npcs.push_back({handle, "Second", ""});
 	}

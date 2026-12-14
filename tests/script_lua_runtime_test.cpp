@@ -2,7 +2,7 @@
 #include "script/live_network.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
-#include "script/scripted_runtime.h"
+#include "script/lua_runtime.h"
 #include "script/type_registry.h"
 
 #include <algorithm>
@@ -29,8 +29,8 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 
 class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
   public:
-	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
-		std::vector<vangers::script::LiveNetworkEntity> result;
+	std::vector<vangers::script::LiveNetworkObject> Objects() override {
+		std::vector<vangers::script::LiveNetworkObject> result;
 		for (const auto &entry : stored) {
 			result.push_back(entry.second);
 		}
@@ -53,9 +53,9 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 			// OBJECT_REJECTED arrives asynchronously.
 			return true;
 		}
-		vangers::script::LiveNetworkEntity entity;
+		vangers::script::LiveNetworkObject entity;
 		entity.id = next_id++;
-		entity.type = request.type;
+		entity.object_type = request.object_type;
 		entity.type_version = request.type_version;
 		entity.world = static_cast<std::uint16_t>(request.world < 0 ? 0 : request.world);
 		entity.x = request.x;
@@ -98,9 +98,9 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		if (request.has_team) {
 			found->second.team = request.team;
 		}
-		for (const vangers::script::LiveNetworkField &field : request.properties) {
+		for (const vangers::script::LiveNetworkProperty &field : request.properties) {
 			bool replaced = false;
-			for (vangers::script::LiveNetworkField &existing : found->second.properties) {
+			for (vangers::script::LiveNetworkProperty &existing : found->second.properties) {
 				if (existing.name == field.name) {
 					existing = field;
 					replaced = true;
@@ -140,7 +140,7 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		return 200;
 	}
 
-	std::map<std::uint64_t, vangers::script::LiveNetworkEntity> stored;
+	std::map<std::uint64_t, vangers::script::LiveNetworkObject> stored;
 	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
 	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
 	std::vector<std::uint64_t> deletes;
@@ -178,7 +178,7 @@ int main() {	using namespace vangers::script;
 	Check(data.RegisterType(sensor_record, &error), "register sensor type", error);
 	Check(data.SealTypes(&error), "seal runtime types", error);
 
-	ScriptedObjectRuntime runtime(engine, host, data);
+	LuaObjectRuntime runtime(engine, host, data);
 	Check(runtime.Initialize(&error), "initialize runtime", error);
 	Check(runtime.Behaviors().Has("example:object/runtime"), "runtime behavior");
 
@@ -188,20 +188,20 @@ int main() {	using namespace vangers::script;
 	const std::string snapshot = runtime.Save();
 	Check(!snapshot.empty(), "runtime snapshot");
 
-	ScriptedObjectRuntime restored(engine, host, data);
+	LuaObjectRuntime restored(engine, host, data);
 	Check(restored.Initialize(&error), "initialize restored runtime", error);
 	Check(restored.Load(snapshot, &error), "restore runtime snapshot", error);
 	Check(restored.Objects().Get(id) != nullptr, "restored runtime object");
 	Check(restored.Save() == snapshot, "restored runtime round-trip");
 	Check(restored.Despawn(id, &error), "despawn runtime object", error);
 
-	ScriptedObjectRuntime sensors(engine, host, data, TypeCategory::Sensor);
+	LuaObjectRuntime sensors(engine, host, data, TypeCategory::Sensor);
 	Check(sensors.Initialize(&error), "initialize sensor runtime", error);
 	const std::uint32_t sensor_id =
 		sensors.Spawn("example:sensor/runtime", "Sensor", 1, 2, 3, &error);
 	Check(sensor_id == 1, "sensor spawn id", error);
 	const std::string sensor_snapshot = sensors.Save();
-	ScriptedObjectRuntime sensors_restored(engine, host, data, TypeCategory::Sensor);
+	LuaObjectRuntime sensors_restored(engine, host, data, TypeCategory::Sensor);
 	Check(sensors_restored.Initialize(&error), "initialize restored sensor runtime", error);
 	Check(sensors_restored.Load(sensor_snapshot, &error), "restore sensor snapshot", error);
 	Check(sensors_restored.Objects().Count() == 1, "sensor snapshot round-trip");
@@ -210,7 +210,7 @@ int main() {	using namespace vangers::script;
 	// VM. The turret fixture is the single-player acceptance path for P0-11.
 	error.clear();
 	Check(host.LoadMods("modules/mods_schema2_live", &error), "load live schema2 mod", error);
-	ScriptedObjectRuntime live(engine, host, data);
+	LuaObjectRuntime live(engine, host, data);
 	std::vector<std::string> logs;
 	live.Behaviors().SetLogCallback(
 		[&](std::string_view module, std::string_view line) {
@@ -482,7 +482,7 @@ int main() {	using namespace vangers::script;
 	error.clear();
 	RecordingNetworkSink net_sink;
 	Check(host.LoadMods("modules/mods_schema2_net", &error), "load net schema2 mod", error);
-	ScriptedObjectRuntime net_runtime(engine, host, data);
+	LuaObjectRuntime net_runtime(engine, host, data);
 	net_runtime.SetNetworkSink(&net_sink);
 	Check(net_runtime.Initialize(&error), "initialize net schema2 runtime", error);
 	Check(net_runtime.Behaviors().Has("net:object/marker"), "net schema2 type");
@@ -504,7 +504,7 @@ int main() {	using namespace vangers::script;
 	Check(net_runtime.FlushNetwork(&error), "net create flush", error);
 	Check(net_sink.creates.size() == 1, "net create submitted");
 	Check(
-		net_sink.creates.size() == 1 && net_sink.creates[0].type == "net:object/marker" &&
+		net_sink.creates.size() == 1 && net_sink.creates[0].object_type == "net:object/marker" &&
 			net_sink.creates[0].x == 5 && net_sink.creates[0].y == 6,
 		"net create request payload"
 	);
@@ -556,14 +556,14 @@ int main() {	using namespace vangers::script;
 		const auto value = std::find_if(
 			update.properties.begin(),
 			update.properties.end(),
-			[](const vangers::script::LiveNetworkField &field) {
+			[](const vangers::script::LiveNetworkProperty &field) {
 				return field.name == "value";
 			}
 		);
 		const auto active = std::find_if(
 			update.properties.begin(),
 			update.properties.end(),
-			[](const vangers::script::LiveNetworkField &field) {
+			[](const vangers::script::LiveNetworkProperty &field) {
 				return field.name == "active";
 			}
 		);
@@ -703,7 +703,7 @@ int main() {	using namespace vangers::script;
 		"load unsealed data",
 		error
 	);
-	ScriptedObjectRuntime invalid(engine, host, unsealed);
+	LuaObjectRuntime invalid(engine, host, unsealed);
 	error.clear();
 	Check(!invalid.Initialize(&error), "unsealed runtime fails");
 	Check(!error.empty(), "unsealed runtime error");

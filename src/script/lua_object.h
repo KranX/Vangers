@@ -1,5 +1,5 @@
-#ifndef VANGERS_SCRIPT_SCRIPTED_OBJECT_H
-#define VANGERS_SCRIPT_SCRIPTED_OBJECT_H
+#ifndef VANGERS_SCRIPT_LUA_OBJECT_H
+#define VANGERS_SCRIPT_LUA_OBJECT_H
 
 #include "behavior_host.h"
 #include "type_registry.h"
@@ -14,7 +14,7 @@ namespace vangers::script {
 
 class TypeRegistry;
 
-struct ScriptedObject {
+struct LuaObject {
 	std::uint32_t id = 0;
 	// Type version captured at spawn; 0 for legacy VSO1 rows without a version.
 	std::uint32_t version = 0;
@@ -25,22 +25,22 @@ struct ScriptedObject {
 	std::int64_t z = 0;
 };
 
-// Recovery report for a load that may drop unknown entities or accept a type
+// Recovery report for a load that may drop unknown objects or accept a type
 // version change. Strict loads leave it empty.
-struct ScriptedLoadReport {
+struct LuaLoadReport {
 	std::vector<std::string> warnings;
 	std::size_t dropped = 0;
 	std::size_t migrated = 0;
 };
 
-// Headless owner of scripted instances (objects, effects and future driver
+// Headless owner of Lua object instances (objects, effects and future driver
 // categories). It validates spawn requests,
 // allocates monotonic ids, invokes BehaviorHost hooks and keeps a deterministic
 // id order. C++ still owns collision, physics, rendering and persistence; this
 // store only proves the lifecycle contract before live integration.
-class ScriptedObjectStore {
+class LuaObjectStore {
   public:
-	explicit ScriptedObjectStore(
+	explicit LuaObjectStore(
 		BehaviorHost &behaviors,
 		std::size_t max_objects = 256,
 		TypeCategory category = TypeCategory::Object
@@ -70,7 +70,7 @@ class ScriptedObjectStore {
 	bool Despawn(std::uint32_t id, std::string *error = nullptr);
 
 	bool Tick(std::uint64_t tick, std::string *error = nullptr);
-	bool Touch(std::uint32_t id, const ScriptedObject &other, std::string *error = nullptr);
+	bool Touch(std::uint32_t id, const LuaObject &other, std::string *error = nullptr);
 	bool Damage(
 		std::uint32_t id,
 		int amount,
@@ -86,8 +86,8 @@ class ScriptedObjectStore {
 		std::string *error = nullptr
 	);
 
-	const ScriptedObject *Get(std::uint32_t id) const;
-	std::vector<ScriptedObject> Objects() const;
+	const LuaObject *Get(std::uint32_t id) const;
+	std::vector<LuaObject> Objects() const;
 	std::size_t Count() const noexcept {
 		return objects_.size();
 	}
@@ -102,22 +102,22 @@ class ScriptedObjectStore {
 		std::string_view blob,
 		std::string *error = nullptr,
 		bool recover = false,
-		ScriptedLoadReport *report = nullptr
+		LuaLoadReport *report = nullptr
 	);
 
   private:
-	ScriptedObject *Find(std::uint32_t id);
-	const ScriptedObject *Find(std::uint32_t id) const;
-	static BehaviorContext MakeContext(const ScriptedObject &object, std::uint64_t tick);
+	LuaObject *Find(std::uint32_t id);
+	const LuaObject *Find(std::uint32_t id) const;
+	static BehaviorContext MakeContext(const LuaObject &object, std::uint64_t tick);
 
 	BehaviorHost &behaviors_;
 	const TypeRegistry *registry_ = nullptr;
 	TypeCategory category_ = TypeCategory::Object;
 	std::size_t max_objects_;
 	std::uint32_t next_id_ = 1;
-	std::vector<ScriptedObject> objects_;
+	std::vector<LuaObject> objects_;
 };
 
 } // namespace vangers::script
 
-#endif // VANGERS_SCRIPT_SCRIPTED_OBJECT_H
+#endif // VANGERS_SCRIPT_LUA_OBJECT_H

@@ -1,7 +1,7 @@
 #include "script/behavior_host.h"
 #include "script/script_engine.h"
 #include "script/script_host.h"
-#include "script/scripted_object.h"
+#include "script/lua_object.h"
 #include "script/type_registry.h"
 
 #include <iostream>
@@ -248,7 +248,7 @@ int main() {
 		error
 	);
 	Check(registry_behaviors.Has("example:object/registry"), "registry behavior lookup");
-	ScriptedObjectStore registry_objects(registry_behaviors, 4);
+	LuaObjectStore registry_objects(registry_behaviors, 4);
 	registry_objects.SetRegistry(&registry);
 	Check(
 		registry_objects.Spawn("example:object/registry", "Registry", 5, 6, 7, &error) != 0,
@@ -277,7 +277,7 @@ int main() {
 		"register device behavior from registry",
 		error
 	);
-	ScriptedObjectStore device_objects(device_behaviors, 4, TypeCategory::Device);
+	LuaObjectStore device_objects(device_behaviors, 4, TypeCategory::Device);
 	device_objects.SetRegistry(&device_registry);
 	const std::uint32_t device_id =
 		device_objects.Spawn("example:device/tool", "Tool", 1, 2, 3, &error);

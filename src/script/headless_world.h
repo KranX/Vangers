@@ -3,7 +3,7 @@
 
 #include "command_buffer.h"
 #include "core/universe.h"
-#include "entity_handle.h"
+#include "object_handle.h"
 #include "game_data.h"
 #include "gameplay_hooks.h"
 
@@ -39,7 +39,7 @@ enum class HeadlessCommandType {
 
 struct HeadlessCommand {
 	HeadlessCommandType type = HeadlessCommandType::Move;
-	EntityHandle entity;
+	ObjectHandle entity;
 	int x = 0;
 	int y = 0;
 	int amount = 0;
@@ -51,13 +51,13 @@ struct HeadlessCommand {
 };
 
 struct HeadlessNeighbor {
-	EntityHandle handle;
+	ObjectHandle handle;
 	int distance = 0;
 };
 
 // Small deterministic simulation used by the headless scripting tests. Its
 // shop/economy domain comes from the extracted renderer-free vangers_core
-// trade rules; the entity model itself is still intentionally smaller than the
+// trade rules; the actor model itself is still intentionally smaller than the
 // full Vangers game core.
 class HeadlessWorld {
   public:
@@ -67,7 +67,7 @@ class HeadlessWorld {
 	HeadlessWorld(const HeadlessWorld &) = delete;
 	HeadlessWorld &operator=(const HeadlessWorld &) = delete;
 
-	EntityHandle Spawn(
+	ObjectHandle Spawn(
 		std::string name,
 		std::string kind,
 		int x,
@@ -77,10 +77,10 @@ class HeadlessWorld {
 		std::string world = {}
 	);
 
-	bool Alive(EntityHandle handle) const;
-	const HeadlessEntity *Get(EntityHandle handle) const;
-	std::vector<HeadlessNeighbor> Neighbors(EntityHandle source, int radius) const;
-	const std::vector<EntityHandle> &Handles() const noexcept {
+	bool Alive(ObjectHandle handle) const;
+	const HeadlessEntity *Get(ObjectHandle handle) const;
+	std::vector<HeadlessNeighbor> Neighbors(ObjectHandle source, int radius) const;
+	const std::vector<ObjectHandle> &Handles() const noexcept {
 		return order_;
 	}
 	const core::Universe &UniverseState() const noexcept {
@@ -97,8 +97,8 @@ class HeadlessWorld {
 	}
 
 	const core::Shop *FindShop(std::string_view town) const;
-	bool EnterTown(EntityHandle handle, const std::string &town, std::string *error = nullptr);
-	bool Travel(EntityHandle handle, const std::string &world, std::string *error = nullptr);
+	bool EnterTown(ObjectHandle handle, const std::string &town, std::string *error = nullptr);
+	bool Travel(ObjectHandle handle, const std::string &world, std::string *error = nullptr);
 
 	bool Submit(const HeadlessCommand &command, std::string *error = nullptr);
 	bool Apply(std::string *error = nullptr);
@@ -111,12 +111,12 @@ class HeadlessWorld {
 
   private:
 	bool BuildUniverse(std::string *error);
-	HeadlessEntity *Mutable(EntityHandle handle);
+	HeadlessEntity *Mutable(ObjectHandle handle);
 
 	GameData &data_;
 	HandleRegistry registry_;
 	core::Universe universe_;
-	std::vector<EntityHandle> order_;
+	std::vector<ObjectHandle> order_;
 	CommandBuffer<HeadlessCommand> commands_;
 	std::uint64_t tick_ = 0;
 	std::int64_t now_ms_ = 0;

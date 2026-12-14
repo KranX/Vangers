@@ -1,4 +1,4 @@
-#include "network_entity.h"
+#include "network_object.h"
 
 #include <iostream>
 #include <string>

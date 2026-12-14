@@ -61,7 +61,7 @@ int main() {
 	ScriptHost *host_a = nullptr;
 	LuaGameplayHooks *hooks_a = nullptr;
 	make_session(engine_a, world_a, host_a, hooks_a);
-	const EntityHandle courier_a = world_a.Spawn("Courier", "courier", 0, 0, 10, 0);
+	const ObjectHandle courier_a = world_a.Spawn("Courier", "courier", 0, 0, 10, 0);
 	Check(world_a.Alive(courier_a), "courier a spawned");
 	RunTicks(world_a, *hooks_a, 1, 5, &error);
 
@@ -77,7 +77,7 @@ int main() {
 	ScriptHost *host_b = nullptr;
 	LuaGameplayHooks *hooks_b = nullptr;
 	make_session(engine_b, world_b, host_b, hooks_b);
-	const EntityHandle courier_b = world_b.Spawn("Courier", "courier", 0, 0, 10, 0);
+	const ObjectHandle courier_b = world_b.Spawn("Courier", "courier", 0, 0, 10, 0);
 	Check(world_b.Alive(courier_b), "courier b spawned");
 	RunTicks(world_b, *hooks_b, 1, 5, &error);
 	std::string save_b;

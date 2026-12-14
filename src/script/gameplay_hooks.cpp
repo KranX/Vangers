@@ -10,7 +10,7 @@ bool LuaGameplayHooks::OnTickStart(std::uint64_t tick, std::string *error) {
 	return engine_.UpdateTimers(tick, error);
 }
 
-bool LuaGameplayHooks::OnEntityTick(EntityHandle entity, std::uint64_t tick, std::string *error) {
+bool LuaGameplayHooks::OnObjectTick(ObjectHandle entity, std::uint64_t tick, std::string *error) {
 	return engine_.Emit("entity.tick", tick, entity, error);
 }
 

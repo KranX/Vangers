@@ -1,9 +1,9 @@
-#include "network_game_config.h"
+#include "network_game_settings.h"
 #include "script/behavior_host.h"
 #include "script/game_data.h"
 #include "script/game_mode.h"
 #include "script/live_session.h"
-#include "script/scripted_runtime.h"
+#include "script/lua_runtime.h"
 
 #include <filesystem>
 #include <iostream>
@@ -67,18 +67,18 @@ int main() {
 			live.ModGameModes().Find("example:control_point");
 		Check(control_point != nullptr, "schema 2 example control point mode is compiled");
 		Check(
-			control_point != nullptr && control_point->fields.size() == 1 &&
-				control_point->fields[0].name == "hold_ms" &&
-				control_point->fields[0].int_value == 30000,
+			control_point != nullptr && control_point->settings.size() == 1 &&
+				control_point->settings[0].name == "hold_ms" &&
+				control_point->settings[0].int_value == 30000,
 			"schema 2 mode carries its setting default"
 		);
 		const ModHashSet aggregate = live.AggregateModHashes();
 		Check(aggregate.mod_schema_hash != 0, "aggregate mod schema hash");
 		Check(aggregate.behavior_hash != 0, "aggregate behavior hash");
-		Check(live.ScriptedObjects() != nullptr, "schema 2 object runtime is available");
+		Check(live.LuaObjects() != nullptr, "schema 2 object runtime is available");
 		Check(
-			live.ScriptedObjects() != nullptr &&
-				live.ScriptedObjects()->Behaviors().Has("turret:turret"),
+			live.LuaObjects() != nullptr &&
+				live.LuaObjects()->Behaviors().Has("turret:turret"),
 			"schema 2 turret type is registered"
 		);
 	}

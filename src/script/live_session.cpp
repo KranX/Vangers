@@ -1,6 +1,6 @@
 #include "live_session.h"
 
-#include "scripted_runtime.h"
+#include "lua_runtime.h"
 
 #include "core/state_hash.h"
 #include "gameplay_hooks.h"
@@ -47,14 +47,14 @@ class LiveWorldAdapter : public WorldReadAdapter {
   public:
 	explicit LiveWorldAdapter(LiveScriptSession &session): session_(session) {}
 
-	bool HasEntityHandles() const override {
+	bool HasObjectHandles() const override {
 		return false;
 	}
 	void ForEachActor(
-		const std::function<void(const core::ActorState &, EntityHandle)> &visit
+		const std::function<void(const core::ActorState &, ObjectHandle)> &visit
 	) const override {
 		for (const auto &entry : session_.Actors()) {
-			visit(entry.second, EntityHandle{});
+			visit(entry.second, ObjectHandle{});
 		}
 	}
 	const core::ActorState *FindActor(std::uint32_t id) const override {
@@ -79,15 +79,15 @@ class LiveWorldAdapter : public WorldReadAdapter {
 	LiveScriptSession &session_;
 };
 
-constexpr TypeCategory kScriptedCategories[] = {
+constexpr TypeCategory kLuaCategories[] = {
 	TypeCategory::Object,
 	TypeCategory::Sensor,
 	TypeCategory::Engine,
 	TypeCategory::Bullet,
 	TypeCategory::Device,
 };
-constexpr std::size_t kScriptedCategoryCount =
-	sizeof(kScriptedCategories) / sizeof(kScriptedCategories[0]);
+constexpr std::size_t kLuaCategoryCount =
+	sizeof(kLuaCategories) / sizeof(kLuaCategories[0]);
 
 void AppendU32(std::string &data, std::uint32_t value) {
 	for (int i = 0; i < 4; ++i) {
@@ -261,7 +261,7 @@ LiveScriptSession *SessionFromUpvalue(lua_State *L) {
 	return static_cast<LiveScriptSession *>(lua_touserdata(L, lua_upvalueindex(1)));
 }
 
-bool ParseScriptedCategory(std::string_view name, TypeCategory *category) {
+bool ParseLuaCategory(std::string_view name, TypeCategory *category) {
 	if (category == nullptr) {
 		return false;
 	}
@@ -685,7 +685,7 @@ int LuaGameCommandSpawn(lua_State *L) {
 		return luaL_error(L, "vangers.world is unavailable");
 	}
 	if (lua_type(L, 1) != LUA_TSTRING) {
-		return PushCommandResult(L, false, "scripted object type must be a string");
+		return PushCommandResult(L, false, "lua object type must be a string");
 	}
 	std::size_t length = 0;
 	const char *type = lua_tolstring(L, 1, &length);
@@ -693,7 +693,7 @@ int LuaGameCommandSpawn(lua_State *L) {
 	const lua_Integer y = luaL_checkinteger(L, 3);
 	const lua_Integer z = lua_gettop(L) >= 4 ? luaL_checkinteger(L, 4) : 0;
 	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 || z > 1000000) {
-		return PushCommandResult(L, false, "scripted object coordinates are out of range");
+		return PushCommandResult(L, false, "lua object coordinates are out of range");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::SpawnObject;
@@ -715,7 +715,7 @@ int LuaGameCommandDespawn(lua_State *L) {
 	}
 	const lua_Integer id = luaL_checkinteger(L, 1);
 	if (id <= 0 || id > 0x7fffffffLL) {
-		return PushCommandResult(L, false, "invalid scripted object id");
+		return PushCommandResult(L, false, "invalid lua object id");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::DespawnObject;
@@ -733,7 +733,7 @@ int LuaGameCommandSpawnEffect(lua_State *L) {
 		return luaL_error(L, "vangers.world is unavailable");
 	}
 	if (lua_type(L, 1) != LUA_TSTRING) {
-		return PushCommandResult(L, false, "scripted effect type must be a string");
+		return PushCommandResult(L, false, "lua effect type must be a string");
 	}
 	std::size_t length = 0;
 	const char *type = lua_tolstring(L, 1, &length);
@@ -741,7 +741,7 @@ int LuaGameCommandSpawnEffect(lua_State *L) {
 	const lua_Integer y = luaL_checkinteger(L, 3);
 	const lua_Integer z = lua_gettop(L) >= 4 ? luaL_checkinteger(L, 4) : 0;
 	if (x < -1000000 || x > 1000000 || y < -1000000 || y > 1000000 || z < -1000000 || z > 1000000) {
-		return PushCommandResult(L, false, "scripted effect coordinates are out of range");
+		return PushCommandResult(L, false, "lua effect coordinates are out of range");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::SpawnEffect;
@@ -763,7 +763,7 @@ int LuaGameCommandDespawnEffect(lua_State *L) {
 	}
 	const lua_Integer id = luaL_checkinteger(L, 1);
 	if (id <= 0 || id > 0x7fffffffLL) {
-		return PushCommandResult(L, false, "invalid scripted effect id");
+		return PushCommandResult(L, false, "invalid lua effect id");
 	}
 	LiveCommand command;
 	command.type = LiveCommandType::DespawnEffect;
@@ -775,7 +775,7 @@ int LuaGameCommandDespawnEffect(lua_State *L) {
 	return PushCommandResult(L, true, {});
 }
 
-int LuaGameCommandSpawnScripted(lua_State *L) {
+int LuaGameCommandSpawnLua(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
 		return luaL_error(L, "vangers.world is unavailable");
@@ -788,7 +788,7 @@ int LuaGameCommandSpawnScripted(lua_State *L) {
 	const lua_Integer y = luaL_checkinteger(L, 4);
 	const lua_Integer z = lua_gettop(L) >= 5 ? luaL_checkinteger(L, 5) : 0;
 	LiveCommand command;
-	command.type = LiveCommandType::SpawnScripted;
+	command.type = LiveCommandType::SpawnLua;
 	command.category.assign(category, category_length);
 	command.target.assign(type, type_length);
 	command.x = static_cast<int>(x);
@@ -801,7 +801,7 @@ int LuaGameCommandSpawnScripted(lua_State *L) {
 	return PushCommandResult(L, true, {});
 }
 
-int LuaGameCommandDespawnScripted(lua_State *L) {
+int LuaGameCommandDespawnLua(lua_State *L) {
 	LiveScriptSession *session = SessionFromUpvalue(L);
 	if (session == nullptr) {
 		return luaL_error(L, "vangers.world is unavailable");
@@ -810,10 +810,10 @@ int LuaGameCommandDespawnScripted(lua_State *L) {
 	const char *category = luaL_checklstring(L, 1, &category_length);
 	const lua_Integer id = luaL_checkinteger(L, 2);
 	if (id <= 0 || id > 0x7fffffffLL) {
-		return PushCommandResult(L, false, "invalid scripted id");
+		return PushCommandResult(L, false, "invalid lua id");
 	}
 	LiveCommand command;
-	command.type = LiveCommandType::DespawnScripted;
+	command.type = LiveCommandType::DespawnLua;
 	command.category.assign(category, category_length);
 	command.count = static_cast<int>(id);
 	std::string error;
@@ -1015,10 +1015,10 @@ const char *CommandTypeName(LiveCommandType type) {
 		return "spawn_effect";
 	case LiveCommandType::DespawnEffect:
 		return "despawn_effect";
-	case LiveCommandType::SpawnScripted:
-		return "spawn_scripted";
-	case LiveCommandType::DespawnScripted:
-		return "despawn_scripted";
+	case LiveCommandType::SpawnLua:
+		return "spawn_lua";
+	case LiveCommandType::DespawnLua:
+		return "despawn_lua";
 	}
 	return "unknown";
 }
@@ -1456,8 +1456,8 @@ const char *LiveScriptSession::CommandDomain(LiveCommandType type) {
 		return "combat";
 	case LiveCommandType::SpawnObject:
 	case LiveCommandType::DespawnObject:
-	case LiveCommandType::SpawnScripted:
-	case LiveCommandType::DespawnScripted:
+	case LiveCommandType::SpawnLua:
+	case LiveCommandType::DespawnLua:
 		return "objects";
 	case LiveCommandType::SpawnEffect:
 	case LiveCommandType::DespawnEffect:
@@ -2226,8 +2226,8 @@ bool LiveScriptSession::Initialize(std::string *error) {
 	}
 	if (data_.Types().IsSealed()) {
 		auto create_runtime = [&](TypeCategory category,
-								  std::unique_ptr<ScriptedObjectRuntime> *target) {
-			*target = std::make_unique<ScriptedObjectRuntime>(engine_, *host_, data_, category);
+								  std::unique_ptr<LuaObjectRuntime> *target) {
+			*target = std::make_unique<LuaObjectRuntime>(engine_, *host_, data_, category);
 			(*target)->SetNetworkSink(network_sink_);
 			(*target)->SetModeIntentCallbacks(
 				[this](int x, int y, int world) {
@@ -2254,16 +2254,16 @@ bool LiveScriptSession::Initialize(std::string *error) {
 			std::string runtime_error;
 			if (!(*target)->Initialize(&runtime_error)) {
 				// A missing or broken behavior module must not stop the game.
-				last_scripted_error_ = runtime_error;
+				last_lua_error_ = runtime_error;
 				target->reset();
 			}
 		};
-		create_runtime(TypeCategory::Object, &scripted_runtime_);
-		create_runtime(TypeCategory::Effect, &scripted_effects_);
-		create_runtime(TypeCategory::Sensor, &scripted_sensors_);
-		create_runtime(TypeCategory::Engine, &scripted_engines_);
-		create_runtime(TypeCategory::Bullet, &scripted_bullets_);
-		create_runtime(TypeCategory::Device, &scripted_devices_);
+		create_runtime(TypeCategory::Object, &lua_runtime_);
+		create_runtime(TypeCategory::Effect, &lua_effects_);
+		create_runtime(TypeCategory::Sensor, &lua_sensors_);
+		create_runtime(TypeCategory::Engine, &lua_engines_);
+		create_runtime(TypeCategory::Bullet, &lua_bullets_);
+		create_runtime(TypeCategory::Device, &lua_devices_);
 	}
 	if (!InstallDecisions()) {
 		modules_.clear();
@@ -2281,10 +2281,10 @@ bool LiveScriptSession::Initialize(std::string *error) {
 void LiveScriptSession::Shutdown() {
 	ClearTextBridge();
 	ClearDecisions();
-	if (scripted_runtime_ != nullptr) {
+	if (lua_runtime_ != nullptr) {
 		// mod:on_stop runs while the VM is still alive, before host lifetimes
 		// are torn down.
-		scripted_runtime_->Stop(nullptr);
+		lua_runtime_->Stop(nullptr);
 	}
 	if (host_) {
 		host_.reset();
@@ -2321,17 +2321,17 @@ void LiveScriptSession::Shutdown() {
 	live_mode_last_now_ms_ = 0;
 	mod_types_.Reset();
 	mod_modes_.Clear();
-	scripted_runtime_.reset();
-	scripted_effects_.reset();
-	scripted_sensors_.reset();
-	scripted_engines_.reset();
-	scripted_bullets_.reset();
-	scripted_devices_.reset();
+	lua_runtime_.reset();
+	lua_effects_.reset();
+	lua_sensors_.reset();
+	lua_engines_.reset();
+	lua_bullets_.reset();
+	lua_devices_.reset();
 	tabutasks_.clear();
 	completed_tabutasks_.clear();
 	tabutask_failures_ = 0;
 	last_tabutask_error_.clear();
-	last_scripted_error_.clear();
+	last_lua_error_.clear();
 	effect_requests_applied_ = 0;
 	audio_requests_applied_ = 0;
 	intent_requests_dropped_ = 0;
@@ -2347,20 +2347,20 @@ bool LiveScriptSession::IsInitialized() const noexcept {
 	return initialized_;
 }
 
-ScriptedObjectRuntime *LiveScriptSession::ScriptedRuntime(TypeCategory category) noexcept {
+LuaObjectRuntime *LiveScriptSession::LuaRuntime(TypeCategory category) noexcept {
 	switch (category) {
 	case TypeCategory::Object:
-		return scripted_runtime_.get();
+		return lua_runtime_.get();
 	case TypeCategory::Effect:
-		return scripted_effects_.get();
+		return lua_effects_.get();
 	case TypeCategory::Sensor:
-		return scripted_sensors_.get();
+		return lua_sensors_.get();
 	case TypeCategory::Engine:
-		return scripted_engines_.get();
+		return lua_engines_.get();
 	case TypeCategory::Bullet:
-		return scripted_bullets_.get();
+		return lua_bullets_.get();
 	case TypeCategory::Device:
-		return scripted_devices_.get();
+		return lua_devices_.get();
 	default:
 		return nullptr;
 	}
@@ -2448,7 +2448,7 @@ int LuaInputRequest(lua_State *L) {
 	return 1;
 }
 
-void LiveScriptSession::QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkEntity entity) {
+void LiveScriptSession::QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetworkObject object) {
 	constexpr std::size_t kMaxNetworkEvents = 256;
 	if (!initialized_) {
 		++network_events_dropped_;
@@ -2460,7 +2460,7 @@ void LiveScriptSession::QueueNetworkEvent(LiveNetworkEventKind kind, LiveNetwork
 	}
 	QueuedNetworkEvent event;
 	event.kind = kind;
-	event.entity = std::move(entity);
+	event.object = std::move(object);
 	network_events_.push_back(std::move(event));
 }
 
@@ -2549,23 +2549,23 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	}
 	SetGameModeContext(game_mode_context_);
 	completed_tabutasks_.clear();
-	if (scripted_runtime_ != nullptr) {
+	if (lua_runtime_ != nullptr) {
 		for (const LiveNetworkRejection &rejection : network_rejections_) {
 			std::string rejection_error;
-			if (!scripted_runtime_->Behaviors().RejectCreation(
+			if (!lua_runtime_->Behaviors().RejectCreation(
 					rejection.client_seq,
 					rejection.code,
 					rejection.message,
 					&rejection_error
 				) &&
 				!rejection_error.empty()) {
-				last_scripted_error_ = std::move(rejection_error);
+				last_lua_error_ = std::move(rejection_error);
 			}
 		}
 		network_rejections_.clear();
-		std::string scripted_error;
-		if (!scripted_runtime_->FlushNetwork(&scripted_error) && !scripted_error.empty()) {
-			last_scripted_error_ = std::move(scripted_error);
+		std::string lua_error;
+		if (!lua_runtime_->FlushNetwork(&lua_error) && !lua_error.empty()) {
+			last_lua_error_ = std::move(lua_error);
 		}
 	}
 	if (!hooks_->OnTickStart(tick, error)) {
@@ -2574,16 +2574,16 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 	for (const QueuedNetworkEvent &event : network_events_) {
 		std::vector<EventField> fields;
 		fields.push_back(
-			{"id", EventFieldType::Integer, {}, static_cast<std::int64_t>(event.entity.id)}
+			{"id", EventFieldType::Integer, {}, static_cast<std::int64_t>(event.object.id)}
 		);
-		fields.push_back({"type", EventFieldType::String, event.entity.type});
+		fields.push_back({"type", EventFieldType::String, event.object.object_type});
 		fields.push_back(
-			{"version", EventFieldType::Integer, {}, event.entity.type_version}
+			{"version", EventFieldType::Integer, {}, event.object.type_version}
 		);
-		fields.push_back({"owner", EventFieldType::Integer, {}, event.entity.owner});
-		fields.push_back({"world", EventFieldType::Integer, {}, event.entity.world});
+		fields.push_back({"owner", EventFieldType::Integer, {}, event.object.owner});
+		fields.push_back({"world", EventFieldType::Integer, {}, event.object.world});
 		fields.push_back(
-			{"revision", EventFieldType::Integer, {}, event.entity.revision}
+			{"revision", EventFieldType::Integer, {}, event.object.revision}
 		);
 		const char *event_name = "entity_updated";
 		if (event.kind == LiveNetworkEventKind::Created) {
@@ -2614,10 +2614,10 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 		return false;
 	}
 	for (const auto &actor : actors_) {
-		EntityHandle handle;
+		ObjectHandle handle;
 		handle.index = actor.first;
 		handle.generation = 1;
-		if (!hooks_->OnEntityTick(handle, tick, error)) {
+		if (!hooks_->OnObjectTick(handle, tick, error)) {
 			return false;
 		}
 	}
@@ -2631,31 +2631,31 @@ bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
 			RecordTabutaskError(std::move(tabutask_error));
 		}
 	}
-	if (scripted_runtime_ != nullptr) {
-		std::string scripted_error;
-		if (!scripted_runtime_->Tick(tick, &scripted_error)) {
-			last_scripted_error_ = std::move(scripted_error);
+	if (lua_runtime_ != nullptr) {
+		std::string lua_error;
+		if (!lua_runtime_->Tick(tick, &lua_error)) {
+			last_lua_error_ = std::move(lua_error);
 		}
 	}
-	if (scripted_effects_ != nullptr) {
-		std::string scripted_error;
-		if (!scripted_effects_->Tick(tick, &scripted_error)) {
-			last_scripted_error_ = std::move(scripted_error);
+	if (lua_effects_ != nullptr) {
+		std::string lua_error;
+		if (!lua_effects_->Tick(tick, &lua_error)) {
+			last_lua_error_ = std::move(lua_error);
 		}
 	}
-	auto tick_runtime = [&](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+	auto tick_runtime = [&](std::unique_ptr<LuaObjectRuntime> &runtime) {
 		if (runtime == nullptr) {
 			return;
 		}
-		std::string scripted_error;
-		if (!runtime->Tick(tick, &scripted_error)) {
-			last_scripted_error_ = std::move(scripted_error);
+		std::string lua_error;
+		if (!runtime->Tick(tick, &lua_error)) {
+			last_lua_error_ = std::move(lua_error);
 		}
 	};
-	tick_runtime(scripted_sensors_);
-	tick_runtime(scripted_engines_);
-	tick_runtime(scripted_bullets_);
-	tick_runtime(scripted_devices_);
+	tick_runtime(lua_sensors_);
+	tick_runtime(lua_engines_);
+	tick_runtime(lua_bullets_);
+	tick_runtime(lua_devices_);
 	DrainIntents();
 	DrainNetworkIntents();
 	return ApplyCommands(error);
@@ -2688,22 +2688,22 @@ void LiveScriptSession::SetShop(LiveShop shop) {
 void LiveScriptSession::SetNetworkSink(LiveNetworkSink *sink) noexcept {
 	network_sink_ = sink;
 	net_actions_.clear();
-	auto propagate = [sink](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+	auto propagate = [sink](std::unique_ptr<LuaObjectRuntime> &runtime) {
 		if (runtime != nullptr) {
 			runtime->SetNetworkSink(sink);
 		}
 	};
-	propagate(scripted_runtime_);
-	propagate(scripted_effects_);
-	propagate(scripted_sensors_);
-	propagate(scripted_engines_);
-	propagate(scripted_bullets_);
-	propagate(scripted_devices_);
+	propagate(lua_runtime_);
+	propagate(lua_effects_);
+	propagate(lua_sensors_);
+	propagate(lua_engines_);
+	propagate(lua_bullets_);
+	propagate(lua_devices_);
 }
 
 void LiveScriptSession::SetModeSink(LiveModeSink *sink) noexcept {
 	mode_sink_ = sink;
-	auto propagate = [this](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+	auto propagate = [this](std::unique_ptr<LuaObjectRuntime> &runtime) {
 		if (runtime == nullptr) {
 			return;
 		}
@@ -2720,12 +2720,12 @@ void LiveScriptSession::SetModeSink(LiveModeSink *sink) noexcept {
 			}
 		);
 	};
-	propagate(scripted_runtime_);
-	propagate(scripted_effects_);
-	propagate(scripted_sensors_);
-	propagate(scripted_engines_);
-	propagate(scripted_bullets_);
-	propagate(scripted_devices_);
+	propagate(lua_runtime_);
+	propagate(lua_effects_);
+	propagate(lua_sensors_);
+	propagate(lua_engines_);
+	propagate(lua_bullets_);
+	propagate(lua_devices_);
 }
 
 bool LiveScriptSession::RegisterTabutaskHook(
@@ -2872,15 +2872,15 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	std::string runtime;
 	std::string metadata;
 	std::string shop;
-	std::string scripted;
+	std::string lua;
 	if (!engine_.SaveState(&values, error) || !engine_.SaveRandomStreams(&streams, error) ||
 		!engine_.SaveRuntimeState(&runtime, error) ||
 		!engine_.SaveReplayMetadata(&metadata, error)) {
 		return false;
 	}
 	AppendShop(shop, shop_);
-	if (scripted_runtime_ != nullptr) {
-		scripted = scripted_runtime_->Save();
+	if (lua_runtime_ != nullptr) {
+		lua = lua_runtime_->Save();
 	}
 
 	data->clear();
@@ -2894,25 +2894,25 @@ bool LiveScriptSession::SaveScriptState(std::string *data, std::string *error) {
 	data->append(metadata);
 	AppendU32(*data, static_cast<std::uint32_t>(shop.size()));
 	data->append(shop);
-	if (!scripted.empty()) {
-		AppendU32(*data, static_cast<std::uint32_t>(scripted.size()));
-		data->append(scripted);
+	if (!lua.empty()) {
+		AppendU32(*data, static_cast<std::uint32_t>(lua.size()));
+		data->append(lua);
 	}
-	// Newer saves also carry every scripted category. Older loaders ignore the
+	// Newer saves also carry every lua category. Older loaders ignore the
 	// section; newer loaders accept the object-only shape.
-	bool has_scripted_runtime = false;
-	for (TypeCategory category : kScriptedCategories) {
-		ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+	bool has_lua_runtime = false;
+	for (TypeCategory category : kLuaCategories) {
+		LuaObjectRuntime *runtime = LuaRuntime(category);
 		if (runtime != nullptr && runtime->Objects().Count() > 0) {
-			has_scripted_runtime = true;
+			has_lua_runtime = true;
 			break;
 		}
 	}
-	if (has_scripted_runtime) {
+	if (has_lua_runtime) {
 		std::string multi = "VSM1";
-		AppendU32(multi, static_cast<std::uint32_t>(kScriptedCategoryCount));
-		for (TypeCategory category : kScriptedCategories) {
-			ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+		AppendU32(multi, static_cast<std::uint32_t>(kLuaCategoryCount));
+		for (TypeCategory category : kLuaCategories) {
+			LuaObjectRuntime *runtime = LuaRuntime(category);
 			const std::string state = runtime != nullptr ? runtime->Save() : std::string();
 			AppendU32(multi, static_cast<std::uint32_t>(state.size()));
 			multi.append(state);
@@ -3047,7 +3047,7 @@ bool LiveScriptSession::LoadScriptStateImpl(
 				return false;
 			}
 			add_warning(
-				"live save type catalog differs; unknown scripted entities will be dropped"
+				"live save type catalog differs; unknown lua entities will be dropped"
 			);
 		}
 		if (packs != data_.LoadedContentPacks()) {
@@ -3125,39 +3125,39 @@ bool LiveScriptSession::LoadScriptStateImpl(
 			return false;
 		}
 	}
-	std::string_view scripted_objects;
+	std::string_view lua_objects;
 	if (offset < data.size() && data.substr(offset, 4) != "VSH1" &&
 		data.substr(offset, 4) != "VSM1") {
-		std::uint32_t scripted_size = 0;
-		if (!ReadU32(data, &offset, &scripted_size) || scripted_size > data.size() - offset) {
+		std::uint32_t lua_size = 0;
+		if (!ReadU32(data, &offset, &lua_size) || lua_size > data.size() - offset) {
 			if (error != nullptr) {
 				*error = "live script state is truncated";
 			}
 			return false;
 		}
-		scripted_objects = data.substr(offset, scripted_size);
-		offset += scripted_size;
+		lua_objects = data.substr(offset, lua_size);
+		offset += lua_size;
 	}
-	std::vector<std::string_view> multi_scripted;
+	std::vector<std::string_view> multi_lua;
 	if (offset < data.size() && data.substr(offset, 4) == "VSM1") {
 		offset += 4;
 		std::uint32_t count = 0;
 		if (!ReadU32(data, &offset, &count) || count > 16) {
 			if (error != nullptr) {
-				*error = "live scripted category state is invalid";
+				*error = "live lua category state is invalid";
 			}
 			return false;
 		}
-		multi_scripted.reserve(count);
+		multi_lua.reserve(count);
 		for (std::uint32_t index = 0; index < count; ++index) {
 			std::uint32_t size = 0;
 			if (!ReadU32(data, &offset, &size) || size > data.size() - offset) {
 				if (error != nullptr) {
-					*error = "live scripted category state is truncated";
+					*error = "live lua category state is truncated";
 				}
 				return false;
 			}
-			multi_scripted.push_back(data.substr(offset, size));
+			multi_lua.push_back(data.substr(offset, size));
 			offset += size;
 		}
 	}
@@ -3208,19 +3208,19 @@ bool LiveScriptSession::LoadScriptStateImpl(
 		}
 	}
 	shop_ = std::move(saved_shop);
-	ScriptedLoadReport load_report;
-	if (!scripted_objects.empty() && scripted_runtime_ != nullptr) {
-		if (!scripted_runtime_->Load(scripted_objects, error, recover, &load_report)) {
+	LuaLoadReport load_report;
+	if (!lua_objects.empty() && lua_runtime_ != nullptr) {
+		if (!lua_runtime_->Load(lua_objects, error, recover, &load_report)) {
 			return false;
 		}
 	}
-	for (std::size_t index = 0; index < multi_scripted.size(); ++index) {
-		if (multi_scripted[index].empty() || index >= kScriptedCategoryCount) {
+	for (std::size_t index = 0; index < multi_lua.size(); ++index) {
+		if (multi_lua[index].empty() || index >= kLuaCategoryCount) {
 			continue;
 		}
-		ScriptedObjectRuntime *runtime = ScriptedRuntime(kScriptedCategories[index]);
+		LuaObjectRuntime *runtime = LuaRuntime(kLuaCategories[index]);
 		if (runtime != nullptr &&
-			!runtime->Load(multi_scripted[index], error, recover, &load_report)) {
+			!runtime->Load(multi_lua[index], error, recover, &load_report)) {
 			return false;
 		}
 	}
@@ -3229,15 +3229,15 @@ bool LiveScriptSession::LoadScriptStateImpl(
 	}
 	if (physical_sink_ != nullptr) {
 		physical_sink_->Reset();
-		for (TypeCategory category : kScriptedCategories) {
-			ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+		for (TypeCategory category : kLuaCategories) {
+			LuaObjectRuntime *runtime = LuaRuntime(category);
 			if (runtime == nullptr) {
 				continue;
 			}
-			for (const ScriptedObject &object : runtime->Objects().Objects()) {
+			for (const LuaObject &object : runtime->Objects().Objects()) {
 				LivePhysicalSpawn spawn;
 				spawn.category = category;
-				spawn.type = object.type;
+				spawn.object_type = object.type;
 				spawn.id = object.id;
 				spawn.x = object.x;
 				spawn.y = object.y;
@@ -3292,8 +3292,8 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 		command.type != LiveCommandType::DespawnObject &&
 		command.type != LiveCommandType::SpawnEffect &&
 		command.type != LiveCommandType::DespawnEffect &&
-		command.type != LiveCommandType::SpawnScripted &&
-		command.type != LiveCommandType::DespawnScripted) {
+		command.type != LiveCommandType::SpawnLua &&
+		command.type != LiveCommandType::DespawnLua) {
 		if (error != nullptr) {
 			*error = "unknown live actor id";
 		}
@@ -3398,14 +3398,14 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 	case LiveCommandType::SpawnEffect:
 		if (command.target.empty() || command.target.size() > 96) {
 			if (error != nullptr) {
-				*error = "invalid scripted type";
+				*error = "invalid lua type";
 			}
 			return false;
 		}
 		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
 			command.y > 1000000 || command.z < -1000000 || command.z > 1000000) {
 			if (error != nullptr) {
-				*error = "scripted coordinates are out of range";
+				*error = "lua coordinates are out of range";
 			}
 			return false;
 		}
@@ -3414,47 +3414,47 @@ bool LiveScriptSession::SubmitLiveCommand(const LiveCommand &command, std::strin
 	case LiveCommandType::DespawnEffect:
 		if (command.count <= 0) {
 			if (error != nullptr) {
-				*error = "invalid scripted id";
+				*error = "invalid lua id";
 			}
 			return false;
 		}
 		break;
-	case LiveCommandType::SpawnScripted: {
+	case LiveCommandType::SpawnLua: {
 		TypeCategory category;
-		if (!ParseScriptedCategory(command.category, &category) ||
+		if (!ParseLuaCategory(command.category, &category) ||
 			category == TypeCategory::Object || category == TypeCategory::Effect) {
 			if (error != nullptr) {
-				*error = "scripted category must be sensor, engine, bullet or device";
+				*error = "lua category must be sensor, engine, bullet or device";
 			}
 			return false;
 		}
 		if (command.target.empty() || command.target.size() > 96) {
 			if (error != nullptr) {
-				*error = "invalid scripted type";
+				*error = "invalid lua type";
 			}
 			return false;
 		}
 		if (command.x < -1000000 || command.x > 1000000 || command.y < -1000000 ||
 			command.y > 1000000 || command.z < -1000000 || command.z > 1000000) {
 			if (error != nullptr) {
-				*error = "scripted coordinates are out of range";
+				*error = "lua coordinates are out of range";
 			}
 			return false;
 		}
 		break;
 	}
-	case LiveCommandType::DespawnScripted: {
+	case LiveCommandType::DespawnLua: {
 		TypeCategory category;
-		if (!ParseScriptedCategory(command.category, &category) ||
+		if (!ParseLuaCategory(command.category, &category) ||
 			category == TypeCategory::Object || category == TypeCategory::Effect) {
 			if (error != nullptr) {
-				*error = "scripted category must be sensor, engine, bullet or device";
+				*error = "lua category must be sensor, engine, bullet or device";
 			}
 			return false;
 		}
 		if (command.count <= 0) {
 			if (error != nullptr) {
-				*error = "invalid scripted id";
+				*error = "invalid lua id";
 			}
 			return false;
 		}
@@ -3616,24 +3616,24 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 				   command.type == LiveCommandType::DespawnObject ||
 				   command.type == LiveCommandType::SpawnEffect ||
 				   command.type == LiveCommandType::DespawnEffect ||
-				   command.type == LiveCommandType::SpawnScripted ||
-				   command.type == LiveCommandType::DespawnScripted) {
+				   command.type == LiveCommandType::SpawnLua ||
+				   command.type == LiveCommandType::DespawnLua) {
 			const bool effect = command.type == LiveCommandType::SpawnEffect ||
 								command.type == LiveCommandType::DespawnEffect;
-			const bool generic = command.type == LiveCommandType::SpawnScripted ||
-								 command.type == LiveCommandType::DespawnScripted;
+			const bool generic = command.type == LiveCommandType::SpawnLua ||
+								 command.type == LiveCommandType::DespawnLua;
 			TypeCategory category = effect ? TypeCategory::Effect : TypeCategory::Object;
 			if (generic) {
-				ParseScriptedCategory(command.category, &category);
+				ParseLuaCategory(command.category, &category);
 			}
-			ScriptedObjectRuntime *runtime = ScriptedRuntime(category);
+			LuaObjectRuntime *runtime = LuaRuntime(category);
 			if (runtime == nullptr) {
-				result.error = generic ? "scripted runtime is unavailable"
-									   : (effect ? "scripted effect runtime is unavailable"
-												 : "scripted object runtime is unavailable");
+				result.error = generic ? "lua runtime is unavailable"
+									   : (effect ? "lua effect runtime is unavailable"
+												 : "lua object runtime is unavailable");
 			} else if (command.type == LiveCommandType::SpawnObject ||
 					   command.type == LiveCommandType::SpawnEffect ||
-					   command.type == LiveCommandType::SpawnScripted) {
+					   command.type == LiveCommandType::SpawnLua) {
 				const char *capability = effect ? "effect.spawn" : "object.spawn";
 				const TypeRecord *record = data_.Types().Find(category, command.target);
 				if (record != nullptr && record->source_mod != "base" &&
@@ -3674,7 +3674,7 @@ bool LiveScriptSession::ApplyCommands(std::string *error) {
 					if (id != 0 && category != TypeCategory::Effect && physical_sink_ != nullptr) {
 						LivePhysicalSpawn spawn;
 						spawn.category = category;
-						spawn.type = record != nullptr ? record->name : command.target;
+						spawn.object_type = record != nullptr ? record->name : command.target;
 						spawn.id = id;
 						spawn.x = command.x;
 						spawn.y = command.y;
@@ -3790,26 +3790,26 @@ bool IsSafeLuaIdentifier(const std::string &name) {
 	return true;
 }
 
-void PushLiveFieldValue(lua_State *L, const LiveNetworkField &field) {
+void PushLiveFieldValue(lua_State *L, const LiveNetworkProperty &field) {
 	switch (field.type) {
-	case LiveNetworkFieldType::Int:
+	case LiveNetworkPropertyType::Int:
 		lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
 		break;
-	case LiveNetworkFieldType::Bool:
+	case LiveNetworkPropertyType::Bool:
 		lua_pushboolean(L, field.int_value != 0 ? 1 : 0);
 		break;
-	case LiveNetworkFieldType::Text:
+	case LiveNetworkPropertyType::Text:
 		lua_pushlstring(L, field.text_value.data(), field.text_value.size());
 		break;
 	}
 }
 
-void PushNetworkEntityTable(lua_State *L, const LiveNetworkEntity &entity) {
+void PushNetworkObjectTable(lua_State *L, const LiveNetworkObject &entity) {
 	lua_newtable(L);
 	lua_pushinteger(L, static_cast<lua_Integer>(entity.id));
 	lua_setfield(L, -2, "id");
-	lua_pushlstring(L, entity.type.data(), entity.type.size());
-	lua_setfield(L, -2, "type");
+	lua_pushlstring(L, entity.object_type.data(), entity.object_type.size());
+	lua_setfield(L, -2, "object_type");
 	lua_pushinteger(L, entity.type_version);
 	lua_setfield(L, -2, "version");
 	lua_pushinteger(L, entity.owner);
@@ -3825,32 +3825,32 @@ void PushNetworkEntityTable(lua_State *L, const LiveNetworkEntity &entity) {
 	lua_pushinteger(L, entity.revision);
 	lua_setfield(L, -2, "revision");
 	lua_newtable(L);
-	for (const LiveNetworkField &field : entity.properties) {
+	for (const LiveNetworkProperty &field : entity.properties) {
 		switch (field.type) {
-		case LiveNetworkFieldType::Int:
+		case LiveNetworkPropertyType::Int:
 			lua_pushinteger(L, static_cast<lua_Integer>(field.int_value));
 			break;
-		case LiveNetworkFieldType::Bool:
+		case LiveNetworkPropertyType::Bool:
 			lua_pushboolean(L, field.int_value != 0 ? 1 : 0);
 			break;
-		case LiveNetworkFieldType::Text:
+		case LiveNetworkPropertyType::Text:
 			lua_pushlstring(L, field.text_value.data(), field.text_value.size());
 			break;
 		}
 		lua_setfield(L, -2, field.name.c_str());
 	}
-	lua_setfield(L, -2, "state");
+	lua_setfield(L, -2, "properties");
 }
 
-bool ReadNetworkFieldValue(lua_State *L, int index, LiveNetworkField *field, std::string *error) {
+bool ReadNetworkFieldValue(lua_State *L, int index, LiveNetworkProperty *field, std::string *error) {
 	switch (lua_type(L, index)) {
 	case LUA_TBOOLEAN:
-		field->type = LiveNetworkFieldType::Bool;
+		field->type = LiveNetworkPropertyType::Bool;
 		field->int_value = lua_toboolean(L, index) ? 1 : 0;
 		return true;
 	case LUA_TNUMBER:
 		if (lua_isinteger(L, index)) {
-			field->type = LiveNetworkFieldType::Int;
+			field->type = LiveNetworkPropertyType::Int;
 			field->int_value = lua_tointeger(L, index);
 			return true;
 		}
@@ -3860,11 +3860,11 @@ bool ReadNetworkFieldValue(lua_State *L, int index, LiveNetworkField *field, std
 				number > static_cast<lua_Number>(std::numeric_limits<std::int64_t>::max()) ||
 				number != static_cast<lua_Number>(static_cast<std::int64_t>(number))) {
 				if (error != nullptr) {
-					*error = "integer state values must fit in 64 bits";
+					*error = "integer property values must fit in 64 bits";
 				}
 				return false;
 			}
-			field->type = LiveNetworkFieldType::Int;
+			field->type = LiveNetworkPropertyType::Int;
 			field->int_value = static_cast<std::int64_t>(number);
 			return true;
 		}
@@ -3873,27 +3873,27 @@ bool ReadNetworkFieldValue(lua_State *L, int index, LiveNetworkField *field, std
 		const char *text = lua_tolstring(L, index, &length);
 		if (length > 256) {
 			if (error != nullptr) {
-				*error = "text state values must be at most 256 bytes";
+				*error = "text property values must be at most 256 bytes";
 			}
 			return false;
 		}
-		field->type = LiveNetworkFieldType::Text;
+		field->type = LiveNetworkPropertyType::Text;
 		field->text_value.assign(text, length);
 		return true;
 	}
 	default:
 		if (error != nullptr) {
-			*error = "state values must be int, bool or text";
+			*error = "property values must be int, bool or text";
 		}
 		return false;
 	}
 }
 
-bool ReadNetworkState(
+bool ReadNetworkProperties(
 	lua_State *L,
 	int index,
 	const char *field,
-	std::vector<LiveNetworkField> *state,
+	std::vector<LiveNetworkProperty> *state,
 	std::string *error
 ) {
 	lua_getfield(L, index, field);
@@ -3904,7 +3904,7 @@ bool ReadNetworkState(
 	if (!lua_istable(L, -1)) {
 		lua_pop(L, 1);
 		if (error != nullptr) {
-			*error = "`state` must be a table";
+			*error = "`properties` must be a table";
 		}
 		return false;
 	}
@@ -3915,17 +3915,17 @@ bool ReadNetworkState(
 			lua_pop(L, 2);
 			lua_pop(L, 1);
 			if (error != nullptr) {
-				*error = "state keys must be strings";
+				*error = "property keys must be strings";
 			}
 			return false;
 		}
-		LiveNetworkField value;
+		LiveNetworkProperty value;
 		value.name = lua_tostring(L, -2);
 		if (!IsSafeLuaIdentifier(value.name)) {
 			lua_pop(L, 2);
 			lua_pop(L, 1);
 			if (error != nullptr) {
-				*error = "state field names must be identifiers";
+				*error = "property names must be identifiers";
 			}
 			return false;
 		}
@@ -3939,7 +3939,7 @@ bool ReadNetworkState(
 			lua_pop(L, 2);
 			lua_pop(L, 1);
 			if (error != nullptr) {
-				*error = "too many state fields";
+				*error = "too many properties";
 			}
 			return false;
 		}
@@ -3949,15 +3949,15 @@ bool ReadNetworkState(
 	return true;
 }
 
-bool NetworkFieldMatches(const LiveNetworkField &actual, const LiveNetworkField &expected) {
+bool NetworkPropertyMatches(const LiveNetworkProperty &actual, const LiveNetworkProperty &expected) {
 	return actual.name == expected.name && actual.type == expected.type &&
 		   actual.int_value == expected.int_value && actual.text_value == expected.text_value;
 }
 
 // Replicated records carry the canonical `mod:category/leaf` type name, while
 // content packs and Lua rules usually use the short `mod:leaf` form. Accept
-// both, mirroring NetworkEntityTypeSymbol on the create path.
-bool NetworkEntityTypeMatches(const std::string &actual, const std::string &expected) {
+// both, mirroring NetworkObjectTypeSymbol on the create path.
+bool NetworkObjectTypeMatches(const std::string &actual, const std::string &expected) {
 	if (actual == expected) {
 		return true;
 	}
@@ -3973,11 +3973,11 @@ bool NetworkEntityTypeMatches(const std::string &actual, const std::string &expe
 		   actual.compare(slash + 1, std::string::npos, expected, colon + 1, std::string::npos) == 0;
 }
 
-const LiveNetworkField *FindNetworkField(
-	const std::vector<LiveNetworkField> &state,
+const LiveNetworkProperty *FindNetworkProperty(
+	const std::vector<LiveNetworkProperty> &state,
 	const std::string &name
 ) {
-	for (const LiveNetworkField &field : state) {
+	for (const LiveNetworkProperty &field : state) {
 		if (field.name == name) {
 			return &field;
 		}
@@ -3988,15 +3988,15 @@ const LiveNetworkField *FindNetworkField(
 struct LiveNetworkFilter {
 	bool has_id = false;
 	std::uint64_t id = 0;
-	bool has_type = false;
-	std::string type;
+	bool has_object_type = false;
+	std::string object_type;
 	bool has_owner = false;
 	int owner = 0;
 	bool has_world = false;
 	int world = 0;
-	bool has_role = false;
-	std::string role;
-	std::vector<LiveNetworkField> state;
+	bool has_slot = false;
+	std::string slot;
+	std::vector<LiveNetworkProperty> properties;
 	int limit = -1;
 };
 
@@ -4020,33 +4020,33 @@ int LuaNetEntities(lua_State *L) {
 				const lua_Integer value = luaL_checkinteger(L, -1);
 				if (value < 0) {
 					lua_pop(L, 2);
-					return luaL_error(L, "entity id must be non-negative");
+					return luaL_error(L, "object id must be non-negative");
 				}
 				filter.id = static_cast<std::uint64_t>(value);
-			} else if (key == "type") {
-				filter.has_type = true;
-				filter.type = luaL_checkstring(L, -1);
+			} else if (key == "object_type") {
+				filter.has_object_type = true;
+				filter.object_type = luaL_checkstring(L, -1);
 			} else if (key == "owner") {
 				filter.has_owner = true;
 				filter.owner = static_cast<int>(luaL_checkinteger(L, -1));
 			} else if (key == "world") {
 				filter.has_world = true;
 				filter.world = static_cast<int>(luaL_checkinteger(L, -1));
-			} else if (key == "role") {
-				filter.has_role = true;
-				filter.role = luaL_checkstring(L, -1);
+			} else if (key == "slot") {
+				filter.has_slot = true;
+				filter.slot = luaL_checkstring(L, -1);
 			} else if (key == "limit") {
 				filter.limit = static_cast<int>(luaL_checkinteger(L, -1));
-			} else if (key == "state") {
+			} else if (key == "properties") {
 				luaL_checktype(L, -1, LUA_TTABLE);
 				lua_pushnil(L);
 				while (lua_next(L, -2) != 0) {
 					if (lua_type(L, -2) != LUA_TSTRING) {
 						lua_pop(L, 2);
 						lua_pop(L, 2);
-						return luaL_error(L, "state filter keys must be strings");
+						return luaL_error(L, "property filter keys must be strings");
 					}
-					LiveNetworkField expected;
+					LiveNetworkProperty expected;
 					expected.name = lua_tostring(L, -2);
 					std::string error;
 					if (!ReadNetworkFieldValue(L, -1, &expected, &error)) {
@@ -4054,12 +4054,12 @@ int LuaNetEntities(lua_State *L) {
 						lua_pop(L, 2);
 						return luaL_error(L, "%s", error.c_str());
 					}
-					filter.state.push_back(std::move(expected));
+					filter.properties.push_back(std::move(expected));
 					lua_pop(L, 1);
 				}
 			} else {
 				lua_pop(L, 2);
-				return luaL_error(L, "unknown vangers.net.entities filter key: %s", key.c_str());
+				return luaL_error(L, "unknown vangers.net.objects filter key: %s", key.c_str());
 			}
 			lua_pop(L, 1);
 		}
@@ -4070,16 +4070,16 @@ int LuaNetEntities(lua_State *L) {
 	if (sink == nullptr) {
 		return 1;
 	}
-	const std::vector<LiveNetworkEntity> entities = sink->Entities();
+	const std::vector<LiveNetworkObject> entities = sink->Objects();
 	lua_Integer position = 1;
-	for (const LiveNetworkEntity &entity : entities) {
+	for (const LiveNetworkObject &entity : entities) {
 		if (filter.limit >= 0 && position > filter.limit) {
 			break;
 		}
 		if (filter.has_id && entity.id != filter.id) {
 			continue;
 		}
-		if (filter.has_type && !NetworkEntityTypeMatches(entity.type, filter.type)) {
+		if (filter.has_object_type && !NetworkObjectTypeMatches(entity.object_type, filter.object_type)) {
 			continue;
 		}
 		if (filter.has_owner && entity.owner != filter.owner) {
@@ -4088,17 +4088,17 @@ int LuaNetEntities(lua_State *L) {
 		if (filter.has_world && entity.world != filter.world) {
 			continue;
 		}
-		if (filter.has_role) {
-			const LiveNetworkField *role = FindNetworkField(entity.properties, "role");
-			if (role == nullptr || role->type != LiveNetworkFieldType::Text ||
-				role->text_value != filter.role) {
+		if (filter.has_slot) {
+			const LiveNetworkProperty *slot = FindNetworkProperty(entity.properties, "slot");
+			if (slot == nullptr || slot->type != LiveNetworkPropertyType::Text ||
+				slot->text_value != filter.slot) {
 				continue;
 			}
 		}
 		bool matches = true;
-		for (const LiveNetworkField &expected : filter.state) {
-			const LiveNetworkField *actual = FindNetworkField(entity.properties, expected.name);
-			if (actual == nullptr || !NetworkFieldMatches(*actual, expected)) {
+		for (const LiveNetworkProperty &expected : filter.properties) {
+			const LiveNetworkProperty *actual = FindNetworkProperty(entity.properties, expected.name);
+			if (actual == nullptr || !NetworkPropertyMatches(*actual, expected)) {
 				matches = false;
 				break;
 			}
@@ -4106,7 +4106,7 @@ int LuaNetEntities(lua_State *L) {
 		if (!matches) {
 			continue;
 		}
-		PushNetworkEntityTable(L, entity);
+		PushNetworkObjectTable(L, entity);
 		lua_seti(L, -2, position++);
 	}
 	return 1;
@@ -4127,10 +4127,10 @@ int LuaNetGet(lua_State *L) {
 		lua_pushnil(L);
 		return 1;
 	}
-	const std::vector<LiveNetworkEntity> entities = sink->Entities();
-	for (const LiveNetworkEntity &entity : entities) {
+	const std::vector<LiveNetworkObject> entities = sink->Objects();
+	for (const LiveNetworkObject &entity : entities) {
 		if (entity.id == static_cast<std::uint64_t>(id)) {
-			PushNetworkEntityTable(L, entity);
+			PushNetworkObjectTable(L, entity);
 			return 1;
 		}
 	}
@@ -4145,14 +4145,14 @@ int LuaNetCreate(lua_State *L) {
 	}
 	luaL_checktype(L, 1, LUA_TTABLE);
 	LiveNetworkCreateRequest request;
-	lua_getfield(L, 1, "type");
+	lua_getfield(L, 1, "object_type");
 	if (lua_type(L, -1) != LUA_TSTRING) {
 		lua_pop(L, 1);
 		lua_pushboolean(L, 0);
-		lua_pushliteral(L, "create requires a type string");
+		lua_pushliteral(L, "create requires an object_type string");
 		return 2;
 	}
-	request.type = lua_tostring(L, -1);
+	request.object_type = lua_tostring(L, -1);
 	lua_pop(L, 1);
 	lua_getfield(L, 1, "version");
 	if (!lua_isnil(L, -1)) {
@@ -4180,7 +4180,7 @@ int LuaNetCreate(lua_State *L) {
 	}
 	lua_pop(L, 1);
 	std::string error;
-	if (!ReadNetworkState(L, 1, "state", &request.properties, &error)) {
+	if (!ReadNetworkProperties(L, 1, "properties", &request.properties, &error)) {
 		lua_pushboolean(L, 0);
 		lua_pushlstring(L, error.data(), error.size());
 		return 2;
@@ -4249,7 +4249,7 @@ int LuaNetUpdate(lua_State *L) {
 	}
 	lua_pop(L, 1);
 	std::string error;
-	if (!ReadNetworkState(L, 1, "state", &request.properties, &error)) {
+	if (!ReadNetworkProperties(L, 1, "properties", &request.properties, &error)) {
 		lua_pushboolean(L, 0);
 		lua_pushlstring(L, error.data(), error.size());
 		return 2;
@@ -4475,9 +4475,9 @@ void LiveScriptSession::PushGameModeContext(lua_State *L, bool finished) {
 	lua_pushinteger(L, static_cast<lua_Integer>(game_mode_context_.now_ms));
 	lua_setfield(L, -2, "now_ms");
 	lua_pushlstring(
-		L, game_mode_context_.role_field.data(), game_mode_context_.role_field.size()
+		L, game_mode_context_.slot_field.data(), game_mode_context_.slot_field.size()
 	);
-	lua_setfield(L, -2, "role_field");
+	lua_setfield(L, -2, "slot_field");
 	lua_pushboolean(L, finished ? 1 : 0);
 	lua_setfield(L, -2, "finished");
 	lua_pushlstring(
@@ -4485,11 +4485,11 @@ void LiveScriptSession::PushGameModeContext(lua_State *L, bool finished) {
 	);
 	lua_setfield(L, -2, "reason");
 	lua_newtable(L);
-	for (const LiveNetworkField &field : game_mode_context_.fields) {
+	for (const LiveNetworkProperty &field : game_mode_context_.settings) {
 		PushLiveFieldValue(L, field);
 		lua_setfield(L, -2, field.name.c_str());
 	}
-	lua_setfield(L, -2, "config");
+	lua_setfield(L, -2, "settings");
 }
 
 int LiveScriptSession::LuaModeContext(lua_State *L) {
@@ -4508,14 +4508,14 @@ int LiveScriptSession::LuaModeConfig(lua_State *L) {
 	}
 	if (lua_isnoneornil(L, 1)) {
 		lua_newtable(L);
-		for (const LiveNetworkField &field : session->game_mode_context_.fields) {
+		for (const LiveNetworkProperty &field : session->game_mode_context_.settings) {
 			PushLiveFieldValue(L, field);
 			lua_setfield(L, -2, field.name.c_str());
 		}
 		return 1;
 	}
 	const char *name = luaL_checkstring(L, 1);
-	for (const LiveNetworkField &field : session->game_mode_context_.fields) {
+	for (const LiveNetworkProperty &field : session->game_mode_context_.settings) {
 		if (field.name == name) {
 			PushLiveFieldValue(L, field);
 			return 1;
@@ -4538,9 +4538,9 @@ int LiveScriptSession::LuaModeFinish(lua_State *L) {
 		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
-		session->game_mode_context_.kind != "scripted") {
+		session->game_mode_context_.kind != "lua") {
 		lua_pushboolean(L, 0);
-		lua_pushliteral(L, "no active scripted game mode");
+		lua_pushliteral(L, "no active lua game mode");
 		return 2;
 	}
 	if (session->game_mode_finished_ || session->game_mode_finish_requested_) {
@@ -4573,9 +4573,9 @@ int LiveScriptSession::LuaModeSetCompass(lua_State *L) {
 		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
-		session->game_mode_context_.kind != "scripted") {
+		session->game_mode_context_.kind != "lua") {
 		lua_pushboolean(L, 0);
-		lua_pushliteral(L, "no active scripted game mode");
+		lua_pushliteral(L, "no active lua game mode");
 		return 2;
 	}
 	const lua_Integer x = luaL_checkinteger(L, 1);
@@ -4607,9 +4607,9 @@ int LiveScriptSession::LuaModeSetSpawn(lua_State *L) {
 		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
-		session->game_mode_context_.kind != "scripted") {
+		session->game_mode_context_.kind != "lua") {
 		lua_pushboolean(L, 0);
-		lua_pushliteral(L, "no active scripted game mode");
+		lua_pushliteral(L, "no active lua game mode");
 		return 2;
 	}
 	const lua_Integer x = luaL_checkinteger(L, 1);
@@ -4635,9 +4635,9 @@ int LiveScriptSession::LuaModeMessage(lua_State *L) {
 		return luaL_error(L, "vangers.multiplayer_mode is unavailable");
 	}
 	if (!session->game_mode_context_.active ||
-		session->game_mode_context_.kind != "scripted") {
+		session->game_mode_context_.kind != "lua") {
 		lua_pushboolean(L, 0);
-		lua_pushliteral(L, "no active scripted game mode");
+		lua_pushliteral(L, "no active lua game mode");
 		return 2;
 	}
 	const char *text = luaL_checkstring(L, 1);
@@ -4660,10 +4660,10 @@ void LiveScriptSession::RecordModeError(std::string message) {
 }
 
 void LiveScriptSession::TickLiveMode() {
-	if (scripted_runtime_ == nullptr) {
+	if (lua_runtime_ == nullptr) {
 		return;
 	}
-	BehaviorHost &behaviors = scripted_runtime_->Behaviors();
+	BehaviorHost &behaviors = lua_runtime_->Behaviors();
 	const std::string &name = game_mode_context_.name;
 	const bool context_mode =
 		game_mode_context_.active && !name.empty() && behaviors.HasMode(name);
@@ -4722,7 +4722,7 @@ void LiveScriptSession::TickLiveMode() {
 
 void LiveScriptSession::SetGameModeContext(LiveGameModeContext context) {
 	game_mode_context_ = std::move(context);
-	auto propagate = [this](std::unique_ptr<ScriptedObjectRuntime> &runtime) {
+	auto propagate = [this](std::unique_ptr<LuaObjectRuntime> &runtime) {
 		if (runtime == nullptr) {
 			return;
 		}
@@ -4737,12 +4737,12 @@ void LiveScriptSession::SetGameModeContext(LiveGameModeContext context) {
 			game_mode_context_.map_size_y
 		);
 	};
-	propagate(scripted_runtime_);
-	propagate(scripted_effects_);
-	propagate(scripted_sensors_);
-	propagate(scripted_engines_);
-	propagate(scripted_bullets_);
-	propagate(scripted_devices_);
+	propagate(lua_runtime_);
+	propagate(lua_effects_);
+	propagate(lua_sensors_);
+	propagate(lua_engines_);
+	propagate(lua_bullets_);
+	propagate(lua_devices_);
 }
 
 bool LiveScriptSession::RegisterLua(std::string *error) {
@@ -4880,12 +4880,12 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_setfield(L, -2, "despawn_effect");
 
 	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameCommandSpawnScripted, 1);
-	lua_setfield(L, -2, "spawn_scripted");
+	lua_pushcclosure(L, LuaGameCommandSpawnLua, 1);
+	lua_setfield(L, -2, "spawn_lua");
 
 	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameCommandDespawnScripted, 1);
-	lua_setfield(L, -2, "despawn_scripted");
+	lua_pushcclosure(L, LuaGameCommandDespawnLua, 1);
+	lua_setfield(L, -2, "despawn_lua");
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameCommandEnterTown, 1);
@@ -4938,7 +4938,7 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	lua_newtable(L);
 	set_world_command("object", LuaGameCommandSpawn);
 	set_world_command("effect", LuaGameCommandSpawnEffect);
-	set_world_command("scripted", LuaGameCommandSpawnScripted);
+	set_world_command("lua", LuaGameCommandSpawnLua);
 	lua_setfield(L, -2, "spawn");
 
 	lua_newtable(L);

@@ -7,26 +7,26 @@
 
 namespace vangers::script {
 
-// Bridge between the script layer and the replicated mod-entity channel. The
+// Bridge between the script layer and the replicated mod-object channel. The
 // script layer owns Lua parsing, queuing and limits; the network layer owns
-// wire encoding, local authority checks and transport. Keeping the structs
+// wire encoding, local access checks and transport. Keeping the structs
 // plain keeps the script library independent from the network implementation.
-enum class LiveNetworkFieldType : std::uint8_t {
+enum class LiveNetworkPropertyType : std::uint8_t {
 	Int = 1,
 	Bool = 2,
 	Text = 3,
 };
 
-struct LiveNetworkField {
+struct LiveNetworkProperty {
 	std::string name;
-	LiveNetworkFieldType type = LiveNetworkFieldType::Int;
+	LiveNetworkPropertyType type = LiveNetworkPropertyType::Int;
 	std::int64_t int_value = 0;
 	std::string text_value;
 };
 
-struct LiveNetworkEntity {
+struct LiveNetworkObject {
 	std::uint64_t id = 0;
-	std::string type;
+	std::string object_type;
 	std::uint16_t type_version = 1;
 	std::uint8_t owner = 0;
 	std::uint16_t world = 0;
@@ -34,17 +34,17 @@ struct LiveNetworkEntity {
 	std::int32_t y = 0;
 	std::int16_t radius = 0;
 	std::uint32_t revision = 0;
-	// Set on ENTITY_CREATED so a pending ObjectCreation can bind the
+	// Set on OBJECT_CREATED so a pending ObjectCreation can bind the
 	// server-assigned id. Zero for snapshots and updates.
 	std::uint32_t client_seq = 0;
 	std::string visible_to = "same_world";
 	// Team id 0..255, or -1 for nil.
 	int team = -1;
-	std::vector<LiveNetworkField> properties;
+	std::vector<LiveNetworkProperty> properties;
 };
 
 struct LiveNetworkCreateRequest {
-	std::string type;
+	std::string object_type;
 	// 0 means "allocate one from the sink".
 	std::uint32_t client_seq = 0;
 	// 0 means "the sealed local version".
@@ -56,7 +56,7 @@ struct LiveNetworkCreateRequest {
 	std::int16_t radius = 0;
 	std::string visible_to = "same_world";
 	int team = -1;
-	std::vector<LiveNetworkField> properties;
+	std::vector<LiveNetworkProperty> properties;
 };
 
 struct LiveNetworkUpdateRequest {
@@ -72,8 +72,8 @@ struct LiveNetworkUpdateRequest {
 	std::string visible_to;
 	bool has_team = false;
 	int team = -1;
-	// Partial properties: fields present here override the stored record.
-	std::vector<LiveNetworkField> properties;
+	// Partial properties: entries present here override the stored record.
+	std::vector<LiveNetworkProperty> properties;
 };
 
 // Asynchronous server rejection delivered to a pending ObjectCreation. The
@@ -102,8 +102,8 @@ class LiveNetworkSink {
   public:
 	virtual ~LiveNetworkSink() = default;
 
-	// Full snapshot of the locally replicated entities. The caller filters.
-	virtual std::vector<LiveNetworkEntity> Entities() = 0;
+	// Full snapshot of the locally replicated objects. The caller filters.
+	virtual std::vector<LiveNetworkObject> Objects() = 0;
 	virtual bool SubmitCreate(const LiveNetworkCreateRequest &request, std::string *error) = 0;
 	virtual bool SubmitUpdate(const LiveNetworkUpdateRequest &request, std::string *error) = 0;
 	virtual bool SubmitDelete(std::uint64_t id, std::string *error) = 0;
@@ -112,7 +112,7 @@ class LiveNetworkSink {
 	virtual std::uint32_t NextClientSequence() {
 		return 0;
 	}
-	// Drains one queued action. Hosts that only implement entity replication
+	// Drains one queued action. Hosts that only implement object replication
 	// can keep the default: the script queue is still cleared and the action is
 	// reported as unsupported.
 	virtual bool SubmitAction(const LiveNetworkAction &action, std::string *error) {
@@ -123,7 +123,7 @@ class LiveNetworkSink {
 		return false;
 	}
 	// Local network identity. Side mods need the station and world to own,
-	// filter and clean up their replicated entities without an active game
+	// filter and clean up their replicated objects without an active game
 	// mode context. Defaults keep non-network hosts valid.
 	virtual int LocalStation() const {
 		return -1;

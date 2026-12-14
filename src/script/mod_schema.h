@@ -45,7 +45,7 @@ bool ParseModAccess(std::string_view text, ModAccess *access);
 
 struct PropertySchema {
 	std::string name;
-	EntityStateFieldType type = EntityStateFieldType::Int;
+	ObjectPropertyType type = ObjectPropertyType::Int;
 	std::int64_t min_value = 0;
 	std::int64_t max_value = 0;
 	int max_text_bytes = 256;
@@ -80,7 +80,7 @@ struct AccessEntry {
 
 struct SettingSchema {
 	std::string name;
-	EntityStateFieldType type = EntityStateFieldType::Int;
+	ObjectPropertyType type = ObjectPropertyType::Int;
 	std::int64_t min_value = 0;
 	std::int64_t max_value = 0;
 	int max_text_bytes = 256;
@@ -131,7 +131,7 @@ bool IsReservedPropertyName(std::string_view name);
 bool IsReservedSettingName(std::string_view name);
 
 // Short stable tag used by mod_schema_hash and diagnostics: i / b / t.
-char SchemaFieldTypeTag(EntityStateFieldType type);
+char SchemaFieldTypeTag(ObjectPropertyType type);
 
 // Sorts objects, properties, modes, slots, access entries, settings and
 // requires. The result is deterministic and suitable for hashing.

@@ -29,8 +29,8 @@ int LuaWorldGet(lua_State *L) {
 	}
 
 	const core::ActorState *actor = nullptr;
-	EntityHandle handle;
-	if (adapter->HasEntityHandles() && !lua_isnoneornil(L, 2)) {
+	ObjectHandle handle;
+	if (adapter->HasObjectHandles() && !lua_isnoneornil(L, 2)) {
 		const lua_Integer generation = luaL_checkinteger(L, 2);
 		if (generation < 0 || generation > 0xffffffffLL) {
 			lua_pushnil(L);
@@ -275,7 +275,7 @@ int PushNeighborsTable(
 
 	struct NeighborRow {
 		const core::ActorState *actor = nullptr;
-		EntityHandle handle;
+		ObjectHandle handle;
 		int distance = 0;
 	};
 	std::vector<NeighborRow> neighbors;
@@ -332,7 +332,7 @@ int LuaWorldNeighbors(lua_State *L) {
 		return 1;
 	}
 
-	const bool handle_form = adapter->HasEntityHandles() && !lua_isnoneornil(L, 3);
+	const bool handle_form = adapter->HasObjectHandles() && !lua_isnoneornil(L, 3);
 	const lua_Integer generation =
 		handle_form ? luaL_checkinteger(L, 2) : static_cast<lua_Integer>(1);
 	const lua_Integer radius_value = luaL_checkinteger(L, handle_form ? 3 : 2);
@@ -400,7 +400,7 @@ int LuaWorldStateHash(lua_State *L) {
 
 std::vector<WorldActorRow> CollectWorldActors(const WorldReadAdapter &adapter) {
 	std::vector<WorldActorRow> rows;
-	adapter.ForEachActor([&](const core::ActorState &actor, EntityHandle handle) {
+	adapter.ForEachActor([&](const core::ActorState &actor, ObjectHandle handle) {
 		rows.push_back(WorldActorRow{&actor, handle});
 	});
 	std::sort(
@@ -419,7 +419,7 @@ std::vector<WorldActorRow> CollectWorldActors(const WorldReadAdapter &adapter) {
 	return rows;
 }
 
-void PushWorldActorTable(lua_State *L, const core::ActorState &actor, EntityHandle handle) {
+void PushWorldActorTable(lua_State *L, const core::ActorState &actor, ObjectHandle handle) {
 	lua_newtable(L);
 	lua_pushinteger(L, static_cast<lua_Integer>(actor.id));
 	lua_setfield(L, -2, "id");

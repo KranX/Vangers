@@ -12,18 +12,18 @@ namespace vangers::script {
 // Typed parameter declaration of a mod-defined game mode. The mode schema is
 // content: the server stores and compares it but never interprets gameplay
 // rules, and clients build the same typed game configuration from it.
-enum class GameModeFieldType {
+enum class GameModeSettingType {
 	Int = 1,
 	Bool = 2,
 	Text = 3,
 };
 
-const char *GameModeFieldTypeName(GameModeFieldType type);
-bool ParseGameModeFieldType(std::string_view text, GameModeFieldType *type);
+const char *GameModeSettingTypeName(GameModeSettingType type);
+bool ParseGameModeSettingType(std::string_view text, GameModeSettingType *type);
 
-struct GameModeField {
+struct GameModeSetting {
 	std::string name;
-	GameModeFieldType type = GameModeFieldType::Int;
+	GameModeSettingType type = GameModeSettingType::Int;
 	std::int64_t int_value = 0;
 	std::string text_value;
 	// Declared range for Int fields. Legacy content packs leave 0/0.
@@ -71,31 +71,23 @@ struct GameModeStageTransition {
 	std::string on = "route_complete";
 };
 
-// Who may create, update or delete a replicated entity of a declared role.
+// Who may create, update or delete a replicated object of a declared slot.
 // The relay enforces this policy; it never interprets the mode itself.
-// - Self: the entity owner is authoritative (create is always allowed and the
+// - Owner: the object owner is authoritative (create is always allowed and the
 //   creator becomes the owner).
 // - Host: only the client that configured the game may create or modify it.
-// - Shared: any client in the game may create or modify it.
-enum class GameModeAuthority {
-	Self = 1,
+// - Everyone: any client in the game may create or modify it.
+enum class GameModeAccess {
+	Owner = 1,
 	Host = 2,
-	Shared = 3,
+	Everyone = 3,
 };
 
-const char *GameModeAuthorityName(GameModeAuthority authority);
-bool ParseGameModeAuthority(std::string_view text, GameModeAuthority *authority);
+const char *GameModeAccessName(GameModeAccess access);
+bool ParseGameModeAccess(std::string_view text, GameModeAccess *access);
 
-struct GameModeAuthorityRule {
-	std::string role;
-	GameModeAuthority create = GameModeAuthority::Self;
-	GameModeAuthority update = GameModeAuthority::Self;
-	GameModeAuthority remove = GameModeAuthority::Self;
-};
-
-// Schema 2 slot bindings. Unlike the legacy role-based authority rules above,
-// these carry canonical object type names and are not expanded into game
-// config fields.
+// Slot bindings carry canonical object type names and are not expanded into
+// game settings fields.
 struct GameModeObjectSlot {
 	std::string slot;
 	std::string object_type;
@@ -103,9 +95,9 @@ struct GameModeObjectSlot {
 
 struct GameModeAccessRule {
 	std::string slot;
-	GameModeAuthority create = GameModeAuthority::Self;
-	GameModeAuthority update = GameModeAuthority::Self;
-	GameModeAuthority remove = GameModeAuthority::Self;
+	GameModeAccess create = GameModeAccess::Owner;
+	GameModeAccess update = GameModeAccess::Owner;
+	GameModeAccess remove = GameModeAccess::Owner;
 };
 
 // Rendered effect applied when the local player passes a checkpoint. The
@@ -124,14 +116,14 @@ struct GameModePassEffect {
 // What the client does when the race chain completes. "network_end" keeps the
 // historical network game-over/loading flow; "stay" leaves the player in the
 // world without a transition.
-struct GameModeFinishPresentation {
+struct GameModeFinishView {
 	std::string message;
 	std::string action = "network_end";
 };
 
 // How the mode is presented to players. Kept separate from driver rules so a
 // rule change does not force a presentation change and vice versa.
-struct GameModePresentation {
+struct GameModeView {
 	std::string checkpoint_model;
 	std::string label_prefix = "#";
 	// Visual size of the checkpoint object, in percent of the model's native
@@ -140,7 +132,7 @@ struct GameModePresentation {
 	// Optional world-enter prompt. Empty shows no prompt.
 	std::string start_message;
 	GameModePassEffect pass_effect;
-	GameModeFinishPresentation finish;
+	GameModeFinishView finish;
 };
 
 // Explicit adapter to a legacy flow. A mod mode owns its rules; the adapter is
@@ -158,38 +150,37 @@ struct GameModeDefinition {
 	// flow. The `base` content key remains a compatibility alias.
 	GameModeCompatibility compatibility;
 	// Declarative driver kind. The C++ runtime ships "checkpoint_race" and
-	// "timed_race"; content may omit it for the checkpoint default. "scripted"
-	// hands the rules to the host-side Lua mode registered with
-	// vangers.mode.register; C++ keeps only the replicated primitives.
+	// "timed_race"; content may omit it for the checkpoint default. "lua" hands
+	// the rules to the host-side Lua mode; C++ keeps only the replicated
+	// primitives.
 	std::string kind = "checkpoint_race";
-	// Role values stored in the replicated entity state.
-	std::string checkpoint_role = "checkpoint";
-	std::string progress_role = "progress";
-	// Progress state field that stores the expected checkpoint index.
+	// Slot values stored in the replicated object properties.
+	std::string checkpoint_slot = "checkpoint";
+	std::string progress_slot = "progress";
+	// Progress property that stores the expected checkpoint index.
 	std::string progress_field = "expected";
-	// Entity state field that stores the declared role of an entity.
-	std::string role_field = "role";
-	// Authority for roles without an explicit rule. Defaults to the historical
+	// Object property that stores the declared slot of an object.
+	std::string slot_field = "slot";
+	// Access for slots without an explicit rule. Defaults to the historical
 	// owner-based behaviour.
-	GameModeAuthority authority = GameModeAuthority::Self;
-	// Per-role create/update/delete policy. Unknown roles use the default.
-	std::vector<GameModeAuthorityRule> authority_rules;
+	GameModeAccess default_access = GameModeAccess::Owner;
+	// Per-slot create/update/delete policy. Unknown slots use the default.
+	std::vector<GameModeAccessRule> slot_rules;
 	// Schema 2 slots and access rules, sorted by slot. Empty for legacy modes.
 	std::vector<GameModeObjectSlot> object_slots;
 	std::vector<GameModeAccessRule> access_rules;
 	// Declarative win condition. The C++ drivers support "chain_complete" and
-	// "time_expired"; "scripted" means the host-side Lua mode decides when to
-	// call vangers.mode.finish.
+	// "time_expired"; "lua" means the host-side Lua mode decides when to finish.
 	std::string win_condition = "chain_complete";
 	// Distance in world units at which a checkpoint counts as passed.
 	int pass_radius = 48;
-	// Sealed entity type used for checkpoint entities, e.g.
+	// Sealed object type used for checkpoint objects, e.g.
 	// "example:snake_checkpoint".
-	std::string checkpoint_type;
-	GameModePresentation presentation;
+	std::string checkpoint_object_type;
+	GameModeView view;
 	int spawn_radius = 0;
 	int spawn_ring_slots = 8;
-	std::vector<GameModeField> fields;
+	std::vector<GameModeSetting> settings;
 	std::vector<GameModeCheckpoint> checkpoints;
 	std::vector<GameModeTransition> transitions;
 	// Multi-world/multi-stage modes. Empty keeps the legacy single-stage
@@ -198,11 +189,11 @@ struct GameModeDefinition {
 	std::vector<GameModeStageTransition> stage_transitions;
 	// Empty selects the first stage.
 	std::string start_stage;
-	// Timed-race rules. The timer is a replicated host-authority entity; the
-	// relay stores and forwards it without running the clock.
+	// Timed-race rules. The timer is a replicated host-owned object; the relay
+	// stores and forwards it without running the clock.
 	int time_limit_seconds = 0;
-	std::string timer_type;
-	std::string timer_role = "timer";
+	std::string timer_object_type;
+	std::string timer_slot = "timer";
 	std::string timer_field = "remaining_ms";
 	std::uint64_t schema_hash = 0;
 };

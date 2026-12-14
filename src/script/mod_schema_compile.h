@@ -13,9 +13,9 @@ namespace vangers::script {
 struct CompiledModBehavior;
 
 // Compiles one normalized mod schema into the runtime registries:
-// - each object type becomes a TypeCategory::Object TypeRecord whose state
+// - each object type becomes a TypeCategory::Object TypeRecord whose properties
 //   schema is the declared property table;
-// - each multiplayer mode becomes a scripted GameModeDefinition with slots,
+// - each multiplayer mode becomes a Lua GameModeDefinition with slots,
 //   access rules and settings. When `behavior` is provided, the defaults
 //   recorded by `mode:set_setting_default` become the initial setting values.
 // The input is validated first. Both registries must be open (not sealed).

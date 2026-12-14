@@ -11,7 +11,7 @@
 #include "../script/live_save.h"
 #include "../script/live_session.h"
 #include "../network_live.h"
-#include "../script/scripted_runtime.h"
+#include "../script/lua_runtime.h"
 #include "../script/ui_model.h"
 #include "../units/live_intents.h"
 #include "../units/scripted_world_object.h"
@@ -627,10 +627,10 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 			return false;
 		}
 		const vangers::script::TypeRecord *record =
-			session->Data().Types().Find(spawn.category, spawn.type);
+			session->Data().Types().Find(spawn.category, spawn.object_type);
 		if (record == nullptr) {
 			if (error != nullptr) {
-				*error = "unknown scripted type: " + spawn.type;
+				*error = "unknown scripted type: " + spawn.object_type;
 			}
 			return false;
 		}
@@ -1763,11 +1763,11 @@ void uvsLiveScriptedWorldTouch(int kind, std::uint32_t id, int object_id, int x,
 		kind == static_cast<int>(vangers::uvs::ScriptedVolumeKind::Engine)
 			? vangers::script::TypeCategory::Engine
 			: vangers::script::TypeCategory::Sensor;
-	vangers::script::ScriptedObjectRuntime *runtime = session->ScriptedRuntime(category);
+	vangers::script::LuaObjectRuntime *runtime = session->LuaRuntime(category);
 	if (runtime == nullptr) {
 		return;
 	}
-	vangers::script::ScriptedObject other;
+	vangers::script::LuaObject other;
 	other.id = static_cast<std::uint32_t>(object_id);
 	other.type = "object";
 	other.x = x;
@@ -1793,8 +1793,8 @@ void uvsLiveScriptedDeviceEvent(
 	if (session == nullptr || !session->IsInitialized() || type == nullptr || type[0] == '\0') {
 		return;
 	}
-	vangers::script::ScriptedObjectRuntime *runtime =
-		session->ScriptedRuntime(vangers::script::TypeCategory::Device);
+	vangers::script::LuaObjectRuntime *runtime =
+		session->LuaRuntime(vangers::script::TypeCategory::Device);
 	if (runtime == nullptr) {
 		return;
 	}

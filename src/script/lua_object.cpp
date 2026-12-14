@@ -1,4 +1,4 @@
-#include "scripted_object.h"
+#include "lua_object.h"
 
 #include "type_registry.h"
 
@@ -24,14 +24,14 @@ bool ValidName(std::string_view name) {
 
 } // namespace
 
-ScriptedObjectStore::ScriptedObjectStore(
+LuaObjectStore::LuaObjectStore(
 	BehaviorHost &behaviors,
 	std::size_t max_objects,
 	TypeCategory category
 )
 	: behaviors_(behaviors), category_(category), max_objects_(max_objects) {}
 
-std::uint32_t ScriptedObjectStore::Spawn(
+std::uint32_t LuaObjectStore::Spawn(
 	std::string_view type,
 	std::string_view name,
 	std::int64_t x,
@@ -41,32 +41,32 @@ std::uint32_t ScriptedObjectStore::Spawn(
 ) {
 	if (type.empty() || type.size() > 96) {
 		if (error != nullptr) {
-			*error = "scripted object type must be 1..96 bytes";
+			*error = "lua object type must be 1..96 bytes";
 		}
 		return 0;
 	}
 	if (type.find('\t') != std::string_view::npos || type.find('\r') != std::string_view::npos ||
 		type.find('\n') != std::string_view::npos) {
 		if (error != nullptr) {
-			*error = "scripted object type contains unsupported characters";
+			*error = "lua object type contains unsupported characters";
 		}
 		return 0;
 	}
 	if (!ValidName(name)) {
 		if (error != nullptr) {
-			*error = "scripted object name must be 1..96 bytes";
+			*error = "lua object name must be 1..96 bytes";
 		}
 		return 0;
 	}
 	if (!ValidCoordinate(x) || !ValidCoordinate(y) || !ValidCoordinate(z)) {
 		if (error != nullptr) {
-			*error = "scripted object coordinates are out of range";
+			*error = "lua object coordinates are out of range";
 		}
 		return 0;
 	}
 	if (objects_.size() >= max_objects_) {
 		if (error != nullptr) {
-			*error = "scripted object limit reached";
+			*error = "lua object limit reached";
 		}
 		return 0;
 	}
@@ -79,7 +79,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 		}
 		if (registry_->Find(category_, type) == nullptr && !behaviors_.Has(type)) {
 			if (error != nullptr) {
-				*error = "unknown scripted type: " + std::string(type);
+				*error = "unknown lua type: " + std::string(type);
 			}
 			return 0;
 		}
@@ -88,18 +88,18 @@ std::uint32_t ScriptedObjectStore::Spawn(
 	const std::string canonical_type = record != nullptr ? record->name : std::string(type);
 	if (!behaviors_.Has(canonical_type)) {
 		if (error != nullptr) {
-			*error = "unknown scripted object type: " + canonical_type;
+			*error = "unknown lua object type: " + canonical_type;
 		}
 		return 0;
 	}
 	if (next_id_ == 0 || next_id_ == kMaxId) {
 		if (error != nullptr) {
-			*error = "scripted object id space exhausted";
+			*error = "lua object id space exhausted";
 		}
 		return 0;
 	}
 
-	ScriptedObject object;
+	LuaObject object;
 	object.id = next_id_;
 	object.version = record != nullptr ? record->version : 0;
 	object.type = canonical_type;
@@ -111,7 +111,7 @@ std::uint32_t ScriptedObjectStore::Spawn(
 	std::string hook_error;
 	if (!behaviors_.Spawn(MakeContext(object, 0), &hook_error)) {
 		if (error != nullptr) {
-			*error = "scripted object spawn failed: " + hook_error;
+			*error = "lua object spawn failed: " + hook_error;
 		}
 		return 0;
 	}
@@ -120,14 +120,14 @@ std::uint32_t ScriptedObjectStore::Spawn(
 	return objects_.back().id;
 }
 
-bool ScriptedObjectStore::Despawn(std::uint32_t id, std::string *error) {
+bool LuaObjectStore::Despawn(std::uint32_t id, std::string *error) {
 	const auto found =
-		std::find_if(objects_.begin(), objects_.end(), [&](const ScriptedObject &object) {
+		std::find_if(objects_.begin(), objects_.end(), [&](const LuaObject &object) {
 			return object.id == id;
 		});
 	if (found == objects_.end()) {
 		if (error != nullptr) {
-			*error = "unknown scripted object id";
+			*error = "unknown lua object id";
 		}
 		return false;
 	}
@@ -136,20 +136,20 @@ bool ScriptedObjectStore::Despawn(std::uint32_t id, std::string *error) {
 	objects_.erase(found);
 	if (!hook_ok) {
 		if (error != nullptr) {
-			*error = "scripted object destroy failed: " + hook_error;
+			*error = "lua object destroy failed: " + hook_error;
 		}
 		return false;
 	}
 	return true;
 }
 
-bool ScriptedObjectStore::Tick(std::uint64_t tick, std::string *error) {
+bool LuaObjectStore::Tick(std::uint64_t tick, std::string *error) {
 	bool ok = true;
-	for (const ScriptedObject &object : objects_) {
+	for (const LuaObject &object : objects_) {
 		std::string hook_error;
 		if (!behaviors_.Tick(MakeContext(object, tick), &hook_error)) {
 			if (ok && error != nullptr) {
-				*error = "scripted object tick failed: " + hook_error;
+				*error = "lua object tick failed: " + hook_error;
 			}
 			ok = false;
 		}
@@ -157,57 +157,57 @@ bool ScriptedObjectStore::Tick(std::uint64_t tick, std::string *error) {
 	return ok;
 }
 
-bool ScriptedObjectStore::Touch(std::uint32_t id, const ScriptedObject &other, std::string *error) {
-	const ScriptedObject *object = Find(id);
+bool LuaObjectStore::Touch(std::uint32_t id, const LuaObject &other, std::string *error) {
+	const LuaObject *object = Find(id);
 	if (object == nullptr) {
 		if (error != nullptr) {
-			*error = "unknown scripted object id";
+			*error = "unknown lua object id";
 		}
 		return false;
 	}
 	std::string hook_error;
 	if (!behaviors_.Touch(MakeContext(*object, 0), MakeContext(other, 0), &hook_error)) {
 		if (error != nullptr) {
-			*error = "scripted object touch failed: " + hook_error;
+			*error = "lua object touch failed: " + hook_error;
 		}
 		return false;
 	}
 	return true;
 }
 
-bool ScriptedObjectStore::Damage(
+bool LuaObjectStore::Damage(
 	std::uint32_t id,
 	int amount,
 	std::uint32_t source_actor_id,
 	std::string *error
 ) {
-	const ScriptedObject *object = Find(id);
+	const LuaObject *object = Find(id);
 	if (object == nullptr) {
 		if (error != nullptr) {
-			*error = "unknown scripted object id";
+			*error = "unknown lua object id";
 		}
 		return false;
 	}
 	std::string hook_error;
 	if (!behaviors_.Damage(MakeContext(*object, 0), amount, source_actor_id, &hook_error)) {
 		if (error != nullptr) {
-			*error = "scripted object damage failed: " + hook_error;
+			*error = "lua object damage failed: " + hook_error;
 		}
 		return false;
 	}
 	return true;
 }
 
-bool ScriptedObjectStore::DeviceEvent(
+bool LuaObjectStore::DeviceEvent(
 	std::uint32_t id,
 	std::string_view hook,
 	const BehaviorContext &extra,
 	std::string *error
 ) {
-	const ScriptedObject *object = Find(id);
+	const LuaObject *object = Find(id);
 	if (object == nullptr) {
 		if (error != nullptr) {
-			*error = "unknown scripted object id";
+			*error = "unknown lua object id";
 		}
 		return false;
 	}
@@ -219,24 +219,24 @@ bool ScriptedObjectStore::DeviceEvent(
 	std::string hook_error;
 	if (!behaviors_.CallHook(object->type, hook, context, &hook_error)) {
 		if (error != nullptr) {
-			*error = "scripted device hook failed: " + hook_error;
+			*error = "lua device hook failed: " + hook_error;
 		}
 		return false;
 	}
 	return true;
 }
 
-const ScriptedObject *ScriptedObjectStore::Get(std::uint32_t id) const {
+const LuaObject *LuaObjectStore::Get(std::uint32_t id) const {
 	return Find(id);
 }
 
-std::vector<ScriptedObject> ScriptedObjectStore::Objects() const {
+std::vector<LuaObject> LuaObjectStore::Objects() const {
 	return objects_;
 }
 
-std::string ScriptedObjectStore::Save() const {
+std::string LuaObjectStore::Save() const {
 	std::string result = "VSO2\n";
-	for (const ScriptedObject &object : objects_) {
+	for (const LuaObject &object : objects_) {
 		result += std::to_string(object.id);
 		result += '\t';
 		result += std::to_string(object.version);
@@ -255,22 +255,22 @@ std::string ScriptedObjectStore::Save() const {
 	return result;
 }
 
-bool ScriptedObjectStore::Load(
+bool LuaObjectStore::Load(
 	std::string_view blob,
 	std::string *error,
 	bool recover,
-	ScriptedLoadReport *report
+	LuaLoadReport *report
 ) {
 	std::istringstream input{std::string(blob)};
 	std::string line;
 	if (!std::getline(input, line) || (line != "VSO1" && line != "VSO2")) {
 		if (error != nullptr) {
-			*error = "invalid scripted object snapshot header";
+			*error = "invalid lua object snapshot header";
 		}
 		return false;
 	}
 	const bool versioned = line == "VSO2";
-	std::vector<ScriptedObject> next;
+	std::vector<LuaObject> next;
 	std::uint32_t max_id = 0;
 	while (std::getline(input, line)) {
 		if (!line.empty() && line.back() == '\r') {
@@ -294,7 +294,7 @@ bool ScriptedObjectStore::Load(
 		const std::size_t expected_fields = versioned ? 7 : 6;
 		if (fields.size() != expected_fields) {
 			if (error != nullptr) {
-				*error = "invalid scripted object snapshot row";
+				*error = "invalid lua object snapshot row";
 			}
 			return false;
 		}
@@ -325,7 +325,7 @@ bool ScriptedObjectStore::Load(
 			fields[z_index].data(), fields[z_index].data() + fields[z_index].size(), z
 		);
 		bool duplicate = false;
-		for (const ScriptedObject &existing : next) {
+		for (const LuaObject &existing : next) {
 			if (existing.id == id) {
 				duplicate = true;
 				break;
@@ -344,13 +344,13 @@ bool ScriptedObjectStore::Load(
 			duplicate || !ValidName(fields[type_index]) || !ValidName(fields[name_index]) ||
 			!ValidCoordinate(x) || !ValidCoordinate(y) || !ValidCoordinate(z)) {
 			if (error != nullptr) {
-				*error = "invalid scripted object snapshot row";
+				*error = "invalid lua object snapshot row";
 			}
 			return false;
 		}
 		if (next.size() >= max_objects_) {
 			if (error != nullptr) {
-				*error = "scripted object snapshot exceeds the object limit";
+				*error = "lua object snapshot exceeds the object limit";
 			}
 			return false;
 		}
@@ -358,7 +358,7 @@ bool ScriptedObjectStore::Load(
 		if (registry_ != nullptr) {
 			if (!registry_->IsSealed()) {
 				if (error != nullptr) {
-					*error = "scripted object snapshot requires a sealed registry";
+					*error = "lua object snapshot requires a sealed registry";
 				}
 				return false;
 			}
@@ -366,13 +366,13 @@ bool ScriptedObjectStore::Load(
 			if (record == nullptr) {
 				if (!recover) {
 					if (error != nullptr) {
-						*error = "unknown scripted object type: " + fields[type_index];
+						*error = "unknown lua object type: " + fields[type_index];
 					}
 					return false;
 				}
 				if (report != nullptr) {
 					report->warnings.push_back(
-						"dropped unknown scripted object type: " + fields[type_index]
+						"dropped unknown lua object type: " + fields[type_index]
 					);
 					++report->dropped;
 				}
@@ -383,13 +383,13 @@ bool ScriptedObjectStore::Load(
 		if (record != nullptr && saved_version != 0 && saved_version != record->version) {
 			if (!recover) {
 				if (error != nullptr) {
-					*error = "scripted object type version mismatch: " + type_name;
+					*error = "lua object type version mismatch: " + type_name;
 				}
 				return false;
 			}
 			if (report != nullptr) {
 				report->warnings.push_back(
-					"migrated scripted object type " + type_name + " from version " +
+					"migrated lua object type " + type_name + " from version " +
 					std::to_string(saved_version) + " to " + std::to_string(record->version)
 				);
 				++report->migrated;
@@ -398,19 +398,19 @@ bool ScriptedObjectStore::Load(
 		if (!behaviors_.Has(type_name)) {
 			if (!recover) {
 				if (error != nullptr) {
-					*error = "unknown scripted object type: " + type_name;
+					*error = "unknown lua object type: " + type_name;
 				}
 				return false;
 			}
 			if (report != nullptr) {
 				report->warnings.push_back(
-					"dropped scripted object type without a behavior: " + type_name
+					"dropped lua object type without a behavior: " + type_name
 				);
 				++report->dropped;
 			}
 			continue;
 		}
-		ScriptedObject object;
+		LuaObject object;
 		object.id = id;
 		object.version = record != nullptr ? record->version : 0;
 		object.type = type_name;
@@ -422,13 +422,13 @@ bool ScriptedObjectStore::Load(
 		if (!behaviors_.Spawn(MakeContext(object, 0), &hook_error)) {
 			if (!recover) {
 				if (error != nullptr) {
-					*error = "scripted object snapshot spawn failed: " + hook_error;
+					*error = "lua object snapshot spawn failed: " + hook_error;
 				}
 				return false;
 			}
 			if (report != nullptr) {
 				report->warnings.push_back(
-					"dropped scripted object after a spawn hook error: " + hook_error
+					"dropped lua object after a spawn hook error: " + hook_error
 				);
 				++report->dropped;
 			}
@@ -442,23 +442,23 @@ bool ScriptedObjectStore::Load(
 	return true;
 }
 
-ScriptedObject *ScriptedObjectStore::Find(std::uint32_t id) {
+LuaObject *LuaObjectStore::Find(std::uint32_t id) {
 	const auto found =
-		std::find_if(objects_.begin(), objects_.end(), [&](const ScriptedObject &object) {
+		std::find_if(objects_.begin(), objects_.end(), [&](const LuaObject &object) {
 			return object.id == id;
 		});
 	return found == objects_.end() ? nullptr : &*found;
 }
 
-const ScriptedObject *ScriptedObjectStore::Find(std::uint32_t id) const {
+const LuaObject *LuaObjectStore::Find(std::uint32_t id) const {
 	const auto found =
-		std::find_if(objects_.begin(), objects_.end(), [&](const ScriptedObject &object) {
+		std::find_if(objects_.begin(), objects_.end(), [&](const LuaObject &object) {
 			return object.id == id;
 		});
 	return found == objects_.end() ? nullptr : &*found;
 }
 
-BehaviorContext ScriptedObjectStore::MakeContext(const ScriptedObject &object, std::uint64_t tick) {
+BehaviorContext LuaObjectStore::MakeContext(const LuaObject &object, std::uint64_t tick) {
 	BehaviorContext context;
 	context.id = object.id;
 	context.version = object.version;

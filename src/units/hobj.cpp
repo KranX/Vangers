@@ -13,7 +13,7 @@
 
 #include "../actint/item_api.h"
 #include "../network.h"
-#include "../network_entity_world.h"
+#include "../network_object_world.h"
 #include "../script/game_mode.h"
 #include "uvsapi.h"
 
@@ -1313,8 +1313,8 @@ void GameObjectDispatcher::Quant(void) {
 		);
 		const int effect_x = target == 1 ? target_x : Gamer->pos_x;
 		const int effect_y = target == 1 ? target_y : Gamer->pos_y;
-		const vangers::script::GameModePresentation *presentation =
-			NetworkGameModePresentation();
+		const vangers::script::GameModeView *presentation =
+			NetworkGameModeView();
 		const vangers::script::GameModePassEffect *pass_effect =
 			presentation != nullptr ? &presentation->pass_effect : nullptr;
 		if (pass_effect == nullptr || pass_effect->sound == "success")
@@ -1361,8 +1361,8 @@ void GameObjectDispatcher::Quant(void) {
 		int finished_checkpoints = 0;
 		if (NetworkGameModePollFinish(&finished_checkpoints))
 		{
-			const vangers::script::GameModePresentation *presentation =
-				NetworkGameModePresentation();
+			const vangers::script::GameModeView *presentation =
+				NetworkGameModeView();
 			UsedCheckNum = finished_checkpoints;
 			NetStatisticUpdate(NET_STATISTICS_END_RACE);
 			send_player_body(my_player_body);
@@ -1414,7 +1414,7 @@ void GameObjectDispatcher::Quant(void) {
 	// Project rendered scripted objects before the common visibility sort.
 	uvsLiveScriptedWorldQuant();
 #endif
-	vangers::network::NetworkEntityWorldQuant(CurrentWorld);
+	vangers::network::NetworkObjectWorldQuant(CurrentWorld);
 
 	// znfo ai quant
 	aiMessageQueue.Quant();

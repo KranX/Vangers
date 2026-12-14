@@ -24,7 +24,7 @@ void Check(bool condition, const std::string &name, const std::string &detail = 
 
 class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
   public:
-	std::vector<vangers::script::LiveNetworkEntity> Entities() override {
+	std::vector<vangers::script::LiveNetworkObject> Objects() override {
 		return entities;
 	}
 
@@ -66,7 +66,7 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		return true;
 	}
 
-	std::vector<vangers::script::LiveNetworkEntity> entities;
+	std::vector<vangers::script::LiveNetworkObject> entities;
 	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
 	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
 	std::vector<std::uint64_t> deletes;
@@ -103,9 +103,9 @@ int main() {
 	}
 
 	RecordingNetworkSink sink;
-	LiveNetworkEntity entity;
+	LiveNetworkObject entity;
 	entity.id = 42;
-	entity.type = "example:snake_checkpoint";
+	entity.object_type = "example:snake_checkpoint";
 	entity.type_version = 2;
 	entity.owner = 2;
 	entity.world = 3;
@@ -113,21 +113,21 @@ int main() {
 	entity.y = 20;
 	entity.radius = 16;
 	entity.revision = 4;
-	entity.properties.push_back({"role", LiveNetworkFieldType::Text, 0, "checkpoint"});
-	entity.properties.push_back({"checkpoint_index", LiveNetworkFieldType::Int, 7, {}});
+	entity.properties.push_back({"slot", LiveNetworkPropertyType::Text, 0, "checkpoint"});
+	entity.properties.push_back({"checkpoint_index", LiveNetworkPropertyType::Int, 7, {}});
 	sink.entities.push_back(entity);
 	session.SetNetworkSink(&sink);
 
 	Check(
 		session.Engine().LoadString(
 			"assert(#vangers.net.entities() == 1)\n"
-			"assert(#vangers.net.entities({ type = 'example:snake_checkpoint', "
-			"world = 3, state = { role = 'checkpoint' } }) == 1)\n"
-			"assert(#vangers.net.entities({ role = 'progress' }) == 0)\n"
+			"assert(#vangers.net.entities({ object_type = 'example:snake_checkpoint', "
+			"world = 3, properties = { slot = 'checkpoint' } }) == 1)\n"
+			"assert(#vangers.net.entities({ slot = 'progress' }) == 0)\n"
 			"assert(#vangers.net.entities({ limit = 0 }) == 0)\n"
 			"local one = vangers.net.get(42)\n"
-			"assert(one and one.id == 42 and one.type == 'example:snake_checkpoint')\n"
-			"assert(one.state.role == 'checkpoint' and one.state.checkpoint_index == 7)\n"
+			"assert(one and one.id == 42 and one.object_type == 'example:snake_checkpoint')\n"
+			"assert(one.properties.slot == 'checkpoint' and one.properties.checkpoint_index == 7)\n"
 			"assert(vangers.net.get(999) == nil)\n",
 			"net read",
 			&error
@@ -170,13 +170,13 @@ int main() {
 		error
 	);
 
-	LiveNetworkEntity created = entity;
+	LiveNetworkObject created = entity;
 	created.id = 7;
 	session.QueueNetworkEvent(LiveNetworkEventKind::Created, created);
-	LiveNetworkEntity updated = entity;
+	LiveNetworkObject updated = entity;
 	updated.revision = 9;
 	session.QueueNetworkEvent(LiveNetworkEventKind::Updated, updated);
-	LiveNetworkEntity removed = entity;
+	LiveNetworkObject removed = entity;
 	removed.id = 5;
 	session.QueueNetworkEvent(LiveNetworkEventKind::Removed, removed);
 
@@ -187,10 +187,10 @@ int main() {
 
 	Check(
 		session.Engine().LoadString(
-			"ok_create = vangers.net.objects.create({ type = 'example:snake_checkpoint', "
-			"world = 3, x = 1, y = 2, state = { role = 'checkpoint', "
+			"ok_create = vangers.net.objects.create({ object_type = 'example:snake_checkpoint', "
+			"world = 3, x = 1, y = 2, properties = { slot = 'checkpoint', "
 			"checkpoint_index = 1 } })\n"
-			"ok_update = vangers.net.objects.update({ id = 42, state = { expected = 1 } })\n"
+			"ok_update = vangers.net.objects.update({ id = 42, properties = { expected = 1 } })\n"
 			"ok_delete = vangers.net.objects.delete(42)\n",
 			"net intents",
 			&error
@@ -201,7 +201,7 @@ int main() {
 	Check(session.Tick(2, &error), "tick intents", error);
 	Check(sink.creates.size() == 1, "one create queued");
 	Check(
-		sink.creates.size() == 1 && sink.creates[0].type == "example:snake_checkpoint" &&
+		sink.creates.size() == 1 && sink.creates[0].object_type == "example:snake_checkpoint" &&
 			sink.creates[0].properties.size() == 2,
 		"create request payload"
 	);
@@ -254,7 +254,7 @@ int main() {
 	Check(
 		session.Engine().LoadString(
 			"assert(#vangers.net.entities() == 0)\n"
-			"local ok, err = vangers.net.objects.create({ type = 'example:snake_checkpoint' })\n"
+			"local ok, err = vangers.net.objects.create({ object_type = 'example:snake_checkpoint' })\n"
 			"assert(ok == false and type(err) == 'string')\n",
 			"net unavailable",
 			&error
