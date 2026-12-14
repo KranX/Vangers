@@ -1112,10 +1112,16 @@ repo может отличаться.
   - **Готово:** ссылки резолвятся; нет противоречий между target и
     as-built.
 
-- [ ] **C-03. CI.**
+- [x] **C-03. CI.**
   - `vangers mod validate`, `vangers mod schema` diff, `vangers mod hash`,
     `ctest`.
-  - **Готово:** CI ловит изменение схемы и hash.
+  - **Сделано:** добавлены golden-выводы `tests/mod_golden/*` для
+    `scripts/mods/turret` и `scripts/mods/example` и CMake-гейт
+    `tests/mod_api_ci.cmake` (тест `mod_api_ci`), проверяющий
+    `validate`, `schema` и `hash`; шаг `Mod API gates` добавлен в
+    Linux и Windows MSVC workflows перед `ctest`.
+  - **Готово:** `mod_api_ci` падает при изменении схемы или hash;
+    CI запускает гейт и `ctest`.
 
 - [ ] **C-04. Security и limits.**
   - Sandbox, пути, лимиты пакета, VM budget, `limit_exceeded`.

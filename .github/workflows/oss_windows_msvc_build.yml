@@ -132,6 +132,15 @@ jobs:
           cmake --build build --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Mod API gates
+        shell: pwsh
+        run: |
+          cmake `
+            "-DVANGERS_MOD=$env:GITHUB_WORKSPACE\build\vangers_mod.exe" `
+            "-DSOURCE_DIR=$env:GITHUB_WORKSPACE" `
+            -P tests/mod_api_ci.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Test Vangers
         shell: pwsh
         run: |

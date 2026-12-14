@@ -1,0 +1,67 @@
+schema = 2
+name = "example"
+version = "1.0.0"
+api = 2
+requires = ["content", "multiplayer_mode", "net.objects", "world.read"]
+dependencies = []
+
+[[object_types]]
+name = "example:control_point_marker"
+version = 1
+visible_to = "everyone"
+
+[[object_types.properties]]
+name = "active"
+type = "bool"
+
+[[object_types.properties]]
+name = "holder_station"
+type = "int"
+min = 0
+max = 255
+
+[[object_types]]
+name = "example:control_point_result"
+version = 1
+visible_to = "everyone"
+
+[[object_types.properties]]
+name = "finished"
+type = "bool"
+
+[[object_types.properties]]
+name = "winner_station"
+type = "int"
+min = 0
+max = 255
+
+[[multiplayer_modes]]
+name = "example:control_point"
+version = 1
+default_access = "owner"
+
+[[multiplayer_modes.object_types]]
+slot = "control_point"
+object_type = "example:control_point_marker"
+
+[[multiplayer_modes.object_types]]
+slot = "result"
+object_type = "example:control_point_result"
+
+[[multiplayer_modes.access]]
+slot = "control_point"
+create = "host"
+update = "host"
+delete = "host"
+
+[[multiplayer_modes.access]]
+slot = "result"
+create = "host"
+update = "everyone"
+delete = "host"
+
+[[multiplayer_modes.settings]]
+name = "hold_ms"
+type = "int"
+min = 1000
+max = 600000

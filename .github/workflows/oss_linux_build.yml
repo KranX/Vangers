@@ -192,6 +192,13 @@ jobs:
       - name: Build Vangers
         run: cmake --build build --parallel
 
+      - name: Mod API gates
+        run: |
+          cmake \
+            "-DVANGERS_MOD=$PWD/build/vangers_mod" \
+            "-DSOURCE_DIR=$PWD" \
+            -P tests/mod_api_ci.cmake
+
       - name: Test Vangers
         run: ctest --test-dir build --output-on-failure
 

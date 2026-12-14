@@ -660,6 +660,14 @@ IF(VANGERS_SCRIPTING)
 
 	ADD_TEST(NAME script_mod_tool COMMAND script_mod_tool_test)
 
+	ADD_TEST(
+		NAME mod_api_ci
+		COMMAND "${CMAKE_COMMAND}"
+			"-DVANGERS_MOD=$<TARGET_FILE:vangers_mod>"
+			"-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+			-P "${CMAKE_CURRENT_SOURCE_DIR}/mod_api_ci.cmake"
+	)
+
 	ADD_EXECUTABLE(script_command_test
 		script_command_test.cpp
 	)

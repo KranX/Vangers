@@ -1,0 +1,24 @@
+schema = 2
+name = "turret"
+version = "1.0.0"
+api = 2
+requires = ["content", "net.objects", "world.read"]
+dependencies = []
+
+[[object_types]]
+name = "turret:turret"
+version = 1
+visible_to = "everyone"
+
+[[object_types.properties]]
+name = "angle"
+type = "int"
+min = 0
+max = 4095
+required = true
+
+[[object_types.properties]]
+name = "speed"
+type = "int"
+min = 1
+max = 1000
