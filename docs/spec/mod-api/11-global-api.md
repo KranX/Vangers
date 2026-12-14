@@ -230,7 +230,7 @@ vangers.mods.turret.deploy(player)
 
 | Пространство | Что реализовано |
 | --- | --- |
-| `vangers.world` | `get/list/find/neighbors/local_player/list_players/list_actors/tick/time_ms/state_hash/reload`; `vangers.game` и `vangers.sim` — те же таблицы |
+| `vangers.world` | `get/list/find/neighbors/local_player/list_players/list_actors/tick/time_ms/state_hash/reload/actors/entities`; `vangers.game` и `vangers.sim` — те же таблицы |
 | `vangers.world.command` | `inventory.*`, `trade.*`, `combat.damage`, `spawn.*`, `travel.*`, `get_results`; плоские `vangers.game.command.*` сохранены |
 | `vangers.net.objects` | `entities/get/create/update/delete`; старые `vangers.net.create/update/delete` сохранены |
 | `vangers.net.actions` | `chat/respawn/team/request/pending/clear` (локальная очередь до network sink) |
@@ -239,5 +239,10 @@ vangers.mods.turret.deploy(player)
 | `vangers.content` | `data/types/packs/text/toml`; `vangers.data` остаётся |
 
 `content.text` и `content.toml` пока безопасные заглушки; `net.actions`
-пока не отправляются в сеть. Headless `world` сохраняет handle-based
-`get`, а live — id-based; полная parity-форма остаётся в P1-01.
+пока не отправляются в сеть.
+
+Live и headless используют общий `world_api` и одинаковую id-based форму
+`get/list/find/neighbors`. Headless дополнительно принимает legacy
+`get(index, generation)` и `neighbors(index, generation, radius)` и
+добавляет в snapshot поля `index`/`generation`; live их не содержит.
+Parity покрыт тестом `script_world_api`.

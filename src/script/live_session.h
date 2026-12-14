@@ -26,6 +26,7 @@ namespace vangers::script {
 class LuaGameplayHooks;
 class ScriptHost;
 class ScriptedObjectRuntime;
+class WorldReadAdapter;
 
 enum class LiveCommandType {
 	AddItem,
@@ -651,6 +652,7 @@ class LiveScriptSession {
 	std::string scripts_root_;
 	std::string data_root_;
 	std::uint64_t tick_ = 0;
+	std::unique_ptr<WorldReadAdapter> world_adapter_;
 	std::vector<LiveInputEvent> input_events_;
 	bool initialized_ = false;
 	bool reload_requested_ = false;

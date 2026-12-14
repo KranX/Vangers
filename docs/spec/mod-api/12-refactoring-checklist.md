@@ -477,23 +477,32 @@
 
 ## 12.5. P1 — пространства и миграция
 
-- [~] **P1-01. `vangers.world`.**
+- [x] **P1-01. `vangers.world`.**
   - `get`, `list`, `find`, `neighbors`, `local_player`,
     `list_players`, `list_actors`, `tick`, `time_ms`, `state_hash`,
     `reload`.
   - `vangers.game` и `vangers.sim` — алиасы; live и headless дают одну
     форму.
   - **Файлы:** `src/script/live_session.cpp`,
-    `src/script/headless_world.cpp`, новый `world_api`.
+    `src/script/headless_world.cpp`, новый
+    `src/script/world_api.{h,cpp}`.
   - **Сделано (live):** `vangers.world`/`vangers.sim` — те же таблицы,
-    что `vangers.game`; добавлены `list`, `list_actors`,
-    `list_players`, `local_player`, `time_ms`; `find` принимает
-    `actor_id`/`id`, `actor_kind`, `world_id`, `near`.
+    что `vangers.game`; `list`, `list_actors`, `list_players`,
+    `local_player`, `time_ms`; `find` принимает `actor_id`/`id`,
+    `actor_kind`, `world_id`, `near`.
   - **Сделано (headless):** `vangers.world`/`vangers.game`/`vangers.sim`
-    — алиасы.
-  - **Осталось:** полная parity-форма live/headless (headless `get`
-    принимает handle, live — id) и общий `world_api`.
-  - **Готово:** parity-тест live/headless.
+    — алиасы; те же `get/list/find/neighbors/local_player/list_players/
+    list_actors/tick/time_ms/state_hash/reload/entities/actors`.
+  - **Сделано:** общий read-adapter `WorldReadAdapter`; live и headless
+    используют один `PushWorldActorTable`, один фильтр и одну
+    neighbor-логику. `get` и `neighbors` в обоих режимах принимают
+    actor id; headless дополнительно сохраняет legacy-форму
+    `(index, generation[, radius])` и поля `index`/`generation` в
+    snapshot. Headless `reload()` возвращает `false` (hot reload не
+    поддерживается), `time_ms` задаётся `SetNowMs`.
+  - **Готово:** `script_world_api` сравнивает одинаковый Lua-digest
+    live/headless, включая поля акторов, `find`, `neighbors`, тик,
+    время, форму `state_hash` и `reload`.
 
 - [~] **P1-02. `vangers.content`.**
   - `data`, `types`, `packs`, `text`, `toml`; `vangers.data.*` —

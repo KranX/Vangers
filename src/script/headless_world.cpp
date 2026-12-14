@@ -3,6 +3,7 @@
 #include "core/rng.h"
 #include "core/trade_rules.h"
 #include "script_engine.h"
+#include "world_api.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,108 +43,59 @@ bool ReadHandle(lua_State *L, HeadlessWorld &world, int index_argument, EntityHa
 	return world.Alive(*handle);
 }
 
-void PushEntityTable(lua_State *L, const HeadlessEntity &entity, EntityHandle handle) {
-	lua_newtable(L);
-	lua_pushinteger(L, static_cast<lua_Integer>(handle.index));
-	lua_setfield(L, -2, "index");
-	lua_pushinteger(L, static_cast<lua_Integer>(handle.generation));
-	lua_setfield(L, -2, "generation");
-	lua_pushlstring(L, entity.name.data(), entity.name.size());
-	lua_setfield(L, -2, "name");
-	lua_pushlstring(L, entity.kind.data(), entity.kind.size());
-	lua_setfield(L, -2, "kind");
-	lua_pushlstring(L, entity.world.data(), entity.world.size());
-	lua_setfield(L, -2, "world");
-	lua_pushlstring(L, entity.town.data(), entity.town.size());
-	lua_setfield(L, -2, "town");
-	lua_pushinteger(L, entity.x);
-	lua_setfield(L, -2, "x");
-	lua_pushinteger(L, entity.y);
-	lua_setfield(L, -2, "y");
-	lua_pushinteger(L, entity.armor);
-	lua_setfield(L, -2, "armor");
-	lua_pushinteger(L, entity.credits);
-	lua_setfield(L, -2, "credits");
-	lua_pushlstring(L, entity.mech.data(), entity.mech.size());
-	lua_setfield(L, -2, "mech");
-
-	lua_newtable(L);
-	for (const auto &entry : entity.inventory.Items()) {
-		lua_pushinteger(L, entry.second);
-		lua_setfield(L, -2, entry.first.c_str());
-	}
-	lua_setfield(L, -2, "inventory");
-}
-
 HeadlessWorld *WorldFromUpvalue(lua_State *L) {
 	return static_cast<HeadlessWorld *>(lua_touserdata(L, lua_upvalueindex(1)));
 }
 
-int LuaSimGet(lua_State *L) {
-	HeadlessWorld *world = WorldFromUpvalue(L);
-	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
-	}
-	EntityHandle handle;
-	if (!ReadHandle(L, *world, 1, &handle) || world->Get(handle) == nullptr) {
-		lua_pushnil(L);
-		return 1;
-	}
-	PushEntityTable(L, *world->Get(handle), handle);
-	return 1;
-}
+class HeadlessWorldAdapter : public WorldReadAdapter {
+  public:
+	explicit HeadlessWorldAdapter(HeadlessWorld &world): world_(world) {}
 
-int LuaSimEntities(lua_State *L) {
-	HeadlessWorld *world = WorldFromUpvalue(L);
-	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+	bool HasEntityHandles() const override {
+		return true;
 	}
-
-	lua_newtable(L);
-	lua_Integer position = 1;
-	for (EntityHandle handle : world->Handles()) {
-		const HeadlessEntity *entity = world->Get(handle);
-		if (entity == nullptr) {
-			continue;
+	void ForEachActor(
+		const std::function<void(const core::ActorState &, EntityHandle)> &visit
+	) const override {
+		for (EntityHandle handle : world_.Handles()) {
+			const HeadlessEntity *entity = world_.Get(handle);
+			if (entity != nullptr) {
+				visit(*entity, handle);
+			}
 		}
-		PushEntityTable(L, *entity, handle);
-		lua_seti(L, -2, position++);
 	}
-	return 1;
-}
-
-int LuaSimNeighbors(lua_State *L) {
-	HeadlessWorld *world = WorldFromUpvalue(L);
-	if (world == nullptr) {
-		return luaL_error(L, "vangers.sim is unavailable");
+	const core::ActorState *FindActor(std::uint32_t id) const override {
+		const EntityHandle handle = HandleFor(id);
+		return handle.IsValid() ? world_.Get(handle) : nullptr;
 	}
-
-	EntityHandle source;
-	if (!ReadHandle(L, *world, 1, &source)) {
-		lua_pushnil(L);
-		return 1;
+	const core::ActorState *
+	FindActorByHandle(std::uint32_t index, std::uint32_t generation) const override {
+		return world_.Get(EntityHandle{index, generation});
 	}
-	const lua_Integer radius = luaL_checkinteger(L, 3);
-	if (radius < 0 || radius > 0x7fffffffLL) {
-		return luaL_error(L, "neighbor radius must be 0..2^31-1");
-	}
-
-	const std::vector<HeadlessNeighbor> neighbors =
-		world->Neighbors(source, static_cast<int>(radius));
-	lua_newtable(L);
-	lua_Integer position = 1;
-	for (const HeadlessNeighbor &neighbor : neighbors) {
-		const HeadlessEntity *entity = world->Get(neighbor.handle);
-		if (entity == nullptr) {
-			continue;
+	EntityHandle HandleFor(std::uint32_t id) const override {
+		for (EntityHandle handle : world_.Handles()) {
+			if (handle.index == id && world_.Get(handle) != nullptr) {
+				return handle;
+			}
 		}
-		PushEntityTable(L, *entity, neighbor.handle);
-		lua_pushinteger(L, neighbor.distance);
-		lua_setfield(L, -2, "distance");
-		lua_seti(L, -2, position++);
+		return EntityHandle{};
 	}
-	return 1;
-}
+	std::uint64_t CurrentTick() const override {
+		return world_.CurrentTick();
+	}
+	std::int64_t TimeMs() const override {
+		return world_.NowMs();
+	}
+	std::uint64_t StateHash() override {
+		return world_.UniverseState().StateHash();
+	}
+	bool RequestReload() override {
+		return false;
+	}
+
+  private:
+	HeadlessWorld &world_;
+};
 
 int LuaSimMove(lua_State *L) {
 	HeadlessWorld *world = WorldFromUpvalue(L);
@@ -421,6 +373,8 @@ HeadlessWorld::HeadlessWorld(GameData &data): data_(data) {
 		universe_.Clear();
 	}
 }
+
+HeadlessWorld::~HeadlessWorld() = default;
 
 bool HeadlessWorld::BuildUniverse(std::string *error) {
 	universe_.Clear();
@@ -883,6 +837,7 @@ bool HeadlessWorld::Apply(std::string *error) {
 }
 
 bool HeadlessWorld::Tick(GameplayHooks &hooks, std::uint64_t tick, std::string *error) {
+	tick_ = tick;
 	if (!hooks.OnTickStart(tick, error) || !hooks.OnGameEvent("pre_tick", tick, error)) {
 		return false;
 	}
@@ -978,6 +933,8 @@ bool HeadlessWorld::Load(std::string_view data, std::string *error) {
 	registry_.Clear();
 	order_.clear();
 	commands_.Clear();
+	tick_ = 0;
+	now_ms_ = 0;
 	if (!BuildUniverse(error)) {
 		return false;
 	}
@@ -1170,19 +1127,10 @@ bool HeadlessWorld::RegisterLua(ScriptEngine &engine, std::string *error) {
 		return false;
 	}
 
-	lua_newtable(L);
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaSimGet, 1);
-	lua_setfield(L, -2, "get");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaSimEntities, 1);
-	lua_setfield(L, -2, "entities");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaSimNeighbors, 1);
-	lua_setfield(L, -2, "neighbors");
+	if (!world_adapter_) {
+		world_adapter_ = std::make_unique<HeadlessWorldAdapter>(*this);
+	}
+	PushWorldApi(L, world_adapter_.get());
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaSimMove, 1);

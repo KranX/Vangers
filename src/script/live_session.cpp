@@ -5,6 +5,7 @@
 #include "core/state_hash.h"
 #include "gameplay_hooks.h"
 #include "script_host.h"
+#include "world_api.h"
 
 #include <algorithm>
 #include <cctype>
@@ -41,6 +42,42 @@ using core::VangerEventStatus;
 using core::VangerEventTimer;
 
 namespace {
+
+class LiveWorldAdapter : public WorldReadAdapter {
+  public:
+	explicit LiveWorldAdapter(LiveScriptSession &session): session_(session) {}
+
+	bool HasEntityHandles() const override {
+		return false;
+	}
+	void ForEachActor(
+		const std::function<void(const core::ActorState &, EntityHandle)> &visit
+	) const override {
+		for (const auto &entry : session_.Actors()) {
+			visit(entry.second, EntityHandle{});
+		}
+	}
+	const core::ActorState *FindActor(std::uint32_t id) const override {
+		const auto found = session_.Actors().find(id);
+		return found == session_.Actors().end() ? nullptr : &found->second;
+	}
+	std::uint64_t CurrentTick() const override {
+		return session_.CurrentTick();
+	}
+	std::int64_t TimeMs() const override {
+		return session_.NowMs();
+	}
+	std::uint64_t StateHash() override {
+		return session_.StateHash();
+	}
+	bool RequestReload() override {
+		session_.RequestReload();
+		return true;
+	}
+
+  private:
+	LiveScriptSession &session_;
+};
 
 constexpr TypeCategory kScriptedCategories[] = {
 	TypeCategory::Object,
@@ -253,356 +290,6 @@ bool ParseScriptedCategory(std::string_view name, TypeCategory *category) {
 		return true;
 	}
 	return false;
-}
-
-void PushActorTable(lua_State *L, const core::ActorState &actor) {
-	lua_newtable(L);
-	lua_pushinteger(L, static_cast<lua_Integer>(actor.id));
-	lua_setfield(L, -2, "id");
-	lua_pushlstring(L, actor.name.data(), actor.name.size());
-	lua_setfield(L, -2, "name");
-	lua_pushlstring(L, actor.kind.data(), actor.kind.size());
-	lua_setfield(L, -2, "kind");
-	lua_pushlstring(L, actor.world.data(), actor.world.size());
-	lua_setfield(L, -2, "world");
-	lua_pushlstring(L, actor.town.data(), actor.town.size());
-	lua_setfield(L, -2, "town");
-	lua_pushinteger(L, actor.x);
-	lua_setfield(L, -2, "x");
-	lua_pushinteger(L, actor.y);
-	lua_setfield(L, -2, "y");
-	lua_pushinteger(L, actor.angle);
-	lua_setfield(L, -2, "angle");
-	lua_pushinteger(L, actor.armor);
-	lua_setfield(L, -2, "armor");
-	lua_pushinteger(L, actor.max_armor);
-	lua_setfield(L, -2, "max_armor");
-	lua_pushboolean(L, actor.has_unit ? 1 : 0);
-	lua_setfield(L, -2, "has_unit");
-	lua_pushinteger(L, actor.energy);
-	lua_setfield(L, -2, "energy");
-	lua_pushinteger(L, actor.max_energy);
-	lua_setfield(L, -2, "max_energy");
-	lua_pushinteger(L, actor.oxygen);
-	lua_setfield(L, -2, "oxygen");
-	lua_pushinteger(L, actor.max_oxygen);
-	lua_setfield(L, -2, "max_oxygen");
-	lua_pushinteger(L, actor.volume);
-	lua_setfield(L, -2, "volume");
-	lua_pushinteger(L, actor.max_volume);
-	lua_setfield(L, -2, "max_volume");
-	lua_pushinteger(L, actor.mech_type);
-	lua_setfield(L, -2, "mech_type");
-	lua_pushinteger(L, actor.credits);
-	lua_setfield(L, -2, "credits");
-
-	lua_newtable(L);
-	for (const auto &entry : actor.inventory.Items()) {
-		lua_pushinteger(L, entry.second);
-		lua_setfield(L, -2, entry.first.c_str());
-	}
-	lua_setfield(L, -2, "inventory");
-
-	lua_newtable(L);
-	lua_Integer item_index = 1;
-	for (const core::ItemInstance &item : actor.items) {
-		lua_newtable(L);
-		lua_pushlstring(L, item.name.data(), item.name.size());
-		lua_setfield(L, -2, "name");
-		lua_pushinteger(L, item.param1);
-		lua_setfield(L, -2, "param1");
-		lua_pushinteger(L, item.param2);
-		lua_setfield(L, -2, "param2");
-		lua_seti(L, -2, item_index++);
-	}
-	lua_setfield(L, -2, "items");
-}
-
-int LuaGameGet(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	const lua_Integer id = luaL_checkinteger(L, 1);
-	if (id < 0) {
-		lua_pushnil(L);
-		return 1;
-	}
-	const auto found = session->Actors().find(static_cast<std::uint32_t>(id));
-	if (found == session->Actors().end()) {
-		lua_pushnil(L);
-		return 1;
-	}
-	PushActorTable(L, found->second);
-	return 1;
-}
-
-int LuaGameActors(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-
-	lua_newtable(L);
-	lua_Integer position = 1;
-	for (const auto &actor : session->Actors()) {
-		PushActorTable(L, actor.second);
-		lua_seti(L, -2, position++);
-	}
-	return 1;
-}
-
-int LuaGameFind(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-
-	struct Filter {
-		std::string kind;
-		std::string world;
-		std::string town;
-		bool has_kind = false;
-		bool has_world = false;
-		bool has_town = false;
-		bool has_id = false;
-		std::uint32_t id = 0;
-		bool has_x = false;
-		bool has_y = false;
-		bool has_radius = false;
-		lua_Integer x = 0;
-		lua_Integer y = 0;
-		lua_Integer radius = 0;
-		lua_Integer limit = -1;
-		bool has_limit = false;
-	} filter;
-
-	if (!lua_isnoneornil(L, 1)) {
-		luaL_checktype(L, 1, LUA_TTABLE);
-		lua_pushnil(L);
-		while (lua_next(L, 1) != 0) {
-			if (lua_type(L, -2) != LUA_TSTRING) {
-				lua_pop(L, 2);
-				return luaL_error(L, "vangers.game.find filter keys must be strings");
-			}
-			const std::string key = lua_tostring(L, -2);
-			if (key == "kind" || key == "actor_kind" || key == "world" ||
-				key == "world_id" || key == "town") {
-				std::size_t length = 0;
-				const char *value = luaL_checklstring(L, -1, &length);
-				if (key == "kind" || key == "actor_kind") {
-					filter.kind.assign(value, length);
-					filter.has_kind = true;
-				} else if (key == "world" || key == "world_id") {
-					filter.world.assign(value, length);
-					filter.has_world = true;
-				} else {
-					filter.town.assign(value, length);
-					filter.has_town = true;
-				}
-			} else if (key == "actor_id" || key == "id") {
-				const lua_Integer value = luaL_checkinteger(L, -1);
-				if (value < 0 || value > 0xffffffffLL) {
-					lua_pop(L, 2);
-					return luaL_error(L, "actor id is out of range");
-				}
-				filter.id = static_cast<std::uint32_t>(value);
-				filter.has_id = true;
-			} else if (key == "near") {
-				luaL_checktype(L, -1, LUA_TTABLE);
-				lua_getfield(L, -1, "x");
-				filter.x = luaL_checkinteger(L, -1);
-				filter.has_x = true;
-				lua_pop(L, 1);
-				lua_getfield(L, -1, "y");
-				filter.y = luaL_checkinteger(L, -1);
-				filter.has_y = true;
-				lua_pop(L, 1);
-				lua_getfield(L, -1, "radius");
-				filter.radius = luaL_checkinteger(L, -1);
-				filter.has_radius = true;
-				lua_pop(L, 1);
-			} else if (key == "x" || key == "y" || key == "radius") {
-				const lua_Integer value = luaL_checkinteger(L, -1);
-				if (key == "x") {
-					filter.x = value;
-					filter.has_x = true;
-				} else if (key == "y") {
-					filter.y = value;
-					filter.has_y = true;
-				} else {
-					filter.radius = value;
-					filter.has_radius = true;
-				}
-			} else if (key == "limit") {
-				filter.limit = luaL_checkinteger(L, -1);
-				filter.has_limit = true;
-			} else {
-				lua_pop(L, 2);
-				return luaL_error(L, "unknown vangers.game.find filter key: %s", key.c_str());
-			}
-			lua_pop(L, 1);
-		}
-	}
-
-	const bool any_coordinate = filter.has_x || filter.has_y || filter.has_radius;
-	if (any_coordinate && !(filter.has_x && filter.has_y && filter.has_radius)) {
-		return luaL_error(L, "radius query needs x, y and radius");
-	}
-	if (filter.has_limit && (filter.limit < 0 || filter.limit > 1000000)) {
-		return luaL_error(L, "query limit must be 0..1000000");
-	}
-	if (filter.has_radius && (filter.radius < 0 || filter.radius > 0x7fffffffLL)) {
-		return luaL_error(L, "query radius must be 0..2^31-1");
-	}
-
-	const std::int64_t x = static_cast<std::int64_t>(filter.x);
-	const std::int64_t y = static_cast<std::int64_t>(filter.y);
-	const std::int64_t radius = static_cast<std::int64_t>(filter.radius);
-	const std::int64_t radius_squared = radius * radius;
-
-	lua_newtable(L);
-	lua_Integer position = 1;
-	for (const auto &entry : session->Actors()) {
-		const core::ActorState &actor = entry.second;
-		if (filter.has_id && actor.id != filter.id) {
-			continue;
-		}
-		if (filter.has_kind && actor.kind != filter.kind) {
-			continue;
-		}
-		if (filter.has_world && actor.world != filter.world) {
-			continue;
-		}
-		if (filter.has_town && actor.town != filter.town) {
-			continue;
-		}
-		if (any_coordinate) {
-			const std::int64_t dx = static_cast<std::int64_t>(actor.x) - x;
-			const std::int64_t dy = static_cast<std::int64_t>(actor.y) - y;
-			if (dx * dx + dy * dy > radius_squared) {
-				continue;
-			}
-		}
-		if (filter.has_limit && position > filter.limit) {
-			break;
-		}
-		PushActorTable(L, actor);
-		lua_seti(L, -2, position++);
-	}
-	return 1;
-}
-
-int LuaGameList(lua_State *L) {
-	return LuaGameFind(L);
-}
-
-int LuaGameListPlayers(lua_State *L) {
-	lua_newtable(L);
-	lua_pushliteral(L, "player");
-	lua_setfield(L, -2, "actor_kind");
-	return LuaGameFind(L);
-}
-
-int LuaGamePlayer(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	for (const auto &entry : session->Actors()) {
-		if (entry.second.kind == "player") {
-			PushActorTable(L, entry.second);
-			return 1;
-		}
-	}
-	lua_pushnil(L);
-	return 1;
-}
-
-int LuaGameNeighbors(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	const lua_Integer id = luaL_checkinteger(L, 1);
-	if (id < 0 || id > 0xffffffffLL) {
-		lua_pushnil(L);
-		return 1;
-	}
-	const auto source = session->Actors().find(static_cast<std::uint32_t>(id));
-	if (source == session->Actors().end()) {
-		lua_pushnil(L);
-		return 1;
-	}
-	const lua_Integer radius = luaL_checkinteger(L, 2);
-	if (radius < 0 || radius > 0x7fffffffLL) {
-		return luaL_error(L, "neighbor radius must be 0..2^31-1");
-	}
-
-	const std::vector<core::ActorNeighbor> neighbors = core::FindNeighbors(
-		session->Actors(), static_cast<std::uint32_t>(id), static_cast<int>(radius)
-	);
-	lua_newtable(L);
-	lua_Integer position = 1;
-	for (const core::ActorNeighbor &neighbor : neighbors) {
-		const auto actor = session->Actors().find(neighbor.id);
-		if (actor == session->Actors().end()) {
-			continue;
-		}
-		PushActorTable(L, actor->second);
-		lua_pushinteger(L, neighbor.distance);
-		lua_setfield(L, -2, "distance");
-		lua_seti(L, -2, position++);
-	}
-	return 1;
-}
-
-int LuaGameTick(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	lua_pushinteger(L, static_cast<lua_Integer>(session->CurrentTick()));
-	return 1;
-}
-
-int LuaGameNowMs(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	lua_pushinteger(L, static_cast<lua_Integer>(session->NowMs()));
-	return 1;
-}
-
-int LuaGameReload(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	session->RequestReload();
-	lua_pushboolean(L, 1);
-	return 1;
-}
-
-std::string HashToHex(std::uint64_t value) {
-	static const char digits[] = "0123456789abcdef";
-	std::string text(16, '0');
-	for (int i = 0; i < 16; ++i) {
-		text[15 - i] = digits[value & 0xfu];
-		value >>= 4;
-	}
-	return text;
-}
-
-int LuaGameStateHash(lua_State *L) {
-	LiveScriptSession *session = SessionFromUpvalue(L);
-	if (session == nullptr) {
-		return luaL_error(L, "vangers.game is unavailable");
-	}
-	const std::string text = HashToHex(session->StateHash());
-	lua_pushlstring(L, text.data(), text.size());
-	return 1;
 }
 
 int LuaWorldsList(lua_State *L) {
@@ -5226,62 +4913,10 @@ bool LiveScriptSession::RegisterLua(std::string *error) {
 	}
 	const int vangers_index = lua_gettop(L);
 
-	lua_newtable(L);
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameGet, 1);
-	lua_setfield(L, -2, "get");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameActors, 1);
-	lua_setfield(L, -2, "actors");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameList, 1);
-	lua_setfield(L, -2, "list");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameList, 1);
-	lua_setfield(L, -2, "list_actors");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameListPlayers, 1);
-	lua_setfield(L, -2, "list_players");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameFind, 1);
-	lua_setfield(L, -2, "find");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGamePlayer, 1);
-	lua_setfield(L, -2, "player");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGamePlayer, 1);
-	lua_setfield(L, -2, "local_player");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameNeighbors, 1);
-	lua_setfield(L, -2, "neighbors");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameTick, 1);
-	lua_setfield(L, -2, "tick");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameNowMs, 1);
-	lua_setfield(L, -2, "now_ms");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameNowMs, 1);
-	lua_setfield(L, -2, "time_ms");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameReload, 1);
-	lua_setfield(L, -2, "reload");
-
-	lua_pushlightuserdata(L, this);
-	lua_pushcclosure(L, LuaGameStateHash, 1);
-	lua_setfield(L, -2, "state_hash");
+	if (!world_adapter_) {
+		world_adapter_ = std::make_unique<LiveWorldAdapter>(*this);
+	}
+	PushWorldApi(L, world_adapter_.get());
 
 	lua_pushlightuserdata(L, this);
 	lua_pushcclosure(L, LuaGameShop, 1);

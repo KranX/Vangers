@@ -1454,6 +1454,25 @@ ADD_TEST(NAME script_scripted_runtime COMMAND script_scripted_runtime_test)
 		vangers_script
 	)
 
+	ADD_EXECUTABLE(script_world_api_test
+		script_world_api_test.cpp
+	)
+
+	TARGET_INCLUDE_DIRECTORIES(script_world_api_test PRIVATE
+		${PROJECT_SOURCE_DIR}/src
+	)
+
+	TARGET_COMPILE_DEFINITIONS(script_world_api_test PRIVATE
+		TEST_SCRIPTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures"
+		TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/script_fixtures/game_data"
+	)
+
+	TARGET_LINK_LIBRARIES(script_world_api_test PRIVATE
+		vangers_script
+	)
+
+	ADD_TEST(NAME script_world_api COMMAND script_world_api_test)
+
 	ADD_EXECUTABLE(script_live_session_test
 		script_live_session_test.cpp
 	)

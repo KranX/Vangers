@@ -23,6 +23,7 @@ ADD_LIBRARY(vangers_script STATIC
 	tabutask_host.cpp
 	type_registry.cpp
 	ui_model.cpp
+	world_api.cpp
 )
 
 TARGET_INCLUDE_DIRECTORIES(vangers_script PUBLIC

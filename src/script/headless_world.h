@@ -8,6 +8,7 @@
 #include "gameplay_hooks.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -16,6 +17,7 @@
 namespace vangers::script {
 
 class ScriptEngine;
+class WorldReadAdapter;
 
 using HeadlessEntity = core::ActorState;
 
@@ -60,6 +62,10 @@ struct HeadlessNeighbor {
 class HeadlessWorld {
   public:
 	explicit HeadlessWorld(GameData &data);
+	~HeadlessWorld();
+
+	HeadlessWorld(const HeadlessWorld &) = delete;
+	HeadlessWorld &operator=(const HeadlessWorld &) = delete;
 
 	EntityHandle Spawn(
 		std::string name,
@@ -79,6 +85,15 @@ class HeadlessWorld {
 	}
 	const core::Universe &UniverseState() const noexcept {
 		return universe_;
+	}
+	std::uint64_t CurrentTick() const noexcept {
+		return tick_;
+	}
+	void SetNowMs(std::int64_t now_ms) noexcept {
+		now_ms_ = now_ms;
+	}
+	std::int64_t NowMs() const noexcept {
+		return now_ms_;
 	}
 
 	const core::Shop *FindShop(std::string_view town) const;
@@ -103,6 +118,9 @@ class HeadlessWorld {
 	core::Universe universe_;
 	std::vector<EntityHandle> order_;
 	CommandBuffer<HeadlessCommand> commands_;
+	std::uint64_t tick_ = 0;
+	std::int64_t now_ms_ = 0;
+	std::unique_ptr<WorldReadAdapter> world_adapter_;
 };
 
 } // namespace vangers::script
