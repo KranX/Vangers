@@ -204,7 +204,13 @@ bool ScriptHost::RequireModule(std::string_view raw_name, std::string *error) {
 
 	loading_modules_.push_back(name);
 	std::string load_error;
-	const bool loaded = engine_.ExecuteFileIsolated(resolved, name, &load_error);
+	const bool hide_vangers = std::any_of(
+		mods_.begin(),
+		mods_.end(),
+		[&](const ScriptModInfo &mod) { return mod.name == name && mod.schema == 2; }
+	);
+	const bool loaded =
+		engine_.ExecuteFileIsolated(resolved, name, &load_error, hide_vangers);
 	loading_modules_.pop_back();
 
 	if (!loaded) {
@@ -660,21 +666,6 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 					}
 				}
 
-				ModHashes hashes;
-				std::string hash_error;
-				if (!ComputeModHashes(
-						directory,
-						parsed_manifest,
-						compiled,
-						&hashes,
-						&hash_error
-					)) {
-					if (error != nullptr) {
-						*error = "mod " + info.name + ": " + hash_error;
-					}
-					return false;
-				}
-
 				CompiledModBehavior behavior;
 				if (has_main) {
 					std::string behavior_error;
@@ -689,6 +680,22 @@ bool ScriptHost::LoadMods(std::string_view relative_directory, std::string *erro
 						}
 						return false;
 					}
+				}
+
+				ModHashes hashes;
+				std::string hash_error;
+				if (!ComputeModHashes(
+						directory,
+						parsed_manifest,
+						compiled,
+						&hashes,
+						&hash_error,
+						has_main ? &behavior : nullptr
+					)) {
+					if (error != nullptr) {
+						*error = "mod " + info.name + ": " + hash_error;
+					}
+					return false;
 				}
 
 				schema2_manifests[parsed_manifest.name] = parsed_manifest;
@@ -1034,8 +1041,18 @@ bool ScriptHost::ReloadAll(std::string *error) {
 			std::find_if(module_files_.begin(), module_files_.end(), [&](const auto &entry) {
 				return entry.second == path;
 			});
+		const bool hide_vangers =
+			module != module_files_.end() &&
+			std::any_of(mods_.begin(), mods_.end(), [&](const ScriptModInfo &mod) {
+				return mod.name == module->first && mod.schema == 2;
+			});
 		const bool loaded = module != module_files_.end()
-								? engine_.ExecuteFileIsolated(path, module->first, error)
+								? engine_.ExecuteFileIsolated(
+										path,
+										module->first,
+										error,
+										hide_vangers
+									)
 								: engine_.LoadFile(path, error);
 		if (!loaded) {
 			return false;

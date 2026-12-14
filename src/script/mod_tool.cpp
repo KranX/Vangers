@@ -313,8 +313,24 @@ int HashCommand(const std::filesystem::path &root, std::ostream &out, std::ostre
 		err << error << '\n';
 		return 1;
 	}
+	CompiledModBehavior behavior;
+	const std::filesystem::path main_lua = root / "main.lua";
+	std::error_code ec;
+	const bool has_behavior = std::filesystem::is_regular_file(main_lua, ec);
+	if (has_behavior &&
+		!RunModBehaviorSandbox(main_lua, loaded.schema, &behavior, &error)) {
+		err << error << '\n';
+		return 1;
+	}
 	ModHashes hashes;
-	if (!ComputeModHashes(loaded.root, loaded.manifest, loaded.schema, &hashes, &error)) {
+	if (!ComputeModHashes(
+			loaded.root,
+			loaded.manifest,
+			loaded.schema,
+			&hashes,
+			&error,
+			has_behavior ? &behavior : nullptr
+		)) {
 		err << error << '\n';
 		return 1;
 	}

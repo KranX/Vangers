@@ -1,5 +1,6 @@
 #include "script/mod_tool.h"
 
+#include "script/mod_behavior.h"
 #include "script/mod_hash.h"
 #include "script/mod_manifest.h"
 #include "script/mod_schema.h"
@@ -191,6 +192,30 @@ int main() {
 		);
 		Check(with_behavior.behavior_hash != first.behavior_hash, "main.lua changes behavior hash");
 		Check(with_behavior.mod_schema_hash == first.mod_schema_hash, "main.lua keeps schema hash");
+		CompiledModBehavior behavior;
+		BehaviorObjectType type;
+		type.name = "example:thing";
+		type.model = "BtrEng";
+		type.height = 0;
+		type.scale = 2.2;
+		type.label = "Turret";
+		behavior.object_types.push_back(type);
+		ModHashes with_view;
+		Check(
+			ComputeModHashes(good, manifest, schema, &with_view, &error, &behavior),
+			"compute hashes with behavior view",
+			error
+		);
+		Check(with_view.view_hash != first.view_hash, "behavior view changes view hash");
+		Check(with_view.behavior_hash == with_behavior.behavior_hash, "view keeps behavior hash");
+		behavior.object_types.front().model = "Other";
+		ModHashes other_view;
+		Check(
+			ComputeModHashes(good, manifest, schema, &other_view, &error, &behavior),
+			"compute hashes with changed view",
+			error
+		);
+		Check(other_view.view_hash != with_view.view_hash, "view model changes view hash");
 		Check(FormatHash(first.package_hash).size() == 16, "hash text is 16 characters");
 		ModHashes other = first;
 		other.name = "other";

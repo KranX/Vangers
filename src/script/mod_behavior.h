@@ -45,6 +45,7 @@ struct BehaviorMultiplayerMode {
 	int pass_radius = 48;
 	int spawn_radius = 400;
 	int spawn_ring_slots = 8;
+	double checkpoint_scale = 1.0;
 	std::string checkpoint_model;
 	std::string start_message;
 	bool has_progress_field = false;

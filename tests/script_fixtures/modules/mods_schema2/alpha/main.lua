@@ -9,4 +9,8 @@ function mod:init(mod_schema)
 	})
 end
 
+function mod.vangers_hidden()
+	return vangers == nil
+end
+
 return mod

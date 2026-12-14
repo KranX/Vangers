@@ -10,6 +10,8 @@
 
 namespace vangers::script {
 
+struct CompiledModBehavior;
+
 struct ModHashes {
 	std::string name;
 	std::string version;
@@ -46,7 +48,8 @@ bool ComputeModHashes(
 	const ModManifest &manifest,
 	const CompiledModSchema &schema,
 	ModHashes *hashes,
-	std::string *error = nullptr
+	std::string *error = nullptr,
+	const CompiledModBehavior *behavior = nullptr
 );
 
 // 16 lowercase hex characters, the wire and CLI form.

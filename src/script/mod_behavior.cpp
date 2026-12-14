@@ -762,10 +762,12 @@ int DriverSetModel(lua_State *L) {
 }
 
 int DriverSetScale(lua_State *L) {
+	auto *driver = CheckDriver(L);
 	const lua_Number value = luaL_checknumber(L, 2);
 	if (!std::isfinite(static_cast<double>(value)) || value < 0.01 || value > 100.0) {
 		return luaL_error(L, "behavior_bad_setter: scale must be in 0.01..100.0");
 	}
+	DriverMode(driver).checkpoint_scale = static_cast<double>(value);
 	lua_settop(L, 1);
 	return 1;
 }

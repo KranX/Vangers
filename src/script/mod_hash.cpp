@@ -1,9 +1,11 @@
 #include "mod_hash.h"
 
+#include "mod_behavior.h"
 #include "mod_schema_compile.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -38,6 +40,13 @@ void HashString(std::uint64_t *hash, const std::string &value) {
 	for (const char character : value) {
 		HashU8(hash, static_cast<std::uint8_t>(character));
 	}
+}
+
+void HashDouble(std::uint64_t *hash, double value) {
+	std::uint64_t bits = 0;
+	static_assert(sizeof(bits) == sizeof(value));
+	std::memcpy(&bits, &value, sizeof(bits));
+	HashU64(hash, bits);
 }
 
 void HashFile(
@@ -132,7 +141,8 @@ bool ComputeModHashes(
 	const ModManifest &manifest,
 	const CompiledModSchema &schema,
 	ModHashes *hashes,
-	std::string *error
+	std::string *error,
+	const CompiledModBehavior *behavior
 ) {
 	if (hashes == nullptr) {
 		if (error != nullptr) {
@@ -197,12 +207,65 @@ bool ComputeModHashes(
 	}
 	hashes->behavior_hash = NormalizeHash(behavior_hash);
 
-	// View data is behavior-owned and is not available in the schema phase.
-	// Keep a stable placeholder diagnostic hash until P0-16 exposes views.
+	// View data is behavior-owned. When behavior is available, hash sorted
+	// object type defaults and mode cosmetics; otherwise keep a stable
+	// diagnostic placeholder for schema-only tooling.
 	std::uint64_t view_hash = kFnvOffset;
-	HashString(&view_hash, "no-view");
-	HashString(&view_hash, manifest.name);
-	HashString(&view_hash, manifest.version);
+	if (behavior != nullptr) {
+		std::vector<const BehaviorObjectType *> objects;
+		objects.reserve(behavior->object_types.size());
+		for (const BehaviorObjectType &object : behavior->object_types) {
+			objects.push_back(&object);
+		}
+		std::sort(objects.begin(), objects.end(), [](const auto *left, const auto *right) {
+			return left->name < right->name;
+		});
+		HashU16(&view_hash, static_cast<std::uint16_t>(objects.size()));
+		for (const BehaviorObjectType *object : objects) {
+			HashString(&view_hash, object->name);
+			HashString(&view_hash, object->model);
+			HashU64(
+				&view_hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(object->height))
+			);
+			HashDouble(&view_hash, object->scale);
+			HashString(&view_hash, object->label);
+		}
+
+		std::vector<const BehaviorMultiplayerMode *> modes;
+		modes.reserve(behavior->modes.size());
+		for (const BehaviorMultiplayerMode &mode : behavior->modes) {
+			modes.push_back(&mode);
+		}
+		std::sort(modes.begin(), modes.end(), [](const auto *left, const auto *right) {
+			return left->name < right->name;
+		});
+		HashU16(&view_hash, static_cast<std::uint16_t>(modes.size()));
+		for (const BehaviorMultiplayerMode *mode : modes) {
+			HashString(&view_hash, mode->name);
+			HashString(&view_hash, mode->title);
+			HashString(&view_hash, mode->driver);
+			HashU64(
+				&view_hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(mode->pass_radius))
+			);
+			HashU64(
+				&view_hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(mode->spawn_radius))
+			);
+			HashU64(
+				&view_hash,
+				static_cast<std::uint64_t>(static_cast<std::int64_t>(mode->spawn_ring_slots))
+			);
+			HashDouble(&view_hash, mode->checkpoint_scale);
+			HashString(&view_hash, mode->checkpoint_model);
+			HashString(&view_hash, mode->start_message);
+		}
+	} else {
+		HashString(&view_hash, "no-view");
+		HashString(&view_hash, manifest.name);
+		HashString(&view_hash, manifest.version);
+	}
 	hashes->view_hash = NormalizeHash(view_hash);
 	return true;
 }

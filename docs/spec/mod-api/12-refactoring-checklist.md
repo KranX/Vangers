@@ -233,7 +233,7 @@
     `TypeRegistry`, тесты на порядок, dump и ошибки.
   - **Готово:** порядок вызовов не меняет hash; dump ↔ compiled schema.
 
-- [~] **P0-10. Хеши загрузки.**
+- [x] **P0-10. Хеши загрузки.**
   - `package_hash`, `manifest_hash`, `mod_schema_hash`,
     `behavior_hash`, `view_hash` по
     [08-multiplayer.md, 8.6](08-multiplayer.md#86-хеши).
@@ -244,7 +244,11 @@
     hashes, `FormatHash`, aggregate по модам без учёта порядка,
     `ScriptHost::AggregateHashes`, CLI-вывод, sensitivity-тесты
     `README.md` vs `main.lua`.
-  - **Осталось:** реальный `view_hash` после P0-16.
+  - **Сделано (view):** `ComputeModHashes` принимает
+    `CompiledModBehavior`; `view_hash` строится из отсортированных
+    default view object types и mode cosmetics (title, driver, radii,
+    checkpoint model/scale, start message); `vangers_mod hash` запускает
+    behavior.
   - **Готово:** golden tests; изменение `README.md` меняет package, но
     не behavior.
 
@@ -346,7 +350,7 @@
   - **Готово:** control-point проходит; single-player не активирует
     режим.
 
-- [~] **P0-16. `vangers.api` и `vangers.mods`.**
+- [x] **P0-16. `vangers.api` и `vangers.mods`.**
   - `api.version = 2`, `engine_version`, `features`, `require`.
   - `vangers.mods.<name>` read-only; публичные функции мода.
   - **Файлы:** `src/script/script_engine.cpp`,
@@ -354,8 +358,10 @@
   - **Сделано:** `kApiVersion = 2`, `vangers.api` с version/
     engine_version/features/require, `vangers.mods` как read-only proxy,
     публикация загруженных модов и тест на запись.
-  - **Осталось:** заполнять `features` по фактически установленным
-    host-пространствам и скрывать `vangers` от модов (P0-11 sandbox).
+  - **Сделано (P0-16):** `features` отражает поддержку host-пространств;
+    schema 2 module environment скрывает глобальный `vangers` (core
+    scripts и legacy schema 1 модули сохраняют доступ), тест
+    `vangers.mods.alpha.vangers_hidden()`.
   - **Готово:** core-скрипт вызывает `vangers.mods.turret.deploy`; мод
     не видит глобальный `vangers`.
 

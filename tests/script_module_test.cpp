@@ -410,8 +410,10 @@ int main() {
 				"assert(vangers.api.version == 2); "
 				"assert(vangers.api.engine_version == '0.2.0'); "
 				"assert(type(vangers.api.features) == 'table'); "
+				"assert(vangers.api.features.net == true); "
 				"assert(type(vangers.mods.alpha) == 'table'); "
 				"assert(type(vangers.mods.alpha.init) == 'function'); "
+				"assert(vangers.mods.alpha.vangers_hidden() == true); "
 				"local ok = pcall(function() vangers.mods.alpha = {} end); "
 				"assert(not ok, 'vangers.mods must be read-only')",
 				"schema2 api and mods",

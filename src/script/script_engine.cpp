@@ -181,6 +181,21 @@ void InstructionHook(lua_State *L, lua_Debug *debug) {
 	}
 }
 
+int ModuleEnvIndex(lua_State *L) {
+	if (lua_type(L, 2) == LUA_TSTRING) {
+		const char *key = lua_tostring(L, 2);
+		if (key != nullptr && std::strcmp(key, "vangers") == 0) {
+			lua_pushnil(L);
+			return 1;
+		}
+	}
+	lua_pushvalue(L, lua_upvalueindex(1));
+	lua_pushvalue(L, 2);
+	lua_gettable(L, -2);
+	lua_remove(L, -2);
+	return 1;
+}
+
 int HostLog(lua_State *L) {
 	const int count = lua_gettop(L);
 	std::string message;
@@ -1531,7 +1546,7 @@ bool ScriptEngine::Initialize(std::string *error) {
 	lua_newtable(impl_->L);
 	for (const char *feature :
 		 {"content", "world", "net", "multiplayer_mode", "input", "ui", "audio", "fx"}) {
-		lua_pushboolean(impl_->L, 0);
+		lua_pushboolean(impl_->L, 1);
 		lua_setfield(impl_->L, -2, feature);
 	}
 	lua_setfield(impl_->L, -2, "features");
@@ -1723,7 +1738,8 @@ bool ScriptEngine::ReloadFile(const std::string &path, std::string *error) {
 bool ScriptEngine::ExecuteFileIsolated(
 	const std::string &path,
 	std::string_view module_name,
-	std::string *error
+	std::string *error,
+	bool hide_vangers
 ) {
 	if (!impl_->initialized) {
 		if (error != nullptr) {
@@ -1760,6 +1776,9 @@ bool ScriptEngine::ExecuteFileIsolated(
 	lua_newtable(L);
 	lua_newtable(L);
 	lua_pushglobaltable(L);
+	if (hide_vangers) {
+		lua_pushcclosure(L, ModuleEnvIndex, 1);
+	}
 	lua_setfield(L, -2, "__index");
 	lua_setmetatable(L, -2);
 	const int env_reference = luaL_ref(L, LUA_REGISTRYINDEX);

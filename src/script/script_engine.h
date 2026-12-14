@@ -138,7 +138,8 @@ class ScriptEngine {
 	bool ExecuteFileIsolated(
 		const std::string &path,
 		std::string_view module_name,
-		std::string *error = nullptr
+		std::string *error = nullptr,
+		bool hide_vangers = false
 	);
 
 	// Pushes the cached module value onto the Lua stack. Returns false and
