@@ -502,81 +502,34 @@ int main() {
 	Check(registry.Add(*snake, &error) == false, "registry duplicate rejected");
 	Check(registry.CatalogHash() != 0, "registry catalog hash");
 
-	std::vector<NetworkGameConfigField> overrides;
-	NetworkGameConfigField cash;
+	std::vector<NetworkGameConfigSettingValue> overrides;
+	NetworkGameConfigSettingValue cash;
 	cash.name = "initial_cash";
 	cash.type = 1;
 	cash.int_value = 500;
 	overrides.push_back(cash);
 
 	const NetworkGameConfig config =
-		BuildNetworkGameConfig(*snake, 12345, overrides, &error);
+		BuildNetworkGameConfig(*snake, overrides, {}, &error);
 	Check(!config.mode_name.empty(), "config built", error);
 	Check(config.mode_name == "example:snake", "config mode name");
 	Check(config.mode_version == 1, "config mode version");
-	Check(config.rng_seed == 12345, "config seed");
-	Check(config.fields.size() == 14, "config field count");
+	Check(config.settings_schema.size() == 5, "config settings schema count");
+	Check(config.settings_values.size() == 5, "config settings value count");
+	Check(config.slots.empty(), "legacy content mode has no object slots");
+	Check(config.access.empty(), "legacy content mode has no access rules");
 
 	const auto cash_field = std::find_if(
-		config.fields.begin(),
-		config.fields.end(),
-		[](const NetworkGameConfigField &field) {
+		config.settings_values.begin(),
+		config.settings_values.end(),
+		[](const NetworkGameConfigSettingValue &field) {
 			return field.name == "initial_cash";
 		}
 	);
 	Check(
-		cash_field != config.fields.end() && cash_field->int_value == 500,
+		cash_field != config.settings_values.end() && cash_field->int_value == 500,
 		"config override applied"
 	);
-	const auto schema_field = std::find_if(
-		config.fields.begin(),
-		config.fields.end(),
-		[](const NetworkGameConfigField &field) {
-			return field.name == kGameModeSchemaHashField;
-		}
-	);
-	Check(schema_field != config.fields.end(), "config schema hash field");
-	Check(
-		schema_field != config.fields.end() &&
-			schema_field->int_value == static_cast<std::int64_t>(snake->schema_hash),
-		"config schema hash value"
-	);
-	auto find_text_field = [&config](std::string_view name) {
-		return std::find_if(
-			config.fields.begin(),
-			config.fields.end(),
-			[name](const NetworkGameConfigField &field) {
-				return field.name == name;
-			}
-		);
-	};
-	const auto authority_field = find_text_field(kAuthorityField);
-	Check(
-		authority_field != config.fields.end() && authority_field->type == 3 &&
-			authority_field->text_value == "self",
-		"config default authority"
-	);
-	const auto role_field = find_text_field(kAuthorityRoleField);
-	Check(
-		role_field != config.fields.end() && role_field->type == 3 &&
-			role_field->text_value == "role",
-		"config role field"
-	);
-	const auto checkpoint_create = find_text_field("authority.checkpoint.create");
-	Check(
-		checkpoint_create != config.fields.end() && checkpoint_create->type == 3 &&
-			checkpoint_create->text_value == "host",
-		"config checkpoint create authority"
-	);
-	const auto progress_update = find_text_field("authority.progress.update");
-	Check(
-		progress_update != config.fields.end() && progress_update->type == 3 &&
-			progress_update->text_value == "self",
-		"config progress update authority"
-	);
-	Check(IsReservedNetworkGameConfigField("authority.checkpoint.create"), "authority field reserved");
-	Check(IsReservedNetworkGameConfigField(kGameModeSchemaHashField), "schema hash field reserved");
-	Check(!IsReservedNetworkGameConfigField("initial_cash"), "mode field not reserved");
 
 	const std::vector<std::uint8_t> bytes = SerializeNetworkGameConfig(config);
 	NetworkGameConfig parsed;
@@ -591,16 +544,16 @@ int main() {
 	moved.name = "example:snake_moved";
 	moved.checkpoints[0].x = 1;
 	moved.schema_hash = ComputeGameModeSchemaHash(moved);
-	const NetworkGameConfig moved_config = BuildNetworkGameConfig(moved, 12345, {}, &error);
+	const NetworkGameConfig moved_config = BuildNetworkGameConfig(moved, {}, {}, &error);
 	Check(!moved_config.mode_name.empty(), "moved config built", error);
 	Check(moved_config.rules_hash != config.rules_hash, "layout changes the config hash");
 
-	NetworkGameConfigField unknown;
+	NetworkGameConfigSettingValue unknown;
 	unknown.name = "not_a_field";
 	unknown.type = 1;
 	error.clear();
 	Check(
-		BuildNetworkGameConfig(*snake, 1, {unknown}, &error).mode_name.empty(),
+		BuildNetworkGameConfig(*snake, {unknown}, {}, &error).mode_name.empty(),
 		"unknown override rejected"
 	);
 	Check(!error.empty(), "unknown override error", error);
@@ -635,10 +588,18 @@ int main() {
 		live.SetExtTypesEnabled(true);
 		error.clear();
 		Check(live.Initialize(&error), "initialize live session", error);
+		const vangers::script::GameModeDefinition *control_point =
+			live.ModGameModes().Find("example:control_point");
+		Check(control_point != nullptr, "schema 2 example control point mode is compiled");
 		Check(
-			live.ModGameModes().Find("example:control_point") != nullptr,
-			"schema 2 example control point mode is compiled"
+			control_point != nullptr && control_point->fields.size() == 1 &&
+				control_point->fields[0].name == "hold_ms" &&
+				control_point->fields[0].int_value == 30000,
+			"schema 2 mode carries its setting default"
 		);
+		const vangers::script::ModHashSet aggregate = live.AggregateModHashes();
+		Check(aggregate.mod_schema_hash != 0, "aggregate mod schema hash");
+		Check(aggregate.behavior_hash != 0, "aggregate behavior hash");
 		Check(live.ScriptedObjects() != nullptr, "schema 2 object runtime is available");
 		Check(
 			live.ScriptedObjects() != nullptr &&

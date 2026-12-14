@@ -731,25 +731,11 @@ bool ValidateGameMode(const GameModeDefinition &mode, std::string *error) {
 		}
 		return false;
 	}
-	// The typed game config caps all fields at 64. Reserve the schema hash, the
-	// two authority defaults and three fields per authority rule.
-	if (mode.fields.size() + 3 + mode.authority_rules.size() * 3 > kMaxFields) {
-		if (error != nullptr) {
-			*error = "game mode fields and authority rules exceed the game config limit";
-		}
-		return false;
-	}
 	std::set<std::string> names;
 	for (const GameModeField &field : mode.fields) {
 		if (!IsSafeIdentifier(field.name)) {
 			if (error != nullptr) {
 				*error = "game mode field name must be a safe identifier";
-			}
-			return false;
-		}
-		if (field.name == "mode_schema_hash" || field.name == "authority") {
-			if (error != nullptr) {
-				*error = "game mode field name is reserved";
 			}
 			return false;
 		}

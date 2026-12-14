@@ -635,14 +635,32 @@
     `src/zmod_client.*`.
   - **Готово:** protocol-тесты; client/server interop.
 
-- [ ] **P2-02. `VANGERS-GAMECONFIG/4`.**
+- [x] **P2-02. `VANGERS-GAMECONFIG/4`.**
   - `multiplayer_mode_name`, `multiplayer_mode_version`, `slots`,
     `access`, `default_access`, `settings_schema`, `settings_values`,
     `mod_schema_hash`, `behavior_hash`.
   - Убрать reserved-поля `authority.*` и `mode_schema_hash`.
   - **Файлы:** `src/network_game_config.{h,cpp}`,
     `src/network_game_mode_runtime.*`.
-  - **Готово:** hash mismatch отклоняет join.
+  - **Сделано:** байтовый layout версии 4 в `08-multiplayer.md` 8.5;
+    `slots`/`access`/`default_access` собираются из schema 2 mode, а
+    legacy `authority_rules` больше не разворачиваются в reserved-поля.
+    `settings_schema`/`settings_values` заменили `fields`; default из
+    `mode:set_setting_default` копируется в `GameModeDefinition.fields`
+    при `CompileModSchema` (через validation-behavior), поэтому
+    schema 2 mode отдаёт реальные значения (например, `hold_ms = 30000`).
+    `mod_schema_hash`/`behavior_hash` — aggregate по включённым модам
+    (`ScriptHost::AggregateHashes` → `LiveScriptSession::AggregateModHashes`);
+    join пересчитывает config из значений сервера со своими хешами и
+    отклоняет mismatch с отдельным логом. Base game modes кодируются
+    теми же `settings_*` из `ServerData`; `rng_seed` остаётся в
+    `ServerData`, `rules_hash` вычисляется локально и не передаётся.
+    Capability string и protocol-cutover остаются за `S-01`.
+  - **Готово:** `network_game_config_test` проверяет `/4` round-trip,
+    golden hashes, slots/access/settings, отказ от reserved-полей,
+    mismatch `mod_schema_hash`/`behavior_hash` и отсутствие значения;
+    `script_game_mode_test` проверяет legacy/schema 2 config и default
+    `hold_ms`.
 
 - [x] **P2-03. `VANGERS-MODS/2`.**
   - `name`, `version`, `package_hash`, `flags`, `requires`,

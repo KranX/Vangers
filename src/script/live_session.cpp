@@ -2058,6 +2058,13 @@ bool LiveScriptSession::InstallDecisions() {
 }
 
 
+ModHashSet LiveScriptSession::AggregateModHashes() const {
+	if (!host_) {
+		return ModHashSet{};
+	}
+	return host_->AggregateHashes();
+}
+
 std::vector<LiveModManifestEntry> LiveScriptSession::NetworkMods() const {
 	std::vector<LiveModManifestEntry> result;
 	if (!host_) {

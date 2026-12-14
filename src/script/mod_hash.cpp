@@ -1,6 +1,7 @@
 #include "mod_hash.h"
 
 #include "mod_behavior.h"
+#include "mod_manifest.h"
 #include "mod_schema_compile.h"
 
 #include <algorithm>

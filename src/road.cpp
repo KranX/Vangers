@@ -437,12 +437,24 @@ std::vector<vangers::ui::LayoutGameModeRow> BuildModGameModeRows() {
 		return rows;
 	}
 	if (auto *session = uvsLiveScriptingSession()) {
-		for (const vangers::script::GameModeDefinition &mode :
-			 session->Data().GameModes().Modes()) {
+		auto add_row = [&rows](const vangers::script::GameModeDefinition &mode) {
+			for (const vangers::ui::LayoutGameModeRow &row : rows) {
+				if (row.name == mode.name) {
+					return;
+				}
+			}
 			vangers::ui::LayoutGameModeRow row;
 			row.name = mode.name;
 			row.title = mode.title.empty() ? mode.name : mode.title;
 			rows.push_back(std::move(row));
+		};
+		for (const vangers::script::GameModeDefinition &mode :
+			 session->Data().GameModes().Modes()) {
+			add_row(mode);
+		}
+		for (const vangers::script::GameModeDefinition &mode :
+			 session->ModGameModes().Modes()) {
+			add_row(mode);
 		}
 	}
 	return rows;

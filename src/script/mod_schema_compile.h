@@ -10,18 +10,22 @@
 
 namespace vangers::script {
 
+struct CompiledModBehavior;
+
 // Compiles one normalized mod schema into the runtime registries:
 // - each object type becomes a TypeCategory::Object TypeRecord whose state
 //   schema is the declared property table;
 // - each multiplayer mode becomes a scripted GameModeDefinition with slots,
-//   access rules and settings.
+//   access rules and settings. When `behavior` is provided, the defaults
+//   recorded by `mode:set_setting_default` become the initial setting values.
 // The input is validated first. Both registries must be open (not sealed).
 bool CompileModSchema(
 	CompiledModSchema schema,
 	TypeRegistry *types,
 	GameModeRegistry *modes,
 	std::uint64_t *mod_schema_hash = nullptr,
-	std::string *error = nullptr
+	std::string *error = nullptr,
+	const CompiledModBehavior *behavior = nullptr
 );
 
 // FNV-1a 64 over the normalized compiled schema, per 08-multiplayer.md, 8.6.

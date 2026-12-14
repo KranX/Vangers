@@ -1056,7 +1056,14 @@ bool ScriptHost::CompileModSchemas(
 			continue;
 		}
 		std::string compile_error;
-		if (!CompileModSchema(*package.mod_schema, types, modes, nullptr, &compile_error)) {
+		if (!CompileModSchema(
+				*package.mod_schema,
+				types,
+				modes,
+				nullptr,
+				&compile_error,
+				package.behavior.has_value() ? &*package.behavior : nullptr
+			)) {
 			if (error != nullptr) {
 				*error = "mod " + package.info.name + ": " + compile_error;
 			}

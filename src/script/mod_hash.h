@@ -1,7 +1,6 @@
 #ifndef VANGERS_SCRIPT_MOD_HASH_H
 #define VANGERS_SCRIPT_MOD_HASH_H
 
-#include "mod_manifest.h"
 #include "mod_schema.h"
 
 #include <cstdint>
@@ -11,6 +10,7 @@
 namespace vangers::script {
 
 struct CompiledModBehavior;
+struct ModManifest;
 
 struct ModHashes {
 	std::string name;

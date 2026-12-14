@@ -32,6 +32,7 @@
 #include <ctime>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifdef VANGERS_SCRIPTING
@@ -1063,6 +1064,25 @@ static int GameTypeForModeBase(const std::string &base) {
 	return -1;
 }
 
+static const vangers::script::GameModeDefinition *FindNetworkGameMode(
+	std::string_view name
+) {
+#ifdef VANGERS_SCRIPTING
+	auto *session = uvsLiveScriptingSession();
+	if (session == nullptr) {
+		return nullptr;
+	}
+	if (const vangers::script::GameModeDefinition *mode =
+			session->ModGameModes().Find(name)) {
+		return mode;
+	}
+	return session->Data().FindGameMode(name);
+#else
+	(void)name;
+	return nullptr;
+#endif
+}
+
 static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
 #ifdef VANGERS_SCRIPTING
 	if (selected_mod_game_mode.empty()) {
@@ -1074,12 +1094,8 @@ static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
 	if (selected_mod_game_mode.empty()) {
 		return nullptr;
 	}
-	auto *session = uvsLiveScriptingSession();
-	if (session == nullptr) {
-		return nullptr;
-	}
 	const vangers::script::GameModeDefinition *mode =
-		session->Data().FindGameMode(selected_mod_game_mode);
+		FindNetworkGameMode(selected_mod_game_mode);
 	if (mode == nullptr) {
 		return nullptr;
 	}
@@ -1093,9 +1109,20 @@ static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
 #endif
 }
 
-static vangers::network::NetworkGameConfig BuildLegacyNetworkGameConfig() {
+static vangers::network::NetworkGameConfigHashes LocalModHashes() {
+#ifdef VANGERS_SCRIPTING
+	if (auto *session = uvsLiveScriptingSession()) {
+		const vangers::script::ModHashSet hashes = session->AggregateModHashes();
+		return {hashes.mod_schema_hash, hashes.behavior_hash};
+	}
+#endif
+	return {};
+}
+
+static vangers::network::NetworkGameConfig BuildLegacyNetworkGameConfig(
+	const vangers::network::NetworkGameConfigHashes &hashes
+) {
 	vangers::network::NetworkGameConfigSource source;
-	source.initial_rnd = static_cast<std::uint32_t>(my_server_data.InitialRND);
 	source.game_type = my_server_data.GameType;
 	switch (my_server_data.GameType) {
 	case VAN_WAR:
@@ -1145,37 +1172,38 @@ static vangers::network::NetworkGameConfig BuildLegacyNetworkGameConfig() {
 	default:
 		break;
 	}
-	return vangers::network::BuildNetworkGameConfig(source);
+	return vangers::network::BuildNetworkGameConfig(source, hashes);
 }
 
 static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfig() {
-	const vangers::network::NetworkGameConfig legacy = BuildLegacyNetworkGameConfig();
+	const vangers::network::NetworkGameConfigHashes hashes = LocalModHashes();
+	const vangers::network::NetworkGameConfig legacy = BuildLegacyNetworkGameConfig(hashes);
 	const vangers::script::GameModeDefinition *mode = ActiveNetworkGameMode();
 	if (mode == nullptr) {
 		return legacy;
 	}
 
-	// Legacy fields keep their UI values; mode-only fields fall back to the
-	// schema defaults. Types must match so a schema change cannot silently
+	// Legacy fields keep their UI values; mode-only settings fall back to the
+	// schema/default values. Types must match so a schema change cannot silently
 	// reuse an unrelated legacy value.
-	std::vector<vangers::network::NetworkGameConfigField> overrides;
+	std::vector<vangers::network::NetworkGameConfigSettingValue> overrides;
 	for (const vangers::script::GameModeField &schema_field : mode->fields) {
 		const auto found = std::find_if(
-			legacy.fields.begin(),
-			legacy.fields.end(),
-			[&](const vangers::network::NetworkGameConfigField &field) {
-				return field.name == schema_field.name &&
-					   field.type == static_cast<std::uint8_t>(schema_field.type);
+			legacy.settings_values.begin(),
+			legacy.settings_values.end(),
+			[&](const vangers::network::NetworkGameConfigSettingValue &value) {
+				return value.name == schema_field.name &&
+					   value.type == static_cast<std::uint8_t>(schema_field.type);
 			}
 		);
-		if (found != legacy.fields.end()) {
+		if (found != legacy.settings_values.end()) {
 			overrides.push_back(*found);
 		}
 	}
 
 	std::string error;
 	vangers::network::NetworkGameConfig config =
-		vangers::network::BuildNetworkGameConfig(*mode, legacy.rng_seed, overrides, &error);
+		vangers::network::BuildNetworkGameConfig(*mode, overrides, hashes, &error);
 	if (config.mode_name.empty()) {
 		network_log_printf(
 			"GAME_CONFIG", "result=build_failed mode=%s error=%s", mode->name.c_str(), error.c_str()
@@ -1189,30 +1217,22 @@ static vangers::network::NetworkGameConfig BuildLocalNetworkGameConfigForServer(
 	const vangers::network::NetworkGameConfig &server_config
 ) {
 #ifdef VANGERS_SCRIPTING
-	if (auto *session = uvsLiveScriptingSession()) {
-		if (const vangers::script::GameModeDefinition *mode =
-				session->Data().FindGameMode(server_config.mode_name)) {
-			std::vector<vangers::network::NetworkGameConfigField> overrides;
-			for (const vangers::network::NetworkGameConfigField &field : server_config.fields) {
-				if (!vangers::network::IsReservedNetworkGameConfigField(field.name)) {
-					overrides.push_back(field);
-				}
-			}
-			std::string error;
-			vangers::network::NetworkGameConfig config =
-				vangers::network::BuildNetworkGameConfig(
-					*mode, server_config.rng_seed, overrides, &error
-				);
-			if (config.mode_name.empty()) {
-				network_log_printf(
-					"GAME_CONFIG",
-					"result=rebuild_failed mode=%s error=%s",
-					server_config.mode_name.c_str(),
-					error.c_str()
-				);
-			}
-			return config;
+	if (const vangers::script::GameModeDefinition *mode =
+			FindNetworkGameMode(server_config.mode_name)) {
+		std::string error;
+		vangers::network::NetworkGameConfig config =
+			vangers::network::BuildNetworkGameConfig(
+				*mode, server_config.settings_values, LocalModHashes(), &error
+			);
+		if (config.mode_name.empty()) {
+			network_log_printf(
+				"GAME_CONFIG",
+				"result=rebuild_failed mode=%s error=%s",
+				server_config.mode_name.c_str(),
+				error.c_str()
+			);
 		}
+		return config;
 	}
 #endif
 	return BuildLocalNetworkGameConfig();
@@ -1269,7 +1289,15 @@ static bool VerifyNetworkGameConfig() {
 	if (local_config.mode_name.empty() || !vangers::network::SameNetworkGameConfig(
 											server_config, local_config
 										)) {
-		if (local_config.mode_name != server_config.mode_name) {
+		if (local_config.mode_name.empty()) {
+			network_log_printf(
+				"GAME_CONFIG",
+				"result=incompatible_config mode=%s",
+				server_config.mode_name.c_str()
+			);
+			network_last_connect_error =
+				"The server uses an incompatible game configuration. Check the mod versions.";
+		} else if (local_config.mode_name != server_config.mode_name) {
 			network_log_printf(
 				"GAME_CONFIG",
 				"result=missing_mode mode=%s",
@@ -1277,6 +1305,20 @@ static bool VerifyNetworkGameConfig() {
 			);
 			network_last_connect_error =
 				"The server uses a game mode that is not installed. Install the same mods.";
+		} else if (server_config.mod_schema_hash != local_config.mod_schema_hash ||
+				   server_config.behavior_hash != local_config.behavior_hash) {
+			network_log_printf(
+				"GAME_CONFIG",
+				"result=mismatch server_schema=%llu local_schema=%llu "
+				"server_behavior=%llu local_behavior=%llu mode=%s",
+				static_cast<unsigned long long>(server_config.mod_schema_hash),
+				static_cast<unsigned long long>(local_config.mod_schema_hash),
+				static_cast<unsigned long long>(server_config.behavior_hash),
+				static_cast<unsigned long long>(local_config.behavior_hash),
+				server_config.mode_name.c_str()
+			);
+			network_last_connect_error =
+				"The server uses different mod versions. Install the same mods.";
 		} else {
 			network_log_printf(
 				"GAME_CONFIG",
@@ -1301,10 +1343,11 @@ static bool VerifyNetworkGameConfig() {
 			: std::string();
 	network_log_printf(
 		"GAME_CONFIG",
-		"result=matched hash=%llu mode=%s fields=%d",
+		"result=matched hash=%llu mode=%s settings=%d slots=%d",
 		static_cast<unsigned long long>(local_config.rules_hash),
 		local_config.mode_name.c_str(),
-		static_cast<int>(local_config.fields.size())
+		static_cast<int>(local_config.settings_values.size()),
+		static_cast<int>(local_config.slots.size())
 	);
 	return true;
 }
@@ -1625,7 +1668,7 @@ const vangers::script::GameModeDefinition *ModeForActiveConfig() {
 	if (session == nullptr) {
 		return nullptr;
 	}
-	return session->Data().FindGameMode(active_game_config.mode_name);
+	return FindNetworkGameMode(active_game_config.mode_name);
 #else
 	return nullptr;
 #endif
@@ -2221,11 +2264,8 @@ void NetworkGameModeSyncLiveSession(
 		context.tick = tick;
 		context.now_ms = SDL_GetTicks();
 		context.role_field = mode->role_field;
-		for (const vangers::network::NetworkGameConfigField &field :
-			 active_game_config.fields) {
-			if (vangers::network::IsReservedNetworkGameConfigField(field.name)) {
-				continue;
-			}
+		for (const vangers::network::NetworkGameConfigSettingValue &field :
+			 active_game_config.settings_values) {
 			vangers::script::LiveNetworkField value;
 			value.name = field.name;
 			if (field.type == 2) {
@@ -2273,12 +2313,8 @@ int network_game_mode_base_game_type(const char *mode_name) {
 	if (mode_name == nullptr || *mode_name == '\0') {
 		return -1;
 	}
-	auto *session = uvsLiveScriptingSession();
-	if (session == nullptr) {
-		return -1;
-	}
 	const vangers::script::GameModeDefinition *mode =
-		session->Data().FindGameMode(mode_name);
+		FindNetworkGameMode(mode_name);
 	if (mode == nullptr || mode->compatibility.legacy_base.empty()) {
 		return -1;
 	}
@@ -2299,7 +2335,7 @@ const char *network_game_mode_title(const char *mode_name) {
 		return nullptr;
 	}
 	const vangers::script::GameModeDefinition *mode =
-		session->Data().FindGameMode(mode_name);
+		FindNetworkGameMode(mode_name);
 	if (mode == nullptr) {
 		return nullptr;
 	}
@@ -4252,10 +4288,11 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
 		network_log_printf(
 			"GAME_CONFIG",
-			"result=outgoing mode=%s hash=%llu fields=%d",
+			"result=outgoing mode=%s hash=%llu settings=%d slots=%d",
 			config.mode_name.c_str(),
 			static_cast<unsigned long long>(config.rules_hash),
-			static_cast<int>(config.fields.size())
+			static_cast<int>(config.settings_values.size()),
+			static_cast<int>(config.slots.size())
 		);
 		network_game_is_host = true;
 	}

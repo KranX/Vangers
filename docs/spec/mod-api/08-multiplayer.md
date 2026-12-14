@@ -103,6 +103,53 @@ GameConfig
 потому что он проверяет authority. `settings_schema` и `settings_values`
 он хранит, но не использует для gameplay.
 
+Байтовый layout (little-endian; `string` — `u16` длина + UTF-8 bytes):
+
+```text
+u16    format = 4
+string multiplayer_mode_name
+u16    multiplayer_mode_version
+u16    slot_count
+  string slot                    schema slot name, not a symbol id
+  string object_name             canonical object type name
+u16    access_count
+  string slot
+  u8     create                  1 owner, 2 host, 3 everyone
+  u8     update
+  u8     delete
+u8     default_access
+u16    settings_schema_count
+  string name
+  u8     type                    1 int, 2 bool, 3 text
+  i64    min
+  i64    max
+  u16    max_text
+u16    settings_values_count
+  string name
+  u8     type
+  i64    int_value               0 for text
+  string text_value              empty for int/bool
+u64    mod_schema_hash
+u64    behavior_hash
+```
+
+Правила:
+
+- `slots` и `access` сортируются по `slot`, `settings_schema` и
+  `settings_values` — по `name`;
+- `access` может ссылаться только на объявленный `slot`; неизвестный слот
+  отклоняет payload;
+- каждая запись `settings_schema` имеет ровно одно значение в
+  `settings_values`; тип и диапазон проверяются по schema;
+- для int-настроек legacy-контента `min = max = 0` означает «диапазон не
+  объявлен»; schema 2 всегда объявляет реальный диапазон;
+- `mod_schema_hash` и `behavior_hash` — aggregate по включённым модам из
+  8.6; join пересчитывает их локально и отклоняется при mismatch;
+- `rules_hash` не входит в wire; обе стороны выводят его из
+  нормализованного payload для логов и сравнения;
+- для base game modes `slots`/`access` пусты, а `settings_*` содержат
+  значения из `ServerData`; RNG seed остаётся в `ServerData`.
+
 ## 8.6. Хеши
 
 Все хеши — FNV-1a 64-bit, lowercase hex, 16 символов.

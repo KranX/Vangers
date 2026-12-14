@@ -1,5 +1,7 @@
 #include "mod_schema_compile.h"
 
+#include "mod_behavior.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -138,7 +140,8 @@ bool CompileModSchema(
 	TypeRegistry *types,
 	GameModeRegistry *modes,
 	std::uint64_t *mod_schema_hash,
-	std::string *error
+	std::string *error,
+	const CompiledModBehavior *behavior
 ) {
 	if (types == nullptr || modes == nullptr) {
 		return Fail("mod_schema_compile: registry output is null", error);
@@ -214,6 +217,21 @@ bool CompileModSchema(
 			field.min_value = setting.min_value;
 			field.max_value = setting.max_value;
 			field.max_text_bytes = setting.max_text_bytes;
+			if (behavior != nullptr) {
+				for (const BehaviorMultiplayerMode &behavior_mode : behavior->modes) {
+					if (behavior_mode.name != mode.name) {
+						continue;
+					}
+					for (const BehaviorSettingDefault &value :
+						 behavior_mode.setting_defaults) {
+						if (value.name != setting.name || !value.is_set) {
+							continue;
+						}
+						field.int_value = value.int_value;
+						field.text_value = value.text_value;
+					}
+				}
+			}
 			definition.fields.push_back(std::move(field));
 		}
 		std::string add_error;

@@ -370,7 +370,7 @@ another checkpoint or `-1` to finish. A route may end before every checkpoint,
 and checkpoints outside the route from index 0 stay as world objects but never
 become expected. Content without transitions keeps the legacy `next` chain.
 Routes are validated for missing targets, duplicate sources and cycles, and
-participate in `mode_schema_hash`.
+participate in `mode.schema_hash`.
 
 `[game_modes.presentation]` owns the player-facing model, label, scale, start
 prompt, pass effect and finish presentation. The pass effect declares the
@@ -380,8 +380,8 @@ an optional message and the client transition: `network_end` keeps the
 historical network game-over/loading flow, while `stay` leaves the player in
 the world. `GameModeRuntime::PollFinish` reports completion once, so the world
 layer applies the descriptor without owning race state. All rule and
-presentation fields participate in `mode_schema_hash`, so clients with
-different content cannot join the same game.
+presentation fields participate in `mode.schema_hash`. Schema 2 mods are
+gated on join by the aggregate `mod_schema_hash` instead.
 
 A multi-world mode declares stages instead of top-level checkpoints:
 

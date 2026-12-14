@@ -6,6 +6,7 @@
 #include "core/universe.h"
 #include "game_data.h"
 #include "live_network.h"
+#include "mod_hash.h"
 #include "script_engine.h"
 #include "tabutask_host.h"
 
@@ -492,6 +493,9 @@ class LiveScriptSession {
 	const GameModeRegistry &ModGameModes() const noexcept {
 		return mod_modes_;
 	}
+	// Aggregate VANGERS-MODS/2 hashes of the loaded mod set. The game config
+	// sends them as join gates; an uninitialized session returns zeros.
+	ModHashSet AggregateModHashes() const;
 	// Null when the type registry is not sealed or behavior registration failed.
 	ScriptedObjectRuntime *ScriptedObjects() noexcept {
 		return scripted_runtime_.get();
