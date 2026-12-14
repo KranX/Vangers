@@ -192,6 +192,19 @@ int main() {
 		Check(with_behavior.behavior_hash != first.behavior_hash, "main.lua changes behavior hash");
 		Check(with_behavior.mod_schema_hash == first.mod_schema_hash, "main.lua keeps schema hash");
 		Check(FormatHash(first.package_hash).size() == 16, "hash text is 16 characters");
+		ModHashes other = first;
+		other.name = "other";
+		other.mod_schema_hash ^= 1;
+		const ModHashSet aggregate_a = AggregateModHashes({first, other});
+		const ModHashSet aggregate_b = AggregateModHashes({other, first});
+		Check(
+			aggregate_a.manifest_hash == aggregate_b.manifest_hash &&
+				aggregate_a.mod_schema_hash == aggregate_b.mod_schema_hash &&
+				aggregate_a.behavior_hash == aggregate_b.behavior_hash &&
+				aggregate_a.view_hash == aggregate_b.view_hash,
+			"aggregate hashes ignore order"
+		);
+		Check(aggregate_a.mod_schema_hash != 0, "aggregate schema hash");
 	}
 
 	const std::filesystem::path bad = root / "mods" / "bad";

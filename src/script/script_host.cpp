@@ -1002,6 +1002,27 @@ bool ScriptHost::CompileModSchemas(
 	return true;
 }
 
+ModHashSet ScriptHost::AggregateHashes() const {
+	std::vector<ModHashes> entries;
+	for (const ModPackage &package : packages_) {
+		if (package.status != ModPackageStatus::Loaded || package.package_hash == 0) {
+			continue;
+		}
+		ModHashes entry;
+		entry.name = package.info.name;
+		entry.version = package.info.version;
+		entry.requires = package.info.requires;
+		entry.dependencies = package.info.dependencies;
+		entry.package_hash = package.package_hash;
+		entry.manifest_hash = package.manifest_hash;
+		entry.mod_schema_hash = package.mod_schema_hash;
+		entry.behavior_hash = package.behavior_hash;
+		entry.view_hash = package.view_hash;
+		entries.push_back(std::move(entry));
+	}
+	return AggregateModHashes(entries);
+}
+
 bool ScriptHost::ReloadAll(std::string *error) {
 	// Reloading re-executes module chunks. Old callbacks/timers must not
 	// survive, otherwise a hot reload would duplicate event handlers.

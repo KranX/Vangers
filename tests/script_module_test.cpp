@@ -401,6 +401,10 @@ int main() {
 			schema_types.Find(TypeCategory::Object, "alpha:object/marker") != nullptr,
 			"schema2 object type registered"
 		);
+		const ModHashSet aggregate = schema2_host.AggregateHashes();
+		Check(aggregate.manifest_hash != 0, "schema2 aggregate manifest hash");
+		Check(aggregate.mod_schema_hash != 0, "schema2 aggregate schema hash");
+		Check(aggregate.behavior_hash != 0, "schema2 aggregate behavior hash");
 		Check(
 			schema2_engine.LoadString(
 				"assert(vangers.api.version == 2); "

@@ -143,6 +143,14 @@ bool ComputeModHashes(
 	*hashes = ModHashes{};
 	hashes->name = manifest.name;
 	hashes->version = manifest.version;
+	hashes->requires = manifest.requires;
+	for (const ModDependency &dependency : manifest.dependencies) {
+		hashes->dependencies.push_back(
+			dependency.op.empty()
+				? dependency.name
+				: dependency.name + " " + dependency.op + " " + dependency.version
+		);
+	}
 	if (error != nullptr) {
 		error->clear();
 	}
@@ -203,6 +211,52 @@ std::string FormatHash(std::uint64_t hash) {
 	std::ostringstream output;
 	output << std::hex << std::setw(16) << std::setfill('0') << hash;
 	return output.str();
+}
+
+ModHashSet AggregateModHashes(const std::vector<ModHashes> &entries) {
+	std::vector<const ModHashes *> sorted;
+	sorted.reserve(entries.size());
+	for (const ModHashes &entry : entries) {
+		sorted.push_back(&entry);
+	}
+	std::sort(sorted.begin(), sorted.end(), [](const ModHashes *left, const ModHashes *right) {
+		return left->name < right->name;
+	});
+
+	ModHashSet result;
+	std::uint64_t manifest = kFnvOffset;
+	std::uint64_t schema = kFnvOffset;
+	std::uint64_t behavior = kFnvOffset;
+	std::uint64_t view = kFnvOffset;
+	for (const ModHashes *entry : sorted) {
+		HashString(&manifest, entry->name);
+		HashString(&manifest, entry->version);
+		HashU64(&manifest, entry->package_hash);
+		HashU8(&manifest, 0); // flags: no server/user policy bits in mod.toml
+		HashU16(&manifest, static_cast<std::uint16_t>(entry->requires.size()));
+		for (const std::string &capability : entry->requires) {
+			HashString(&manifest, capability);
+		}
+		HashU16(
+			&manifest,
+			static_cast<std::uint16_t>(entry->dependencies.size())
+		);
+		for (const std::string &dependency : entry->dependencies) {
+			HashString(&manifest, dependency);
+		}
+
+		HashString(&schema, entry->name);
+		HashU64(&schema, entry->mod_schema_hash);
+		HashString(&behavior, entry->name);
+		HashU64(&behavior, entry->behavior_hash);
+		HashString(&view, entry->name);
+		HashU64(&view, entry->view_hash);
+	}
+	result.manifest_hash = NormalizeHash(manifest);
+	result.mod_schema_hash = NormalizeHash(schema);
+	result.behavior_hash = NormalizeHash(behavior);
+	result.view_hash = NormalizeHash(view);
+	return result;
 }
 
 } // namespace vangers::script

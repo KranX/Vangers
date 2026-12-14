@@ -2,6 +2,7 @@
 #define VANGERS_SCRIPT_SCRIPT_HOST_H
 
 #include "mod_behavior.h"
+#include "mod_hash.h"
 #include "mod_schema.h"
 #include "mod_schema_compile.h"
 #include "script_engine.h"
@@ -127,6 +128,9 @@ class ScriptHost {
 		GameModeRegistry *modes,
 		std::string *error = nullptr
 	) const;
+
+	// Aggregate schema 2 hashes over loaded packages, sorted by mod name.
+	ModHashSet AggregateHashes() const;
 	// When enabled, only manifests with `trusted = true` are loaded. This is a
 	// transition policy; cryptographic signatures are a separate feature.
 	void SetRequireTrustedMods(bool require_trusted) noexcept {

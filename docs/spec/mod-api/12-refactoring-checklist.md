@@ -241,10 +241,10 @@
   - **Файлы:** `src/script/mod_hash.{h,cpp}`,
     `src/script/script_host.cpp`.
   - **Сделано:** per-mod package/manifest/mod_schema/behavior/view
-    hashes, `FormatHash`, CLI-вывод.
-  - **Осталось:** aggregate по нескольким модам, реальный `view_hash`
-    после P0-16, golden-тесты чувствительности к `README.md` и
-    `main.lua`.
+    hashes, `FormatHash`, aggregate по модам без учёта порядка,
+    `ScriptHost::AggregateHashes`, CLI-вывод, sensitivity-тесты
+    `README.md` vs `main.lua`.
+  - **Осталось:** реальный `view_hash` после P0-16.
   - **Готово:** golden tests; изменение `README.md` меняет package, но
     не behavior.
 
