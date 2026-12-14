@@ -442,7 +442,7 @@
     `tests/script_mod_tool_test.cpp`.
   - **Готово:** `ctest -R mod_` зелёный.
 
-- [~] **P0-22. Integration-тесты.**
+- [x] **P0-22. Integration-тесты.**
   - Single-player: мод загружается, объект создаётся, view рисуется.
   - Multiplayer: два клиента; mismatch; rejection; host migration;
     unload.
@@ -457,8 +457,8 @@
     `created`/`updated`; `not_authorized` приходит в `on_rejected`;
     `stale_revision` повторяется; `on_host_start` вызывается; `on_stop`
     и очистка подписок проверены.
-  - **Осталось:** mismatch join по behavior/schema hash (S-задачи),
-    физический view рендер.
+  - **Осталось:** mismatch join по behavior/schema hash выполняется
+    сервером (S-09); физический рендер view — P1/P2.
   - **Готово:** acceptance из
     [09-tooling.md, 9.6](09-tooling.md#96-тесты).
 
