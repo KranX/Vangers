@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 void check(bool condition, const char *message) {
@@ -22,9 +23,104 @@ class Solid final: public xgr::text::Image {
 		return {width, height, std::vector<xgr::text::Pixel>(size_t(width) * height, {7, 128})};
 	}
 };
+
+// Apply the same updates as SDL, then compare every pixel with a fresh
+// full render. Use a wider source pitch than the logical viewport.
+void texture_updates() {
+	using namespace xgr::text;
+	constexpr int pitch = 41, rows = 23;
+	Layer layer(pitch, rows);
+	TextureCache cache;
+	SDL_Color palette[256]{};
+	palette[7] = {220, 160, 20, 255};
+	uint8_t indexed[rows * pitch]{}, mask[rows * pitch]{};
+	uint32_t rgba[rows * pitch]{};
+	int sx = 37, sy = 20;
+	const auto image = std::make_shared<Solid>();
+	for (const auto &size : {std::pair{37, 20}, {68, 33}, {113, 74}, {23, 13}, {1333, 801}}) {
+		const int w = size.first, h = size.second;
+		std::vector<uint32_t> texture(w * h, 0xDEADBEEF), expected;
+		const auto present = [&](bool overlay = true) {
+			const auto rect = layer.update(
+				cache,
+				w,
+				h,
+				sx,
+				sy,
+				palette,
+				overlay ? indexed : nullptr,
+				overlay ? rgba : nullptr,
+				pitch
+			);
+			if (!SDL_RectEmpty(&rect)) {
+				check(
+					rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= w && rect.y + rect.h <= h &&
+						cache.pixels.size() == size_t(w) * h,
+					"Invalid texture update"
+				);
+				for (int y = 0; y < rect.h; ++y)
+					std::copy_n(
+						cache.at(rect.x, rect.y + y),
+						rect.w,
+						texture.begin() + (rect.y + y) * w + rect.x
+					);
+			}
+			for (int i = 0; i < rows * pitch; ++i)
+				mask[i] = indexed[i] || (rgba[i] >> 24);
+			layer.render_into(expected, w, h, sx, sy, palette, overlay ? mask : nullptr, pitch);
+			check(texture == expected, "Regional texture update differs from full composition");
+			return rect.w * rect.h;
+		};
+		layer.clear();
+		layer.paint({-2, 1, 16, 8}, image);
+		layer.paint({6, 5, 15, 7}, image);
+		check(present() == w * h, "New texture not fully initialized");
+		check(!present(), "Unchanged text triggered an upload");
+		palette[127].r ^= 255;
+		check(!present(), "Unused palette entry triggered an upload");
+		layer.clear();
+		layer.paint({-2, 1, 16, 8}, std::make_shared<Solid>());
+		layer.paint({6, 5, 15, 7}, std::make_shared<Solid>());
+		check(!present(), "Recreated identical text triggered an upload");
+		const Layer background = layer;
+		layer.paint({6, 5, 15, 7}, image);
+		check(present() > 0, "Second translucent draw was incorrectly deduplicated");
+		layer = background; // Cursor and prompt save/restore in XGR_Screen::flip.
+		check(present() > 0, "Restoring an earlier layer version left stale ink");
+		indexed[17 * pitch + 26] ^= 1;
+		check(!present(), "Occlusion outside text triggered an upload");
+		const int pixel = 6 * pitch + 10;
+		indexed[pixel] = 7;
+		const auto area = present();
+		check((w < sx || area > 0) && area < w * h / 3, "Single covered cell dirtied the layer");
+		indexed[pixel] = 0;
+		rgba[pixel] = 0x01000000;
+		check(!present(), "Changing overlay type without uncovering text caused an upload");
+		rgba[pixel] = 0x00ffffff;
+		present();
+		layer.erase({9, 6, 2, 1});
+		present();
+		indexed[pixel] = 1;
+		check(!present(), "Occlusion in an erased hole dirtied text");
+		indexed[pixel] = 0;
+		palette[7].g ^= 255;
+		present();
+		layer.clear(); // XGR skips empty layers without clearing the SDL texture.
+		layer.paint({25, 12, 4, 3}, image);
+		check(present() < w * h, "Moving a label required a full upload");
+		check(cache.scratch.size() * sizeof(uint32_t) <= 1024 * 1024, "Unbounded scratch image");
+		sx = 29;
+		check(present() == w * h, "A changed logical viewport kept stale pixels");
+		sx = 37;
+		present(false);
+		layer.clear();
+		present(false);
+	}
+}
 } // namespace
 
 int main() {
+	texture_updates();
 	SDL_Color palette[256]{};
 	palette[7] = {200, 100, 50, 255};
 	palette[255] = {255, 255, 255, 255};

@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -28,6 +29,21 @@ class Image {
 	virtual Raster rasterize(int width, int height) const = 0;
 	virtual std::shared_ptr<const Raster> rasterize_cached(int width, int height) const {
 		return std::make_shared<Raster>(rasterize(width, height));
+	}
+};
+
+// One per SDL text texture. Keep the last upload for exact pixel comparisons.
+struct TextureCache {
+	int width = 0, height = 0;
+	int source_width = 0, source_height = 0;
+	uint64_t version = 0;
+	SDL_Rect bounds{};
+	std::array<SDL_Color, 256> palette{};
+	std::vector<uint8_t> occlusion;
+	std::vector<uint32_t> pixels;
+	std::vector<uint32_t> scratch;
+	const uint32_t *at(int x, int y) const {
+		return pixels.data() + size_t(y) * width + x;
 	}
 };
 
@@ -59,6 +75,7 @@ class Layer {
 		const uint8_t *occlusion = nullptr,
 		int pitch = 0
 	) const;
+	// A region limits the packed output, not the rasterization scale or origin.
 	void render_into(
 		std::vector<uint32_t> &output,
 		int width,
@@ -67,6 +84,20 @@ class Layer {
 		int source_height,
 		const SDL_Color *palette,
 		const uint8_t *occlusion = nullptr,
+		int pitch = 0,
+		const SDL_Rect *region = nullptr
+	) const;
+	// Returns the native rectangle to upload, or an empty rectangle.
+	// Indexed and RGBA overlays share a logical pitch in pixels.
+	SDL_Rect update(
+		TextureCache &cache,
+		int width,
+		int height,
+		int source_width,
+		int source_height,
+		const SDL_Color *palette,
+		const uint8_t *indexed = nullptr,
+		const uint32_t *rgba = nullptr,
 		int pitch = 0
 	) const;
 	uint64_t version() const {
@@ -89,6 +120,12 @@ class Layer {
 	uint64_t version_ = 0;
 	std::vector<Draw> draws_;
 	void prune();
+	SDL_Rect update_occlusion(
+		TextureCache &cache,
+		const uint8_t *indexed,
+		const uint32_t *rgba,
+		int pitch
+	) const;
 };
 
 // Only explicitly registered surfaces participate. The bitmap path keeps this

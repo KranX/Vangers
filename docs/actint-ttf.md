@@ -64,9 +64,18 @@ At presentation the two XGR layers are composited at the actual SDL output size,
 using the current palette and existing scene aspect/letterbox rectangle. The
 cursor/prompt background is restored after presentation, including its text
 snapshot. Resizing and buffer destruction discard stale companion state.
-XGR reuses the uploaded texture while the layer, output geometry, palette
-and occlusion mask stay unchanged. Invalidation currently uploads the whole
-affected text layer, even if only a single mask cell changed.
+
+Each texture has its own presentation cache, independent of cursor save/restore.
+New textures and geometry changes require a full render. Otherwise XGR checks
+occlusion only at visible text cells. A mask change updates their affected area
+with a one-output-pixel margin for fractional rounding. A new draw list or
+palette change covers both the old and new text bounds. Empty layers skip
+presentation without forgetting the old contents.
+
+Recompose intersecting draws in their original order and at their full glyph
+scale. Compare the result in bands (1 MiB of scratch pixels per layer) against
+the last upload. SDL receives at most one rectangle per layer and nothing if
+the pixels match. Distant changes can still span a large rectangle.
 
 [Iscreen](iscreen-ttf.md) uses native output for flat text and tooltips, but
 draws relief on the logical height map. [ACS](acs-ttf.md) and [chat](chat-player-utf8.md)
@@ -82,7 +91,9 @@ Run the normal out-of-tree CMake build and CTest suite. `actint_ttf` checks:
 - palette changes, premultiplied alpha, borders and numeric/currency highlighting;
 - original control-icon bearings/pixels and safe missing-icon fallback;
 - clipping, top-layer/terrain masks, partial transparent erasure, self-copies,
-  ownership after source release, resize and buffer deregistration.
+  ownership after source release, resize and buffer deregistration;
+- replay of partial texture updates against full composition, including
+  fractional scales, overlapping translucent draws and cursor restoration.
 
 `actint_mouse_prompt` additionally checks owned canonical UTF-8 and per-prompt
 callbacks without changing the shared legacy XGR callbacks. The settings test
