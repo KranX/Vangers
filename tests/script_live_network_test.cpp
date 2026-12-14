@@ -52,11 +52,27 @@ class RecordingNetworkSink final: public vangers::script::LiveNetworkSink {
 		return !reject;
 	}
 
+	bool SubmitAction(
+		const vangers::script::LiveNetworkAction &action,
+		std::string *error
+	) override {
+		actions.push_back(action);
+		if (reject_actions) {
+			if (error != nullptr) {
+				*error = "action rejected by test sink";
+			}
+			return false;
+		}
+		return true;
+	}
+
 	std::vector<vangers::script::LiveNetworkEntity> entities;
 	std::vector<vangers::script::LiveNetworkCreateRequest> creates;
 	std::vector<vangers::script::LiveNetworkUpdateRequest> updates;
 	std::vector<std::uint64_t> deletes;
+	std::vector<vangers::script::LiveNetworkAction> actions;
 	bool reject = false;
+	bool reject_actions = false;
 };
 
 bool NumberIs(
@@ -131,9 +147,7 @@ int main() {
 			"local pending = vangers.net.actions.pending()\n"
 			"assert(#pending == 3)\n"
 			"assert(pending[1].action == 'chat' and pending[1].payload == 'hello')\n"
-			"assert(pending[3].action == 'ping' and pending[3].payload == 'pong')\n"
-			"vangers.net.actions.clear()\n"
-			"assert(#vangers.net.actions.pending() == 0)\n",
+			"assert(pending[3].action == 'ping' and pending[3].payload == 'pong')\n",
 			"net objects and actions",
 			&error
 		),
@@ -199,6 +213,42 @@ int main() {
 		"update request payload"
 	);
 	Check(sink.deletes.size() == 1 && sink.deletes[0] == 42, "one delete queued");
+	Check(sink.actions.size() == 3, "three actions drained");
+	Check(
+		sink.actions.size() == 3 && sink.actions[0].action == "chat" &&
+			sink.actions[0].payload == "hello" && sink.actions[1].action == "team" &&
+			sink.actions[1].payload == "3" && sink.actions[2].action == "ping" &&
+			sink.actions[2].payload == "pong",
+		"action payloads"
+	);
+	Check(
+		NumberIs(session.Engine(), "#vangers.net.actions.pending()", 0, "pending cleared"), 
+		"actions leave the pending queue after tick"
+	);
+	Check(
+		session.NetworkIntentsApplied() == 6,
+		"create, update, delete and three actions were applied",
+		std::to_string(session.NetworkIntentsApplied())
+	);
+
+	sink.reject_actions = true;
+	Check(
+		session.Engine().LoadString(
+			"assert(vangers.net.actions.chat('again'))\n", "queue rejected action", &error
+		),
+		"queue rejected action",
+		error
+	);
+	Check(session.Tick(3, &error), "tick rejected action", error);
+	Check(
+		session.LastNetworkError().find("action rejected") != std::string::npos,
+		"action rejection is reported",
+		session.LastNetworkError()
+	);
+	Check(
+		NumberIs(session.Engine(), "#vangers.net.actions.pending()", 0, "pending after reject"),
+		"rejected action still leaves the queue"
+	);
 
 	session.SetNetworkSink(nullptr);
 	Check(

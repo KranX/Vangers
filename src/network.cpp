@@ -2124,6 +2124,35 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		}
 		return SendEntityDelete(record->id);
 	}
+
+	bool SubmitAction(
+		const vangers::script::LiveNetworkAction &action,
+		std::string *error
+	) override {
+		if (action.action == "chat") {
+			if (!NetworkON || GlobalStationID <= 0) {
+				if (error != nullptr) {
+					*error = "network is not connected";
+				}
+				return false;
+			}
+			if (action.payload.empty() || action.payload.size() > 256 ||
+				action.payload.find('\0') != std::string::npos) {
+				if (error != nullptr) {
+					*error = "chat payload must be 1..256 bytes without NUL";
+				}
+				return false;
+			}
+			std::vector<char> message(action.payload.begin(), action.payload.end());
+			message.push_back('\0');
+			message_dispatcher.send(message.data(), MESSAGE_FOR_ALL, 0);
+			return true;
+		}
+		if (error != nullptr) {
+			*error = "network action `" + action.action + "` is not supported by this protocol";
+		}
+		return false;
+	}
 };
 
 LiveNetworkBridge live_network_bridge;

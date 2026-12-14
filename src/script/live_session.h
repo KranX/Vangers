@@ -347,10 +347,10 @@ class LiveScriptSession {
 	bool QueueNetworkCreate(LiveNetworkCreateRequest request, std::string *error = nullptr);
 	bool QueueNetworkUpdate(LiveNetworkUpdateRequest request, std::string *error = nullptr);
 	bool QueueNetworkDelete(std::uint64_t id, std::string *error = nullptr);
-	// Local queue for vangers.net.actions.* high-level requests. The network
-	// layer drains/translates it separately; the script layer only bounds it.
+	// Queue for vangers.net.actions.* high-level requests. Tick() drains it
+	// through LiveNetworkSink::SubmitAction(), which owns protocol mapping.
 	void QueueNetworkAction(std::string action, std::string payload = {});
-	const std::vector<std::pair<std::string, std::string>> &NetworkActions() const noexcept {
+	const std::vector<LiveNetworkAction> &NetworkActions() const noexcept {
 		return net_actions_;
 	}
 	void ClearNetworkActions() noexcept {
@@ -633,7 +633,7 @@ class LiveScriptSession {
 	std::vector<LiveNetworkCreateRequest> network_creates_;
 	std::vector<LiveNetworkUpdateRequest> network_updates_;
 	std::vector<std::uint64_t> network_deletes_;
-	std::vector<std::pair<std::string, std::string>> net_actions_;
+	std::vector<LiveNetworkAction> net_actions_;
 	struct QueuedNetworkEvent {
 		LiveNetworkEventKind kind = LiveNetworkEventKind::Created;
 		LiveNetworkEntity entity;

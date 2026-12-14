@@ -2548,7 +2548,7 @@ void LiveScriptSession::QueueNetworkAction(std::string action, std::string paylo
 	if (net_actions_.size() >= kMaxNetworkActions) {
 		return;
 	}
-	net_actions_.push_back({std::move(action), std::move(payload)});
+	net_actions_.push_back(LiveNetworkAction{std::move(action), std::move(payload)});
 }
 
 bool LiveScriptSession::Tick(std::uint64_t tick, std::string *error) {
@@ -3576,6 +3576,7 @@ void LiveScriptSession::DrainNetworkIntents() {
 		network_creates_.clear();
 		network_updates_.clear();
 		network_deletes_.clear();
+		net_actions_.clear();
 		return;
 	}
 	std::string error;
@@ -3603,9 +3604,19 @@ void LiveScriptSession::DrainNetworkIntents() {
 			last_network_error_ = error.empty() ? "network delete rejected" : error;
 		}
 	}
+	for (const LiveNetworkAction &action : net_actions_) {
+		error.clear();
+		if (network_sink_->SubmitAction(action, &error)) {
+			++network_intents_applied_;
+		} else if (last_network_error_.empty()) {
+			last_network_error_ =
+				error.empty() ? "network action rejected: " + action.action : error;
+		}
+	}
 	network_creates_.clear();
 	network_updates_.clear();
 	network_deletes_.clear();
+	net_actions_.clear();
 }
 
 bool LiveScriptSession::ApplyCommands(std::string *error) {
@@ -4399,11 +4410,11 @@ int LuaNetActionsPending(lua_State *L) {
 	}
 	lua_newtable(L);
 	lua_Integer position = 1;
-	for (const auto &entry : session->NetworkActions()) {
+	for (const LiveNetworkAction &entry : session->NetworkActions()) {
 		lua_newtable(L);
-		lua_pushlstring(L, entry.first.data(), entry.first.size());
+		lua_pushlstring(L, entry.action.data(), entry.action.size());
 		lua_setfield(L, -2, "action");
-		lua_pushlstring(L, entry.second.data(), entry.second.size());
+		lua_pushlstring(L, entry.payload.data(), entry.payload.size());
 		lua_setfield(L, -2, "payload");
 		lua_seti(L, -2, position++);
 	}

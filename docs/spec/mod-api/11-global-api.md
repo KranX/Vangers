@@ -233,7 +233,7 @@ vangers.mods.turret.deploy(player)
 | `vangers.world` | `get/list/find/neighbors/local_player/list_players/list_actors/tick/time_ms/state_hash/reload/actors/entities`; `vangers.game` и `vangers.sim` — те же таблицы |
 | `vangers.world.command` | `inventory.*`, `trade.*`, `combat.damage`, `spawn.*`, `travel.*`, `get_results`; плоские `vangers.game.command.*` сохранены |
 | `vangers.net.objects` | `entities/get/create/update/delete`; старые `vangers.net.create/update/delete` сохранены |
-| `vangers.net.actions` | `chat/respawn/team/request/pending/clear` (локальная очередь до network sink) |
+| `vangers.net.actions` | `chat/respawn/team/request/pending/clear`; `Tick()` дренирует очередь через `LiveNetworkSink::SubmitAction`; `chat` уходит в `MessageDispatcher`, остальные действия ждут серверного протокола (S) |
 | `vangers.multiplayer_mode` | `show_message/setting/context/finish/object_type`; `vangers.mode` — тот же таблица |
 | `vangers.input` | `pending/clear/request/actions`; `vangers.player` — тот же таблица |
 | `vangers.content` | `data/types/packs/text/toml`; `data/types` — те же таблицы, что `vangers.data/types`; `text/toml` — те же таблицы, что `vangers.text/toml` и `vangers.data.text/toml` |
@@ -241,7 +241,8 @@ vangers.mods.turret.deploy(player)
 `content.text` и `content.toml` — реальные таблицы модулей
 `vangers.text`/`vangers.toml`; их методы появляются после
 `vangers.require("data/text")` и `vangers.require("data/toml")`.
-`net.actions` пока не отправляются в сеть.
+`net.actions` дренируются в network sink на тике; `chat` реализован в
+live-мосте, `respawn`/`team`/`request` ждут серверного протокола.
 
 Live и headless используют общий `world_api` и одинаковую id-based форму
 `get/list/find/neighbors`. Headless дополнительно принимает legacy

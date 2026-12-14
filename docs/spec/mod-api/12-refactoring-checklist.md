@@ -523,15 +523,24 @@
     (`content.text.get`, `content.toml.parse`), live-сессия
     (`content.text == vangers.text`); gating по `content`.
 
-- [~] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
+- [x] **P1-03. `vangers.net.objects` и `vangers.net.actions`.**
   - `net.create/update/delete` → `net.objects.*`; очередь actions.
-  - **Файлы:** `src/script/live_session.cpp`, `src/network_entity*`.
+  - **Файлы:** `src/script/live_session.cpp`,
+    `src/script/live_network.h`, `src/network.cpp`,
+    `src/network_entity*`.
   - **Сделано:** `vangers.net.objects` содержит `entities/get/
     create/update/delete`; `vangers.net.actions` содержит `chat/
-    respawn/team/request/pending/clear` с локальной очередью на 32
-    записи; старые `net.create/update/delete` остаются.
-  - **Осталось:** отправка actions в network sink (S-задачи).
-  - **Готово:** старые имена — алиасы; новые тесты.
+    respawn/team/request/pending/clear` с очередью на 32 записи;
+    старые `net.create/update/delete` остаются.
+  - **Сделано (sink):** `Tick()` дренирует `net.actions` через
+    `LiveNetworkSink::SubmitAction`; успешные действия учитываются в
+    `NetworkIntentsApplied()`, отказы пишут `LastNetworkError()`, очередь
+    очищается. `LiveNetworkBridge` отправляет `chat` существующим
+    `MessageDispatcher`, а `respawn`/`team`/`request` явно отклоняет до
+    появления серверного протокола (S-задачи).
+  - **Готово:** `script_live_network` проверяет доставку payload'ов,
+    счётчик intents, очистку pending и отчёт об отказе; старые имена —
+    алиасы.
 
 - [x] **P1-04. `vangers.input`.**
   - `new_queue`, `request`, `pending`, `clear`, `actions`;

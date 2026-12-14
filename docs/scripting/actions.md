@@ -57,6 +57,12 @@ High-level actions only: `chat` (1..128 bytes), `respawn` (checkpoint 0..64),
 `request_sync`, `team` (0..32). `net.new/request/pending/clear` maintain a
 16-entry validated queue. Sockets and protocol frames remain C++.
 
+The live session also exposes `vangers.net.actions.chat/respawn/team/request/
+pending/clear`: the queue holds at most 32 entries and drains through the
+network sink on the next tick. `chat` is sent through the legacy chat
+dispatcher; actions without a server wire format are rejected with
+`LastNetworkError()` until the protocol adds them.
+
 `pkg = vangers.require("net/validate")` adds `vangers.net.validate` with
 `command`, `event` and `batch` helpers that reuse `core/commands` and
 `core/events`; the same module can run in a server validator.

@@ -68,6 +68,14 @@ enum class LiveNetworkEventKind {
 	Removed,
 };
 
+// High-level action request (chat, respawn, team, or a host-defined request).
+// The payload stays opaque to the script layer; the host validates and maps it
+// onto the active network protocol.
+struct LiveNetworkAction {
+	std::string action;
+	std::string payload;
+};
+
 class LiveNetworkSink {
   public:
 	virtual ~LiveNetworkSink() = default;
@@ -77,6 +85,16 @@ class LiveNetworkSink {
 	virtual bool SubmitCreate(const LiveNetworkCreateRequest &request, std::string *error) = 0;
 	virtual bool SubmitUpdate(const LiveNetworkUpdateRequest &request, std::string *error) = 0;
 	virtual bool SubmitDelete(std::uint64_t id, std::string *error) = 0;
+	// Drains one queued action. Hosts that only implement entity replication
+	// can keep the default: the script queue is still cleared and the action is
+	// reported as unsupported.
+	virtual bool SubmitAction(const LiveNetworkAction &action, std::string *error) {
+		(void)action;
+		if (error != nullptr) {
+			*error = "network actions are not supported";
+		}
+		return false;
+	}
 	// Local network identity. Side mods need the station and world to own,
 	// filter and clean up their replicated entities without an active game
 	// mode context. Defaults keep non-network hosts valid.
