@@ -43,6 +43,7 @@
 #include "../sound/hsound.h"
 #include "../terra/vmap.h"
 #include "diagen.h"
+#include "item_price.h"
 #include "univang.h"
 
 const int TABUTASK_BAD = ACI_TABUTASK_FAILED;
@@ -3089,12 +3090,10 @@ void uvsVanger::prepare_list_for_ActInt(
 					uvsTradeItem *pl = (uvsTradeItem *)pg;
 					while (pl) {
 						if (pl->type == ((uvsItem *)pe)->type) {
-							int coef = (((uvsItem *)pe)->param1 & 0x0000FFFF);
-
-							if (coef)
-								((uvsActInt *)pn)->sell_price /= (1 << (coef - 1));
-							else
-								((uvsActInt *)pn)->sell_price *= 2;
+							const unsigned age = ((uvsItem *)pe)->param1 & 0xffff;
+							auto *row = static_cast<uvsActInt *>(pn);
+							row->sell_price =
+								vangers::trade::destination_resale(row->sell_price, age);
 							break;
 						} //  end if
 						pl = (uvsTradeItem *)pl->next;

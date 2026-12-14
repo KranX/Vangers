@@ -1,3 +1,7 @@
+ADD_EXECUTABLE(item_price_test item_price_test.cpp)
+TARGET_INCLUDE_DIRECTORIES(item_price_test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+ADD_TEST(NAME item_price COMMAND item_price_test)
+
 ADD_EXECUTABLE(xsocket_test
 	xsocket_test.cpp
 	../src/xsocket.cpp
