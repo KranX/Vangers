@@ -66,18 +66,20 @@ cmake \
 ```
 
 After reviewing the change, copy `$OUT/ru/diagen_new.text` to `data/diagen.text`
-and `$OUT/en/diagen_new.text` to `data/diagen_eng.text`. Run:
+and `$OUT/en/diagen_new.text` to `data/diagen_eng.text`. When English changes,
+also [rebuild the Japanese archive](../../docs/japanese-localization-pilot.md)
+to refresh its fallback text. Run:
 
 ```sh
 cmake --build /absolute/build
-ctest --test-dir /absolute/build --output-on-failure -R diagen
+ctest --test-dir /absolute/build --output-on-failure -R 'diagen|localization_japanese_pilot'
 ```
 
 `diagen_shipped_roundtrip` recompiles both locales and requires byte-identical
 archives, so an edit cannot silently leave a stale packaged resource. The
 shipped-runtime tests compare Russian with the immutable historical corpus plus
-the two choice-markup fixes and the P19 typo fix (#720). English structure must match Russian;
-its existing wording is checked separately, allowing the reviewed repairs only.
-See [the audit](../../docs/diagen-english-audit.md). New translations need an
-explicit update to that wording expectation, never a rewrite of historical
-compatibility fixtures.
+the two choice-markup fixes, the P19 typo (#720) and the VigBoo correction (#725).
+English structure must match Russian; wording is checked separately, including
+T1–T34, O3 and the terminology update. See [the audit](../../docs/diagen-english-audit.md).
+New translations need an explicit update to the wording expectation, never a
+rewrite of historical compatibility fixtures.
