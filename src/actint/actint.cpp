@@ -966,6 +966,8 @@ aciWorldInfo::aciWorldInfo(void) {
 	letter = 0;
 	shape_id = 0;
 
+	owner = NULL;
+
 	links = new char[AS_MAX_WORLD];
 	memset(links, 0, AS_MAX_WORLD);
 }

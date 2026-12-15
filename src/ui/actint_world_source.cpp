@@ -251,6 +251,7 @@ bool CreateWorld(const WorldSource &source, std::string *error) {
 			node->links[link] = static_cast<char>(node_source.links[link]);
 		}
 		map->world_list->connect(node);
+		node->owner = map;
 	}
 	aScrDisp->wMap = map;
 	g_world_parity_report = "ok";
