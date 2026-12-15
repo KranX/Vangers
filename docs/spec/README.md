@@ -2,6 +2,7 @@
 
 | Спецификация | Статус | Содержание |
 | --- | --- | --- |
+| [architecture](architecture/plan.md) | design plan | целевая C++-архитектура, слои, порты и план переноса legacy-кода |
 | [mod-api](mod-api/README.md) | target, ревизия 6 | формат модов, `mod:init` / `mod:start`, mod_schema/behavior API, `ctx`, сетевые объекты, multiplayer-режимы, миграция |
 
 План работ по реализации — в
