@@ -1,3 +1,4 @@
+#include "actint/ttf_font.h"
 #include "localization/catalog.h"
 #include "localization/description.h"
 #include <SDL3/SDL.h>
@@ -22,6 +23,30 @@ template<class F> void rejects(F action) {
 		return;
 	}
 	throw std::runtime_error("Invalid fixed-panel description accepted");
+}
+
+void check_mechos_label(const Catalog &en) {
+	const auto &name = en.text("hud.MECH15_NAME");
+	for (auto key :
+		{"hud.MECH26_NAME", "hud.MECH27_NAME", "hud.MECH28_NAME", "menu.iSTR_Last_Moggy"})
+		check(en.text(key) == name, "Inconsistent mechos name across assembly stages and menu");
+	check(
+		en.text("descriptions.mechos.15").rfind(name + "\u2028", 0) == 0,
+		"Mechos description and shop disagree"
+	);
+
+	// Boot Sector uses cfont01. Its 152px submenu can inherit MENU2's 148px
+	// width in 640x480 before the item positions are recomputed.
+	vangers::actint::FontStyle style;
+	style.range = true;
+	style.cell_width = 7;
+	style.cell_height = 14;
+	style.space_width = 5;
+	const auto label = vangers::actint::TtfFont().layout(name, style);
+	for (int width : {148, 152}) {
+		const int left = (width - label.width) / 2 + label.ink_bounds.x;
+		check(left >= 0 && left + label.ink_bounds.w <= 148, "Boot Sector clips the mechos name");
+	}
 }
 
 void overlapping_lines() {
@@ -87,6 +112,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		check(keys.size() == 92, "Description inventory changed without an audit");
+		check_mechos_label(Catalog(argv[1], "en"));
 		for (const auto *locale : {"en", "ru"}) {
 			Catalog catalog(argv[1], locale);
 			int empty = 0;

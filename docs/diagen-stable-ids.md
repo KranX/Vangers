@@ -95,15 +95,16 @@ than frozen as compatibility behavior. Both locales use one `topic.creature_soup
 concept; the old English article no longer partitions topic visibility.
 Missing/joined EN links, wrong answer segmentation, duplicate phrases and inventory
 text truncation are repaired using existing English wording. Two malformed choice
-menus are repaired in both languages with the user's approval; no phrases or action
-codes are replaced. The complete audit and pending translation list are in
+menus are repaired in both languages without changing their phrases or action
+codes. The separate translation pass is documented in
 [`diagen-english-audit.md`](diagen-english-audit.md).
 
 Tests compare the Russian corpus with its historical model plus those two explicit
-markup fixes and the P19 typo fix (#720). English structure (including ordered
-links, levels, substitutions and actions) must match Russian. Its existing wording
-is separately checked for conservation, with only the reviewed duplicate removals
-and numeric correction.
+markup fixes, the P19 typo fix (#720) and the VigBoo correction (#725). English
+structure (including ordered links, levels, substitutions and actions) must match
+Russian. The wording check pins the reviewed English differences by room, including
+T1–T34, O3 and the terminology pass. Display names can change without
+renaming IDs (for example, `topic.protozeek` now displays “Wee Zeek”).
 Historical fixtures stay immutable: they are input evidence, not the desired EN
 scenario structure.
 
