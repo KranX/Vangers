@@ -1,16 +1,11 @@
 # ACS: UTF-8, TTF and save titles
 
-The pause and save screens use the existing `video.ttf_text` setting (default
-false, restart required), embedded fonts and indexed screen buffers. See
-[font coverage and fallback](font-language-coverage.md) for supported scripts.
+Pause and save screens use [embedded fonts](fonts.md) on indexed buffers.
+ACS labels and titles are UTF-8. [UI script decoding](actint-text.md#input-boundaries)
+is shared with actint and iscreen.
 
 ## Text and presentation
 
-- ACS strings are UTF-8, including localized toggle/slot labels and loaded save
-  titles. Old source/SCB display strings decode from CP866 once at construction.
-- A bare `utf8_text` directive selects validated UTF-8 for subsequent display
-  strings, including includes. Its opcode is appended; old opcode numbers and
-  binary scripts are unchanged. Filenames, IDs and commands are not display text.
 - Fixed buffers reserve four bytes per Unicode scalar plus cursor/NUL.
   `MaxStrLen` counts scalars, not bytes. Full SDL text events are handled;
   backspace removes a scalar, Escape restores the backup, Enter removes only
@@ -20,22 +15,14 @@ false, restart required), embedded fonts and indexed screen buffers. See
   or be truncated. Slot selection and `ACS_INPUT_STRING` are separate events:
   the dispatcher backs up the field when editing actually starts. Escape
   restores that field, not a label from a previously selected slot.
-- `ifont` uses the existing Display TTF at the ACS cell dimensions (20x39/16x31).
-  Its fixed cell pitch is preserved instead of using proportional TTF advances.
-  ACS uses palette ranges, NOT iscreen height-map relief. Its TTF material now
-  reproduces a raised face, projected dark body and grain from the
-  glyph mask (see below). Colour states and centered alignment share the same layout. Control/icon cells stay bitmap.
-  `font` fields reuse the existing actint UTF-8/TTF entry points.
-- Bitmap mode encodes at presentation only and retains the existing drawing
-  algorithm. Missing TTF glyphs affect presentation, never stored text.
+- `ifont` uses Display with the original fixed pitch and palette material,
+  not iscreen terrain relief. `font` uses [actint](actint-text.md).
+  Control cells stay bitmap. Bitmap mode converts only at presentation.
 - A field records only pixels changed by its TTF ink. Before drawing a new
   label it restores those pixels if they still have the written colour and
   the target buffer and dimensions match. This covers overhang outside the
   original background sprite without clearing the whole enclosing rectangle.
   The backup is discarded on field initialization.
-
-Editing operates on Unicode scalars, not grapheme clusters. It does not
-implement shaping, bidirectional layout or IME composition.
 
 ## Save compatibility
 
@@ -52,8 +39,9 @@ The existing four-byte packed header retains its layout:
 
 New manual saves and autosaves write validated UTF-8 names and location/time
 labels with bit 25 set. Files without this flag are decoded as CP866; valid-looking
-UTF-8 bytes in an old file are not autodetected. The gameplay payload, its offset
-calculation and compression format do not change. Compression/decompression
+UTF-8 bytes in an old file are not autodetected. This flag does not affect
+payload offsets or compression. [Diagen progress](diagen.md#saves) has a
+separate version inside the payload. Compression/decompression
 preserve the encoding flag. Unaligned packed-size accesses in those routines
 now use byte copies rather than undefined typed accesses.
 
@@ -71,24 +59,10 @@ that slot. Missing or unreadable slots use the screen's empty-slot label. Nonemp
 titles are literal, even when they match either label. This preserves old names
 across locale changes without guessing whether a name was generated.
 
-## Tests
-
-Production-linked tests cover source/SCB parsing of old and explicit UTF-8
-resources, includes and contextual invalid-resource errors; both field editing
-and full four-byte input at limits 0/1/20/511; toggle strings; aliased copies;
-bitmap width/centered pixel parity; indexed output and palette range;
-Unicode metadata round trips and real compression/decompression cycles with
-unchanged gameplay bytes. Header tests include legacy/explicit encoding,
-255-byte boundaries, missing/truncated files, embedded NUL and malformed UTF-8.
-
-Successful paths retain ASan/UBSan and leak checks. The deliberately fatal parser
-subprocess disables leak-at-exit reporting, following the existing parser-test
-convention; production error diagnostics and exit status are still required.
-
-Run the focused checks after building with `BUILD_TESTING=ON`:
+## Verification
 
 ```sh
-ctest --test-dir <build> --output-on-failure -R '^(acs_.*|loading_.*|save_text|actint_ttf|glyph_surface|compass_.*)$'
+ctest --test-dir "$build" --output-on-failure -R '^(acs_.*|loading_.*|save_text|actint_ttf|glyph_surface|compass_.*)$'
 ```
 
 For a game smoke test, switch the pause toggles, cancel an edit after changing
@@ -100,16 +74,12 @@ save list. Software-renderer captures do not exercise GPU output or IME input.
 
 ## Procedural ACS surface
 
-The original FNC letters contain varying palette levels, not a uniform silhouette:
-bright edges, darker faces and a small dark offset. Filling the TTF mask with the
-maximum ramp level flattened this material. `FontStyle::embossed` is opt-in and
-is enabled for ACS `ifont` only; bitmap mode, icons, ordinary actint text and the
-iscreen terrain/relief renderer retain their existing presentation.
+A uniform mask loses the original FNC letters' bright edges, dark slopes and
+offset body. `FontStyle::embossed` generates these from TTF coverage alone,
+including fallback glyphs. Only ACS `ifont` opts in.
 
-### Layout and material
-
-- `fixed_pitch` restores the ACS advance to `cell_width + spacing` per Unicode
-  scalar, including spaces/cursor and fallback characters. It does not stretch
+- `fixed_pitch` restores the ACS advance to `cell_width + spacing` per displayed
+  glyph, including spaces/cursor and fallback characters. It does not stretch
   individual outlines. Both ACS sizes (20x39 and 16x31), measuring and centering
   share this layout. Other TTF roles remain proportional; bitmap icons keep their
   existing bearing/advance rules.
@@ -117,7 +87,7 @@ iscreen terrain/relief renderer retain their existing presentation.
   output pixels per em and tapers to zero at 20. The actual em matters: a
   fallback glyph in a 20×39 fixed cell is only 20 pixels high at 1×. Expanding
   it into adjacent pixels would close narrow gaps. Before generating heights,
-  apply the [same coverage lift as flat text](actint-ttf.md) at half the ACS
+  apply the [same coverage lift as flat text](actint-text.md#measuring-and-painting) at half the ACS
   edge contrast strength. This updates the returned glyph surface, never the
   font asset or SDL_ttf's glyph cache.
 - The shared two-pass chamfer transform has an opt-in fractional-coverage seed.
@@ -162,13 +132,8 @@ iscreen terrain/relief renderer retain their existing presentation.
   advances or hit boxes. Per-field background restoration removes it on redraw without
   clipping overhanging letters or neighbouring fields.
 
-The small noise and distance helpers are shared with iscreen in `text/grain.h`
-and `text/inside_distance.h`; its material constants and arithmetic are unchanged.
-The surface is generated from the TTF mask alone, including fallback glyphs.
-No original letter pixels or per-alphabet height maps are used.
-
-### Cost and lifetime
-
+The [material](../src/text/glyph_surface.h) shares `text/grain.h` and
+`text/inside_distance.h` with iscreen, not its lighting or height profiles.
 The TTF run provides its mask without a vector copy via `rasterize_cached`.
 The front coverage scales the palette intensity. The dark body uses a
 half-coverage cutoff. XGR presents the indexed result as part of the frame;
