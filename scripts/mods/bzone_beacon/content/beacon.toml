@@ -1,0 +1,9 @@
+api_version = 2
+
+[[devices]]
+name = "bzone_beacon:beacon"
+version = 1
+template = "SECTOR"
+item = "SECTOR"
+model = "Teleport"
+behavior = "mods/bzone_beacon/behaviors/beacon"

@@ -1,0 +1,1 @@
+bzone_beacon 1.0.0: ok (0 object types, 0 multiplayer_modes)

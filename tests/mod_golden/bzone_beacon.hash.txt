@@ -1,0 +1,7 @@
+name        bzone_beacon
+version     1.0.0
+package     e60bf4624f300cc4
+manifest    9eda306fc2480d3e
+mod_schema  2d90bdde62154195
+behavior    6a0f036ff59ac27d
+view        4d25767f9dce13f5

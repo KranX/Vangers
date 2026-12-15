@@ -1,0 +1,6 @@
+schema = 2
+name = "bzone_beacon"
+version = "1.0.0"
+api = 2
+requires = ["content", "spawn", "world.command", "world.read"]
+dependencies = []
