@@ -215,6 +215,9 @@ class LayoutUiRenderer {
 	void UpdateTextReaderTitle(LegacyWidgetState &state);
 	void RebuildFocus();
 	void RebuildGameModeWidgets();
+	std::vector<std::string> BaseGameModeIds() const;
+	std::vector<std::string> GameModeItemIds() const;
+	void SyncNativeGameModeSelection();
 	void FocusGameMode(int delta);
 	void ChangeGameModePage(int delta);
 	void SetFocus(std::string id);

@@ -125,7 +125,11 @@ LayoutUiRenderer::~LayoutUiRenderer() = default;
 namespace {
 
 constexpr const char *kGameModeWidgetPrefix = "mod_mode_";
-constexpr int kGameModePageSize = 3;
+constexpr int kGameModePageSize = 4;
+
+bool IsBaseGameModeAction(std::string_view action) {
+	return action == "van_war" || action == "mechosoma" || action == "passembloss";
+}
 
 std::string TrimMessage(std::string message) {
 	for (char &character : message) {
@@ -554,6 +558,115 @@ void LayoutUiRenderer::SetGameModeRows(std::vector<LayoutGameModeRow> rows) {
 	game_mode_page_ = 0;
 	game_mode_focus_.clear();
 	RebuildGameModeWidgets();
+	SyncNativeGameModeSelection();
+}
+
+std::vector<std::string> LayoutUiRenderer::BaseGameModeIds() const {
+	std::vector<std::string> ids;
+	for (const script::UiWidgetModel &widget : screen_.widgets) {
+		if (IsBaseGameModeAction(widget.action)) {
+			ids.push_back(widget.id);
+		}
+	}
+	std::sort(ids.begin(), ids.end(), [this](const std::string &left, const std::string &right) {
+		const script::UiWidgetModel *a = screen_.Find(left);
+		const script::UiWidgetModel *b = screen_.Find(right);
+		if (a == nullptr || b == nullptr) {
+			return left < right;
+		}
+		if (a->y != b->y) {
+			return a->y < b->y;
+		}
+		return a->id < b->id;
+	});
+	return ids;
+}
+
+std::vector<std::string> LayoutUiRenderer::GameModeItemIds() const {
+	std::vector<std::string> ids = BaseGameModeIds();
+	ids.reserve(ids.size() + game_mode_rows_.size());
+	for (const LayoutGameModeRow &row : game_mode_rows_) {
+		ids.push_back(std::string(kGameModeWidgetPrefix) + row.name);
+	}
+	return ids;
+}
+
+void LayoutUiRenderer::SyncNativeGameModeSelection() {
+	if (escave_screen_ == nullptr || screen_.name != "server_select_game") {
+		return;
+	}
+	const std::vector<std::string> base_ids = BaseGameModeIds();
+	const bool unified = !game_mode_rows_.empty();
+	if (!unified) {
+		bool any_selected = false;
+		for (const std::string &id : base_ids) {
+			const script::UiWidgetModel *widget = screen_.Find(id);
+			if (widget == nullptr || widget->native_object.empty()) {
+				continue;
+			}
+			auto *object = static_cast<iScreenObject *>(
+				escave_screen_->get_object(widget->native_object.c_str())
+			);
+			if (object == nullptr) {
+				continue;
+			}
+			object->flags &= ~OBJ_LOCKED;
+			if ((object->flags & OBJ_SELECTED) != 0) {
+				any_selected = true;
+			}
+		}
+		if (!any_selected && !base_ids.empty()) {
+			const script::UiWidgetModel *widget = screen_.Find(base_ids.front());
+			if (widget != nullptr && !widget->native_object.empty()) {
+				auto *object = static_cast<iScreenObject *>(
+					escave_screen_->get_object(widget->native_object.c_str())
+				);
+				if (object != nullptr && (object->flags & OBJ_SELECTABLE) != 0) {
+					object->flags |= OBJ_SELECTED;
+					object->curHeightScale = 256;
+					escave_screen_->curObj = object;
+				}
+			}
+		}
+		return;
+	}
+	iScreenObject *focused_base = nullptr;
+	for (const std::string &id : base_ids) {
+		const script::UiWidgetModel *widget = screen_.Find(id);
+		if (widget == nullptr || widget->native_object.empty()) {
+			continue;
+		}
+		auto *object = static_cast<iScreenObject *>(
+			escave_screen_->get_object(widget->native_object.c_str())
+		);
+		if (object == nullptr) {
+			continue;
+		}
+		if (!widget->visible) {
+			object->flags |= OBJ_LOCKED;
+			object->flags &= ~OBJ_SELECTED;
+			if ((object->flags & OBJ_SELECTABLE) != 0) {
+				object->curHeightScale = I_UNSELECT_SCALE;
+			}
+			object->SmoothLevel = 0;
+			continue;
+		}
+		object->flags &= ~OBJ_LOCKED;
+		if (widget->id == game_mode_focus_) {
+			focused_base = object;
+			object->flags |= OBJ_SELECTED;
+			object->curHeightScale = 256;
+		} else {
+			object->flags &= ~OBJ_SELECTED;
+			if ((object->flags & OBJ_SELECTABLE) != 0) {
+				object->curHeightScale = I_UNSELECT_SCALE;
+			}
+		}
+		object->SmoothLevel = 0;
+	}
+	if (focused_base != nullptr) {
+		escave_screen_->curObj = focused_base;
+	}
 }
 
 void LayoutUiRenderer::RebuildGameModeWidgets() {
@@ -569,15 +682,21 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 		),
 		screen_.widgets.end()
 	);
+	const std::vector<std::string> base_ids = BaseGameModeIds();
 	if (game_mode_rows_.empty()) {
+		for (script::UiWidgetModel &widget : screen_.widgets) {
+			if (IsBaseGameModeAction(widget.action)) {
+				widget.visible = true;
+			}
+		}
 		game_mode_page_ = 0;
 		return;
 	}
-	// Place the mod rows below the three native base rows. The localized Back
-	// option can occupy the lower-right area (Russian layout), so skip slots
-	// that would overlap it instead of drawing two labels on top of each other.
-	std::array<int, kGameModePageSize> slot_y{};
-	int slot_count = 0;
+	// Built-in modes and mod modes share one ordered page list. The fixed base
+	// widgets keep their native coordinates for page 0 (slots 0..2); mod rows
+	// use the remaining slots and the same geometry/style on every page.
+	const int base_count = static_cast<int>(base_ids.size());
+	const int total_count = base_count + static_cast<int>(game_mode_rows_.size());
 	auto overlaps_back = [this](int y, int h) {
 		for (const script::UiWidgetModel &widget : screen_.widgets) {
 			if (widget.id != "back" || !widget.visible) {
@@ -590,7 +709,9 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 		}
 		return false;
 	};
-	for (int y = 320; y + 32 <= 600 && slot_count < kGameModePageSize; y += kRowHeight) {
+	std::array<int, kGameModePageSize> slot_y{};
+	int slot_count = 0;
+	for (int y = 170; y + 32 <= 600 && slot_count < kGameModePageSize; y += kRowHeight) {
 		if (overlaps_back(y, 32)) {
 			continue;
 		}
@@ -599,20 +720,40 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 	if (slot_count == 0) {
 		return;
 	}
-	const int pages = (static_cast<int>(game_mode_rows_.size()) + kGameModePageSize - 1) /
-					  kGameModePageSize;
+	const int page_size = slot_count;
+	const int pages = (total_count + page_size - 1) / page_size;
 	game_mode_page_ = ((game_mode_page_ % pages) + pages) % pages;
-	const int start = game_mode_page_ * kGameModePageSize;
-	const int end = std::min<int>(
-		static_cast<int>(game_mode_rows_.size()), start + slot_count
-	);
-	for (int index = start; index < end; ++index) {
-		const LayoutGameModeRow &row = game_mode_rows_[static_cast<std::size_t>(index)];
+	const int start = game_mode_page_ * page_size;
+	const int end = std::min(total_count, start + page_size);
+	for (int index = 0; index < base_count; ++index) {
+		const script::UiWidgetModel *base = screen_.Find(base_ids[static_cast<std::size_t>(index)]);
+		if (base == nullptr) {
+			continue;
+		}
+		for (script::UiWidgetModel &widget : screen_.widgets) {
+			if (widget.id == base->id) {
+				// Only page 0 has slots for the base modes; they stay at the
+				// native y positions that match slot_y[0..base_count-1].
+				widget.visible = game_mode_page_ == 0 && index >= start && index < end;
+				break;
+			}
+		}
+	}
+	for (int slot = 0; slot < slot_count; ++slot) {
+		const int item = start + slot;
+		if (item >= total_count) {
+			break;
+		}
+		if (item < base_count) {
+			continue;
+		}
+		const int row_index = item - base_count;
+		const LayoutGameModeRow &row = game_mode_rows_[static_cast<std::size_t>(row_index)];
 		script::UiWidgetModel widget;
 		widget.id = std::string(kGameModeWidgetPrefix) + row.name;
 		widget.kind = "hitbox";
 		widget.x = 0;
-		widget.y = slot_y[static_cast<std::size_t>(index - start)];
+		widget.y = slot_y[static_cast<std::size_t>(slot)];
 		widget.w = 800;
 		widget.h = 32;
 		widget.label = settings::utf8_to_cp866(row.title.empty() ? row.name : row.title);
@@ -625,19 +766,22 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 		widget.focusable = false;
 		screen_.widgets.push_back(std::move(widget));
 	}
+	const std::vector<std::string> item_ids = GameModeItemIds();
 	bool focus_visible = false;
 	for (const script::UiWidgetModel &widget : screen_.widgets) {
-		if (widget.id == game_mode_focus_) {
+		if (widget.id == game_mode_focus_ && widget.visible) {
 			focus_visible = true;
 			break;
 		}
 	}
-	if (!game_mode_focus_.empty() && !focus_visible && !game_mode_rows_.empty()) {
-		game_mode_focus_ =
-			std::string(kGameModeWidgetPrefix) + game_mode_rows_[static_cast<std::size_t>(start)].name;
+	if (!focus_visible && !item_ids.empty()) {
+		game_mode_focus_ = item_ids[static_cast<std::size_t>(std::min(start, total_count - 1))];
 	}
 	if (pages > 1) {
-		const int footer_y = slot_y[static_cast<std::size_t>(slot_count - 1)] + kRowHeight;
+		int footer_y = slot_y[static_cast<std::size_t>(slot_count - 1)] + kRowHeight;
+		while (overlaps_back(footer_y, 32) && footer_y + 32 + kRowHeight <= 600) {
+			footer_y += kRowHeight;
+		}
 		auto add_control = [this, footer_y](
 							   const std::string &id,
 							   const std::string &label,
@@ -687,10 +831,14 @@ void LayoutUiRenderer::FocusGameMode(int delta) {
 	if (game_mode_rows_.empty() || delta == 0) {
 		return;
 	}
-	const int count = static_cast<int>(game_mode_rows_.size());
+	const std::vector<std::string> items = GameModeItemIds();
+	if (items.empty()) {
+		return;
+	}
+	const int count = static_cast<int>(items.size());
 	int current = -1;
 	for (int index = 0; index < count; ++index) {
-		if (game_mode_focus_ == std::string(kGameModeWidgetPrefix) + game_mode_rows_[index].name) {
+		if (game_mode_focus_ == items[static_cast<std::size_t>(index)]) {
 			current = index;
 			break;
 		}
@@ -699,9 +847,10 @@ void LayoutUiRenderer::FocusGameMode(int delta) {
 		current = delta > 0 ? -1 : 0;
 	}
 	current = (current + delta + count) % count;
+	game_mode_focus_ = items[static_cast<std::size_t>(current)];
 	game_mode_page_ = current / kGameModePageSize;
 	RebuildGameModeWidgets();
-	game_mode_focus_ = std::string(kGameModeWidgetPrefix) + game_mode_rows_[current].name;
+	SyncNativeGameModeSelection();
 	RebuildFocus();
 }
 
@@ -709,13 +858,15 @@ void LayoutUiRenderer::ChangeGameModePage(int delta) {
 	if (game_mode_rows_.empty() || delta == 0) {
 		return;
 	}
-	const int pages = (static_cast<int>(game_mode_rows_.size()) + kGameModePageSize - 1) /
-					  kGameModePageSize;
+	const int total_count =
+		static_cast<int>(BaseGameModeIds().size()) + static_cast<int>(game_mode_rows_.size());
+	const int pages = (total_count + kGameModePageSize - 1) / kGameModePageSize;
 	if (pages <= 1) {
 		return;
 	}
 	game_mode_page_ += delta;
 	RebuildGameModeWidgets();
+	SyncNativeGameModeSelection();
 	RebuildFocus();
 }
 
@@ -1787,7 +1938,8 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 				ChangeGameModePage(1);
 				return true;
 			}
-			if (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER) {
+			if (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER ||
+				code == SDL_SCANCODE_SPACE) {
 				constexpr std::string_view prefix = "mod_mode_";
 				if (game_mode_focus_.rfind(prefix, 0) == 0) {
 					ActivateAction(
@@ -1797,8 +1949,9 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 					);
 					return true;
 				}
-				// No mod row is focused: let the native Select Game page
-				// handle Return for its own base rows.
+				// A base row is focused: SyncNativeGameModeSelection has already
+				// pointed curObj at it, so let the native Select Game page handle
+				// Return and run the original parameter-page transition.
 				return false;
 			}
 		}
@@ -3731,7 +3884,9 @@ void LayoutUiRenderer::DrawScreenWidgets(std::string_view only_prefix) {
 			continue;
 		}
 		const bool focused = widget.id == focused_ && widget.kind == "button";
-		const bool mode_row = widget.action.rfind("select_mode:", 0) == 0;
+		const bool mode_row =
+			widget.action.rfind("select_mode:", 0) == 0 ||
+			(!game_mode_rows_.empty() && IsBaseGameModeAction(widget.action));
 		const bool mode_focused =
 			mode_row && !game_mode_focus_.empty() && widget.id == game_mode_focus_;
 		const int font = widget.font >= 0 ? widget.font : 1;
@@ -3782,7 +3937,7 @@ void LayoutUiRenderer::DrawScreenWidgets(std::string_view only_prefix) {
 		}
 		int native_scale = 0;
 		int native_smooth = 0;
-		if (NativeWidgetState(widget, &native_scale, &native_smooth)) {
+		if (!mode_row && NativeWidgetState(widget, &native_scale, &native_smooth)) {
 			scale = native_scale;
 			smooth = native_smooth;
 		}
@@ -4149,7 +4304,8 @@ std::string LayoutUiRenderer::DumpForTest() const {
 				scale = animation->second;
 			}
 		}
-		if (widget.action.rfind("select_mode:", 0) == 0) {
+		if (widget.action.rfind("select_mode:", 0) == 0 ||
+			(!game_mode_rows_.empty() && IsBaseGameModeAction(widget.action))) {
 			scale = (!game_mode_focus_.empty() && widget.id == game_mode_focus_) ? 256
 																				 : I_UNSELECT_SCALE;
 		}
