@@ -1,7 +1,9 @@
 #include "localization/catalog.h"
 #include "settings/text_encoding.h"
 
-#include <chrono>
+#include "temp_dir.h"
+#include "test_check.h"
+
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -11,13 +13,11 @@
 #include <toml.hpp>
 #include <zlib.h>
 
+using test::check;
+
 namespace {
 namespace fs = std::filesystem;
 using namespace vangers::localization;
-void check(bool ok, const char *message) {
-	if (!ok)
-		throw std::runtime_error(message);
-}
 template<class F> void rejects(F &&action, const char *message) {
 	try {
 		action();
@@ -63,7 +63,6 @@ void conservation(const fs::path &root, const char *id, unsigned long expected, 
 }
 } // namespace
 int main(int argc, char **argv) {
-	fs::path temporary;
 	try {
 		if (argc == 4 && std::string(argv[1]) == "--installed") {
 			request_locale(argv[2]);
@@ -180,10 +179,8 @@ int main(int argc, char **argv) {
 			rejects([&] { Catalog bad(root, id); }, "Unsafe locale ID accepted");
 		rejects([&] { ru.text("not.a.key"); }, "Unknown source key silently accepted");
 		rejects([&] { ru.resource("not.a.resource"); }, "Unknown resource key silently accepted");
-		temporary =
-			fs::temp_directory_path() /
-			("vangers-locales-" +
-				std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+		TempDir dir;
+		const auto &temporary = dir.path;
 		fs::create_directories(temporary / "en");
 		fs::copy_file(root / "en" / "manifest.toml", temporary / "en" / "manifest.toml");
 		fs::copy_file(root / "en" / "strings.toml", temporary / "en" / "strings.toml");
@@ -312,13 +309,10 @@ int main(int argc, char **argv) {
 			resolve("literal 日本 @l10n:unchanged") == "literal 日本 @l10n:unchanged",
 			"Literal text was rewritten"
 		);
-		fs::remove_all(temporary);
 		std::cout
 			<< "Locale catalogs, wording conservation, Unicode, resources and fallback passed\n";
 		return 0;
 	} catch (const std::exception &error) {
-		if (!temporary.empty())
-			fs::remove_all(temporary);
 		std::cerr << error.what() << '\n';
 		return 1;
 	}

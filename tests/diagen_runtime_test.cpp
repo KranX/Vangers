@@ -11,6 +11,8 @@
 
 extern actIntDispatcher *aScrDisp;
 
+#include "test_check.h"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -21,12 +23,10 @@ extern actIntDispatcher *aScrDisp;
 #include <stdexcept>
 #include <vector>
 
+using test::check;
+
 namespace {
 using namespace vangers::settings;
-void check(bool ok, const char *message) {
-	if (!ok)
-		throw std::runtime_error(message);
-}
 std::string tokens(const std::vector<std::string> &values) {
 	std::string out;
 	for (const auto &v : values) {
@@ -1150,15 +1150,6 @@ void run_japanese_pilot() {
 	}
 }
 } // namespace
-extern "C" bool SDLCALL VangersTest_ShowSimpleMessageBox(
-	SDL_MessageBoxFlags,
-	const char *,
-	const char *message,
-	SDL_Window *
-) {
-	std::cerr << "ERROR_DIALOG: " << message << '\n';
-	return true;
-}
 int main(int argc, char **argv) {
 	try {
 		const std::string mode = argc > 1 ? argv[1] : "utf8";

@@ -1,6 +1,8 @@
 #include "actint/ttf_font.h"
 #include "localization/catalog.h"
 #include "localization/description.h"
+#include "test_check.h"
+
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
@@ -10,12 +12,10 @@
 #include <set>
 #include <stdexcept>
 
+using test::check;
+
 namespace {
 using namespace vangers::localization;
-void check(bool ok, const char *message) {
-	if (!ok)
-		throw std::runtime_error(message);
-}
 template<class F> void rejects(F action) {
 	try {
 		action();

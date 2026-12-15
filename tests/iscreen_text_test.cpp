@@ -2,18 +2,11 @@
 #include "settings/text_encoding.h"
 #include "text/utf8.h"
 
-#include <cstdlib>
-#include <iostream>
+#include "test_check.h"
+
 #include <stdexcept>
 
-namespace {
-void check(bool condition, const char *message) {
-	if (!condition) {
-		std::cerr << message << '\n';
-		std::exit(1);
-	}
-}
-} // namespace
+using test::fatal::check;
 
 int main() {
 	using namespace vangers::iscreen;

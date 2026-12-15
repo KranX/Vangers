@@ -1,15 +1,15 @@
 #include "settings/text_encoding.h"
+#include "test_check.h"
 #include "text/layout.h"
 #include "text/utf8.h"
+
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
 
+using test::check;
+
 using namespace vangers::text;
-void check(bool value, const char *message) {
-	if (!value)
-		throw std::runtime_error(message);
-}
 int main() {
 	std::string scalars;
 	for (char32_t cp : {U'\0', U'A', U'Ё', U'語', U'😀'}) {
