@@ -1,22 +1,12 @@
 # UVS display names and compass captions
 
-Stage 6a, based on integration `feature/text-rendering` at `9110c9b`.
-This is a presentation/identity boundary migration, not a rewrite of UVS game
-identifiers or the network protocol. Enable `video.ttf_text` for new alphabets;
-bitmap output deliberately keeps its existing lossy CP866 presentation adapter.
-
 ## Identities are not translations
 
 UVS `name`, `uvsGetNameByID`, tabutask numeric ranges, first-character Diagen
 lookup tags, passenger comparisons, world/resource paths and compass `Name`
 remain opaque game identifiers. In particular, do not replace `NameFrom` or
 `NameTo` with a translated town name: their first bytes select inventory dialogue.
-No resource, save-game or wire-format migration is necessary for this change.
-
-The compass previously deduplicated and selected destinations by their displayed
-CP866 caption. Translating two captions identically could therefore merge targets
-or select the wrong destination; an unrepresentable caption could not round-trip
-through the UI's UTF-8 → CP866 selection call.
+Identical captions must not merge targets or change the selected destination.
 
 Each compass target now owns an opaque `key` separately from its owned UTF-8
 `aciName`. `GetCompasTarget` returns the borrowed **key**, not the caption.
@@ -33,28 +23,16 @@ contain UTF-8; [the connection](chat-player-utf8.md) handles legacy CP866.
 
 ## UTF-8 display boundaries
 
-- The 35 existing compass-caption roles and two task-message fragments move
-  from CP866 macros in `magnum.h` to 36 catalog entries: 35 `compass.*` roles
-  and one whole `uvs.task_complete` message. English/Russian phrases,
-  punctuation, spacing (including double spaces), case and line breaks are copied
-  verbatim in the default rendered messages; no new translation is supplied.
-  See [the roadmap](text-localization-roadmap.md) for catalog notifications
-  and the separate legacy AI message resources.
-- Static world target creation uses one language-independent switch after
-  verifying that both original switches had the same world cases, targets,
-  conditions and order. Sensor names and passage tags such as `ArmorUpdate1` and
-  `F2G` are unchanged.
+- [Catalog](localization-packages.md) keys `compass.*` hold display captions.
+  World targets share one language-independent switch. Sensor names and
+  passage tags such as `ArmorUpdate1` and `F2G` are not translated.
 - `aciGetLocationNameUtf8` resolves an opaque UVS lookup through the existing
   location's UTF-8 `nameID2`. Unknown legacy/mod lookup names retain their explicit
   CP866 display fallback; there is no encoding guessing. New display fields use
   the existing script `utf8_text` / catalog contract directly.
-- Teleport town captions and successful-tabutask text use that display boundary.
-  Tabutask selection and reward amount are unchanged. One intended RU correction:
-  the success message now uses the existing translated town caption (e.g. Подиш)
-  instead of leaking the ASCII lookup tag Podish. Its original phrases/order and
-  reward remain unchanged; this is not a new translation.
-- Item escave captions already use `nameID2`; runtime regression tests cover that
-  UVS-to-inventory path as well as compass and teleport names.
+- Teleport, item and successful-tabutask captions use the display name
+  (e.g. Подиш rather than the Podish lookup tag). The task and reward
+  remain unchanged.
 
 `uvs.task_complete` is a whole template with `{location}` and `{reward}`, each
 required exactly once. A translation can reorder them; inserted values are data,
@@ -65,33 +43,14 @@ a new general text engine; old item-format contracts are unchanged.
 
 Catalog compass captions must be single-line (including Unicode line/paragraph
 separators). Oversized captions produce a key/width diagnostic at menu creation;
-the model is not truncated. The diagnostic does not silently resize the UI.
-Captions remain single-line fields in the same fixed menu. No scrolling, new
-controls, automatic shrinking, enlarged panels or changed gameplay are added.
-Translations must fit the existing panel. The TTF/material/fonts are unchanged.
+the model is not truncated. The fixed menu does not scroll or shrink text to fit.
 
 ## Tests and visual QA
 
-`compass_runtime_test` links real engine objects and exercises add/dedup/select,
-refresh, removal (including hover differing from the selected destination), OFF,
-cloning, UVS numeric/name lookup, unchanged compass destination resolution, item
-escave and teleport captions, and the explicit legacy/mod fallback. Its tiny font
-fixture tests model/selection behavior, not native font appearance. A separate
-synthetic Japanese catalog deliberately gives multiple destinations and OFF the
-same caption. It is independent of the [Japanese pilot](japanese-localization-pilot.md).
-
-The clone regression also exposed a pre-existing leak of a fresh destination's
-key object. `fncMenuItem::clone` now releases its destination-owned resources before
-borrowing the source's resources, with a self-clone guard. The previous rendering
-test's manual-delete workaround is removed, not replaced by a sanitizer exclusion.
-
-The localization conservation test retains every prior group/hash and checks the
-36 new entries independently. Font coverage automatically includes the new catalog
-strings. Existing source/binary scripts remain readable; keyed SCB recompilation
-is performed only in a new isolated runtime data copy for game QA.
-
-Compare RU/EN compass menus with base `9110c9b`, in both bitmap and TTF modes.
-Inspect synthetic Japanese captions in the actual game with TTF explicitly enabled.
+The compass tests include identical Japanese captions for several destinations
+and OFF. Check that selection, cloning and removal use the key, even when the
+hovered row differs from the active target. For [visual checks](fonts.md#visual-checks),
+compare RU/EN in both modes and synthetic Japanese captions in TTF.
 A GDB preset may exit the initial escave using the existing `aciExitShop` routine,
 then open the real target submenu via existing menu methods. Label those frames
 as an engine/UI preset, not evidence of physical driving, arrival, teleport use,
