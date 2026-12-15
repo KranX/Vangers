@@ -1,0 +1,49 @@
+utf8_text
+[Empty Molecule] @l10n:empty_molecule.0
+[empty] @l10n:empty.0
+[Messiah is Absent] @l10n:messiah_is_absent.0
+[Introduction and Infernals Task] @l10n:introduction_and_infernals_task.0
+    @l10n:introduction_and_infernals_task.1 @l10n:introduction_and_infernals_task.2
+    @l10n:introduction_and_infernals_task.3 @l10n:introduction_and_infernals_task.4
+    @l10n:introduction_and_infernals_task.5 @l10n:introduction_and_infernals_task.6
+    @l10n:introduction_and_infernals_task.7 @l10n:introduction_and_infernals_task.8
+    @l10n:introduction_and_infernals_task.9 @l10n:introduction_and_infernals_task.10
+    @l10n:introduction_and_infernals_task.11 @l10n:introduction_and_infernals_task.12
+    @l10n:introduction_and_infernals_task.13 @l10n:introduction_and_infernals_task.14
+    @l10n:introduction_and_infernals_task.15 @l10n:introduction_and_infernals_task.16
+    @l10n:introduction_and_infernals_task.17 @l10n:introduction_and_infernals_task.18
+    @l10n:introduction_and_infernals_task.19 @l10n:introduction_and_infernals_task.20
+    @l10n:introduction_and_infernals_task.21 @l10n:introduction_and_infernals_task.22
+    @l10n:introduction_and_infernals_task.23 {#topic.mechanical_messiah} {#topic.threall} {#topic.carmane}
+    {#topic.larvae}
+[Infernals Task Waiting] @l10n:infernals_task_waiting.0 @l10n:infernals_task_waiting.1
+    @l10n:infernals_task_waiting.2 @l10n:infernals_task_waiting.3 @l10n:infernals_task_waiting.4
+    @l10n:infernals_task_waiting.5 @l10n:infernals_task_waiting.6 {#topic.mechanical_messiah} {#topic.carmane}
+    {#topic.larvae}
+[Add Messiah SpectorsKill Function] @l10n:add_messiah_spectorskill_function.0
+    @l10n:add_messiah_spectorskill_function.1 @l10n:add_messiah_spectorskill_function.2
+    @l10n:add_messiah_spectorskill_function.3 @l10n:add_messiah_spectorskill_function.4
+    @l10n:add_messiah_spectorskill_function.5 @l10n:add_messiah_spectorskill_function.6
+    @l10n:add_messiah_spectorskill_function.7 @l10n:add_messiah_spectorskill_function.8
+    @l10n:add_messiah_spectorskill_function.9 @l10n:add_messiah_spectorskill_function.10
+    @l10n:add_messiah_spectorskill_function.11 @l10n:add_messiah_spectorskill_function.12
+    @l10n:add_messiah_spectorskill_function.13 @l10n:add_messiah_spectorskill_function.14
+    @l10n:add_messiah_spectorskill_function.15 @l10n:add_messiah_spectorskill_function.16
+    @l10n:add_messiah_spectorskill_function.17 @l10n:add_messiah_spectorskill_function.18
+    @l10n:add_messiah_spectorskill_function.19 @l10n:add_messiah_spectorskill_function.20
+    @l10n:add_messiah_spectorskill_function.21 @l10n:add_messiah_spectorskill_function.22
+    @l10n:add_messiah_spectorskill_function.23 @l10n:add_messiah_spectorskill_function.24
+    @l10n:add_messiah_spectorskill_function.25 @l10n:add_messiah_spectorskill_function.26
+    @l10n:add_messiah_spectorskill_function.27 @l10n:add_messiah_spectorskill_function.28
+    @l10n:add_messiah_spectorskill_function.29 @l10n:add_messiah_spectorskill_function.30
+    @l10n:add_messiah_spectorskill_function.31 @l10n:add_messiah_spectorskill_function.32
+    @l10n:add_messiah_spectorskill_function.33 @l10n:add_messiah_spectorskill_function.34
+    @l10n:add_messiah_spectorskill_function.35 @l10n:add_messiah_spectorskill_function.36
+    @l10n:add_messiah_spectorskill_function.37 @l10n:add_messiah_spectorskill_function.38
+    @l10n:add_messiah_spectorskill_function.39 {#topic.mechanical_messiah} {#topic.carmane} {#topic.larvae}
+    {#topic.spectators} {#topic.creature_soup} {#topic.softie} {#topic.cryspo}
+[Spobs Killing Waiting] @l10n:spobs_killing_waiting.0 @l10n:spobs_killing_waiting.1
+    @l10n:spobs_killing_waiting.2 @l10n:spobs_killing_waiting.3 @l10n:spobs_killing_waiting.4
+    @l10n:spobs_killing_waiting.5 @l10n:spobs_killing_waiting.6 @l10n:spobs_killing_waiting.7 {#topic.carmane}
+    {#topic.mechanical_messiah} {#topic.spectators} {#topic.chomper}
+[Thunders!] @l10n:thunders.0 @l10n:thunders.1 @l10n:thunders.2

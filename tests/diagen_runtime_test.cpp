@@ -741,13 +741,27 @@ void write_old_shipped_save(int version, Language language) {
 		}
 	}
 }
+void replaceWording(
+	Model &model,
+	const char *key,
+	std::string_view original,
+	std::string_view replacement
+) {
+	auto &line = model.at(key).at(0);
+	const auto pos = line.find(original);
+	check(pos != std::string::npos, "Unexpected legacy dialogue wording");
+	line.replace(pos, original.size(), replacement);
+}
 Model correctRussianCorpus(Model result) {
-	// The immutable legacy archive predates the P19 typo fix (#720).
-	auto &p19 = result.at("Inventory/molecule/Tabutask P19/0").at(0);
-	const std::string typo = "завершить наш циклов,";
-	const auto pos = p19.find(typo);
-	check(pos != std::string::npos, "Unexpected legacy P19 wording");
-	p19.replace(pos, typo.size(), "завершить наш цикл,");
+	replaceWording(
+		result, "Inventory/molecule/Tabutask P19/0", "завершить наш циклов,", "завершить наш цикл,"
+	);
+	replaceWording(
+		result,
+		"Lampasso/query/topic.boorawchick/0",
+		"Резиденция - в Лампассах.",
+		"Резиденция - в ВигБу."
+	);
 
 	for (const auto *name :
 		{"Lampasso/molecule/Kernowar Waiting?", "Ogorod/molecule/Pipiska Waiting?"}) {
@@ -774,78 +788,54 @@ Model correctRussianCorpus(Model result) {
 	}
 	return result;
 }
-std::string normalize_space(const std::string &text) {
-	std::string result;
-	bool gap = false;
-	for (unsigned char c : text) {
-		if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-			gap = !result.empty();
-		else {
-			if (gap)
-				result += ' ';
-			result += char(c);
-			gap = false;
-		}
-	}
-	return result;
-}
-Model englishWords(const Model &input, bool old) {
-	std::map<std::string, std::map<int, std::vector<std::string>>> objects;
-	for (const auto &[key, value] : input) {
-		const auto last = key.rfind('/');
-		if (last == std::string::npos || (key.find("/query/") == std::string::npos &&
-											 key.find("/molecule/") == std::string::npos))
-			continue;
-		const auto index = key.substr(last + 1);
-		if (index.empty() || !std::all_of(index.begin(), index.end(), [](unsigned char c) {
-				return c >= '0' && c <= '9';
-			}))
-			continue;
-		objects[key.substr(0, last)][std::stoi(index)] = value;
-	}
-	Model result;
-	for (const auto &[key, atoms] : objects) {
-		std::string joined;
-		for (const auto &[index, v] : atoms) {
-			if (old && ((key == "VigBoo/molecule/Good Larva Delivery" && index == 4) ||
-						   (key == "VigBoo/molecule/Shrub in Inventory (Boond)" && index == 3))) {
-				check(v[0] == atoms.at(index + 1)[0], "Expected duplicated English phrase changed");
-				continue;
-			}
-			joined += v[0] + ' ';
-			for (int i = 0; i < std::stoi(v[1]); ++i)
-				for (int field : {3 + 3 * i, 4 + 3 * i}) {
-					const auto &t = v[field];
-					if (old &&
-						(key == "Lampasso/molecule/Kernowar Waiting?" ||
-							key == "Ogorod/molecule/Pipiska Waiting?") &&
-						(t == "{Jablees}" || t == "{Oboorez}" || t == "{The Buro}"))
-						continue;
-					joined += t + ' ';
-				}
-		}
-		if (old && key == "Inventory/molecule/Tabutask P13") {
-			const auto pos = joined.find("five jars of toxick");
-			check(pos != std::string::npos, "Original P13 quantity changed");
-			joined.replace(pos, 4, "six");
-		}
-		result[key] = {normalize_space(joined)};
-	}
-	return result;
-}
 void compareEnglishWording(const Model &before, const Model &after) {
-	compare(
-		englishWords(before, true),
-		englishWords(after, false),
-		"English wording changed beyond reviewed repairs"
-	);
-	// Labels and prefix/postfix are not rewritten by regrouping dialogue atoms.
-	for (const auto &[key, value] : before) {
-		if (key.find("/query/") != std::string::npos && key.rfind('/') == key.find("/query/") + 6)
-			check(after.at(key)[0] == value[0], "English topic label changed");
-		if (key.find('/') == std::string::npos)
-			compare({{key, value}}, {{key, after.at(key)}}, "Shared metadata/prefix changed");
+	// #725: the English translation is no longer a verbatim regrouping of the old
+	// text. Check the exact edits by room, including labels, choices and whitespace.
+	// Keep the historical archives immutable, including their legacy answer slots.
+	std::map<std::string, Uint32> edits;
+	for (const auto &[key, value] : after) {
+		if (key.find('/') == std::string::npos) {
+			compare({{key, before.at(key)}}, {{key, value}}, "Shared metadata/prefix changed");
+			continue;
+		}
+		if (key.find("/query/") == std::string::npos && key.find("/molecule/") == std::string::npos)
+			continue;
+		const auto old = before.find(key);
+		if (old != before.end() && old->second == value)
+			continue;
+		auto &crc = edits[key.substr(0, key.find('/'))];
+		const auto append = [&](const std::string &s) {
+			crc = SDL_crc32(crc, s.c_str(), s.size() + 1);
+		};
+		append(key);
+		for (const auto &field : value)
+			append(field);
 	}
+	const std::map<std::string, Uint32> reviewed{
+		{"B-Zone", 0xa2c6e3ccu},
+		{"Incubator", 0xcc72e54du},
+		{"Inventory", 0x70ed276bu},
+		{"Lampasso", 0x8c243a63u},
+		{"Ogorod", 0x6093c65du},
+		{"Podish", 0xc7be2a97u},
+		{"Spobs", 0xdaf14485u},
+		{"Threall", 0x0b19de60u},
+		{"VigBoo", 0x87acc630u},
+		{"ZeePa", 0xbb4226cau},
+	};
+	check(edits.size() == reviewed.size(), "English edits changed outside the reviewed rooms");
+	for (const auto &[room, crc] : reviewed)
+		if (edits.at(room) != crc)
+			throw std::runtime_error("Unexpected English dialogue change in " + room);
+
+	// These sentences were intact but attached to the wrong gameplay click.
+	check(
+		after.at("Podish/molecule/Cirt Story/4")[0].find("Another rumor") == 0 &&
+			after.at("VigBoo/molecule/NO-Cirt Delivery/1")[0].find("What I see") == 0 &&
+			after.at("ZeePa/molecule/Bad Larva Delivery/1")[0].find("Instead of me") == 0 &&
+			after.at("ZeePa/molecule/Spummy in Inventory/4")[0].find("That's where") == 0,
+		"English sentence moved to the wrong dialogue atom"
+	);
 }
 void run_canonical() {
 	setLang(RUSSIAN);
@@ -857,10 +847,25 @@ void run_canonical() {
 	dgD = new DiagenDispatcher;
 	dgD->init();
 	compare(ru, model(true, false), "English structure differs from Russian canon");
+	// Stable IDs retain the original names; players must see the inventory terms.
+	const std::map<std::string, const char *> items{
+		{"topic.valorin", "items.ITM29_NAME"},
+		{"topic.popon", "items.ITM31_NAME"},
+		{"topic.nucleoboom", "items.ITM34_NAME"},
+		{"topic.peeperette", "items.ITM35_NAME"},
+		{"topic.protozeek", "items.ITM36_NAME"},
+		{"topic.flymatic", "items.ITM55_NAME"},
+	};
 	std::set<std::string> ids;
 	for (auto *r = dgD->rtail; r; r = r->next)
-		for (auto *q = r->qAtail; q; q = q->next)
+		for (auto *q = r->qAtail; q; q = q->next) {
 			ids.insert(q->id);
+			if (auto item = items.find(q->id); item != items.end())
+				check(
+					SDL_strcasecmp(q->subj, vangers::localization::text(item->second)) == 0,
+					"English topic does not match its inventory label"
+				);
+		}
 	check(ids.size() == 89, "English articles split a Russian-canonical concept");
 	dgAtom soup;
 	soup.question_ids = {"topic.creature_soup"};

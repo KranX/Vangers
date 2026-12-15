@@ -23,7 +23,11 @@ change variant labels/comments, not the association with scenario action codes.
 Invalid payloads neither consume a choice nor send its events. The text-based
 `getAnswer` facade is retained only for the interactive legacy debug console.
 
-## New resources
+## Compiled resources
+
+The examples below describe tokens **after** the compiler inserts translated
+strings. Author new translations as [TOML fields](../data/data/README.md), not
+as a copy of these scripts.
 
 The existing two-header question grammar is retained, with an explicit ID in
 the first header and the localized label in the second:
@@ -61,8 +65,8 @@ requires a stable-ID-capable executable; older builds need their original data.
 
 Both packaged archives are now `DU` UTF-8. All **619 questions per locale**
 carry explicit IDs (89 distinct concepts), and all effective question links use
-`{#id}`. The authoritative sources are `data/data/ru/` and `data/data/en/`;
-shared scenario metadata remains outside the locale folders. The source compiler
+`{#id}`. The common script lives in `data/data/scenario/`;
+`data/data/ru/` and `data/data/en/` contain only translated fields. The source compiler
 keeps logical archive keys unchanged. Rebuild instructions and the byte-identical
 source/archive check are in [`data/data/README.md`](../data/data/README.md).
 
@@ -91,15 +95,16 @@ than frozen as compatibility behavior. Both locales use one `topic.creature_soup
 concept; the old English article no longer partitions topic visibility.
 Missing/joined EN links, wrong answer segmentation, duplicate phrases and inventory
 text truncation are repaired using existing English wording. Two malformed choice
-menus are repaired in both languages with the user's approval; no phrases or action
-codes are replaced. The complete audit and pending translation list are in
+menus are repaired in both languages without changing their phrases or action
+codes. The separate translation pass is documented in
 [`diagen-english-audit.md`](diagen-english-audit.md).
 
 Tests compare the Russian corpus with its historical model plus those two explicit
-markup fixes and the P19 typo fix (#720). English structure (including ordered
-links, levels, substitutions and actions) must match Russian. Its existing wording
-is separately checked for conservation, with only the reviewed duplicate removals
-and numeric correction.
+markup fixes, the P19 typo fix (#720) and the VigBoo correction (#725). English
+structure (including ordered links, levels, substitutions and actions) must match
+Russian. The wording check pins the reviewed English differences by room, including
+T1–T34, O3 and the terminology pass. Display names can change without
+renaming IDs (for example, `topic.protozeek` now displays “Wee Zeek”).
 Historical fixtures stay immutable: they are input evidence, not the desired EN
 scenario structure.
 

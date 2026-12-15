@@ -67,7 +67,7 @@
 "hud.MECH12_NAME" = "Rivet Bier"
 "hud.MECH13_NAME" = "Piercator"
 "hud.MECH14_NAME" = "Excorps"
-"hud.MECH15_NAME" = "Last Moggy"
+"hud.MECH15_NAME" = "The Last Mohican"
 "hud.MECH16_NAME" = "Queen Frog"
 "hud.MECH17_NAME" = "Lawn Mower"
 "hud.MECH18_NAME" = "BLOCH"
@@ -78,9 +78,9 @@
 "hud.MECH23_NAME" = "Sandoll"
 "hud.MECH24_NAME" = "Sandoll"
 "hud.MECH25_NAME" = "Sandoll"
-"hud.MECH26_NAME" = "Last Moggy"
-"hud.MECH27_NAME" = "Last Moggy"
-"hud.MECH28_NAME" = "Last Moggy"
+"hud.MECH26_NAME" = "The Last Mohican"
+"hud.MECH27_NAME" = "The Last Mohican"
+"hud.MECH28_NAME" = "The Last Mohican"
 "hud.MECH29_NAME" = "Queen Frog"
 "hud.MECH30_NAME" = "Queen Frog"
 "hud.MECH31_NAME" = "Queen Frog"
@@ -278,25 +278,25 @@
 "items.ITM28_COMMENTS" = "Some eleepods' stuff\nfrom Incubator"
 "items.ITM28_NAME" = "Phlegma"
 "items.ITM29_COMMENTS" = "Some beeboorats' stuff\nfrom VigBoo"
-"items.ITM29_NAME" = "Valorin"
+"items.ITM29_NAME" = "Heroin"
 "items.ITM30_COMMENTS" = "Some beeboorats' stuff\nfrom VigBoo"
 "items.ITM30_NAME" = "Shrub"
 "items.ITM31_COMMENTS" = "Some zeexens'\nstuff from ZeePa"
 "items.ITM31_INFO" = "Carries information..."
-"items.ITM31_NAME" = "Poponka"
+"items.ITM31_NAME" = "Poponder"
 "items.ITM32_COMMENTS" = "Some zeexens' stuff\nfrom B-Zone"
 "items.ITM32_NAME" = "Toxick"
 "items.ITM33_COMMENTS" = "Eleepods' cult doodad"
 "items.ITM33_NAME" = "eLeech"
 "items.ITM34_COMMENTS" = "Beeboorats' cult doodad"
-"items.ITM34_NAME" = "Kernoboo"
+"items.ITM34_NAME" = "Nucleoboom"
 "items.ITM34_PARAMS" = "%d"
 "items.ITM35_COMMENTS" = "Beeboorats' cult doodad"
-"items.ITM35_NAME" = "Pipetka"
+"items.ITM35_NAME" = "Peepette"
 "items.ITM35_PARAMS" = "%d"
 "items.ITM36_COMMENTS" = "Zeexens' cult doodad"
-"items.ITM36_NAME" = "WeeZyk"
-"items.ITM37_COMMENTS" = "Spectors' artefact\nLuck: 20"
+"items.ITM36_NAME" = "Wee Zeek"
+"items.ITM37_COMMENTS" = "Spectators' artefact\nLuck: 20"
 "items.ITM37_INFO" = "To activate select a function\r\non the control panel"
 "items.ITM37_NAME" = "Protractor"
 "items.ITM38_COMMENTS" = "Spirits' artefact\nDominance: 20"
@@ -366,11 +366,11 @@
 "items.ITM66_COMMENTS" = "Counselor's personal\narticle"
 "items.ITM66_NAME" = "Pipka"
 "items.ITM67_COMMENTS" = "Counselor's personal\narticle"
-"items.ITM67_NAME" = "Nobool"
+"items.ITM67_NAME" = "Noboom"
 "items.ITM68_COMMENTS" = "Counselor of VigBoo\nDominance: 50"
 "items.ITM68_NAME" = "Boorawchick"
 "items.ITM69_COMMENTS" = "Counselor's personal\narticle"
-"items.ITM69_NAME" = "Pereponka"
+"items.ITM69_NAME" = "Transponder"
 "items.ITM70_COMMENTS" = "Counselor's personal\narticle"
 "items.ITM70_NAME" = "Zeefick"
 "items.ITM71_NAME" = "Some clay debris"
@@ -516,7 +516,7 @@
 "menu.iSTR_LAN" = "LAN"
 "menu.iSTR_LAN_Servers" = "LAN Servers"
 "menu.iSTR_LOAD_GAME" = "LOAD GAME"
-"menu.iSTR_Last_Moggy" = "Last Moggy"
+"menu.iSTR_Last_Moggy" = "The Last Mohican"
 "menu.iSTR_Lawn_Mower" = "Lawn Mower"
 "menu.iSTR_MAIN_MENU" = "MAIN MENU"
 "menu.iSTR_MECHOSOMA" = "MECHOSOMA"
@@ -557,7 +557,7 @@
 "menu.iSTR_Phlegma" = "Phlegma"
 "menu.iSTR_Player_Settings" = "Player Settings"
 "menu.iSTR_Please_wait" = "Please wait"
-"menu.iSTR_Poponka" = "Poponka"
+"menu.iSTR_Poponka" = "Poponder"
 "menu.iSTR_Prehistory" = "Prehistory"
 "menu.iSTR_Present" = "Present"
 "menu.iSTR_Queen_Frog" = "Queen Frog"
@@ -658,9 +658,9 @@
 "descriptions.item.26" = "Conlarver A product of the Transmundane Bios which allowed them to take control over their Larvae and shut themselves up. It's both a trap and a container for a Larva. How it works is unknown. Supposedly it's based on knowledge of the metabolism of the Cryspo colony which has been lost."
 "descriptions.item.27" = "Nymbos This is where greenhorns earn their first beebs. It comes from old Eleepods and is wet, slimy, and disgusting. But some love it."
 "descriptions.item.28" = "Phlegma A jar of mucus. Rumors say there's a whole flood of this stuff in Incubator. To avoid suffocating, the inhabitants need somebody to cart it away all the time. Stinks like hell. After carrying it, your hold needs a good cleaning."
-"descriptions.item.29" = "Valorin A packed, wrapped Beeboorat. While you're carrying it, he tumbles about all and belts out stupid songs in a nasty voice. Sometimes howls. Very noisy type. But at least he's packed well."
-"descriptions.item.30" = "Shrub A packed Beeboorat stuck full of spikes. His fellows call him a \"castaway.\" Doesn't yell at all, but groans. Sometimes mumbles something about some kind of Buro. Looks like he's an unlucky fella. Rumor has it that Oboorez uses pipettes to sprout these guys in pots."
-"descriptions.item.31" = "Popon A woven pad made of some kind of smooth material. Zeexen scribble on it. It's a fragile and politically important item. Needs careful transportation."
+"descriptions.item.29" = "Heroin A packed, wrapped Beeboorat. While you're carrying it, he tumbles about all and belts out stupid songs in a nasty voice. Sometimes howls. Very noisy type. But at least he's packed well."
+"descriptions.item.30" = "Shrub A packed Beeboorat stuck full of spikes. His fellows call him a \"castaway.\" Doesn't yell at all, but groans. Sometimes mumbles something about some kind of Buro. Looks like he's an unlucky fella. Rumor has it that Oboorez uses peepettes to sprout these guys in pots."
+"descriptions.item.31" = "Poponder A woven pad made of some kind of smooth material. Zeexen scribble on it. It's a fragile and politically important item. Needs careful transportation."
 "descriptions.item.32" = "Toxick A vessel holding some kind of muddy pulp. Yucky stuff. There's nothing worse in all of Necross. If you spill it, this stuff gnaws at the mechos' insides. The malicious Zeexen want to poison all of the living creatures in the Chain with this guck."
 "descriptions.item.33" = "eLeech A cultic article. An integral part of Eleerection, an eleepods' ritual."
 "descriptions.item.34" = ""
@@ -675,8 +675,8 @@
 "descriptions.item.43" = "Rubbox A dog collar that Beeboorats put on every vanger they catch. If you lose this piece of tin, the generous Beeboorats will bestow it on you again, making you a poor slave all over again. By his rubbox, the Beeboorats can tell how useful a vanger is for them. So, to free yourself from their control, you have to play their stupid games and take care of your rubbox."
 "descriptions.item.44" = "Zig-Zagger (Sandrider part I) When you shake this, something rattles around inside. Sounds like dried beebs."
 "descriptions.item.45" = "Cart (Sandrider part II) These wheels could only belong to a huge, scary mechos. They're probably good for riding down beebs."
-"descriptions.item.46" = "Motor (Last Mohican part I) The complicated bowels of some craggy buggy."
-"descriptions.item.47" = "Box (Last Mohican part II) The wheels of this box don't work. Why it's still even around is unknown. Useless junk."
+"descriptions.item.46" = "Put-Put (The Last Mohican, part I) The complicated bowels of some craggy buggy."
+"descriptions.item.47" = "Box (The Last Mohican, part II) The wheels of this box don't work. Why it's still even around is unknown. Useless junk."
 "descriptions.item.48" = "Rattle (Queen Frog part I) A very nice piece of metal. Some blockhead once fixed it to the top of his mechos. He went off scaring beebs for some time, but he died soon after."
 "descriptions.item.49" = "Heavy Metal (Queen Frog part II) Whoever brought this heavy beast with him was definitely not right in the head. But it makes a good support for escave ceilings."
 "descriptions.item.50" = "Star (Lawn Mower part I) This piece of metal was brought here from Xplo. They took it out of some old rusty machine that came out of the sand after a storm."
@@ -684,7 +684,7 @@
 "descriptions.item.52" = "Husker (Wormmaster part I) This clockwork widget once started working on its own in an Eleepod's cellar and nearly cut his scratchers off!"
 "descriptions.item.53" = "Cogged Widget (Wormmaster part II) Nobody has any idea where to put this. Some think it's some strange kind of missile that might explode if handled carelessly."
 "descriptions.item.54" = "Tankacid Only the toughest and smartest vangers can get this souvenir from the darkest of the cursed worlds. The old Beeboorat counselor swears that if you put a couple of dried beebs into tankacid and pour it onto a hostile mechos, it will dissolve right before your eyes. Zeexen would give her last beeb for this stuff, which eats away iron ten times faster than toxick."
-"descriptions.item.55" = "Flymatic When you're tired of driving and trying to catch these agile beebs, you can use this widget. Show your mechos where to go and it will get you there. Maybe not quickly, but reliably."
+"descriptions.item.55" = "Peelot When you're tired of driving and trying to catch these agile beebs, you can use this widget. Show your mechos where to go and it will get you there. Maybe not quickly, but reliably."
 "descriptions.item.56" = "Boot Sector If you've gotten rich at last and have become a cirt hunter of the highest class, it's time to expand your domain. This gadget can instantly transfer a vanger from one mechos to another and even extract him out of a jam and into the nearest escave. This artifact makes its owner virtually invulnerable - he can even have several mechos on a world at the same time!"
 "descriptions.item.57" = "Incarnator A damned gift of the inhabitants of Threall. It's a mechos stealer. If you're tired of saving up the beebs for a decent buggy, get this ball. Track down a worthy mechos and throw this gadget at it. If it lands right in the mechos's hold, you'll become the new owner of the mechos, including all of its equipment! The old owner will end up in your ride. They probably made this widget so vangers don't sleep on the road."
 "descriptions.item.58" = "Gluek Active protoplasm. A product of the Softie civilization. Once activated, it senses any malfunctions in complex mechanisms and repairs them automatically. Used to repair mechos on the fly."
@@ -695,10 +695,10 @@
 "descriptions.item.63" = "Beeboorat A rude beeboorattish monkey. If he's not bellowing songs or shouting out orders, than he's teaching you how to drive your mechos. Sometimes he tries to jump out and catch approaching slaves while ordering them to explode. The best reward for carrying him is the moment he leaves."
 "descriptions.item.64" = "Zeex A restless beast. Never sits calmly, tries to fly up all the time. Just a habit. Tells odd jokes all the time, while continuously giggling and scratching herself with both paws. At times she breaks into laughter, pointing at approaching vangers."
 "descriptions.item.65" = "Stick It's rumored that Eleepods use this thing to stir nymbos. But nobody has really ever seen this, since the fatties hide their secrets carefully."
-"descriptions.item.66" = "Pip A clay article shaped like a Jablee seed. Old Oboorez often mistakes it for real pipette. But anyone caught for forgery is in big trouble!"
-"descriptions.item.67" = "Noboom Some stuff of an unknown nature. It'd be a good idea to throw it into some deep ditch on Glorx, or Geer'ah will find a way to punish the rascal who tries to present it to him pretending it's genuine Nucleoboom."
+"descriptions.item.66" = "Pip A clay article shaped like a Jablee seed. Old Oboorez often mistakes it for a real peepette. But anyone caught for forgery is in big trouble!"
+"descriptions.item.67" = "Noboom Some stuff of an unknown nature. It'd be a good idea to throw it into some deep ditch on Glorx, or Geer'ah will find a way to punish the rascal who tries to present it to him pretending it's a genuine Nucleoboom."
 "descriptions.item.68" = "Boorawchick The Beeboorat boss himself. He looks small and his voice is grating, but it's always an honor for a vanger to be this dwarf's personal driver."
-"descriptions.item.69" = "Poponlist A Zeexen checklist. Zeephra checks popons with it."
+"descriptions.item.69" = "Transponder A Zeexen checklist. Zeephra checks poponders with it."
 "descriptions.item.70" = "Zeefick The spawn of some yucky beast. Gotta be careful with it."
 "descriptions.item.71" = ""
 "descriptions.item.72" = ""

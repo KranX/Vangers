@@ -1,23 +1,51 @@
 # Dialogue sources
 
-These are the authoritative sources of `../diagen.text` and `../diagen_eng.text`.
+One scenario, many translations. Russian is the reference for structure and meaning.
+Only the **offline** compiler combines them. The game still reads the same UTF-8
+`DU` archives, under the same logical `data/<name>` entry names.
 
-- `ru/` and `en/`: single-language UTF-8 `.query` / `.text` files, with
-  `utf8_text` markers, explicit `[#topic.id]` headers and `{#topic.id}` links.
-- Root `.dil` files and `room.lst`: unchanged shared scenario/lookup metadata.
-  Their historical CP1251 source is decoded by the existing source compiler;
-  the resulting archives, including this metadata, are UTF-8 (`DU`).
+- `*.dil` and `room.lst`: shared conditions, actions, lookup names and room metadata
+  (historical CP1251). Do not translate.
+- `scenario/*.query` and `scenario/*.text`: shared UTF-8 Diagen script, including
+  question IDs, order of answers and links, moods, choices, action codes and
+  required variables. The first line is `utf8_text`.
+- `<locale>/<name>.query.toml` and `<locale>/<name>.text.toml`: UTF-8 strings
+  only. Keep the quoted keys stable. Order does not matter.
 
-Change a question's localized **second** header, never its first ID header.
-Keep the same ID in both locales. Scenario cells, answer levels, molecule names
-and variant action codes are not translations. See
-[`diagen-stable-ids.md`](../../docs/diagen-stable-ids.md) for the full contract.
+For example, in `scenario/Spobs.query`:
 
-The existing `DIAGEN_TEST` compiler reads localized files from the selected
-subdirectory, but writes the same logical `data/<name>` archive keys. Historical
-flat source fixtures remain supported. Obsolete bilingual `.query` / `.text`
-sources, backup `sav__.dil`, unused `query.lst` and Python-2 link checker have
-been replaced by these sources and production-parser tests.
+```text
+utf8_text
+@l10n:prefix @l10n:postfix
+[#topic.mechos] [@l10n:topic.mechos.title] @l10n:topic.mechos.0
+```
+
+In `en/Spobs.query.toml`:
+
+```toml
+[dialogue]
+"prefix" = "What is"
+"postfix" = "counselor?"
+"topic.mechos.title" = "mechos"
+"topic.mechos.0" = "Mechos..."
+```
+
+Each `@l10n:key` consumes one field. A suffix like `:B` in a title belongs to
+the script, not to the translated title. Keep `@? 2 6 0` and its label/comment
+pair for each action in the script. Slots are named explicitly, not matched
+by line number. Inserting a reply does not require renaming other keys.
+For substitutions, declare each name once in a quoted script field, e.g.
+`"@l10n:good_cirt_delivery.1 $(Cirt Delivery)"`. The translation must use
+the same names but may move or repeat them. Escape intentional line breaks
+as `\r\n` or `\n` in TOML. Text is inserted **after** tokenization.
+
+RU and EN must each be complete. Other locales may supply just the keys they
+translate; absent files and keys fall back to EN with diagnostics. Unknown,
+empty or invalid entries are errors. Use `ja/` as a small example. To build
+a third language, stage the common files, `scenario/`, `en/` and the new
+locale directory under `data/`, then run `diagen_source_test pack <locale>`.
+Do not copy the scenario into each locale. Historical flat and per-language
+script inputs remain supported when the scenario directory is absent.
 
 ## Rebuilding archives
 
@@ -26,7 +54,8 @@ Configure an **external** build with `BUILD_TESTING=ON`, then build
 writing into the source tree:
 
 ```sh
-OUT=$(mktemp -d /tmp/vangers-diagen-XXXXXXXX)
+mkdir -p "$HOME/tmp"
+OUT=$(mktemp -d "$HOME/tmp/vangers-diagen-XXXXXXXX")
 cmake \
   -DSOURCE_PARSER=/absolute/build/src/diagen_source_test \
   -DSOURCE_ROOT="$PWD/data/data" \
@@ -37,23 +66,20 @@ cmake \
 ```
 
 After reviewing the change, copy `$OUT/ru/diagen_new.text` to `data/diagen.text`
-and `$OUT/en/diagen_new.text` to `data/diagen_eng.text`. Run:
+and `$OUT/en/diagen_new.text` to `data/diagen_eng.text`. When English changes,
+also [rebuild the Japanese archive](../../docs/japanese-localization-pilot.md)
+to refresh its fallback text. Run:
 
 ```sh
 cmake --build /absolute/build
-ctest --test-dir /absolute/build --output-on-failure -R diagen
+ctest --test-dir /absolute/build --output-on-failure -R 'diagen|localization_japanese_pilot'
 ```
 
 `diagen_shipped_roundtrip` recompiles both locales and requires byte-identical
 archives, so an edit cannot silently leave a stale packaged resource. The
 shipped-runtime tests compare Russian with the immutable historical corpus plus
-the two choice-markup fixes and the P19 typo fix (#720). English structure must match Russian;
-its existing wording is checked separately, allowing the reviewed repairs only.
-See [the audit](../../docs/diagen-english-audit.md). New translations need an
-explicit update to that wording expectation, never a rewrite of historical
-compatibility fixtures.
-
-Quoted inventory prose contains intentional CRLF inside tokens. Git attributes
-disable newline conversion for the localized sources; preserve those token
-bytes when changing source formatting. Header/record line formatting itself
-does not control the displayed layout.
+the two choice-markup fixes, the P19 typo (#720) and the VigBoo correction (#725).
+English structure must match Russian; wording is checked separately, including
+T1–T34, O3 and the terminology update. See [the audit](../../docs/diagen-english-audit.md).
+New translations need an explicit update to the wording expectation, never a
+rewrite of historical compatibility fixtures.

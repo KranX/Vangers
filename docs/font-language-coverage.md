@@ -93,7 +93,7 @@ Compare original/new RU/EN at the same logical/window sizes. In this iteration:
 all original glyph maps/advances/contours are unchanged; 72 face/material/pitch/
 scale raster snapshots and all 184 stock description frames match the base.
 Corpus audit found one intentionally restored character in shipped RU dialogue:
-`№` in `Inventory.text` (previously missing in the v0.10 face, displayed as `?`).
+`№` in `Inventory.text.toml` (previously missing in the v0.10 face, displayed as `?`).
 Existing glyphs are unchanged; previously unsupported characters now use fallback.
 No relief/material parameters or click-animation commands were changed.
 
