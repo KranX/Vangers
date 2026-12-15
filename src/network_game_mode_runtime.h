@@ -200,6 +200,36 @@ class GameModeRuntime {
 	int timer_remaining_ms_ = -1;
 };
 
+// Read-only progress view derived from replicated objects owned by Lua modes.
+// Built-in Lua modes store the next expected checkpoint index in their
+// progress object and create one checkpoint object per route point.
+struct LuaModeCheckpointState {
+	int total = 0;
+	bool has_progress = false;
+	int expected = 0;
+	int passed = 0;
+};
+
+LuaModeCheckpointState ReadLuaModeCheckpointState(
+	const std::vector<NetworkObjectRecord> &snapshot,
+	const std::string &mode_name,
+	const std::string &progress_field,
+	std::uint16_t checkpoint_type_symbol,
+	std::uint16_t progress_type_symbol,
+	int fallback_total,
+	int station
+);
+
+// Finds the replicated checkpoint at the zero-based route index.
+bool FindLuaModeCheckpointCoordinates(
+	const std::vector<NetworkObjectRecord> &snapshot,
+	const std::string &mode_name,
+	std::uint16_t checkpoint_type_symbol,
+	int checkpoint_index,
+	int *x,
+	int *y
+);
+
 } // namespace vangers::network
 
 #endif // VANGERS_NETWORK_GAME_MODE_RUNTIME_H

@@ -1845,6 +1845,21 @@ void uvsLiveScriptedDeviceEvent(
 	}
 }
 
+void uvsLivePrepareGameModeWorldEntry() {
+	if (disabled || !LiveScriptingEnabled()) {
+		return;
+	}
+	if (session == nullptr && !StartSession()) {
+		return;
+	}
+	if (session == nullptr || !session->IsInitialized()) {
+		return;
+	}
+	NetworkGameModeSyncLiveSession(session.get(), 0);
+	session->SetNowMs(static_cast<std::int64_t>(SDL_GetTicks()));
+	session->PrepareGameModeWorldEntry();
+}
+
 void uvsLiveScriptingTick(std::uint64_t tick) {
 	if (disabled || !LiveScriptingEnabled()) {
 		return;

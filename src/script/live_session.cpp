@@ -4681,6 +4681,13 @@ void LiveScriptSession::RecordModeError(std::string message) {
 	last_mode_error_ = std::move(message);
 }
 
+void LiveScriptSession::PrepareGameModeWorldEntry() {
+	if (!initialized_ || lua_runtime_ == nullptr) {
+		return;
+	}
+	TickLiveMode();
+}
+
 void LiveScriptSession::TickLiveMode() {
 	if (lua_runtime_ == nullptr) {
 		return;

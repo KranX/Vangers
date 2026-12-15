@@ -1311,8 +1311,9 @@ void GameObjectDispatcher::Quant(void) {
 			UsedCheckNum,
 			NetworkGameModeCheckpointCount()
 		);
-		const int effect_x = target == 1 ? target_x : Gamer->pos_x;
-		const int effect_y = target == 1 ? target_y : Gamer->pos_y;
+		int effect_x = target == 1 ? target_x : Gamer->pos_x;
+		int effect_y = target == 1 ? target_y : Gamer->pos_y;
+		NetworkGameModeConsumePassPoint(&effect_x, &effect_y);
 		const vangers::script::GameModeView *presentation =
 			NetworkGameModeView();
 		const vangers::script::GameModePassEffect *pass_effect =

@@ -762,5 +762,65 @@ int main() {
 		"custom field advanced after the pass"
 	);
 
+	// Lua modes expose the same checkpoint stats through replicated objects:
+	// checkpoints carry `index`, progress carries the next expected index.
+	std::vector<NetworkObjectRecord> lua_records;
+	for (int index = 0; index < 3; ++index) {
+		NetworkObjectRecord checkpoint;
+		checkpoint.type_symbol = 5;
+		checkpoint.x = 100 + index * 50;
+		checkpoint.y = 200 + index * 25;
+		checkpoint.properties.push_back({"index", 1, index, {}});
+		checkpoint.properties.push_back({"game_mode", 3, 0, "snake:snake"});
+		lua_records.push_back(checkpoint);
+	}
+	NetworkObjectRecord progress_record;
+	progress_record.type_symbol = 6;
+	progress_record.owner = 7;
+	progress_record.properties.push_back({"game_mode", 3, 0, "snake:snake"});
+	progress_record.properties.push_back({"expected", 1, 1, {}});
+	lua_records.push_back(progress_record);
+	LuaModeCheckpointState lua_state = ReadLuaModeCheckpointState(
+		lua_records, "snake:snake", "expected", 5, 6, 0, 7
+	);
+	Check(
+		lua_state.total == 3 && lua_state.has_progress && lua_state.passed == 1,
+		"lua mode reads checkpoint total and passed count"
+	);
+	Check(
+		!ReadLuaModeCheckpointState(lua_records, "snake:snake", "expected", 5, 6, 0, 8)
+			 .has_progress,
+		"lua mode missing station progress"
+	);
+	lua_records.back().properties.back().int_value = -1;
+	lua_state = ReadLuaModeCheckpointState(
+		lua_records, "snake:snake", "expected", 5, 6, 0, 7
+	);
+	Check(
+		lua_state.total == 3 && lua_state.passed == 3,
+		"lua mode completed chain reports total passed"
+	);
+	lua_records.pop_back();
+	Check(
+		ReadLuaModeCheckpointState(lua_records, "snake:snake", "expected", 5, 6, 9, 7)
+				.total == 3,
+		"lua mode checkpoint total derives from records"
+	);
+	Check(
+		ReadLuaModeCheckpointState({}, "snake:snake", "expected", 5, 6, 9, 7).total == 9,
+		"lua mode checkpoint total falls back to setting"
+	);
+	int lua_x = 0;
+	int lua_y = 0;
+	Check(
+		FindLuaModeCheckpointCoordinates(lua_records, "snake:snake", 5, 2, &lua_x, &lua_y) &&
+			lua_x == 200 && lua_y == 250,
+		"lua mode checkpoint coordinates by index"
+	);
+	Check(
+		!FindLuaModeCheckpointCoordinates(lua_records, "snake:snake", 5, 3, &lua_x, &lua_y),
+		"lua mode missing checkpoint index"
+	);
+
 	return failures == 0 ? 0 : 1;
 }

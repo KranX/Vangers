@@ -1287,4 +1287,95 @@ int GameModeRuntime::CheckpointCount(const GameModeRuntimeContext &context) cons
 	return total;
 }
 
+namespace {
+
+bool RecordMatchesMode(
+	const NetworkObjectRecord &record,
+	const std::string &mode_name
+) {
+	const std::string record_mode = ObjectText(record, "game_mode");
+	return record_mode.empty() || record_mode == mode_name;
+}
+
+} // namespace
+
+LuaModeCheckpointState ReadLuaModeCheckpointState(
+	const std::vector<NetworkObjectRecord> &snapshot,
+	const std::string &mode_name,
+	const std::string &progress_field,
+	std::uint16_t checkpoint_type_symbol,
+	std::uint16_t progress_type_symbol,
+	int fallback_total,
+	int station
+) {
+	LuaModeCheckpointState state;
+	int checkpoint_count = 0;
+	if (checkpoint_type_symbol != 0xffffu) {
+		for (const NetworkObjectRecord &record : snapshot) {
+			if (record.type_symbol == checkpoint_type_symbol &&
+				RecordMatchesMode(record, mode_name)) {
+				++checkpoint_count;
+			}
+		}
+	}
+	state.total = checkpoint_count > 0 ? checkpoint_count : std::max(0, fallback_total);
+	if (progress_type_symbol != 0xffffu && station >= 0 && station <= 255) {
+		for (const NetworkObjectRecord &record : snapshot) {
+			if (record.type_symbol != progress_type_symbol ||
+				record.owner != static_cast<std::uint8_t>(station) ||
+				!RecordMatchesMode(record, mode_name)) {
+				continue;
+			}
+			state.has_progress = true;
+			state.expected = static_cast<int>(EntityInt(record, progress_field, 0));
+			break;
+		}
+	}
+	if (state.has_progress) {
+		if (state.expected < 0) {
+			state.passed = state.total;
+		} else if (state.total <= 0) {
+			state.passed = state.expected;
+		} else {
+			state.passed = std::min(state.expected, state.total);
+		}
+	}
+	return state;
+}
+
+bool FindLuaModeCheckpointCoordinates(
+	const std::vector<NetworkObjectRecord> &snapshot,
+	const std::string &mode_name,
+	std::uint16_t checkpoint_type_symbol,
+	int checkpoint_index,
+	int *x,
+	int *y
+) {
+	if (checkpoint_type_symbol == 0xffffu) {
+		return false;
+	}
+	constexpr std::int64_t kMissingIndex = -1000000000;
+	for (const NetworkObjectRecord &record : snapshot) {
+		if (record.type_symbol != checkpoint_type_symbol ||
+			!RecordMatchesMode(record, mode_name)) {
+			continue;
+		}
+		std::int64_t index = EntityInt(record, "checkpoint_index", kMissingIndex);
+		if (index == kMissingIndex) {
+			index = EntityInt(record, "index", kMissingIndex);
+		}
+		if (index != checkpoint_index) {
+			continue;
+		}
+		if (x != nullptr) {
+			*x = record.x;
+		}
+		if (y != nullptr) {
+			*y = record.y;
+		}
+		return true;
+	}
+	return false;
+}
+
 } // namespace vangers::network

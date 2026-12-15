@@ -83,6 +83,10 @@ enum uvsLiveTabutaskEventKind {
 	UVS_LIVE_TABUTASK_CYCLE = 4,
 };
 void uvsLiveNotifyTabutaskEvent(int kind, int index, int resolution);
+// Refreshes the Lua mode context and runs its start/tick hooks before a world
+// or escave entry creates the local vanger. This makes set_spawn() available
+// to NetworkGameModeSpawnPoint() before the first in-world script tick.
+void uvsLivePrepareGameModeWorldEntry();
 void uvsLiveScriptingTick(std::uint64_t tick);
 // Updates rendered scripted objects before the legacy object sort. No-op
 // without a live session. The legacy world owns model/terrain state.

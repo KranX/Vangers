@@ -164,14 +164,18 @@ class TestModeSink final: public vangers::script::LiveModeSink {
 		++compass_calls;
 	}
 	void SetSpawn(int x, int y) override {
-		(void)x;
-		(void)y;
+		last_spawn_x = x;
+		last_spawn_y = y;
+		++spawn_calls;
 	}
 	void Message(const std::string &text) override {
 		(void)text;
 	}
 
 	int compass_calls = 0;
+	int spawn_calls = 0;
+	int last_spawn_x = 0;
+	int last_spawn_y = 0;
 };
 
 } // namespace
@@ -307,8 +311,22 @@ int main() {
 			sink.entities.clear();
 			sink.creates.clear();
 			const int compass_before = mode_sink.compass_calls;
+			const int spawn_before = mode_sink.spawn_calls;
 			session.SetGameModeContext(mode_ctx);
 			session.SetNowMs(1000);
+			session.PrepareGameModeWorldEntry();
+			if (std::string(mode_name) != "control_point:control_point") {
+				Check(
+					mode_sink.spawn_calls > spawn_before,
+					std::string("mode publishes spawn before world entry: ") + mode_name
+				);
+			}
+			if (std::string(mode_name) == "snake:snake") {
+				Check(
+					mode_sink.last_spawn_x == 8292 && mode_sink.last_spawn_y == 7892,
+					"snake spawn ring point matches map size and station"
+				);
+			}
 			for (int tick = 1; tick <= 8; ++tick) {
 				mode_ctx.tick = static_cast<std::uint64_t>(tick);
 				mode_ctx.now_ms = 1000 + tick * 16;

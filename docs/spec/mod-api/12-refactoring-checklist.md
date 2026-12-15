@@ -1232,6 +1232,21 @@ repo может отличаться.
     встроенные режимы с high ID и проверяет compass у `snake`, `timed_race`
     и `snake_campaign`; `mod_api_ci` и профильные ctest зелёные.
 
+- [x] **R-04. Lua-режимы используют общую статистику, pass effect и spawn ring.**
+  - Для Lua-режимов `NetworkGameModeCheckpointCount`,
+    `NetworkGameModePassedCheckpointCount`, `NetworkGameModeCheckpointProgress`
+    и `NetworkGameModePollFinish` читают `expected` прогресс-объекта и число
+    replicated checkpoint-объектов (`ReadLuaModeCheckpointState`).
+  - Переход `expected` вперёд детектируется в `NetworkGameModeCheckPass` и
+    запускает штатный `SOUND_SUCCESS` + light/deform в точке пройденного
+    чекпоинта через `NetworkGameModeConsumePassPoint`.
+  - `uvsRestoreVanger` перед `NetworkGameModeSpawnPoint` вызывает
+    `uvsLivePrepareGameModeWorldEntry`, чтобы `on_start`/`on_tick` успели
+    опубликовать `set_spawn` с актуальным `map_size` до создания юнита.
+  - **Готово:** `network_game_mode_runtime` проверяет расчёт Lua-прогресса и
+    координат чекпоинта, `script_game_mode` — публикацию spawn ring до
+    world-entry; `mod_api_ci` и профильные ctest зелёные.
+
 ## 12.9. Что не входит
 
 - Серверная реализация: отдельный репозиторий. Это не значит, что сервер

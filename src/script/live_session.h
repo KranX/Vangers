@@ -325,6 +325,10 @@ class LiveScriptSession {
 	// Active mod-mode context, refreshed by the network layer before Tick().
 	// The session dispatches the registered Lua mode hooks from it.
 	void SetGameModeContext(LiveGameModeContext context);
+	// Runs the active Lua mode lifecycle once before a world/escave entry so
+	// on_start/on_tick can publish the spawn point for that map size. Does not
+	// flush network intents or advance side-mod timers.
+	void PrepareGameModeWorldEntry();
 	const LiveGameModeContext &GameModeContext() const noexcept {
 		return game_mode_context_;
 	}

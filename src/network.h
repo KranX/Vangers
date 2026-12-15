@@ -371,6 +371,9 @@ int NetworkGameModeCompassTarget(
 // Relays a checkpoint pass when the local vanger is inside the expected
 // checkpoint object. Returns true when this call advanced the progress.
 bool NetworkGameModeCheckPass(int x, int y);
+// Coordinates of the checkpoint just passed by a Lua mode. Returns true once
+// per pass so the world layer can place the native pass effect.
+bool NetworkGameModeConsumePassPoint(int *x, int *y);
 // Number of checkpoints passed in chain order, derived from the relayed
 // progress record. Equals the full count after the chain is complete.
 int NetworkGameModePassedCheckpointCount();

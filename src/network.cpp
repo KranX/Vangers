@@ -1644,9 +1644,146 @@ class LiveGameModeBridge final: public vangers::script::LiveModeSink {
 	bool spawn_valid = false;
 	int spawn_x = 0;
 	int spawn_y = 0;
+	bool pass_initialized = false;
+	int last_passed = 0;
+	bool pass_effect_valid = false;
+	int pass_effect_x = 0;
+	int pass_effect_y = 0;
 };
 
 LiveGameModeBridge live_game_mode_bridge;
+
+struct LuaModeObjectSymbols {
+	std::uint16_t checkpoint = 0xffff;
+	std::uint16_t progress = 0xffff;
+};
+
+LuaModeObjectSymbols ResolveLuaModeObjectSymbols(
+	const vangers::script::GameModeDefinition &mode
+) {
+	LuaModeObjectSymbols symbols;
+	const vangers::network::NetworkObjectTypeRegistry registry =
+		BuildLocalNetworkObjectTypes();
+	for (const vangers::script::GameModeObjectSlot &slot : mode.object_slots) {
+		const std::uint16_t symbol =
+			vangers::network::NetworkObjectTypeSymbol(registry, slot.object_type);
+		if (slot.slot == "checkpoint" || slot.slot == mode.checkpoint_slot) {
+			symbols.checkpoint = symbol;
+		} else if (slot.slot == mode.progress_slot) {
+			symbols.progress = symbol;
+		}
+	}
+	if (symbols.checkpoint == 0xffffu && !mode.checkpoint_object_type.empty()) {
+		symbols.checkpoint = vangers::network::NetworkObjectTypeSymbol(
+			registry, mode.checkpoint_object_type
+		);
+	}
+	return symbols;
+}
+
+int LuaModeCheckpointSettingTotal(const vangers::script::GameModeDefinition &mode) {
+	for (const vangers::network::NetworkGameSettingValue &field :
+		 active_game_settings.settings_values) {
+		if (field.name == "checkpoints_number" && field.type == 1) {
+			return static_cast<int>(field.int_value);
+		}
+	}
+	for (const vangers::script::GameModeSetting &setting : mode.settings) {
+		if (setting.name == "checkpoints_number") {
+			return static_cast<int>(setting.int_value);
+		}
+	}
+	return 0;
+}
+
+struct LuaModeProgressSnapshot {
+	vangers::network::LuaModeCheckpointState state;
+	LuaModeObjectSymbols symbols;
+};
+
+LuaModeProgressSnapshot QueryLuaModeProgress(
+	const vangers::script::GameModeDefinition &mode,
+	int station
+) {
+	LuaModeProgressSnapshot result;
+	result.symbols = ResolveLuaModeObjectSymbols(mode);
+	const std::vector<vangers::network::NetworkObjectRecord> records =
+		vangers::network::network_object_store.All();
+	result.state = vangers::network::ReadLuaModeCheckpointState(
+		records,
+		mode.name,
+		mode.progress_field,
+		result.symbols.checkpoint,
+		result.symbols.progress,
+		LuaModeCheckpointSettingTotal(mode),
+		station
+	);
+	return result;
+}
+
+bool FindLuaModeCheckpointPoint(
+	const vangers::script::GameModeDefinition &mode,
+	const LuaModeObjectSymbols &symbols,
+	int checkpoint_index,
+	int *x,
+	int *y
+) {
+	const std::vector<vangers::network::NetworkObjectRecord> records =
+		vangers::network::network_object_store.All();
+	return vangers::network::FindLuaModeCheckpointCoordinates(
+		records,
+		mode.name,
+		symbols.checkpoint,
+		checkpoint_index,
+		x,
+		y
+	);
+}
+
+bool CheckLuaModePass(const vangers::script::GameModeDefinition &mode, int x, int y) {
+	const LuaModeProgressSnapshot snapshot = QueryLuaModeProgress(mode, GlobalStationID);
+	if (!snapshot.state.has_progress) {
+		live_game_mode_bridge.pass_initialized = false;
+		live_game_mode_bridge.last_passed = 0;
+		return false;
+	}
+	int passed = snapshot.state.passed;
+	const bool chain_finish_pending =
+		live_game_mode_bridge.finish_requested &&
+		live_game_mode_bridge.finish_reason == "chain_complete";
+	if (chain_finish_pending && snapshot.state.total > passed) {
+		passed = snapshot.state.total;
+	}
+	if (!live_game_mode_bridge.pass_initialized) {
+		live_game_mode_bridge.pass_initialized = true;
+		live_game_mode_bridge.last_passed = passed;
+		return false;
+	}
+	if (passed <= live_game_mode_bridge.last_passed) {
+		if (passed < live_game_mode_bridge.last_passed) {
+			live_game_mode_bridge.last_passed = passed;
+		}
+		return false;
+	}
+	const int passed_index = live_game_mode_bridge.last_passed;
+	live_game_mode_bridge.last_passed = passed;
+	live_game_mode_bridge.pass_effect_valid = true;
+	live_game_mode_bridge.pass_effect_x = x;
+	live_game_mode_bridge.pass_effect_y = y;
+	int checkpoint_x = x;
+	int checkpoint_y = y;
+	if (FindLuaModeCheckpointPoint(
+			mode,
+			snapshot.symbols,
+			passed_index,
+			&checkpoint_x,
+			&checkpoint_y
+		)) {
+		live_game_mode_bridge.pass_effect_x = checkpoint_x;
+		live_game_mode_bridge.pass_effect_y = checkpoint_y;
+	}
+	return true;
+}
 #endif
 
 vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
@@ -1703,7 +1840,11 @@ bool IsLuaMode(const vangers::script::GameModeDefinition *mode) {
 int NetworkGameModeCheckpointCount() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		return QueryLuaModeProgress(*mode, GlobalStationID).state.total;
+#else
 		return 0;
+#endif
 	}
 	const vangers::network::GameModeRuntimeContext context =
 		BuildGameModeRuntimeContext(mode);
@@ -1735,6 +1876,15 @@ bool NetworkGameModePollFinish(int *passed_checkpoints) {
 			return false;
 		}
 		live_game_mode_bridge.finish_requested = false;
+		if (passed_checkpoints != nullptr) {
+			const LuaModeProgressSnapshot snapshot =
+				QueryLuaModeProgress(*mode, GlobalStationID);
+			int passed = snapshot.state.has_progress ? snapshot.state.passed : 0;
+			if (live_game_mode_bridge.finish_reason == "chain_complete") {
+				passed = snapshot.state.total > 0 ? snapshot.state.total : passed;
+			}
+			*passed_checkpoints = passed;
+		}
 		network_log_printf(
 			"GAME_MODE",
 			"result=lua_finish reason=%s",
@@ -2534,17 +2684,49 @@ bool NetworkGameModePassCheckpoint(int checkpoint_index) {
 bool NetworkGameModeCheckPass(int x, int y) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		return CheckLuaModePass(*mode, x, y);
+#else
+		(void)x;
+		(void)y;
 		return false;
+#endif
 	}
 	const vangers::network::GameModeRuntimeContext context =
 		BuildGameModeRuntimeContext(mode);
 	return game_mode_runtime.CheckPass(network_game_mode_backend, context, x, y);
 }
 
+bool NetworkGameModeConsumePassPoint(int *x, int *y) {
+#ifdef VANGERS_SCRIPTING
+	if (!live_game_mode_bridge.pass_effect_valid) {
+		return false;
+	}
+	live_game_mode_bridge.pass_effect_valid = false;
+	if (x != nullptr) {
+		*x = live_game_mode_bridge.pass_effect_x;
+	}
+	if (y != nullptr) {
+		*y = live_game_mode_bridge.pass_effect_y;
+	}
+	return true;
+#else
+	(void)x;
+	(void)y;
+	return false;
+#endif
+}
+
 int NetworkGameModePassedCheckpointCount() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		const LuaModeProgressSnapshot snapshot =
+			QueryLuaModeProgress(*mode, GlobalStationID);
+		return snapshot.state.has_progress ? snapshot.state.passed : 0;
+#else
 		return 0;
+#endif
 	}
 	const vangers::network::GameModeRuntimeContext context =
 		BuildGameModeRuntimeContext(mode);
@@ -2554,7 +2736,13 @@ int NetworkGameModePassedCheckpointCount() {
 int NetworkGameModeCheckpointProgress(int station) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
+#ifdef VANGERS_SCRIPTING
+		const LuaModeProgressSnapshot snapshot =
+			QueryLuaModeProgress(*mode, station);
+		return snapshot.state.has_progress ? snapshot.state.passed : -1;
+#else
 		return -1;
+#endif
 	}
 	const vangers::network::GameModeRuntimeContext context =
 		BuildGameModeRuntimeContext(mode);

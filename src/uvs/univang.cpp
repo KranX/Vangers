@@ -1094,6 +1094,9 @@ void uvsRestoreVanger(void) {
 			addVanger(v, v->Pspot, 1);
 		}
 	} else {
+#	ifdef VANGERS_SCRIPTING
+		uvsLivePrepareGameModeWorldEntry();
+#	endif
 		if (v->Pescave) {
 			int x, y;
 			NetworkGetStart(v->Pescave->name, x, y);
