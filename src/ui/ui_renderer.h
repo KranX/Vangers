@@ -218,6 +218,8 @@ class LayoutUiRenderer {
 	std::vector<std::string> BaseGameModeIds() const;
 	std::vector<std::string> GameModeItemIds() const;
 	void SyncNativeGameModeSelection();
+	bool FocusGameModeItem(const std::string &id);
+	void AdvanceGameModeAnimations();
 	void FocusGameMode(int delta);
 	void ChangeGameModePage(int delta);
 	void SetFocus(std::string id);
@@ -290,6 +292,7 @@ class LayoutUiRenderer {
 	std::vector<LayoutGameModeRow> game_mode_rows_;
 	int game_mode_page_ = 0;
 	std::string game_mode_focus_;
+	std::map<std::string, int> game_mode_scales_;
 	// The global menu Bug* objects, merged into every menu page as image
 	// widgets. Empty when the renderer is not on a menu screen.
 	std::vector<script::UiWidgetModel> menu_decorations_;

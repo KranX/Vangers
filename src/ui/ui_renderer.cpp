@@ -557,7 +557,14 @@ void LayoutUiRenderer::SetGameModeRows(std::vector<LayoutGameModeRow> rows) {
 	game_mode_rows_ = std::move(rows);
 	game_mode_page_ = 0;
 	game_mode_focus_.clear();
+	game_mode_scales_.clear();
 	RebuildGameModeWidgets();
+	if (!game_mode_rows_.empty()) {
+		for (const std::string &id : GameModeItemIds()) {
+			game_mode_scales_[id] =
+				id == game_mode_focus_ ? 256 : I_UNSELECT_SCALE;
+		}
+	}
 	SyncNativeGameModeSelection();
 }
 
@@ -827,6 +834,49 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 	}
 }
 
+bool LayoutUiRenderer::FocusGameModeItem(const std::string &id) {
+	if (game_mode_rows_.empty()) {
+		return false;
+	}
+	const std::vector<std::string> items = GameModeItemIds();
+	const auto found = std::find(items.begin(), items.end(), id);
+	if (found == items.end()) {
+		return false;
+	}
+	if (game_mode_focus_ == id) {
+		return true;
+	}
+	const int index = static_cast<int>(std::distance(items.begin(), found));
+	game_mode_focus_ = id;
+	const int page = index / kGameModePageSize;
+	if (page != game_mode_page_) {
+		game_mode_page_ = page;
+		RebuildGameModeWidgets();
+	}
+	if (game_mode_scales_.find(id) == game_mode_scales_.end()) {
+		game_mode_scales_[id] = I_UNSELECT_SCALE;
+	}
+	SyncNativeGameModeSelection();
+	RebuildFocus();
+	PlaySelectSound();
+	return true;
+}
+
+void LayoutUiRenderer::AdvanceGameModeAnimations() {
+	if (game_mode_rows_.empty()) {
+		return;
+	}
+	constexpr int kStep = 73;
+	for (auto &entry : game_mode_scales_) {
+		const int target = entry.first == game_mode_focus_ ? 256 : I_UNSELECT_SCALE;
+		if (entry.second < target) {
+			entry.second = std::min(target, entry.second + kStep);
+		} else if (entry.second > target) {
+			entry.second = std::max(target, entry.second - kStep);
+		}
+	}
+}
+
 void LayoutUiRenderer::FocusGameMode(int delta) {
 	if (game_mode_rows_.empty() || delta == 0) {
 		return;
@@ -847,11 +897,7 @@ void LayoutUiRenderer::FocusGameMode(int delta) {
 		current = delta > 0 ? -1 : 0;
 	}
 	current = (current + delta + count) % count;
-	game_mode_focus_ = items[static_cast<std::size_t>(current)];
-	game_mode_page_ = current / kGameModePageSize;
-	RebuildGameModeWidgets();
-	SyncNativeGameModeSelection();
-	RebuildFocus();
+	FocusGameModeItem(items[static_cast<std::size_t>(current)]);
 }
 
 void LayoutUiRenderer::ChangeGameModePage(int delta) {
@@ -1921,6 +1967,22 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 		return false;
 	}
 	if (code != -1 && code != -2) {
+		if (code == -3) {
+			// Mouse motion: unified mode rows focus from the same state that
+			// keyboard navigation uses. Consume the legacy -3 hover event for
+			// those rows so the native base objects cannot select a different
+			// row behind the layout focus.
+			if (screen_.name == "server_select_game" && !game_mode_rows_.empty()) {
+				const script::UiWidgetModel *hit = HitTest(x, y);
+				if (hit != nullptr &&
+					(hit->action.rfind("select_mode:", 0) == 0 ||
+					 IsBaseGameModeAction(hit->action))) {
+					FocusGameModeItem(hit->id);
+					return true;
+				}
+			}
+			return false;
+		}
 		if (screen_.name == "server_select_game" && !game_mode_rows_.empty()) {
 			if (code == SDL_SCANCODE_UP) {
 				FocusGameMode(-1);
@@ -2025,6 +2087,7 @@ void LayoutUiRenderer::Stop() {
 	game_mode_rows_.clear();
 	game_mode_page_ = 0;
 	game_mode_focus_.clear();
+	game_mode_scales_.clear();
 	if (save_screen_ != nullptr) {
 		if (acsScrD != nullptr && acsScrD->activeInput != nullptr &&
 			acsScrD->curScr == save_screen_) {
@@ -2550,11 +2613,23 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 	const script::UiWidgetModel *widget = HitTest(logical_x, logical_y);
 	if (escave_mode_) {
 		if (widget != nullptr && (widget->kind == "image" || widget->kind == "hitbox")) {
-			ActivateAction(widget->action, script::UiActionPayload{}, false);
-			if (widget->action.rfind("select_mode:", 0) == 0 ||
-				widget->action.rfind("select_mode_page", 0) == 0) {
+			const bool unified_mode =
+				screen_.name == "server_select_game" && !game_mode_rows_.empty();
+			const bool mod_row = widget->action.rfind("select_mode:", 0) == 0;
+			const bool base_row = unified_mode && IsBaseGameModeAction(widget->action);
+			if (mod_row || base_row) {
+				// Right click also changes the shared keyboard/mouse focus;
+				// it never opens the mod parameter page directly.
+				if (widget->id != game_mode_focus_) {
+					FocusGameModeItem(widget->id);
+				}
 				return;
 			}
+			if (widget->action.rfind("select_mode_page", 0) == 0) {
+				ActivateAction(widget->action, script::UiActionPayload{}, false);
+				return;
+			}
+			ActivateAction(widget->action, script::UiActionPayload{}, false);
 			iMouseX = logical_x;
 			iMouseY = logical_y;
 			if (iScrDisp != nullptr && iScrDisp->curScr != nullptr &&
@@ -2633,12 +2708,27 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 		return;
 	}
 	if (escave_mode_ && (widget->kind == "image" || widget->kind == "hitbox")) {
-		if (widget->action.rfind("select_mode:", 0) == 0 ||
-			widget->action.rfind("select_mode_page", 0) == 0) {
-			// Dynamically injected mode rows have no native object to forward
-			// the click to; the C++ action performs the page transition.
+		if (widget->action.rfind("select_mode_page", 0) == 0) {
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
 			return;
+		}
+		const bool unified_mode =
+			screen_.name == "server_select_game" && !game_mode_rows_.empty();
+		const bool mod_row = widget->action.rfind("select_mode:", 0) == 0;
+		const bool base_row = unified_mode && IsBaseGameModeAction(widget->action);
+		if (mod_row || base_row) {
+			// Unified built-in/mod rows share the same selection semantics:
+			// clicking an unfocused row focuses it; clicking the focused mod row
+			// opens its parameters, while a focused base row falls through to the
+			// native parameter-page event below.
+			if (widget->id != game_mode_focus_) {
+				FocusGameModeItem(widget->id);
+				return;
+			}
+			if (mod_row) {
+				ActivateAction(widget->action, script::UiActionPayload{}, false);
+				return;
+			}
 		}
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
@@ -3913,7 +4003,10 @@ void LayoutUiRenderer::DrawScreenWidgets(std::string_view only_prefix) {
 		}
 		int scale = widget.scale > 0 ? widget.scale : 256;
 		if (mode_row) {
-			scale = mode_focused ? 256 : I_UNSELECT_SCALE;
+			const auto animated = game_mode_scales_.find(widget.id);
+			scale = animated != game_mode_scales_.end()
+						? animated->second
+						: (mode_focused ? 256 : I_UNSELECT_SCALE);
 		}
 		int smooth = 0;
 		if (widget.kind == "button") {
@@ -4014,6 +4107,7 @@ void LayoutUiRenderer::RenderEscave() {
 		DrawLegacyText();
 		return;
 	}
+	AdvanceGameModeAnimations();
 	// Restore the clean location art; the legacy screen objects then draw the
 	// panels and the currently active button animation over it.
 	RestoreBackground();
@@ -4178,9 +4272,15 @@ void LayoutUiRenderer::FocusForTest(int delta) {
 }
 
 void LayoutUiRenderer::HoverForTest(int x, int y) {
+	const int window_x = WindowX(x);
+	const int window_y = WindowY(y);
+	if (escave_mode_ && screen_.name == "server_select_game" && !game_mode_rows_.empty()) {
+		HandleLiveInput(-3, window_x, window_y);
+		return;
+	}
 	// Run the same path as OS input: convert layout coordinates into presented
 	// window coordinates and let Hover convert them back.
-	Hover(WindowX(x), WindowY(y));
+	Hover(window_x, window_y);
 }
 
 void LayoutUiRenderer::ClickForTest(int x, int y) {
@@ -4216,6 +4316,10 @@ void LayoutUiRenderer::RightClickForTest(int x, int y) {
 }
 
 void LayoutUiRenderer::KeyForTest(int scancode) {
+	if (escave_mode_ && screen_.name == "server_select_game" && !game_mode_rows_.empty()) {
+		HandleLiveInput(scancode, 0, 0);
+		return;
+	}
 	HandleKey(scancode);
 }
 
@@ -4306,8 +4410,13 @@ std::string LayoutUiRenderer::DumpForTest() const {
 		}
 		if (widget.action.rfind("select_mode:", 0) == 0 ||
 			(!game_mode_rows_.empty() && IsBaseGameModeAction(widget.action))) {
-			scale = (!game_mode_focus_.empty() && widget.id == game_mode_focus_) ? 256
-																				 : I_UNSELECT_SCALE;
+			const auto animated = game_mode_scales_.find(widget.id);
+			if (animated != game_mode_scales_.end()) {
+				scale = animated->second;
+			} else {
+				scale = (!game_mode_focus_.empty() && widget.id == game_mode_focus_) ? 256
+																					 : I_UNSELECT_SCALE;
+			}
 		}
 		const int alt_space = widget.space >= 0 ? widget.space : 5;
 		const int alt_width = widget.alt_label.empty()
