@@ -56,7 +56,7 @@ C++-ядро явным, тестируемым и пригодным для д�
 | Игровой цикл и переходы состояний живут в RTO-диспетчере и глобалах | `road.cpp`, `runtime.h`, `GameQuantReturnValue`, `gqObj`, `RTO_*` | Нельзя переиспользовать цикл вне приложения; переходы экранов завязаны на legacy-таймеры |
 | Симуляция, отрисовка, UI, звук и сеть в одних файлах | `units/mechos.cpp` (~418 КБ), `uvs/univang.cpp` (~337 КБ), `units/items.cpp`, `units/hobj.cpp` | Любая правка правил задевает legacy-рендеринг/глобалы; нет headless-пути |
 | Сетевое состояние знает о режимах и представлении | `network.cpp`: `LiveGameModeBridge`, `CheckLuaModePass`, `NetworkGameMode*`, компас/spawn/pass effect; `hobj.cpp`/`mechos.cpp` напрямую дёргают `NetworkGameMode*` | Транспорт, режимы и HUD сцеплены; серверная часть и симуляция зависят от UI-состояния |
-| Глобальный replicated-store | `network_object_store` — глобальный объект в `network_object_store.h`; `network_object_world.cpp` сам создаёт `ScriptedWorldObject` | Нельзя подменить хранилище в тестах; рендеринг replicated-объектов встроен в сетевой слой |
+| Глобальное NetReplicated-хранилище | `network_object_store` — глобальный объект в `network_object_store.h`; `network_object_world.cpp` сам создаёт `ScriptedWorldObject` | Нельзя подменить хранилище в тестах; рендеринг NetReplicated-объектов встроен в сетевой слой |
 | Lua-мост — god-adapter | `uvs/live_bridge.cpp` (~68 КБ): снимки, команды, контент, UI-текст, save/load, физические/эффектные sinks; `script/live_session.cpp` (~152 КБ) | Скрипты и моды видят legacy-структуры через один огромный адаптер; изменения в uvs ломают API |
 | Контент и runtime смешаны | `script/game_data.cpp` (~143 КБ) грузит `.prm`, хранит определения, реестр типов/режимов и контент-паки | Каталог данных нельзя использовать отдельно от Lua/legacy-загрузки |
 | Две параллельные модели режимов | C++ `network_game_mode_runtime.*` и Lua-режимы в `network.cpp`/`behavior_host.cpp`; представление режима применяется в `hobj.cpp` | Новые режимы требуют правок в C++-ядре и особых веток `IsLuaMode` |
@@ -117,9 +117,9 @@ root и блоком сети/репликации.
 └───────────────────────┘  └──────────────────────────────────┘
 
      ┌─────────────────────────────────────────────────────────┐
-     │                 Сеть и репликация                       │
-     │  protocol / relay session / replicated objects / access │
-     │  adapter: реализует ReplicatedObjects и Transport       │
+     │                  Сеть и репликация                      │
+     │  protocol / relay / NetReplicated objects / access      │
+     │  adapter: NetReplicatedObjects + Transport              │
      └─────────────────────────────────────────────────────────┘
 ```
 
@@ -139,7 +139,7 @@ root и блоком сети/репликации.
 | `content` | неизменяемым каталогом определений (предметы, мехи, миры, города, модели, эффекты, типы, режимы), загрузчиками `.prm` и mod-контента | изменяемым состоянием сессии, Lua-поведением | value-типов/схем |
 | `mods` | манифестами, `mod_schema`, компиляцией `mod:init`/`mod:start`, хешами, песочницей, диагностикой, CLI | legacy-структурами и отрисовкой | `content`-моделей, Lua runtime |
 | `script` | Lua VM, расписанием событий/таймеров, фасадами `ctx`/`vangers` | игровым состоянием напрямую | портов `game`, `mods`, `content` |
-| `net` | протоколом, relay-сессией, replicated-object store, проверкой свойств/access на клиенте | правилами режимов и отрисовкой | контрактов репликации, `content`-схем, `engine` transport |
+| `net` | протоколом, relay-сессией, NetReplicated-object store, проверкой свойств/access на клиенте | правилами режимов и отрисовкой | контрактов репликации, `content`-схем, `engine` transport |
 | `legacy` (временно) | адаптерами над старыми `uvs`/`units`/`actint` | новой логикой | портов `game`, `presentation` |
 
 Внутри `game` выделяются домены:
@@ -170,8 +170,8 @@ root и блоком сети/репликации.
 | `GameCommand` / `PlayerIntent` | валидируемая мутация: движение, торговля, предметы, бой, переход, spawn и т. д. | UI/input/Lua → `game` |
 | `GameEvent` | события домена: тик, урон, покупка, квест, чекпоинт, смена мира, финиш | `game` → presentation/script/net/audio |
 | `ContentCatalog` | неизменяемые определения и поиск по имени/id | `content` |
-| `ReplicatedObjects` | `List/Get/Create/Update/Delete/Subscribe`, локальные station/world, проверка доступа | `net` adapter; in-memory adapter для тестов |
-| `ModeRuntime` / `ModeHost` | lifecycle режима, тик, работа с replicated-объектами, view-intents | встроенные C++-драйверы и Lua-режимы через один контракт |
+| `NetReplicatedObjects` | `List/Get/Create/Update/Delete/Subscribe`, локальные station/world, проверка доступа | `net` adapter; in-memory adapter для тестов |
+| `ModeRuntime` / `ModeHost` | lifecycle режима, тик, работа с NetReplicated-объектами, view-intents | встроенные C++-драйверы и Lua-режимы через один контракт |
 | `ModeViewIntent` | локальные намерения режима: `set_spawn`, `set_compass`, `show_message`, `finish` | `presentation`/`app` |
 | `PresentationPort` | эффекты, звук, сообщения, HUD, переходы экранов | `presentation` |
 | `TransportSession` | connect/send/recv/disconnect/status, сетевые события | `net`/engine transport |
@@ -185,9 +185,9 @@ root и блоком сети/репликации.
 - **События вместо опроса.** `GameEvent` и события репликации доставляются
   подписчикам в детерминированном порядке, а не вытаскиваются из глобалов;
 - **View-intents не реплицируются.** Компас, spawn, сообщения, звук и эффекты —
-  локальное представление; durable-состояние режима живёт в replicated-объектах;
+  локальное представление; durable-состояние режима живёт в NetReplicated-объектах;
 - **Один владелец состояния.** `game` владеет игровым состоянием; `net`
-  владеет записями replicated-объектов и их репликацией; `content` — только
+  владеет записями NetReplicated-объектов и их репликацией; `content` — только
   неизменяемыми определениями; `presentation` не хранит игровых данных.
 
 ### 3.4. Целевые модули
@@ -196,7 +196,7 @@ root и блоком сети/репликации.
 src/
   app/                  # composition root, цикл, состояния сессии, save/load
   presentation/
-    world/              # world presenter, replicated objects, labels, compass
+    world/              # world presenter, NetReplicated objects, labels, compass
     ui/                 # ActInt/iScreen/UI-контроллеры и view models
     hud/                # HUD, сообщения, диалоги
     input/              # платформенный ввод -> интенты
@@ -238,8 +238,8 @@ CMake-цели должны повторять слои:
    обрабатывает объекты/режимы, формирует `GameEvent`.
 5. **Lua post-tick:** моды получают события, ставят команды/интенты в
    ограниченные очереди; адаптеры применяют их в разрешённой фазе.
-6. **Replication flush:** разрешённые изменения replicated-объектов
-   отправляются через `ReplicatedObjects`.
+6. **Replication flush:** разрешённые изменения NetReplicated-объектов
+   отправляются через `NetReplicatedObjects`.
 7. **Presentation:** presenters обновляют мир, HUD, звук и эффекты по
    снимкам/событиям; никаких изменений домена.
 
@@ -263,7 +263,7 @@ replication-слоя; legacy-форматы поддерживаются ада�
    Временные legacy-глобалы доступны только через один адаптер и не
    используются новым кодом.
 6. Встроенные C++-режимы и Lua-режимы используют один контракт `ModeRuntime`
-   и один `ReplicatedObjects`; особые ветки `IsLuaMode` в сети/представлении
+   и один `NetReplicatedObjects`; особые ветки `IsLuaMode` в сети/представлении
    не допускаются.
 7. `mod.toml`, `mod:init`/`mod:start`, терминология ревизии 6 (`object_type`,
    `object`, `properties`, `access`, `settings`, `slot`, `view`, `lua`) и
@@ -271,7 +271,7 @@ replication-слоя; legacy-форматы поддерживаются ада�
 8. Сохранение — только через версионированные DTO; новые поля не добавляются
    в legacy-структуры «напрямую».
 9. Сервер по-прежнему не исполняет Lua и не симулирует игру: он хранит,
-   валидирует и ретранслирует replicated-состояние.
+   валидирует и ретранслирует NetReplicated-состояние.
 
 ### 3.7. Целевая структура типов, классов и связей
 
@@ -288,18 +288,18 @@ replication-слоя; legacy-форматы поддерживаются ада�
         ┌────────────────────┘         └─────────────────────┐
         │ owns                                            │ owns
         ▼                                                 ▼
-┌────────────────┐   const&   ┌────────────────┐   uses   ┌────────────────────┐
-│ ContentCatalog │◀───────────│  GameSession   │─────────▶│ ReplicationSession │
-│  (immutable)   │            │                │  port    │  : ReplicatedObjects│
-└────────────────┘            │  owns:         │          │  owns store        │
-        ▲                     │  - WorldState  │          │  uses Transport    │
-        │ reads               │  - services    │          └─────────┬──────────┘
+┌────────────────┐   const&   ┌────────────────┐   uses   ┌───────────────────────┐
+│ ContentCatalog │◀───────────│  GameSession   │─────────▶│ NetReplicationSession │
+│  (immutable)   │            │                │  port    │ : NetReplicatedObjects│
+└────────────────┘            │  owns:         │          │  owns store           │
+        ▲                     │  - WorldState  │          │  uses Transport       │
+        │ reads               │  - services    │          └─────────┬─────────────┘
         │                     │  - ModeRuntime │                    │ events
         │                     └───┬────────┬───┘                    ▼
-        │                         │        │               ┌────────────────────┐
-        │                         │ emits  │ snapshot      │ ReplicatedObject   │
-        │                         ▼        ▼               │ Store / Protocol   │
-        │                  ┌────────────┐  ┌────────────┐  └────────────────────┘
+        │                         │        │               ┌───────────────────────┐
+        │                         │ emits  │ snapshot      │ NetReplicatedObject   │
+        │                         ▼        ▼               │ Store / Protocol      │
+        │                  ┌────────────┐  ┌────────────┐  └───────────────────────┘
         │                  │ GameEvent  │  │GameSnapshot│
         │                  └─────┬──────┘  └─────┬──────┘
         │                        │               │
@@ -326,25 +326,25 @@ replication-слоя; legacy-форматы поддерживаются ада�
 - `AppContext` владеет всеми долгоживущими объектами и связывает порты;
   сервисы не создают друг друга через глобалы.
 - `GameSession` владеет `WorldState`, доменными сервисами и `ModeRuntime`;
-  получает `const ContentCatalog&` и `ReplicatedObjects&`, публикует
+  получает `const ContentCatalog&` и `NetReplicatedObjects&`, публикует
   `GameEvent` и отдаёт неизменяемый `GameSnapshot`.
 - `ModeRuntime` (C++ или Lua) получает `ModeContext` со ссылками на
-  `WorldQuery`, `ReplicatedObjects`, `ModeViewSink` и `ContentCatalog`;
+  `WorldQuery`, `NetReplicatedObjects`, `ModeViewSink` и `ContentCatalog`;
   не владеет ни одним из них.
 - `Presentation` читает `GameSnapshot`, потребляет `GameEvent`, реализует
   `ModeViewSink`/`PresentationSink` и вызывает `engine`; ввод превращается в
   `GameCommand`/`PlayerIntent`, которые применяет `GameSession`.
 - `ScriptRuntime` владеет `ScriptEngine` и обращается к игре только через
-  `ScriptPorts` (`WorldQuery`, `GameCommands`, `ReplicatedObjects`,
+  `ScriptPorts` (`WorldQuery`, `GameCommands`, `NetReplicatedObjects`,
   `ContentCatalog`, presentation-sinks, save).
-- `ReplicationSession` реализует `game::ReplicatedObjects`, владеет
-  `ReplicatedObjectStore` и использует `TransportSession`/`ProtocolCodec`;
-  входящие изменения публикует как события `ReplicatedObjectSink`.
+- `NetReplicationSession` реализует `game::NetReplicatedObjects`, владеет
+  `NetReplicatedObjectStore` и использует `TransportSession`/`ProtocolCodec`;
+  входящие изменения публикует как события `NetReplicatedObjectSink`.
 - `ModHost` и `ContentLoader` превращают файлы/моды в неизменяемые
   `CompiledModSet` и `ContentCatalog`; их читают `ScriptRuntime`, `net` и
   `presentation`, но не изменяют.
 - `SaveCoordinator` собирает DTO из `GameSession`, `ScriptRuntime` и
-  `ReplicationSession`; legacy-кодеки подключаются только как адаптеры версий.
+  `NetReplicationSession`; legacy-кодеки подключаются только как адаптеры версий.
 
 Пространства имён повторяют слои и модули:
 
@@ -370,7 +370,7 @@ namespace vangers::game {
 
 using ActorId = std::uint32_t;
 using WorldObjectId = std::uint64_t;
-using ReplicatedObjectId = std::uint64_t; // 64-bit, не сужать до int32
+using NetReplicatedObjectId = std::uint64_t; // 64-bit, не сужать до int32
 using StationId = std::uint8_t;
 using WorldId = std::uint16_t;
 using Tick = std::uint64_t;
@@ -398,7 +398,7 @@ struct Result {
 } // namespace vangers::game
 ```
 
-`ReplicatedObjectId` остаётся 64-битным: это уже исправлено в live-хранилище
+`NetReplicatedObjectId` остаётся 64-битным: это уже исправлено в live-хранилище
 и не должно потеряться при переносе.
 
 #### 3.7.2. Доменные сущности `game`
@@ -574,7 +574,7 @@ struct GameSnapshot {
     std::optional<ActorId> local_player;
     std::vector<ActorView> actors;
     std::vector<WorldObjectView> objects;
-    std::vector<ReplicatedObjectView> replicated;
+    std::vector<NetReplicatedObjectView> net_replicated;
     ModeSnapshot mode;
 };
 
@@ -588,7 +588,7 @@ public:
 private:
     WorldState world_;
     const content::ContentCatalog &content_;
-    ReplicatedObjects &replicated_;
+    NetReplicatedObjects &net_replicated_;
     std::unique_ptr<ModeRuntime> mode_;
     EventDispatcher events_;
     EconomyService economy_;
@@ -669,7 +669,7 @@ using GameEvent = std::variant<
 
 Репликация описывается портом в `game`, а транспорт и wire-формат — в `net`.
 Объекты `snake:checkpoint`, `snake:progress`, `control_point:marker` и т. п.
-для домена/режимов — это `ReplicatedObjectView` с типизированными
+для домена/режимов — это `NetReplicatedObjectView` с типизированными
 свойствами, а не `NetworkObjectRecord` из `network_object.h`.
 
 ```cpp
@@ -686,8 +686,8 @@ struct PropertyValue {
 
 enum class VisibleTo { SameWorld, Owner, Team, Everyone };
 
-struct ReplicatedObjectView {
-    ReplicatedObjectId id{};
+struct NetReplicatedObjectView {
+    NetReplicatedObjectId id{};
     std::string object_type;
     std::uint16_t type_version = 1;
     StationId owner{};
@@ -704,7 +704,7 @@ struct ReplicatedObjectView {
     int Int(std::string_view name, int fallback = 0) const;
 };
 
-struct ReplicatedCreate {
+struct NetReplicatedCreate {
     std::string object_type;
     std::uint16_t type_version = 0;
     WorldId world{};
@@ -715,8 +715,8 @@ struct ReplicatedCreate {
     std::vector<PropertyValue> properties;
 };
 
-struct ReplicatedUpdate {
-    ReplicatedObjectId id{};
+struct NetReplicatedUpdate {
+    NetReplicatedObjectId id{};
     std::optional<Vec2i> position;
     std::optional<int> radius;
     std::optional<VisibleTo> visible_to;
@@ -724,16 +724,16 @@ struct ReplicatedUpdate {
     std::vector<PropertyValue> properties; // частичное обновление
 };
 
-class ReplicatedObjects {
+class NetReplicatedObjects {
 public:
-    virtual ~ReplicatedObjects() = default;
-    virtual std::vector<ReplicatedObjectView> List(WorldId world) const = 0;
-    virtual std::vector<ReplicatedObjectView> ListAll() const = 0;
-    virtual const ReplicatedObjectView *Find(ReplicatedObjectId id) const = 0;
-    virtual Result<ReplicatedObjectId> Create(const ReplicatedCreate &request) = 0;
-    virtual Status Update(const ReplicatedUpdate &request) = 0;
-    virtual Status Delete(ReplicatedObjectId id) = 0;
-    virtual Subscription Subscribe(ReplicatedObjectSink &sink) = 0;
+    virtual ~NetReplicatedObjects() = default;
+    virtual std::vector<NetReplicatedObjectView> List(WorldId world) const = 0;
+    virtual std::vector<NetReplicatedObjectView> ListAll() const = 0;
+    virtual const NetReplicatedObjectView *Find(NetReplicatedObjectId id) const = 0;
+    virtual Result<NetReplicatedObjectId> Create(const NetReplicatedCreate &request) = 0;
+    virtual Status Update(const NetReplicatedUpdate &request) = 0;
+    virtual Status Delete(NetReplicatedObjectId id) = 0;
+    virtual Subscription Subscribe(NetReplicatedObjectSink &sink) = 0;
     virtual StationId LocalStation() const = 0;
     virtual WorldId LocalWorld() const = 0;
     virtual std::uint32_t NextClientSequence() = 0;
@@ -766,7 +766,7 @@ struct ModeContext {
 
     const content::ModeDefinition *definition = nullptr;
     WorldQuery *world = nullptr;
-    ReplicatedObjects *objects = nullptr;
+    NetReplicatedObjects *objects = nullptr;
     ModeViewSink *view = nullptr;
     EventQueue *events = nullptr;
     const ModeSettingsView *settings = nullptr;
@@ -791,7 +791,7 @@ public:
     virtual void OnWorldEnter(ModeContext &ctx) = 0;
     virtual void OnTick(ModeContext &ctx, TimeMs dt_ms) = 0;
     virtual void OnObjectChanged(ModeContext &ctx,
-                                 const ReplicatedObjectView &object) = 0;
+                                 const NetReplicatedObjectView &object) = 0;
     virtual void OnCommand(ModeContext &ctx, const GameCommand &command) {}
     virtual void OnFinish(ModeContext &ctx, std::string_view reason) = 0;
     virtual ModeSnapshot Snapshot() const = 0;
@@ -915,7 +915,7 @@ namespace vangers::script {
 struct ScriptPorts {
     game::WorldQuery *world = nullptr;
     game::GameCommands *commands = nullptr;
-    game::ReplicatedObjects *objects = nullptr;
+    game::NetReplicatedObjects *objects = nullptr;
     const content::ContentCatalog *content = nullptr;
 
     presentation::EffectSink *effects = nullptr;
@@ -977,7 +977,7 @@ public:
 `LiveScriptSession` расщепляется на `script::ScriptRuntime` (VM и
 планирование) и `script::api::*` (фасады). Старые `Live*Sink`-интерфейсы
 становятся портами `game`/`presentation` (`GameCommands`,
-`ReplicatedObjects`, `ModeViewSink`, `EffectSink`, `AudioSink`); тонкий
+`NetReplicatedObjects`, `ModeViewSink`, `EffectSink`, `AudioSink`); тонкий
 адаптер, который их связывает, живёт в `app`/`legacy`.
 
 #### 3.7.7. Сеть и репликация
@@ -996,12 +996,12 @@ public:
     static Result<NetworkObjectRecord> Decode(std::span<const std::uint8_t> data);
 };
 
-class ReplicatedObjectStore {
+class NetReplicatedObjectStore {
 public:
-    void Apply(ReplicatedRecord record);
-    void Remove(ReplicatedObjectId id);
+    void Apply(NetReplicatedRecord record);
+    void Remove(NetReplicatedObjectId id);
     std::vector<NetworkObjectRecord> Snapshot(WorldId world) const;
-    const NetworkObjectRecord *Find(ReplicatedObjectId id) const;
+    const NetworkObjectRecord *Find(NetReplicatedObjectId id) const;
     std::vector<NetworkObjectRecord> SnapshotAll() const;
     // события created/updated/removed
 };
@@ -1015,24 +1015,24 @@ public:
     virtual void Disconnect() = 0;
 };
 
-class ReplicationSession final : public game::ReplicatedObjects {
+class NetReplicationSession final : public game::NetReplicatedObjects {
 public:
-    ReplicationSession(TransportSession &transport, ProtocolCodec &codec,
-                       ReplicatedObjectStore &store, /* ... */);
-    // реализация game::ReplicatedObjects:
+    NetReplicationSession(TransportSession &transport, ProtocolCodec &codec,
+                          NetReplicatedObjectStore &store, /* ... */);
+    // реализация game::NetReplicatedObjects:
     // List/Find/Create/Update/Delete/Subscribe/LocalStation/LocalWorld
-    // конвертирует NetworkObjectRecord <-> game::ReplicatedObjectView
+    // конвертирует NetworkObjectRecord <-> game::NetReplicatedObjectView
 };
 
-class LocalReplicatedObjects final : public game::ReplicatedObjects {
+class LocalNetReplicatedObjects final : public game::NetReplicatedObjects {
     // in-memory реализация для headless-тестов и одиночной игры
 };
 
 } // namespace vangers::net
 ```
 
-`ReplicatedObjectStore` больше не глобальный объект: им владеет
-`ReplicationSession`/`AppContext`. `NetworkObjectWorldQuant` и
+`NetReplicatedObjectStore` больше не глобальный объект: им владеет
+`NetReplicationSession`/`AppContext`. `NetworkObjectWorldQuant` и
 `ScriptedWorldObject` не входят в `net`; их заменяет presentation-слой.
 
 #### 3.7.8. Представление и приложение
@@ -1055,7 +1055,7 @@ public:
 private:
     WorldView view_;
     LabelRenderer labels_;
-    // кэш descriptors по ReplicatedObjectId, fallback label = id
+    // кэш descriptors по NetReplicatedObjectId, fallback label = id
 };
 
 class UiController { /* экраны/меню/магазин/инвентарь/диалоги */ };
@@ -1091,7 +1091,7 @@ private:
     std::unique_ptr<game::GameSession> game_;
     std::unique_ptr<presentation::Presentation> presentation_;
     std::unique_ptr<script::ScriptRuntime> script_;
-    std::unique_ptr<net::ReplicationSession> net_;
+    std::unique_ptr<net::NetReplicationSession> net_;
     std::unique_ptr<mods::ModHost> mods_;
     std::unique_ptr<SaveCoordinator> save_;
     AppStateMachine states_;
@@ -1112,7 +1112,7 @@ private:
 | `ContentCatalog` | `AppContext` (`shared_ptr<const>`) | процесс/сессия | только чтение после `Seal()` |
 | `ModHost` / `CompiledModSet` | `AppContext` | загрузка/перезагрузка модов | результат компиляции неизменяем |
 | `ScriptRuntime` | `AppContext` | сессия/процесс | VM и подписки; домен через порты |
-| `ReplicationSession` / `ReplicatedObjectStore` | `AppContext`/сетевая сессия | подключение | записи меняются событиями relay/клиента |
+| `NetReplicationSession` / `NetReplicatedObjectStore` | `AppContext`/сетевая сессия | подключение | записи меняются событиями relay/клиента |
 | `GameSession` / `WorldState` | `AppContext`/`SessionCoordinator` | одна игровая сессия | мутации через команды/`Tick` |
 | `ModeRuntime` | `GameSession` | активный режим | состояние режима; view — в presentation |
 | `GameSnapshot` | создаётся `GameSession`, передаётся `shared_ptr<const>` | до следующего тика | только чтение |
@@ -1132,19 +1132,19 @@ private:
 | `uvsVanger`, `uvsWorld`, `uvsEscave`, `uvsShop` | временно `legacy`-адаптеры; состояние переносится в `game::Actor`/`WorldState`/`ShopState` |
 | `GameData` | `content::ContentCatalog` + `content::ContentLoader` |
 | `TypeRegistry`, `GameModeRegistry`, `GameModeDefinition`, `GameModeView` | `content::ObjectTypeRegistry`, `content::ModeRegistry`, `content::ModeDefinition`, `content::ModePresentationDef` |
-| `NetworkObjectRecord` / `LiveNetworkObject` | `net` wire/store-типы + `game::ReplicatedObjectView` (порт) |
-| глобальный `network_object_store` | внедряемый `net::ReplicatedObjectStore` |
+| `NetworkObjectRecord` / `LiveNetworkObject` | `net` wire/store-типы + `game::NetReplicatedObjectView` (порт) |
+| глобальный `network_object_store` | внедряемый `net::NetReplicatedObjectStore` |
 | `GameModeRuntimeContext` | `game::ModeContext` |
-| `GameModeObjectBackend` | `game::ReplicatedObjects` |
+| `GameModeObjectBackend` | `game::NetReplicatedObjects` |
 | `GameModeRuntime` (C++) | `game::ModeRuntime` + `game::CheckpointRaceMode`/`TimedRaceMode` |
 | `GameModePassEvent`, `GameModeFinishEvent` | `game::GameEvent` / `ModeViewSink` + `ModePresentationDef` |
 | `LiveCommand`, `LiveCommandSink` | `game::GameCommand`, `game::GameCommands` |
 | `LiveScriptSession` | `script::ScriptRuntime` + `script::api::*` + `game::ModeRuntime` для Lua-режима |
 | `LiveEffectSink`, `LiveAudioSink`, `LiveModeSink` | `presentation::EffectSink`, `presentation::AudioSink`, `game::ModeViewSink` |
-| `LiveNetworkSink` | `game::ReplicatedObjects` (+ `net::ReplicationSession`) |
+| `LiveNetworkSink` | `game::NetReplicatedObjects` (+ `net::NetReplicationSession`) |
 | `LivePhysicalSink` | `game::SpawnService` / `presentation::WorldPresenter` (по типу объекта) |
 | `HeadlessWorld` | `game::HeadlessSession` (тестовый адаптер `WorldQuery`/`GameCommands`) |
-| `NetworkObjectWorldQuant`, `ScriptedWorldObject` | `presentation::WorldPresenter` / `ReplicatedObjectPresenter` |
+| `NetworkObjectWorldQuant`, `ScriptedWorldObject` | `presentation::WorldPresenter` / `NetReplicatedObjectPresenter` |
 | `GameQuantRTO`, `GameQuantReturnValue` | `app::GameApplication` / `app::AppStateMachine` |
 
 ---
@@ -1179,7 +1179,7 @@ private:
   размеры крупных файлов).
 - [ ] **ARCH-02. Каркас контрактов.** Вынести в отдельные заголовки
   минимальные версии `GameSnapshot`, `GameCommand`, `GameEvent`,
-  `ReplicatedObjects`, `ContentCatalog`, `PresentationPort`, `ModeViewIntent`,
+  `NetReplicatedObjects`, `ContentCatalog`, `PresentationPort`, `ModeViewIntent`,
   переиспользуя существующие `Live*Sink`-структуры, где это возможно.
 - [ ] **ARCH-03. Зависимостный guard.** Добавить проверку (CMake-цели и/или
   простой include-скрипт в CI), запрещающую новые include-направления:
@@ -1216,7 +1216,7 @@ private:
   - `net/replication` — `NetworkObjectStore` как внедряемый объект (без
     глобального инстанса), события created/updated/removed, валидация свойств
     и access-проверки.
-- [ ] **ARCH-21. Вынести отрисовку replicated-объектов из сети.**
+- [ ] **ARCH-21. Вынести отрисовку NetReplicated-объектов из сети.**
   `network_object_world.cpp` и создание `ScriptedWorldObject` перенести в
   `presentation/world`: рендер модели, масштаба, подписи и z — представление;
   сеть отдаёт только записи store/события.
@@ -1224,7 +1224,7 @@ private:
   `network_game_mode_runtime.*`, `LiveGameModeBridge`, `CheckLuaModePass`,
   `NetworkGameMode*` API и применение pass effect/компаса/finish перенести в
   `game/modes` + `presentation`:
-  - режим работает через `ReplicatedObjects` и `WorldQuery`;
+  - режим работает через `NetReplicatedObjects` и `WorldQuery`;
   - view-intents (`set_compass`, `set_spawn`, `show_message`, `finish`,
     pass effect) уходят в `ModeViewIntent`/presentation;
   - `hobj.cpp`/`mechos.cpp` перестают знать о `NetworkGameMode*`.
@@ -1287,7 +1287,7 @@ replay-тесты не дают расхождений; legacy-реализац�
   `EffectSink`, `AudioSink`, `ModeViewIntent` в `presentation/effects`,
   `presentation/audio`, `presentation/world`. Убрать вызовы `MapD.CreateLight`,
   `EffD.CreateDeform`, `SOUND_SUCCESS`, `aOutText32clip`, `XGR_*` из `game`-
-  модулей; подписи/модели/масштабы replicated-объектов вычисляются в
+  модулей; подписи/модели/масштабы NetReplicated-объектов вычисляются в
   presenter'е.
 - [ ] **ARCH-42. UI-модели и тексты.** Перенести `script/ui_model.cpp`,
   `ui/*`, `uvsLive*Lines` и провайдеры текста в presentation-адаптеры;
@@ -1314,7 +1314,7 @@ replay-тесты не дают расхождений; legacy-реализац�
   связывание портов.
 - [ ] **ARCH-52. Единый контракт режимов.** Убрать ветки `IsLuaMode` из сети и
   представления; C++-драйверы и Lua-режимы работают через один `ModeRuntime` и
-  `ReplicatedObjects`. `headless_world` становится тестовым/эталонным
+  `NetReplicatedObjects`. `headless_world` становится тестовым/эталонным
   адаптером, а не отдельной вселенной.
 - [ ] **ARCH-53. Content pipeline и reload.** Перенести `uvsLiveApply*`
   (`live_content.cpp`) в `content/apply`; разделить загрузку, валидацию и
@@ -1352,7 +1352,7 @@ replay-тесты не дают расхождений; legacy-реализац�
 ### 5.1. Взятие чекпоинта и pass effect
 
 **Сейчас.** `CheckLuaModePass` в `src/network.cpp` читает
-`network_object_store`, сравнивает replicated progress и складывает точку
+`network_object_store`, сравнивает NetReplicated progress и складывает точку
 эффекта в глобальный `live_game_mode_bridge`:
 
 ```cpp
@@ -1402,7 +1402,7 @@ if (NetworkON && Gamer != nullptr &&
 ```cpp
 // game/modes/lua_mode_runtime.cpp
 void LuaModeRuntime::OnObjectChanged(ModeContext &ctx,
-                                     const ReplicatedObjectView &object) {
+                                     const NetReplicatedObjectView &object) {
     const auto progress = ReadProgress(ctx, ctx.local_station);
     if (!progress.has_progress || progress.passed <= last_passed_) return;
     const auto checkpoint = FindCheckpoint(ctx, last_passed_);
@@ -1436,7 +1436,7 @@ void PassEffectPresenter::Apply(const GameEvent &event,
 передаёт позицию локального игрока в `GameSession`, а `WorldPresenter`
 применяет `GameEvent`/`ModeViewSink`.
 
-### 5.2. Модель и подпись replicated-объекта (чекпоинты `snake`)
+### 5.2. Модель и подпись NetReplicated-объекта (чекпоинты `snake`)
 
 **Сейчас.** `network_object_world.cpp::NetworkObjectWorldQuant` читает
 snapshot глобального `network_object_store`, `Describe` достаёт свойства и
@@ -1466,12 +1466,12 @@ void ScriptedWorldObject::DrawLabel(void) const {
 }
 ```
 
-**Станет.** Сеть отдаёт `ReplicatedObjectView` и события, а модель/подпись/
+**Станет.** Сеть отдаёт `NetReplicatedObjectView` и события, а модель/подпись/
 масштаб/z вычисляет и рисует presentation:
 
 ```cpp
-// presentation/world/replicated_object_presenter.cpp
-RenderedObjectDescriptor Describe(const game::ReplicatedObjectView &object) {
+// presentation/world/net_replicated_object_presenter.cpp
+RenderedObjectDescriptor Describe(const game::NetReplicatedObjectView &object) {
     RenderedObjectDescriptor d;
     d.model = object.Text("model");
     d.label = object.Text("label");
@@ -1482,8 +1482,8 @@ RenderedObjectDescriptor Describe(const game::ReplicatedObjectView &object) {
     return d;
 }
 
-void ReplicatedObjectPresenter::OnObjectChanged(
-    const game::ReplicatedObjectView &object) {
+void NetReplicatedObjectPresenter::OnObjectChanged(
+    const game::NetReplicatedObjectView &object) {
     descriptors_[object.id] = Describe(object);
     view_dirty_ = true;
 }
@@ -1592,8 +1592,8 @@ if (!catalog.ok()) return catalog.status();
 auto ports = script::ScriptPorts{
     .world = game.get(),
     .commands = game.get(),
-    .objects = net ? static_cast<game::ReplicatedObjects *>(net.get())
-                   : static_cast<game::ReplicatedObjects *>(local_objects.get()),
+    .objects = net ? static_cast<game::NetReplicatedObjects *>(net.get())
+                   : static_cast<game::NetReplicatedObjects *>(local_objects.get()),
     .content = catalog.value().get(),
     .effects = presentation->Effects(),
     .audio = presentation->Audio(),
@@ -1742,7 +1742,7 @@ bool NetworkGameModeCheckPass(int x, int y) {
 ```
 
 **Станет.** `GameSession` владеет одним `ModeRuntime`, выбранным фабрикой
-по `ModeDefinition::kind`; оба варианта работают с `ReplicatedObjects` и
+по `ModeDefinition::kind`; оба варианта работают с `NetReplicatedObjects` и
 `ModeContext`:
 
 ```cpp
@@ -1770,7 +1770,7 @@ void GameSession::Tick(TimeMs now_ms, TimeMs dt_ms) {
 ```
 
 `CheckpointRaceMode`/`TimedRaceMode` переносятся из
-`network_game_mode_runtime.*` на `game::ModeContext`/`ReplicatedObjects`;
+`network_game_mode_runtime.*` на `game::ModeContext`/`NetReplicatedObjects`;
 `LuaModeRuntime` вызывает хуки поведения через `script::ScriptRuntime` и
 использует тот же порт. `GameModePassEvent`/`GameModeFinishEvent` заменяются
 `GameEvent`/`ModeViewSink`, ветки `IsLuaMode` исчезают из `net` и
@@ -1802,7 +1802,7 @@ struct GameSaveDto {
 struct SaveBundle {
     GameSaveDto game;
     script::SaveStateDto script;
-    net::ReplicatedSaveDto replicated;
+    net::NetReplicatedSaveDto net_replicated;
 };
 
 class SaveCoordinator {
@@ -1847,7 +1847,7 @@ public:
 | `src/network.cpp` — режимы/UI | `src/game/modes`, `src/presentation` | `LiveGameModeBridge`, `CheckLuaModePass`, `NetworkGameMode*`, компас/spawn/pass/finish | особые ветки `IsLuaMode` удаляются |
 | `src/network_object.cpp`, `network_object_store.*` | `src/net/replication` | модель объекта, свойства, snapshot, события, валидация, access | глобальный `network_object_store` заменяется внедряемым store |
 | `src/network_object_world.cpp` | `src/presentation/world` | создание/обновление видимых объектов по snapshot, подписи/модели | сеть не знает о `ScriptedWorldObject` и рендере |
-| `src/network_game_mode_runtime.*` | `src/game/modes` | C++-драйверы checkpoint/timed race, цикл режима, работа с replicated-объектами | view-дескрипторы применяются presentation, а не `hobj` |
+| `src/network_game_mode_runtime.*` | `src/game/modes` | C++-драйверы checkpoint/timed race, цикл режима, работа с NetReplicated-объектами | view-дескрипторы применяются presentation, а не `hobj` |
 | `src/network_game_settings.*`, `network_mod_manifest.*`, `network_protocol.h` | `src/net/protocol`, `content`/`mods` | настройки игры/модов, handshake-артефакты, wire-format | значения и версии артефактов не меняются |
 | `src/zmod_client.*`, `xsocket.*`, `network_cancel.*` | `src/net/transport` | транспортный клиент, сокеты, отмена сетевых операций | — |
 
@@ -1896,7 +1896,7 @@ public:
 
 1. Закрыть этап 0 (этот документ + guard + контрактные заголовки).
 2. Выполнить ARCH-20/21/22 — выделить сеть/репликацию и вынести рендер
-   replicated-объектов и применение режимов из сети в presentation.
+   NetReplicated-объектов и применение режимов из сети в presentation.
 3. Параллельно начать ARCH-30/31 — разделить `GameData` на контент-каталог и
    вынести экономику/торговлю (для неё уже есть правила и shadow-тесты).
 4. После первых срезов ввести `AppContext` (этап 1) и переходить к остальным
@@ -1913,7 +1913,7 @@ public:
 3. Каждый домен имеет одного владельца состояния и один набор правил; дубли из
    legacy удалены после shadow/replay-паритета.
 4. Встроенные C++-режимы и Lua-режимы работают через общий контракт и общий
-   слой replicated-объектов.
+   слой NetReplicated-объектов.
 5. `mod_api_ci`, golden-хеши модов, `script_*` тесты, replay/desync и
    совместимость с `vangers-srv` зелёные; контракт модов ревизии 6 не изменён.
 6. CMake/include-guard в CI не пропускает запрещённые зависимости; временный
