@@ -1,4 +1,4 @@
-# Multiplayer chat and player names (stage 6b)
+# Multiplayer chat and player names
 
 Display names and chat text live in UTF-8 in the client. The existing player
 option is already UTF-8; that value goes to the registration boundary, not
@@ -8,10 +8,8 @@ scalars. This is not grapheme editing or a custom IME composition UI.
 
 Chat input/history, player buttons, the player list/results, compass selection
 captions, vehicle labels, and notifications that contain player names use the
-UTF-8 model. Remaining static UVS and multiplayer sentences aren't retranslated
-by this change. The older Hall of Fame query remains CP866. TTF uses the
-existing font roles/fallback; the optional bitmap renderer remains lossy only at
-the rasterization boundary. Existing chat geometry, controls and history
+UTF-8 model. The older Hall of Fame query remains CP866. See [fonts](fonts.md)
+for coverage and fallback. Existing chat geometry, controls and history
 scrolling are retained. Wider incoming text can use successive history rows.
 Player buttons shorten only the name when necessary, leaving the world/team
 suffix visible. If a player leaves or the roster changes the selected slot's

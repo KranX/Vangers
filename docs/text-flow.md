@@ -1,9 +1,5 @@
 # Measured text layout
 
-Stage 1 of [the localization roadmap](text-localization-roadmap.md).
-Base: `feature/text-rendering` at `6b6b4a6` (PR #697). This stage changes layout,
-not the accepted TTF outlines, relief material, palette or button animation.
-
 ## Shared contract
 
 `src/text/layout.{h,cpp}` accepts canonical UTF-8, a logical width and a measurement
@@ -20,7 +16,7 @@ registry in this module and no new dependency.
   immediately following form feed does not create an extra empty display row.
 - Prefer spaces/tabs for word breaks; NBSP is not a break space. Long words
   can split at scalar boundaries without detaching combining marks. Horizontal
-  Japanese uses [punctuation constraints](font-language-coverage.md). A box
+  Japanese uses [punctuation constraints](fonts.md#unicode-boundaries). A box
   too narrow for a CJK glyph or combining sequence fails explicitly. Only
   callers requesting emergency breaks may relax punctuation constraints.
 - Metric queries use exponential/binary search bounded near a display line's
@@ -97,11 +93,9 @@ example credits) retain their authored layout; long paged prose belongs in a
 
 ## Verification
 
-Automated coverage exercises UTF-8 boundaries, measured width, paragraphs, hard
-and page breaks, empty/final pages, long words, metric-query bounds, production
-bitmap/TTF consumers, full-screen page state/clipping restoration, whole dialogue
-continuations through `aciNextPhrase`, terminal-page speech locking, long Unicode
-rows, next/back navigation and source/SCB policy round trips.
+```sh
+ctest --test-dir "$build" --output-on-failure -R 'text_layout|_flow_|iscreen_script_roundtrip'
+```
 
 Use isolated game data to compare RU/EN history and dialogue before and after
 layout changes. Check paragraph mode, injected long replies and full-screen

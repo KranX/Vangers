@@ -44,7 +44,7 @@ experiments remain on the original lab branch. New extension tools are maintaine
 here, as described below.
 
 
-## European extension and Japanese fallback (stage 5)
+## European extension and Japanese fallback
 
 The existing three faces now add 183 European characters each. Base letters use
 our existing game outlines; accents, strokes and eszett are new font-space
@@ -73,4 +73,4 @@ for all existing distribution paths.
 HarfBuzz supplies canonical adjacent-pair and combining-mark data at runtime.
 Unicode terms: `tools/fonts/UNICODE-LICENSE.txt`, also delivered
 with the locale files. Detailed renderer contract/limits and coverage checker:
-[font-language-coverage.md](../../../../docs/font-language-coverage.md).
+[fonts.md](../../../../docs/fonts.md).
