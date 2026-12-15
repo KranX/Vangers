@@ -40,7 +40,7 @@ C++-ядро явным, тестируемым и пригодным для д�
    рендеринга, звука, UI, сокетов и Lua.
 3. **Приложение** собирает слои вместе и управляет жизненным циклом сессии.
 4. **Движок** даёт рендеринг, физику/коллайды, звук, ресурсы, ввод и транспорт.
-5. **Контент, Lua и моды** поставляют данные и расширения через явные порты.
+5. **Контент, Lua и моды** поставляют данные и расширения через явные контракты.
 6. **Сеть и репликация** — адаптер между игровой логикой и relay/транспортом.
 
 Критерий готовности архитектуры: новую игровую фичу можно реализовать в
@@ -57,7 +57,7 @@ C++-ядро явным, тестируемым и пригодным для д�
 | Симуляция, отрисовка, UI, звук и сеть в одних файлах | `units/mechos.cpp` (~418 КБ), `uvs/univang.cpp` (~337 КБ), `units/items.cpp`, `units/hobj.cpp` | Любая правка правил задевает legacy-рендеринг/глобалы; нет headless-пути |
 | Сетевое состояние знает о режимах и представлении | `network.cpp`: `LiveGameModeBridge`, `CheckLuaModePass`, `NetworkGameMode*`, компас/spawn/pass effect; `hobj.cpp`/`mechos.cpp` напрямую дёргают `NetworkGameMode*` | Транспорт, режимы и HUD сцеплены; серверная часть и симуляция зависят от UI-состояния |
 | Глобальное NetReplicated-хранилище | `network_object_store` — глобальный объект в `network_object_store.h`; `network_object_world.cpp` сам создаёт `ScriptedWorldObject` | Нельзя подменить хранилище в тестах; рендеринг NetReplicated-объектов встроен в сетевой слой |
-| Lua-мост — god-adapter | `uvs/live_bridge.cpp` (~68 КБ): снимки, команды, контент, UI-текст, save/load, физические/эффектные sinks; `script/live_session.cpp` (~152 КБ) | Скрипты и моды видят legacy-структуры через один огромный адаптер; изменения в uvs ломают API |
+| Lua-мост — god-adapter | `uvs/live_bridge.cpp` (~68 КБ): снимки, команды, контент, UI-текст, save/load, физические/эффектные `Live*Sink`-интерфейсы; `script/live_session.cpp` (~152 КБ) | Скрипты и моды видят legacy-структуры через один огромный адаптер; изменения в uvs ломают API |
 | Контент и runtime смешаны | `script/game_data.cpp` (~143 КБ) грузит `.prm`, хранит определения, реестр типов/режимов и контент-паки | Каталог данных нельзя использовать отдельно от Lua/legacy-загрузки |
 | Две параллельные модели режимов | C++ `network_game_mode_runtime.*` и Lua-режимы в `network.cpp`/`behavior_host.cpp`; представление режима применяется в `hobj.cpp` | Новые режимы требуют правок в C++-ядре и особых веток `IsLuaMode` |
 | Правила уже частично вынесены, но состояние — нет | `src/core/*_rules`, `core/universe`, `core/shop`, `script/headless_world.*`, shadow/replay-тесты | Есть хороший фундамент, но legacy-код остаётся авторитетным и дублирует правила |
@@ -71,7 +71,7 @@ C++-ядро явным, тестируемым и пригодным для д�
   `sensor_rules`, `device_rules`, `universe`, `world_generation` и т. д.);
 - шов `Live*Sink` в `script/live_session.h` (`LiveCommandSink`,
   `LiveNetworkSink`, `LivePhysicalSink`, `LiveEffectSink`, `LiveAudioSink`,
-  `LiveModeSink`) — прообраз портов;
+  `LiveModeSink`) — прообраз контрактов;
 - `NetworkObjectStore`/`network_object.*` как основа реплицируемой модели;
 - `script/headless_world.*` как детерминированный тестовый адаптер;
 - shadow/replay-тесты (`script_*_shadow_test`, `script_net_desync_test`,
@@ -108,12 +108,12 @@ root и блоком сети/репликации.
 │  Бой/правила  Сохранение  GameSession                        │
 │                 Внутренние интерфейсы C++                    │
 └───────┬───────────────────────────────┬──────────────────────┘
-        │ Состояние игры / порты        │ Точки расширения
+        │ Состояние игры / контракты    │ Точки расширения
 ┌───────▼───────────────┐  ┌────────────▼─────────────────────┐
 │         Движок        │  │      Контент, Lua, моды          │
 │ рендеринг, физика,    │  │ каталог контента, mod_schema,    │
 │ звук, ресурсы, ввод   │  │ Lua VM/ctx, сценарии, правила    │
-│ транспорт/сеть        │  │ (через порты game)               │
+│ транспорт/сеть        │  │ (через контракты game)           │
 └───────────────────────┘  └──────────────────────────────────┘
 
      ┌─────────────────────────────────────────────────────────┐
@@ -125,22 +125,22 @@ root и блоком сети/репликации.
 
 Сеть и репликация изображены отдельно, потому что это одновременно адаптер
 движка (транспорт, пакеты) и игровой логики (реплицируемое состояние, права
-доступа, режимы). В коде это выражается портами, а не включением network-кода
+доступа, режимы). В коде это выражается контрактами, а не включением network-кода
 в домен.
 
 ### 3.2. Слои и ответственность
 
 | Слой | Владеет | Не владеет | Может зависеть от |
 | --- | --- | --- | --- |
-| `app` | жизненным циклом процесса и сессии, порядком тиков, composition root, загрузкой/сохранением, переходами экранов | игровыми правилами, отрисовкой, протоколом | портов `game`, `presentation`, `net`, `content`, `script`, `engine` |
+| `app` | жизненным циклом процесса и сессии, порядком тиков, composition root, загрузкой/сохранением, переходами экранов | игровыми правилами, отрисовкой, протоколом | контрактов `game`, `presentation`, `net`, `content`, `script`, `engine` |
 | `presentation` | view models, presenters, экранами, HUD, диалогами, вводом, очередями эффектов/звука, отрисовкой мира | игровым состоянием и правилами | публичного API `game`, `engine`, контрактов представления |
-| `game` | состоянием мира и актёров, инвентарём, экономикой, квестами, боевыми и мировыми правилами, режимами, статистикой, save-DTO, `GameSession` | UI, рендерингом, звуком, сокетами, Lua, legacy-глобалами | `core`/value-типов, объявленных портов |
+| `game` | состоянием мира и актёров, инвентарём, экономикой, квестами, боевыми и мировыми правилами, режимами, статистикой, save-DTO, `GameSession` | UI, рендерингом, звуком, сокетами, Lua, legacy-глобалами | `core`/value-типов, объявленных контрактов |
 | `engine` | рендерингом, террейном, физикой/коллизиями, частицами, звуком, ресурсами, платформенным вводом, транспортом | игровыми сущностями и правилами | внешних библиотек |
 | `content` | неизменяемым каталогом определений (предметы, мехи, миры, города, модели, эффекты, типы, режимы), загрузчиками `.prm` и mod-контента | изменяемым состоянием сессии, Lua-поведением | value-типов/схем |
 | `mods` | манифестами, `mod_schema`, компиляцией `mod:init`/`mod:start`, хешами, песочницей, диагностикой, CLI | legacy-структурами и отрисовкой | `content`-моделей, Lua runtime |
-| `script` | Lua VM, расписанием событий/таймеров, фасадами `ctx`/`vangers` | игровым состоянием напрямую | портов `game`, `mods`, `content` |
+| `script` | Lua VM, расписанием событий/таймеров, фасадами `ctx`/`vangers` | игровым состоянием напрямую | контрактов `game`, `mods`, `content` |
 | `net` | протоколом, relay-сессией, NetReplicated-object store, проверкой свойств/access на клиенте | правилами режимов и отрисовкой | контрактов репликации, `content`-схем, `engine` transport |
-| `legacy` (временно) | адаптерами над старыми `uvs`/`units`/`actint` | новой логикой | портов `game`, `presentation` |
+| `legacy` (временно) | адаптерами над старыми `uvs`/`units`/`actint` | новой логикой | контрактов `game`, `presentation` |
 
 Внутри `game` выделяются домены:
 
@@ -158,10 +158,26 @@ root и блоком сети/репликации.
 - **Session / Persistence / Stats** — команды, события, снимки, сохранение,
   статистика.
 
-### 3.3. Порты и контракты
+### 3.3. Контракты и границы
 
-Домен объявляет порты, адаптеры их реализуют. Контракты — обычные C++
+Домен объявляет контракты, адаптеры их реализуют. Контракты — обычные C++
 структуры/интерфейсы без Lua, SDL, XGraph и legacy-типов.
+
+В именах C++-типов не используем `Port`/`Sink`, чтобы не путать с сетевым
+портом и не смешивать роли:
+
+- `Gateway` — запрос во внешнюю подсистему (`AudioGateway`,
+  `EffectsGateway`, `PresentationGateway`, `SaveGateway`);
+- `Listener`/`Handler` — приём событий и интентов (`GameEventListener`,
+  `NetReplicatedObjectListener`, `ModeViewGateway`);
+- `Commands`/`Query`/`Service`/`Catalog` — API домена (`GameCommands`,
+  `WorldQuery`, `EconomyService`, `ContentCatalog`);
+- `Adapter` — конкретная реализация контракта (`LegacyAudioAdapter`,
+  `NetReplicationAdapter`);
+- `Host` — загрузчик внешнего кода (`ScriptHost`, `ModHost`).
+
+Имена `Live*Sink` ниже относятся только к существующему legacy-коду и
+сохраняются до его удаления.
 
 | Контракт | Назначение | Кто реализует |
 | --- | --- | --- |
@@ -173,7 +189,7 @@ root и блоком сети/репликации.
 | `NetReplicatedObjects` | `List/Get/Create/Update/Delete/Subscribe`, локальные station/world, проверка доступа | `net` adapter; in-memory adapter для тестов |
 | `ModeRuntime` / `ModeHost` | lifecycle режима, тик, работа с NetReplicated-объектами, view-intents | встроенные C++-драйверы и Lua-режимы через один контракт |
 | `ModeViewIntent` | локальные намерения режима: `set_spawn`, `set_compass`, `show_message`, `finish` | `presentation`/`app` |
-| `PresentationPort` | эффекты, звук, сообщения, HUD, переходы экранов | `presentation` |
+| `PresentationGateway` | эффекты, звук, сообщения, HUD, переходы экранов | `presentation` |
 | `TransportSession` | connect/send/recv/disconnect/status, сетевые события | `net`/engine transport |
 | `SaveCodec` / `Persistence` | версионированные DTO сохранения и загрузка | `app` + `game` |
 | `Clock` / `Rng` | детерминированное время и именованные RNG-потоки | `app`/`engine`/`game` |
@@ -200,7 +216,7 @@ src/
     ui/                 # ActInt/iScreen/UI-контроллеры и view models
     hud/                # HUD, сообщения, диалоги
     input/              # платформенный ввод -> интенты
-    effects/ audio/     # реализации EffectSink/AudioSink
+    effects/ audio/     # реализации EffectsGateway/AudioGateway
   game/
     rules/              # сюда переезжает/используется src/core
     world/ actors/ inventory/ economy/ quests/ combat/ objects/ modes/
@@ -210,7 +226,7 @@ src/
   mods/                 # manifest/schema/behavior compile/hash/tool/sandbox
   script/
     runtime/            # Lua VM, события, таймеры, save
-    api/                # ctx/vangers фасады над портами
+    api/                # ctx/vangers фасады над контрактами
   net/
     transport/ protocol/ session/ replication/
   engine/               # фасады над 3d/terra/particle/sound/video/input/resources
@@ -290,7 +306,7 @@ replication-слоя; legacy-форматы поддерживаются ада�
         ▼                                                 ▼
 ┌────────────────┐   const&   ┌────────────────┐   uses   ┌───────────────────────┐
 │ ContentCatalog │◀───────────│  GameSession   │─────────▶│ NetReplicationSession │
-│  (immutable)   │            │                │  port    │ : NetReplicatedObjects│
+│  (immutable)   │            │                │ contract │ : NetReplicatedObjects│
 └────────────────┘            │  owns:         │          │  owns store           │
         ▲                     │  - WorldState  │          │  uses Transport       │
         │ reads               │  - services    │          └─────────┬─────────────┘
@@ -305,12 +321,12 @@ replication-слоя; legacy-форматы поддерживаются ада�
         │                        │               │
         │        ┌───────────────┴───────┐       │
         │        ▼                       ▼       ▼
-        │  ┌──────────────┐      ┌─────────────────────┐
-        │  │ScriptRuntime │      │   Presentation      │
-        │  │ owns Lua VM  │      │ view models, UI,    │
-        │  │ ScriptPorts ─┼─────▶│ ModeViewSink, sinks │
-        │  └──────────────┘ uses │ uses Engine         │
-        │                        └──────────┬──────────┘
+        │  ┌────────────────────┐      ┌─────────────────────┐
+        │  │ ScriptRuntime      │      │   Presentation      │
+        │  │ owns Lua VM        │      │ view models, UI,    │
+        │  │ ScriptDependencies ┼─────▶│ ModeViewGateway     │
+        │  └────────────────────┘      │ uses Engine         │
+        │                              └──────────┬──────────┘
         │                                   │
         │                                   ▼
         │                        ┌─────────────────────┐
@@ -318,28 +334,28 @@ replication-слоя; legacy-форматы поддерживаются ада�
         │                        │ render/physics/...  │
         │                        └─────────────────────┘
         │
-        └── также читается через ScriptPorts и ModHost/ContentLoader
+        └── также читается через ScriptDependencies и ModHost/ContentLoader
 ```
 
 Ключевые связи:
 
-- `AppContext` владеет всеми долгоживущими объектами и связывает порты;
+- `AppContext` владеет всеми долгоживущими объектами и связывает контракты;
   сервисы не создают друг друга через глобалы.
 - `GameSession` владеет `WorldState`, доменными сервисами и `ModeRuntime`;
   получает `const ContentCatalog&` и `NetReplicatedObjects&`, публикует
   `GameEvent` и отдаёт неизменяемый `GameSnapshot`.
 - `ModeRuntime` (C++ или Lua) получает `ModeContext` со ссылками на
-  `WorldQuery`, `NetReplicatedObjects`, `ModeViewSink` и `ContentCatalog`;
+  `WorldQuery`, `NetReplicatedObjects`, `ModeViewGateway` и `ContentCatalog`;
   не владеет ни одним из них.
 - `Presentation` читает `GameSnapshot`, потребляет `GameEvent`, реализует
-  `ModeViewSink`/`PresentationSink` и вызывает `engine`; ввод превращается в
+  `ModeViewGateway`/`PresentationGateway` и вызывает `engine`; ввод превращается в
   `GameCommand`/`PlayerIntent`, которые применяет `GameSession`.
 - `ScriptRuntime` владеет `ScriptEngine` и обращается к игре только через
-  `ScriptPorts` (`WorldQuery`, `GameCommands`, `NetReplicatedObjects`,
-  `ContentCatalog`, presentation-sinks, save).
+  `ScriptDependencies` (`WorldQuery`, `GameCommands`, `NetReplicatedObjects`,
+  `ContentCatalog`, presentation-gateway/listener-интерфейсы, save).
 - `NetReplicationSession` реализует `game::NetReplicatedObjects`, владеет
   `NetReplicatedObjectStore` и использует `TransportSession`/`ProtocolCodec`;
-  входящие изменения публикует как события `NetReplicatedObjectSink`.
+  входящие изменения публикует как события `NetReplicatedObjectListener`.
 - `ModHost` и `ContentLoader` превращают файлы/моды в неизменяемые
   `CompiledModSet` и `ContentCatalog`; их читают `ScriptRuntime`, `net` и
   `presentation`, но не изменяют.
@@ -351,7 +367,7 @@ replication-слоя; legacy-форматы поддерживаются ада�
 ```text
 vangers::app          — приложение, сессия, состояния, wiring
 vangers::presentation — view models, presenters, UI/ввод/эффекты/звук
-vangers::game         — домен, world state, правила, команды, события, порты
+vangers::game         — домен, world state, правила, команды, события, контракты
 vangers::content      — неизменяемый каталог определений и загрузчики
 vangers::mods         — манифесты, mod_schema, поведение, хеши, песочница
 vangers::script       — Lua runtime и фасады ctx/vangers
@@ -518,7 +534,7 @@ class SpawnService { /* ... */ };
 `WorldState` и сервисы `game`. Legacy-адаптер больше не хранит вторую копию
 правил.
 
-#### 3.7.3. Порты и `GameSession`
+#### 3.7.3. Контракты и `GameSession`
 
 ```cpp
 namespace vangers::game {
@@ -583,7 +599,7 @@ public:
     explicit GameSession(SessionDeps deps);
     void Tick(TimeMs now_ms, TimeMs dt_ms);
     std::shared_ptr<const GameSnapshot> Snapshot() const;
-    Subscription Subscribe(GameEventSink &sink);
+    Subscription Subscribe(GameEventListener &listener);
     // WorldQuery / GameCommands ...
 private:
     WorldState world_;
@@ -667,7 +683,7 @@ using GameEvent = std::variant<
 
 #### 3.7.4. Реплицируемые объекты и режимы
 
-Репликация описывается портом в `game`, а транспорт и wire-формат — в `net`.
+Репликация описывается контрактом в `game`, а транспорт и wire-формат — в `net`.
 Объекты `snake:checkpoint`, `snake:progress`, `control_point:marker` и т. п.
 для домена/режимов — это `NetReplicatedObjectView` с типизированными
 свойствами, а не `NetworkObjectRecord` из `network_object.h`.
@@ -733,7 +749,7 @@ public:
     virtual Result<NetReplicatedObjectId> Create(const NetReplicatedCreate &request) = 0;
     virtual Status Update(const NetReplicatedUpdate &request) = 0;
     virtual Status Delete(NetReplicatedObjectId id) = 0;
-    virtual Subscription Subscribe(NetReplicatedObjectSink &sink) = 0;
+    virtual Subscription Subscribe(NetReplicatedObjectListener &listener) = 0;
     virtual StationId LocalStation() const = 0;
     virtual WorldId LocalWorld() const = 0;
     virtual std::uint32_t NextClientSequence() = 0;
@@ -747,8 +763,8 @@ public:
 ```cpp
 namespace vangers::game {
 
-struct ModeViewSink {
-    virtual ~ModeViewSink() = default;
+struct ModeViewGateway {
+    virtual ~ModeViewGateway() = default;
     virtual void SetSpawn(Vec2i position) = 0;
     virtual void SetCompass(Vec2i target, WorldId world) = 0;
     virtual void ShowMessage(std::string_view text) = 0;
@@ -767,7 +783,7 @@ struct ModeContext {
     const content::ModeDefinition *definition = nullptr;
     WorldQuery *world = nullptr;
     NetReplicatedObjects *objects = nullptr;
-    ModeViewSink *view = nullptr;
+    ModeViewGateway *view = nullptr;
     EventQueue *events = nullptr;
     const ModeSettingsView *settings = nullptr;
 };
@@ -808,7 +824,7 @@ class LuaModeRuntime final : public ModeRuntime { /* ... */ };
 ```
 
 `ModeSnapshot` и `GameEvent` — единственный способ, которым режим сообщает
-ядру о прогрессе; `ModeViewSink` — единственный способ попросить
+ядру о прогрессе; `ModeViewGateway` — единственный способ попросить
 представление о компасе, spawn, сообщении или финише. Поля `view`
 (модель, подпись, pass effect, finish message) живут в `content`-описании
 режима и применяются presentation-слоем.
@@ -907,29 +923,29 @@ public:
 сообщение, pass effect, finish). Это убирает смешение правил и
 представления, из-за которого `hobj.cpp` сейчас знает о presentation-полях.
 
-#### 3.7.6. Lua, моды и порты скриптов
+#### 3.7.6. Lua, моды и контракты скриптов
 
 ```cpp
 namespace vangers::script {
 
-struct ScriptPorts {
+struct ScriptDependencies {
     game::WorldQuery *world = nullptr;
     game::GameCommands *commands = nullptr;
     game::NetReplicatedObjects *objects = nullptr;
     const content::ContentCatalog *content = nullptr;
 
-    presentation::EffectSink *effects = nullptr;
-    presentation::AudioSink *audio = nullptr;
-    presentation::UiIntentSink *ui = nullptr;
-    game::ModeViewSink *mode = nullptr;
+    presentation::EffectsGateway *effects = nullptr;
+    presentation::AudioGateway *audio = nullptr;
+    presentation::PresentationGateway *ui = nullptr;
+    game::ModeViewGateway *mode = nullptr;
 
-    SavePort *save = nullptr;
+    SaveGateway *save = nullptr;
     ScriptEventBus *events = nullptr;
 };
 
 class ScriptRuntime {
 public:
-    explicit ScriptRuntime(ScriptPorts ports);
+    explicit ScriptRuntime(ScriptDependencies deps);
     Status Initialize(const mods::CompiledModSet &mods);
     void PreTick(Tick tick, TimeMs now_ms);
     void PostTick(const game::GameSnapshot &snapshot);
@@ -938,20 +954,20 @@ public:
     // ...
 private:
     ScriptEngine engine_;      // Lua VM, песочница, лимиты, RNG, save
-    ScriptPorts ports_;
+    ScriptDependencies deps_;
 };
 }
 
 namespace vangers::script::api {
 // Каждый фасад регистрирует своё пространство имён и не включает legacy:
-void PushWorldApi(lua_State *L, ScriptPorts &ports);
-void PushContentApi(lua_State *L, ScriptPorts &ports);
-void PushObjectsApi(lua_State *L, ScriptPorts &ports);
-void PushModeApi(lua_State *L, ScriptPorts &ports);
-void PushFxApi(lua_State *L, ScriptPorts &ports);
-void PushAudioApi(lua_State *L, ScriptPorts &ports);
-void PushUiApi(lua_State *L, ScriptPorts &ports);
-void PushSaveApi(lua_State *L, ScriptPorts &ports);
+void PushWorldApi(lua_State *L, ScriptDependencies &deps);
+void PushContentApi(lua_State *L, ScriptDependencies &deps);
+void PushObjectsApi(lua_State *L, ScriptDependencies &deps);
+void PushModeApi(lua_State *L, ScriptDependencies &deps);
+void PushFxApi(lua_State *L, ScriptDependencies &deps);
+void PushAudioApi(lua_State *L, ScriptDependencies &deps);
+void PushUiApi(lua_State *L, ScriptDependencies &deps);
+void PushSaveApi(lua_State *L, ScriptDependencies &deps);
 }
 ```
 
@@ -976,8 +992,8 @@ public:
 
 `LiveScriptSession` расщепляется на `script::ScriptRuntime` (VM и
 планирование) и `script::api::*` (фасады). Старые `Live*Sink`-интерфейсы
-становятся портами `game`/`presentation` (`GameCommands`,
-`NetReplicatedObjects`, `ModeViewSink`, `EffectSink`, `AudioSink`); тонкий
+становятся контрактами `game`/`presentation` (`GameCommands`,
+`NetReplicatedObjects`, `ModeViewGateway`, `EffectsGateway`, `AudioGateway`); тонкий
 адаптер, который их связывает, живёт в `app`/`legacy`.
 
 #### 3.7.7. Сеть и репликация
@@ -1061,22 +1077,25 @@ private:
 class UiController { /* экраны/меню/магазин/инвентарь/диалоги */ };
 class InputController { /* platform input -> PlayerIntent / UiIntent */ };
 
-class EffectSink {
+class EffectsGateway {
 public:
-    virtual ~EffectSink() = default;
+    virtual ~EffectsGateway() = default;
     virtual void Apply(const EffectRequest &request) = 0;
 };
-class AudioSink {
+class AudioGateway {
 public:
-    virtual ~AudioSink() = default;
+    virtual ~AudioGateway() = default;
     virtual void Apply(const AudioRequest &request) = 0;
 };
-class Presentation final : public game::ModeViewSink {
+class Presentation final : public game::ModeViewGateway {
 public:
     void Apply(const game::GameSnapshot &snapshot,
                std::span<const game::GameEvent> events);
     void HandleInput(const PlatformEvent &event, game::CommandQueue &commands);
-    // ModeViewSink: SetSpawn / SetCompass / ShowMessage / Finish
+    EffectsGateway &Effects();
+    AudioGateway &Audio();
+    PresentationGateway &Ui();
+    // ModeViewGateway: SetSpawn / SetCompass / ShowMessage / Finish
 };
 }
 
@@ -1111,7 +1130,7 @@ private:
 | --- | --- | --- | --- |
 | `ContentCatalog` | `AppContext` (`shared_ptr<const>`) | процесс/сессия | только чтение после `Seal()` |
 | `ModHost` / `CompiledModSet` | `AppContext` | загрузка/перезагрузка модов | результат компиляции неизменяем |
-| `ScriptRuntime` | `AppContext` | сессия/процесс | VM и подписки; домен через порты |
+| `ScriptRuntime` | `AppContext` | сессия/процесс | VM и подписки; домен через контракты |
 | `NetReplicationSession` / `NetReplicatedObjectStore` | `AppContext`/сетевая сессия | подключение | записи меняются событиями relay/клиента |
 | `GameSession` / `WorldState` | `AppContext`/`SessionCoordinator` | одна игровая сессия | мутации через команды/`Tick` |
 | `ModeRuntime` | `GameSession` | активный режим | состояние режима; view — в presentation |
@@ -1132,15 +1151,15 @@ private:
 | `uvsVanger`, `uvsWorld`, `uvsEscave`, `uvsShop` | временно `legacy`-адаптеры; состояние переносится в `game::Actor`/`WorldState`/`ShopState` |
 | `GameData` | `content::ContentCatalog` + `content::ContentLoader` |
 | `TypeRegistry`, `GameModeRegistry`, `GameModeDefinition`, `GameModeView` | `content::ObjectTypeRegistry`, `content::ModeRegistry`, `content::ModeDefinition`, `content::ModePresentationDef` |
-| `NetworkObjectRecord` / `LiveNetworkObject` | `net` wire/store-типы + `game::NetReplicatedObjectView` (порт) |
+| `NetworkObjectRecord` / `LiveNetworkObject` | `net` wire/store-типы + `game::NetReplicatedObjectView` (контракт) |
 | глобальный `network_object_store` | внедряемый `net::NetReplicatedObjectStore` |
 | `GameModeRuntimeContext` | `game::ModeContext` |
 | `GameModeObjectBackend` | `game::NetReplicatedObjects` |
 | `GameModeRuntime` (C++) | `game::ModeRuntime` + `game::CheckpointRaceMode`/`TimedRaceMode` |
-| `GameModePassEvent`, `GameModeFinishEvent` | `game::GameEvent` / `ModeViewSink` + `ModePresentationDef` |
+| `GameModePassEvent`, `GameModeFinishEvent` | `game::GameEvent` / `ModeViewGateway` + `ModePresentationDef` |
 | `LiveCommand`, `LiveCommandSink` | `game::GameCommand`, `game::GameCommands` |
 | `LiveScriptSession` | `script::ScriptRuntime` + `script::api::*` + `game::ModeRuntime` для Lua-режима |
-| `LiveEffectSink`, `LiveAudioSink`, `LiveModeSink` | `presentation::EffectSink`, `presentation::AudioSink`, `game::ModeViewSink` |
+| `LiveEffectSink`, `LiveAudioSink`, `LiveModeSink` | `presentation::EffectsGateway`, `presentation::AudioGateway`, `game::ModeViewGateway` |
 | `LiveNetworkSink` | `game::NetReplicatedObjects` (+ `net::NetReplicationSession`) |
 | `LivePhysicalSink` | `game::SpawnService` / `presentation::WorldPresenter` (по типу объекта) |
 | `HeadlessWorld` | `game::HeadlessSession` (тестовый адаптер `WorldQuery`/`GameCommands`) |
@@ -1165,7 +1184,7 @@ private:
 | 2 | Разделить сеть, репликацию и режимы | `network.cpp`, `network_object*`, `network_game_mode_runtime`, `hobj`/режимы | `vangers_net` не зависит от `units/uvs/ui`; headless-тесты режимов |
 | 3 | Вынести игровую логику вертикальными срезами | `uvs/univang`, `mechos`, `items`, `hobj`, `live_*`, `core` | срез работает headless, shadow/replay без расхождений, legacy-копия удалена |
 | 4 | Отделить представление и UI | отрисовка/экраны/диалоги/эффекты, presenters, view models | `game` не зависит от presentation; UI не мутирует домен |
-| 5 | Привести контент, Lua и моды к портам | `script/*`, `game_data`, `live_bridge`, `network_game_mode_runtime` | `vangers_mods` независим от legacy; `mod_api_ci` и golden-хеши зелёные |
+| 5 | Привести контент, Lua и моды к контрактам | `script/*`, `game_data`, `live_bridge`, `network_game_mode_runtime` | `vangers_mods` независим от legacy; `mod_api_ci` и golden-хеши зелёные |
 | 6 | Удалить legacy-оболочки и включить архитектурный CI | вычистка глобалов/RTO/адаптеров, финальные CMake-цели | сборка без `vangers_legacy_compat`; полный CI |
 
 ### 4.2. Этап 0 — рамка и guard'ы
@@ -1179,7 +1198,7 @@ private:
   размеры крупных файлов).
 - [ ] **ARCH-02. Каркас контрактов.** Вынести в отдельные заголовки
   минимальные версии `GameSnapshot`, `GameCommand`, `GameEvent`,
-  `NetReplicatedObjects`, `ContentCatalog`, `PresentationPort`, `ModeViewIntent`,
+  `NetReplicatedObjects`, `ContentCatalog`, `PresentationGateway`, `ModeViewIntent`,
   переиспользуя существующие `Live*Sink`-структуры, где это возможно.
 - [ ] **ARCH-03. Зависимостный guard.** Добавить проверку (CMake-цели и/или
   простой include-скрипт в CI), запрещающую новые include-направления:
@@ -1229,7 +1248,7 @@ private:
     pass effect) уходят в `ModeViewIntent`/presentation;
   - `hobj.cpp`/`mechos.cpp` перестают знать о `NetworkGameMode*`.
 - [ ] **ARCH-23. Убрать `NetworkON`/`GlobalStationID`/`send_player_body` из
-  юнитов** на уровне швов: ввести адаптер/порт, через который симуляция
+  юнитов** на уровне швов: ввести адаптер/контракт, через который симуляция
   сообщает о значимых событиях (смерть, статистика, респавн), не зная о
   сокетах.
 
@@ -1260,11 +1279,11 @@ headless-тесты режимов, подписей, компаса и pass eff
 4. **ARCH-33. Актёры, мехи, бой, ресурсы.** Разделить `units/mechos.cpp`:
    состояние/движение/управление мехом/устройства/оружие/урон/энергия/кислород/
    смерть/респавн → `game/actors`, `game/combat`, `game/world` queries; физика/
-   коллизии/террейн — в `engine` порты; отрисовка/частицы/звук — в
+   коллизии/террейн — в `engine` контракты; отрисовка/частицы/звук — в
    `presentation`.
 5. **ARCH-34. Мировые объекты и переходы.** `units/hobj.cpp`, `items.cpp`,
    `sensor.cpp`, `moveland.cpp`, `track.cpp`: объекты/пули/предметы/сенсоры/
-   триггеры → `game/objects`; переходы/приказы/телепорты →
+   триггеры → `game/objects`; переходы/приказы/телеконтракты →
    `game/world`/`game/commands` (включая `uvs/live_orders.cpp`); отрисовка и
    эффекты — в `presentation`.
 6. **ARCH-35. Режимы, статистика и сохранение.** Свести C++ `GameModeRuntime`
@@ -1284,7 +1303,7 @@ replay-тесты не дают расхождений; legacy-реализац�
   `presentation/world`, `presentation/hud`, `presentation/ui`. Presentation
   получает `GameSnapshot`/`GameEvent` и отправляет `PlayerIntent`/`UiIntent`.
 - [ ] **ARCH-41. Эффекты, звук и view-intents режимов.** Реализовать
-  `EffectSink`, `AudioSink`, `ModeViewIntent` в `presentation/effects`,
+  `EffectsGateway`, `AudioGateway`, `ModeViewIntent` в `presentation/effects`,
   `presentation/audio`, `presentation/world`. Убрать вызовы `MapD.CreateLight`,
   `EffD.CreateDeform`, `SOUND_SUCCESS`, `aOutText32clip`, `XGR_*` из `game`-
   модулей; подписи/модели/масштабы NetReplicated-объектов вычисляются в
@@ -1307,11 +1326,11 @@ replay-тесты не дают расхождений; legacy-реализац�
     таймеры, `vangers.save`;
   - `script/api`: `live_session`-фасады (`world`, `content`, `net`,
     `multiplayer_mode`, `input`, `fx`, `audio`, `ui`), каждый — над своим
-    портом.
+    контрактом.
 - [ ] **ARCH-51. Тонкий `live_bridge`.** Разбить `uvs/live_bridge.cpp` на
   адаптеры (`GameSnapshot`-поставщик, исполнитель команд, content-apply,
-  presentation-sinks, save/load); после этапа 3 от него остаётся только
-  связывание портов.
+  presentation-gateway/listener-интерфейсы, save/load); после этапа 3 от него остаётся только
+  связывание контрактов.
 - [ ] **ARCH-52. Единый контракт режимов.** Убрать ветки `IsLuaMode` из сети и
   представления; C++-драйверы и Lua-режимы работают через один `ModeRuntime` и
   `NetReplicatedObjects`. `headless_world` становится тестовым/эталонным
@@ -1434,7 +1453,7 @@ void PassEffectPresenter::Apply(const GameEvent &event,
 `presentation/legacy` вызывают существующие `SOUND_SUCCESS`, `MapD.CreateLight`
 и `EffD.CreateDeform`. `hobj.cpp` больше не знает о режимах и эффектах: он
 передаёт позицию локального игрока в `GameSession`, а `WorldPresenter`
-применяет `GameEvent`/`ModeViewSink`.
+применяет `GameEvent`/`ModeViewGateway`.
 
 ### 5.2. Модель и подпись NetReplicated-объекта (чекпоинты `snake`)
 
@@ -1518,14 +1537,14 @@ ctx.world.command.trade.buy(...)
 ```cpp
 // script/api/trade_api.cpp
 static int LuaBuy(lua_State *L) {
-    auto &ports = *static_cast<ScriptPorts *>(lua_touserdata(L, lua_upvalueindex(1)));
+    auto &deps = *static_cast<ScriptDependencies *>(lua_touserdata(L, lua_upvalueindex(1)));
     const BuyItem command{
         .actor = game::ActorId(luaL_checkinteger(L, 1)),
         .town = luaL_checkstring(L, 2),
         .item = luaL_checkstring(L, 3),
         .count = static_cast<int>(luaL_checkinteger(L, 4)),
     };
-    const auto result = ports.commands->Apply(game::GameCommand{command});
+    const auto result = deps.commands->Apply(game::GameCommand{command});
     return PushCommandResult(L, result);
 }
 ```
@@ -1549,7 +1568,7 @@ Result<CommandReceipt> EconomyService::Buy(ActorId actor_id, std::string_view to
 ```
 
 `LiveBridge`/адаптер на время миграции конвертирует `uvsShop`/`uvsVanger` в
-`WorldState`/`ShopState` и обратно (либо предоставляет port-реализацию над
+`WorldState`/`ShopState` и обратно (либо предоставляет реализацию контракта над
 legacy), но правила уже вызывает `EconomyService`. `uvsLiveShopListRows` и
 `uvsLiveShopPriceLines` переезжают в `presentation/ui/shop_formatter.*` и
 форматируют `ShopViewModel` из `GameSnapshot`, а не читают `ActD`.
@@ -1589,7 +1608,7 @@ auto catalog = content::ContentLoader{}
     .Seal();
 if (!catalog.ok()) return catalog.status();
 
-auto ports = script::ScriptPorts{
+auto deps = script::ScriptDependencies{
     .world = game.get(),
     .commands = game.get(),
     .objects = net ? static_cast<game::NetReplicatedObjects *>(net.get())
@@ -1601,7 +1620,7 @@ auto ports = script::ScriptPorts{
     .mode = presentation.get(),
     .save = save.get(),
 };
-auto script = std::make_unique<script::ScriptRuntime>(ports);
+auto script = std::make_unique<script::ScriptRuntime>(deps);
 mods::ModHost mod_host;
 // LoadDirectory/LoadContentPacks/RegisterType разбиты:
 //   mods::ModHost -> CompiledModSet (manifest/schema/behavior/hash)
@@ -1611,11 +1630,11 @@ mods::ModHost mod_host;
 `GameData::FindItem/FindMech/FindWorld` становятся `ContentCatalog::Find*`;
 `BuildLocalNetworkObjectTypes` читает `ContentCatalog::ObjectTypes()`;
 `LiveScriptSession::Data()` удаляется, а `vangers.content.data`/`ctx.content`
-работают через `script::api::ContentApi` над `ports.content`.
+работают через `script::api::ContentApi` над `deps.content`.
 
-### 5.5. `LiveScriptSession` и `live_bridge`: от sinks к портам
+### 5.5. `LiveScriptSession` и `live_bridge`: от `Live*Sink` к контрактам
 
-**Сейчас.** `LiveScriptSession` имеет отдельные setter'ы под каждый sink, а
+**Сейчас.** `LiveScriptSession` имеет отдельные setter'ы под каждый `Live*Sink`, а
 `live_bridge.cpp` реализует их все в одном файле и ходит в legacy-глобалы:
 
 ```cpp
@@ -1638,7 +1657,7 @@ bool uvsLiveShopListRows(const std::string &mode,
                          std::vector<uvsLiveShopListRow> *rows) { /* ... */ }
 ```
 
-**Станет.** `ScriptRuntime` получает агрегат портов; каждый `ctx`-неймспейс
+**Станет.** `ScriptRuntime` получает агрегат контрактов; каждый `ctx`-неймспейс
 реализован отдельным адаптером `script/api/*`, а legacy-bridge становится
 тонким связывающим слоем:
 
@@ -1647,10 +1666,10 @@ bool uvsLiveShopListRows(const std::string &mode,
 void ScriptRuntime::PostTick(const game::GameSnapshot &snapshot) {
     EmitSnapshot(snapshot);              // ctx.world видит read-only снимок
     DispatchEvents();                    // ctx.events
-    DrainCommandIntents(*ports_.commands); // ctx.world.command.*
-    DrainObjectIntents(*ports_.objects);   // ctx.net.objects.*
-    DrainEffectIntents(*ports_.effects);   // ctx.fx -> bounded queue
-    DrainAudioIntents(*ports_.audio);      // ctx.audio
+    DrainCommandIntents(*deps_.commands); // ctx.world.command.*
+    DrainObjectIntents(*deps_.objects);   // ctx.net.objects.*
+    DrainEffectIntents(*deps_.effects);   // ctx.fx -> bounded queue
+    DrainAudioIntents(*deps_.audio);      // ctx.audio
 }
 
 // presentation/ui/shop_formatter.cpp
@@ -1661,7 +1680,7 @@ ShopViewModel FormatShop(const game::ShopView &shop) { /* бывший uvsLiveSh
 таймеры, RNG, save, очереди) и `script/api/*` (`world`, `content`, `objects`,
 `mode`, `fx`, `audio`, `ui`). `live_bridge.cpp` временно остаётся в
 `app/legacy/uvs_bridge.cpp` и постепенно сводится к конвертации
-`uvsVanger`↔`Actor` и передаче данных в порты.
+`uvsVanger`↔`Actor` и передаче данных в контракты.
 
 ### 5.6. Игровой цикл, RTO и `NetworkON`
 
@@ -1772,8 +1791,8 @@ void GameSession::Tick(TimeMs now_ms, TimeMs dt_ms) {
 `CheckpointRaceMode`/`TimedRaceMode` переносятся из
 `network_game_mode_runtime.*` на `game::ModeContext`/`NetReplicatedObjects`;
 `LuaModeRuntime` вызывает хуки поведения через `script::ScriptRuntime` и
-использует тот же порт. `GameModePassEvent`/`GameModeFinishEvent` заменяются
-`GameEvent`/`ModeViewSink`, ветки `IsLuaMode` исчезают из `net` и
+использует тот же контракт. `GameModePassEvent`/`GameModeFinishEvent` заменяются
+`GameEvent`/`ModeViewGateway`, ветки `IsLuaMode` исчезают из `net` и
 `presentation`.
 
 ### 5.8. Сохранение и загрузка
@@ -1830,7 +1849,7 @@ public:
 | `src/uvs/univang.cpp` — данные | `src/content/loaders/*`, `src/game/world/*` | разбор миров/городов/переходов/цен, Universe/Worlds/Towns/Passages | чтение файлов остаётся в content-loader'е |
 | `src/uvs/univang.cpp` — правила | `src/game/economy`, `quests`, `actors`, `world` | торговля, магазин, квесты, рейтинг, vanger-логика, переходы | UI/диалоги/тексты — в presentation |
 | `src/uvs/univang.cpp` — UI | `src/presentation/ui`, `hud` | экраны, диалоги, подсказки, отрисовка | прямые вызовы ActInt из логики удаляются |
-| `src/units/mechos.cpp` — логика | `src/game/actors`, `combat`, `world` | состояние меха/актёра, движение, устройства, оружие, урон, ресурсы, смерть/респавн | физические запросы — через `engine` порты |
+| `src/units/mechos.cpp` — логика | `src/game/actors`, `combat`, `world` | состояние меха/актёра, движение, устройства, оружие, урон, ресурсы, смерть/респавн | физические запросы — через `engine` контракты |
 | `src/units/mechos.cpp` — представление | `src/presentation/world`, `effects`, `audio` | отрисовка меха, частицы, звук, подписи, HUD-подсказки | — |
 | `src/units/hobj.cpp` — симуляция | `src/game/objects`, `session`, `world` | реестр/диспетчер объектов, quant, статические объекты, пули, сенсоры | сортировка/проекция/отрисовка — в presentation |
 | `src/units/hobj.cpp` — сеть/режимы | `src/net/replication`, `game/modes`, `presentation` | `NetInit`/`NetworkWorld*` → net/app; `NetworkGameMode*`/эффекты → mode/presentation | удалить игровые ветки из диспетчера юнитов |
@@ -1858,11 +1877,11 @@ public:
 | `src/script/behavior_host.*`, `mod_behavior.*`, `mod_manifest.*`, `mod_schema*`, `mod_hash.*`, `mod_limits.*`, `mod_sandbox.*`, `mod_diagnostics.*`, `mod_tool.*`, `script_host.*` | `src/mods/*` | загрузку/валидацию/компиляцию схем и поведения, хеши, песочницу, CLI | не зависеть от `uvs`/`units`/`actint` |
 | `src/script/script_engine.*`, `lua_runtime.*`, `lua_object.*`, `live_save.*`, `headless_save.*` | `src/script/runtime/*` | VM, события, таймеры, RNG, save-формат, лимиты | — |
 | `src/script/live_session.*` | `src/script/api/*` + `src/app`/`script/runtime` | разбить на фасады `world`, `content`, `net`, `mode`, `input`, `fx`, `audio`, `ui`; очереди и планирование тика | не читать legacy-структуры напрямую |
-| `src/script/world_api.*`, `ui_model.*`, `tabutask_host.*` | `src/script/api/*`, `src/presentation/ui` | world-запросы через порт; UI-модели и тексты — presentation; tabutask-хуки — фасад quests | — |
+| `src/script/world_api.*`, `ui_model.*`, `tabutask_host.*` | `src/script/api/*`, `src/presentation/ui` | world-запросы через контракт; UI-модели и тексты — presentation; tabutask-хуки — фасад quests | — |
 | `src/script/game_data.*` | `src/content/catalog/*`, `src/content/loaders/*` | определения item/mech/world/town/passage/model/bullet/effect/music/sound/message, реестры типов/режимов, `.prm`-загрузчики | убрать хранение runtime-состояния и legacy-указателей |
 | `src/script/type_registry.*`, `game_mode.*` | `src/content/model/*` | схемы типов/режимов, валидация, хеши, реестры | общие для `net`, `mods`, `game` |
 | `src/script/headless_world.*` | `src/game/headless/*` или test support | детерминированный эталон/адаптер сессии | использовать как тестовый `GameSession`, не как отдельную правду |
-| `src/uvs/live_bridge.cpp` | `src/app/legacy_bridge/*` (временно) → удалить | снимки/команды/адаптеры портов, физические/эффектные/аудио sinks | после этапов 3–5 остаётся тонкое связывание |
+| `src/uvs/live_bridge.cpp` | `src/app/legacy_bridge/*` (временно) → удалить | снимки/команды/адаптеры контрактов, физические/эффектные/аудио gateway-интерфейсы | после этапов 3–5 остаётся тонкое связывание |
 | `src/uvs/live_commands.cpp`, `live_orders.*`, `live_trade.*`, `live_inventory.*` | `src/game/commands`, `world`, `economy`, `inventory` | правила и применение команд | legacy-специфичные проверки — в адаптер |
 | `src/uvs/live_content.cpp` | `src/content/apply/*` | применение mod-определений к каталогу/рантайму | — |
 | `src/script/network_game_mode_runtime.cpp` | `src/game/modes` | см. выше | — |
