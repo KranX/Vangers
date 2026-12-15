@@ -11,7 +11,8 @@
 int main(int argc, char **argv) {
 	try {
 		if (argc != 3 && argc != 5) {
-			std::cerr << "Usage: vangers_font_check LOCALE_ROOT LOCALE [--text UTF8_FILE]\n";
+			std::cerr
+				<< "Usage: vangers_font_check LOCALE_ROOT LOCALE [--text FILE | --dialogue TOML]\n";
 			return 2;
 		}
 		const auto root = std::filesystem::u8path(argv[1]);
@@ -20,16 +21,19 @@ int main(int argc, char **argv) {
 		if (!std::filesystem::is_regular_file(root / argv[2] / "manifest.toml"))
 			throw std::invalid_argument("Missing locale package: " + std::string(argv[2]));
 		vangers::localization::Catalog catalog(root, argv[2]);
-		std::string extra;
-		if (argc == 5) {
+		std::map<std::string, std::string> extra;
+		if (argc == 5 && std::string_view(argv[3]) == "--dialogue") {
+			extra = vangers::localization::read_dialogue(std::filesystem::u8path(argv[4]));
+		} else if (argc == 5) {
 			if (std::string(argv[3]) != "--text")
 				throw std::invalid_argument("Expected --text UTF8_FILE");
 			std::ifstream file(std::filesystem::u8path(argv[4]), std::ios::binary);
 			if (!file)
 				throw std::runtime_error("Cannot read UTF-8 input file");
-			extra.assign(std::istreambuf_iterator<char>(file), {});
-			if (file.bad() || !vangers::settings::is_valid_utf8(extra) ||
-				extra.find('\0') != std::string::npos)
+			auto &input = extra[argv[4]];
+			input.assign(std::istreambuf_iterator<char>(file), {});
+			if (file.bad() || !vangers::settings::is_valid_utf8(input) ||
+				input.find('\0') != std::string::npos)
 				throw std::runtime_error("Expected NUL-free UTF-8 input file");
 		}
 		bool missing = false;
@@ -47,8 +51,8 @@ int main(int argc, char **argv) {
 			};
 			for (const auto &[key, value] : catalog.strings())
 				check(key, value);
-			if (argc == 5)
-				check(argv[4], extra);
+			for (const auto &[key, value] : extra)
+				check(key, value);
 			++role;
 		}
 		if (!missing)

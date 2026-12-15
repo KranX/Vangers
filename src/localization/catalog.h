@@ -54,6 +54,8 @@ class Catalog {
 };
 
 bool valid_locale_id(std::string_view id);
+// Authoring only: used by the Diagen compiler and font coverage checker.
+std::map<std::string, std::string> read_dialogue(const std::filesystem::path &path);
 void request_locale(const std::string &id);
 const std::string &requested_locale();
 // Explicit launch options override settings; cli_only packages are never loaded from settings.

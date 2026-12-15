@@ -158,6 +158,13 @@ void description_styles(
 }
 } // namespace
 
+Table read_dialogue(const std::filesystem::path &path) {
+	const auto document = read(path);
+	if (document.as_table().size() != 1)
+		throw std::runtime_error("Expected only [dialogue] in " + path.u8string());
+	return table(document, "dialogue");
+}
+
 bool valid_locale_id(std::string_view id) {
 	if (id.empty() || id.size() > 48 || id.front() == '-' || id.back() == '-')
 		return false;

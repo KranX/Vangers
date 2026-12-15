@@ -6,7 +6,7 @@ FOREACH(language ru en)
  STRING(RANDOM LENGTH 12 ALPHABET 0123456789abcdef nonce)
  SET(stage "${dir}/source-${nonce}")
  FILE(MAKE_DIRECTORY "${stage}/data")
- FILE(COPY ${common} "${SOURCE_ROOT}/${language}" DESTINATION "${stage}/data")
+ FILE(COPY ${common} "${SOURCE_ROOT}/scenario" "${SOURCE_ROOT}/${language}" DESTINATION "${stage}/data")
  EXECUTE_PROCESS(COMMAND "${SOURCE_PARSER}" pack "${language}"
   WORKING_DIRECTORY "${stage}" RESULT_VARIABLE result OUTPUT_VARIABLE stdout ERROR_VARIABLE stderr TIMEOUT 30)
  IF(NOT result STREQUAL "0")
