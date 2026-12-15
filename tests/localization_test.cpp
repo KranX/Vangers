@@ -58,7 +58,7 @@ void conservation(const fs::path &root, const char *id, unsigned long expected, 
 		checksum = crc32(checksum, (const Bytef *)key.c_str(), uInt(key.size() + 1));
 		checksum = crc32(checksum, (const Bytef *)value.c_str(), uInt(value.size() + 1));
 	}
-	check(checksum == expected, "Existing UI wording changed during catalog extraction");
+	check(checksum == expected, "Stock UI wording changed unexpectedly");
 	check(c.diagnostics().empty(), "Stock locale silently falls back");
 }
 } // namespace
@@ -78,15 +78,15 @@ int main(int argc, char **argv) {
 		}
 		check(argc == 2, "Expected stock package directory");
 		const fs::path root(argv[1]);
-		// Frozen from the five original macro tables at integration commit 8af1017.
-		conservation(root, "en", 0xa4f67129);
+		// Based on the original macro tables (8af1017), with the EN terminology from #725.
+		conservation(root, "en", 0x9f0e589d);
 		conservation(root, "ru", 0x03c56c3b);
-		conservation(root, "en", 0x70547599, 1);
+		conservation(root, "en", 0x5f07e8e8, 1);
 		conservation(root, "ru", 0x59e0c209, 1);
 		conservation(root, "en", 0xaae6d5ca, 2);
 		conservation(root, "ru", 0xc509d86e, 2);
-		// Separate audit: keep checksums of the original UI macros unchanged.
-		conservation(root, "en", 0xfbce565c, 4);
+		// Descriptions are audited independently of the UI labels.
+		conservation(root, "en", 0x59139e54, 4);
 		conservation(root, "ru", 0xc9799444, 4);
 		conservation(root, "ru", 0x126051b0, 5);
 		conservation(root, "en", 0xe97f8473, 5);
