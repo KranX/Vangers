@@ -256,6 +256,7 @@ if (NOT ANDROID)
 				${vangers_SCRIPT_SRCS}
 				$<TARGET_OBJECTS:vangers_common>
 				${ARGN}
+				../tests/error_dialog.cpp
 				../lib/xtool/xerrhead.cpp
 			)
 			TARGET_COMPILE_DEFINITIONS(${target} PRIVATE

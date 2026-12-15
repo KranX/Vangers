@@ -1,16 +1,11 @@
 #include "text/glyph_surface.h"
 
+#include "test_check.h"
+
 #include <cstdlib>
 #include <iostream>
 
-namespace {
-void check(bool ok, const char *message) {
-	if (!ok) {
-		std::cerr << message << '\n';
-		std::exit(1);
-	}
-}
-} // namespace
+using test::fatal::check;
 
 int main() {
 	namespace surface = vangers::text::glyph;

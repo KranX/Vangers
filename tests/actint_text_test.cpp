@@ -2,22 +2,18 @@
 #include "localization/catalog.h"
 #include "text/utf8.h"
 
+#include "test_check.h"
+
 #include <algorithm>
-#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
 
+using test::fatal::check;
+
 using namespace vangers::actint;
 using namespace vangers::settings;
 using namespace vangers::text;
-
-static void check(bool condition, const char *message) {
-	if (!condition) {
-		std::cerr << message << '\n';
-		std::exit(1);
-	}
-}
 
 int main() {
 	vangers::localization::request_locale("ru");

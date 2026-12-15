@@ -1,10 +1,12 @@
 #include "actint/mouse_prompt.h"
 #include "localization/catalog.h"
 
-#include <cstdlib>
+#include "test_check.h"
+
 #include <cstring>
-#include <iostream>
 #include <string>
+
+using test::fatal::check;
 
 // Only font measurement is stubbed. The UTF-8 adapter and XGR prompt lifecycle
 // are the same production code used by the game.
@@ -30,13 +32,6 @@ int aTextWidth32Utf8(const void *text, int, int) {
 }
 int aTextHeight32Utf8(const void *, int, int) {
 	return 16;
-}
-
-static void check(bool condition, const char *message) {
-	if (!condition) {
-		std::cerr << message << '\n';
-		std::exit(1);
-	}
 }
 
 static void check_text(XGR_MousePromptData &prompt, const std::string &expected) {

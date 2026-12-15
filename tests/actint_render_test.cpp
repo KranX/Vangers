@@ -15,12 +15,15 @@
 #include "settings/text_encoding.h"
 #include "uvs/diagen.h"
 
+#include "render_fixture.h"
+#include "temp_dir.h"
+#include "test_check.h"
+
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <filesystem>
-#include <fstream>
-#include <stdexcept>
+
+using test::check;
 
 void aciBuildQuestList();
 void aciNextPhrase();
@@ -48,52 +51,31 @@ extern int aCellSize;
 extern XBuffer *aciXConv;
 
 namespace {
-void check(bool condition, const char *message) {
-	if (!condition)
-		throw std::runtime_error(message);
-}
-
 // Exercise the production loaders/backend without requiring private game assets.
 // Each CTest invocation has its own process, font files and renderer selection.
 struct RenderFixture {
 	std::filesystem::path cwd = std::filesystem::current_path();
-	std::filesystem::path root =
-		std::filesystem::temp_directory_path() /
-		("vangers-actint-render-" +
-			std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+	TempDir root;
 	std::array<unsigned char, 256> colours{};
 	XBuffer conversion;
 
 	explicit RenderFixture(bool native) {
-		// Parallel bitmap/TTF tests may observe the same clock tick. Only retry
-		// an existing name; filesystem errors still throw normally.
-		const auto prefix = root.string();
-		for (int suffix = 0; !std::filesystem::create_directory(root); ++suffix) {
-			check(suffix < 100, "Cannot create renderer fixture");
-			root = prefix + "-" + std::to_string(suffix);
-		}
-		std::filesystem::create_directories(root / "resource/actint/fonts");
 		for (const auto range : {false, true}) {
 			for (int font = 0; font < (range ? AS_NUM_FONTS_32 : AS_NUM_FONTS); ++font) {
-				std::ofstream file(
-					root / "resource/actint/fonts" /
-						(std::string(range ? "cfont0" : "sfont0") + std::to_string(font) + ".bml"),
-					std::ios::binary
+				const auto name =
+					std::string(range ? "cfont0" : "sfont0") + std::to_string(font) + ".bml";
+				test::write_bitmap_font(
+					root.path / "resource/actint/fonts" / name,
+					10,
+					18,
+					[range](int cp, int x, int y) {
+						const bool ink = y >= 4 && y < 14 && x >= (cp == '0' ? 2 : 1) && x < 8;
+						return ink ? (range ? 31 : 1) : 0;
+					}
 				);
-				const char header[]{10, 0, 18, 0, 0, 1}; // 256 cells, 10 x 18.
-				file.write(header, sizeof header);
-				for (int cp = 0; cp < 256; ++cp) {
-					std::array<char, 180> cell{};
-					if (cp != ' ')
-						for (int y = 4; y < 14; ++y)
-							for (int x = cp == '0' ? 2 : 1; x < 8; ++x)
-								cell[y * 10 + x] = range ? 31 : 1;
-					file.write(cell.data(), cell.size());
-				}
-				check(file.good(), "Cannot write bitmap font fixture");
 			}
 		}
-		std::filesystem::current_path(root);
+		std::filesystem::current_path(root.path);
 		vangers::settings::settings_manager().get_mutable().video.ttf_text = native;
 		aLoadFonts();
 		aLoadFonts32();
@@ -111,7 +93,6 @@ struct RenderFixture {
 		aciCurColorScheme = aCellFrame = nullptr;
 		aciXConv = nullptr;
 		std::filesystem::current_path(cwd);
-		std::filesystem::remove_all(root);
 	}
 
 	std::vector<uint32_t> pixels(const iBitmapElement &bitmap) const {
@@ -541,16 +522,7 @@ void prompt_restore_test(int width, int height) {
 }
 
 void chat_button_bounds_test() {
-	std::filesystem::create_directories("resource/actint/hd");
-	auto *background = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGB24);
-	check(
-		background && SDL_SaveBMP(background, "resource/actint/hd/hd_background.bmp"),
-		"Chat button background fixture failed"
-	);
-	SDL_DestroySurface(background);
-	SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
-	XGR_Init(0);
+	test::init_video();
 	for (const auto &[width, height] : {std::pair{640, 480}, std::pair{800, 600}}) {
 		XGR_Obj.set_resolution(width, height);
 		auto *buffer = XGR_Obj.get_default_render_buffer();

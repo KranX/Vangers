@@ -12,10 +12,14 @@
 #include "actint/text.h"
 #include "localization/catalog.h"
 #include "settings/settings.h"
+#include "test_check.h"
 #include "units/compas.h"
+
 #include <array>
+#include <exception>
 #include <iostream>
-#include <stdexcept>
+
+using test::check;
 
 extern actIntDispatcher *aScrDisp;
 extern int iCurMultiGame;
@@ -31,10 +35,6 @@ void aciRefreshTargetsMenu();
 char *uvsGetNameByID(int, int &);
 char *aciGetItemEscave(int);
 namespace {
-void check(bool v, const char *what) {
-	if (!v)
-		throw std::runtime_error(what);
-}
 struct Fonts {
 	aciFont font;
 	std::array<char, 256> offsets{};
@@ -354,13 +354,4 @@ int main(int argc, char **argv) {
 		std::cerr << e.what() << '\n';
 		return 1;
 	}
-}
-
-bool VangersTest_ShowSimpleMessageBox(
-	SDL_MessageBoxFlags,
-	const char *,
-	const char *,
-	SDL_Window *
-) {
-	return true;
 }

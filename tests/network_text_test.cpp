@@ -1,14 +1,11 @@
 #include "text/network_text.h"
 
-#include <iostream>
-#include <stdexcept>
+#include "test_check.h"
 
-namespace {
-void check(bool condition, const char *message) {
-	if (!condition)
-		throw std::runtime_error(message);
-}
-} // namespace
+#include <exception>
+#include <iostream>
+
+using test::check;
 
 int main() {
 	try {

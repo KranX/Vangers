@@ -1,5 +1,7 @@
 #include "actint/ttf_font.h"
+#include "test_check.h"
 #include "text/glyph_surface.h"
+
 #include <SDL3_ttf/SDL_ttf.h>
 
 #include <algorithm>
@@ -10,14 +12,9 @@
 #include <stdexcept>
 #include <utility>
 
-namespace {
-void check(bool condition, const char *message) {
-	if (!condition) {
-		std::cerr << message << '\n';
-		std::exit(1);
-	}
-}
+using test::fatal::check;
 
+namespace {
 std::vector<uint8_t> ink(const vangers::actint::TextLayout &layout, int w, int h) {
 	std::vector<uint8_t> result(w * h);
 	layout.paint(result.data(), w, h, 0, 0);

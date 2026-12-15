@@ -10,16 +10,19 @@
 #include "localization/description.h"
 #include "runtime.h"
 
+#include "temp_dir.h"
+#include "test_check.h"
+
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstring>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
 #include <string>
+
+using test::check;
 
 void aParseScript(const char *, const char *);
 void actint_menu_render_test(bool native);
@@ -29,14 +32,7 @@ extern actIntDispatcher *aScrDisp;
 extern aciFont **aScrFonts;
 
 namespace {
-
-namespace fs = std::filesystem;
 const std::string unicode_text = "Тест 日本 😀";
-
-void check(bool condition, const char *message) {
-	if (!condition)
-		throw std::runtime_error(message);
-}
 
 void parse(const char *input, const char *output, const char *encoding) {
 	aParseScript(input, output);
@@ -278,10 +274,8 @@ void resource_lifetimes() {
 	item.empty_frameData = new unsigned char[16]{};
 	aciML_EventSeq sequence;
 	sequence.alloc_mem(4);
-	const auto file =
-		fs::temp_directory_path() /
-		("vangers-shutter-test-" +
-			std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".bmp");
+	TempDir dir;
+	const auto file = dir.path / "shutter.bmp";
 	{
 		std::ofstream output(file, std::ios::binary);
 		const char bytes[] = {4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
@@ -295,7 +289,6 @@ void resource_lifetimes() {
 		shutter.loadData();
 		check(shutter.data != nullptr, "Shutter did not load its array");
 	} // Real production destructors must pair new[] with delete[].
-	fs::remove(file);
 }
 
 void corrupt(const char *input, const char *output) {
@@ -338,16 +331,6 @@ void packed_buffer() {
 } // namespace
 
 void actint_flow_test(bool native);
-
-extern "C" bool SDLCALL VangersTest_ShowSimpleMessageBox(
-	SDL_MessageBoxFlags,
-	const char *,
-	const char *message,
-	SDL_Window *
-) {
-	std::cerr << "ERROR_DIALOG: " << message << '\n';
-	return true;
-}
 
 int main(int argc, char **argv) {
 	try {
