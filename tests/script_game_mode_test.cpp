@@ -158,9 +158,9 @@ class TestModeSink final: public vangers::script::LiveModeSink {
 		(void)reason;
 	}
 	void SetCompass(int x, int y, int world) override {
-		(void)x;
-		(void)y;
-		(void)world;
+		last_compass_x = x;
+		last_compass_y = y;
+		last_compass_world = world;
 		++compass_calls;
 	}
 	void SetSpawn(int x, int y) override {
@@ -174,6 +174,9 @@ class TestModeSink final: public vangers::script::LiveModeSink {
 
 	int compass_calls = 0;
 	int spawn_calls = 0;
+	int last_compass_x = 0;
+	int last_compass_y = 0;
+	int last_compass_world = -1;
 	int last_spawn_x = 0;
 	int last_spawn_y = 0;
 };
@@ -354,6 +357,30 @@ int main() {
 				Check(sink.HasCreate("control_point:object/marker"), "control point marker created");
 				Check(sink.HasCreate("control_point:object/result"), "control point result created");
 				Check(sink.HasCreate("control_point:object/score"), "control point score created");
+				bool marker_near_bottom = false;
+				bool result_near_bottom = false;
+				for (const LiveNetworkCreateRequest &request : sink.creates) {
+					if (request.object_type == "control_point:object/marker" &&
+						request.x == 8192 && request.y == 16184) {
+						marker_near_bottom = true;
+					}
+					if (request.object_type == "control_point:object/result" &&
+						request.x == 8192 && request.y == 16184) {
+						result_near_bottom = true;
+					}
+				}
+				Check(marker_near_bottom, "control point marker sits 200 above lower border");
+				Check(result_near_bottom, "control point result sits 200 above lower border");
+				Check(
+					mode_sink.compass_calls > compass_before,
+					"control point sets compass"
+				);
+				Check(
+					mode_sink.last_compass_x == 8192 &&
+						mode_sink.last_compass_y == 16184 &&
+						mode_sink.last_compass_world == 3,
+					"control point compass targets the lower-border zone"
+				);
 			} else if (mode == "snake:snake") {
 				Check(sink.HasCreate("snake:object/checkpoint"), "snake checkpoints created");
 				Check(sink.HasCreate("snake:object/progress"), "snake progress created");
@@ -398,6 +425,88 @@ int main() {
 			"turret callbacks run without Lua errors",
 			session.LastLuaError()
 		);
+		session.Shutdown();
+	}
+
+	// A joining client has no host-created marker yet. The control point mode
+	// must still publish the compass target and evaluate its zone from the
+	// deterministic map position on the very first tick.
+	{
+		LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		TestNetworkSink sink;
+		sink.station = 2;
+		sink.next_id = 0x200000001ULL;
+		TestModeSink mode_sink;
+		session.SetExtTypesEnabled(true);
+		session.SetNetworkSink(&sink);
+		session.SetModeSink(&mode_sink);
+		error.clear();
+		Check(session.Initialize(&error), "initialize joiner control point session", error);
+		core::ActorState player;
+		player.id = 1;
+		player.kind = "player";
+		player.has_unit = true;
+		player.world = "Fostral";
+		player.x = 8192;
+		player.y = 16184;
+		player.max_armor = 1000;
+		player.armor = 1000;
+		Check(session.SetActors({player}, &error), "set joiner control point actor", error);
+
+		LiveGameModeContext mode_ctx;
+		mode_ctx.active = true;
+		mode_ctx.host = false;
+		mode_ctx.name = "control_point:control_point";
+		mode_ctx.world = 3;
+		mode_ctx.station = 2;
+		mode_ctx.map_size_x = 16384;
+		mode_ctx.map_size_y = 16384;
+		mode_ctx.tick = 1;
+		mode_ctx.now_ms = 1000;
+		session.SetGameModeContext(mode_ctx);
+		session.SetNowMs(1000);
+		for (int tick = 1; tick <= 8; ++tick) {
+			mode_ctx.tick = static_cast<std::uint64_t>(tick);
+			mode_ctx.now_ms = 1000 + tick * 16;
+			session.SetNowMs(static_cast<std::int64_t>(mode_ctx.now_ms));
+			session.SetGameModeContext(mode_ctx);
+			error.clear();
+			Check(
+				session.Tick(static_cast<std::uint64_t>(tick), &error),
+				"tick joiner control point mode",
+				error
+			);
+		}
+		Check(
+			session.LastLuaError().empty(),
+			"joiner control point callbacks run without Lua errors",
+			session.LastLuaError()
+		);
+		Check(
+			!sink.HasCreate("control_point:object/marker") &&
+				!sink.HasCreate("control_point:object/result"),
+			"joiner does not create host control point objects"
+		);
+		Check(sink.HasCreate("control_point:object/score"), "joiner creates its score");
+		Check(
+			mode_sink.compass_calls == 8 &&
+				mode_sink.last_compass_x == 8192 &&
+				mode_sink.last_compass_y == 16184 &&
+				mode_sink.last_compass_world == 3,
+			"joiner publishes compass before marker replication"
+		);
+		bool held_zone = false;
+		for (const LiveNetworkObject &entity : sink.entities) {
+			if (entity.object_type != "control_point:object/score") {
+				continue;
+			}
+			for (const LiveNetworkProperty &property : entity.properties) {
+				if (property.name == "hold_ms" && property.int_value > 0) {
+					held_zone = true;
+				}
+			}
+		}
+		Check(held_zone, "joiner scores inside the deterministic zone");
 		session.Shutdown();
 	}
 

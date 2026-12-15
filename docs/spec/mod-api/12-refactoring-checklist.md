@@ -1243,9 +1243,14 @@ repo может отличаться.
   - `uvsRestoreVanger` перед `NetworkGameModeSpawnPoint` вызывает
     `uvsLivePrepareGameModeWorldEntry`, чтобы `on_start`/`on_tick` успели
     опубликовать `set_spawn` с актуальным `map_size` до создания юнита.
+  - `control_point` размещает marker/result на `y = map_size.y - 200`
+    (с fallback при отсутствии размера карты) и публикует компас по
+    детерминированной позиции зоны сразу на первом тике, не дожидаясь
+    репликации host-маркера у join-клиента.
   - **Готово:** `network_game_mode_runtime` проверяет расчёт Lua-прогресса и
     координат чекпоинта, `script_game_mode` — публикацию spawn ring до
-    world-entry; `mod_api_ci` и профильные ctest зелёные.
+    world-entry, позицию control point и компас join-клиента до репликации
+    маркера; `mod_api_ci` и профильные ctest зелёные.
 
 ## 12.9. Что не входит
 

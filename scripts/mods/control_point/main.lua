@@ -10,6 +10,8 @@ local marker_type = nil
 local score_type = nil
 local result_type = nil
 
+local marker_radius = 500
+
 local function display_props(properties)
 	properties.model = { type = "text", max_text = 64 }
 	properties.label = { type = "text", max_text = 64 }
@@ -95,8 +97,10 @@ local function setup_control_point(mode)
 
 	local function marker_position(mode_ctx)
 		local map_size = ctx.net.status().map_size
-		local x = math.floor((map_size and map_size.x or 0) / 2)
-		local y = math.floor((map_size and map_size.y or 0) / 2)
+		local map_x = map_size and map_size.x or 0
+		local map_y = map_size and map_size.y or 0
+		local x = math.floor(map_x / 2)
+		local y = map_y > 0 and math.floor(map_y - 200) or 0
 		if x <= 0 then
 			x = 1500
 		end
@@ -113,7 +117,7 @@ local function setup_control_point(mode)
 			world_id = status.world_id,
 			x = x,
 			y = y,
-			radius = 500,
+			radius = marker_radius,
 			visible_to = "everyone",
 			properties = {
 				holder_station = 0,
@@ -302,18 +306,24 @@ local function setup_control_point(mode)
 		local marker = find_first_type("control_point:marker", "control_point:control_point")
 		state.marker = marker
 
-		local inside = false
+		local zone_x, zone_y = marker_position(mode_ctx)
+		local zone_radius = marker_radius
+		local zone_world = status.world_id
 		if marker ~= nil then
-			local zone_x = marker:x()
-			local zone_y = marker:y()
-			local zone_radius = marker:radius()
-			local zone_world = marker:world_id()
-			mode_ctx.multiplayer_mode.set_compass(zone_x, zone_y, zone_world)
-			if zone_world == status.world_id then
-				local dx = actor_x(player) - zone_x
-				local dy = actor_y(player) - zone_y
-				inside = dx * dx + dy * dy <= zone_radius * zone_radius
-			end
+			zone_x = marker:x()
+			zone_y = marker:y()
+			zone_radius = marker:radius()
+			zone_world = marker:world_id()
+		end
+		-- Compass is a local view hint: publish the deterministic zone
+		-- immediately, without waiting for the host-created marker replica.
+		mode_ctx.multiplayer_mode.set_compass(zone_x, zone_y, zone_world)
+
+		local inside = false
+		if zone_world == status.world_id then
+			local dx = actor_x(player) - zone_x
+			local dy = actor_y(player) - zone_y
+			inside = dx * dx + dy * dy <= zone_radius * zone_radius
 		end
 
 		local score = own_object(find_mode_objects("control_point:score", "control_point:control_point"), status.station_id)
