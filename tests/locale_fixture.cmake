@@ -1,0 +1,21 @@
+INCLUDE("${CMAKE_CURRENT_LIST_DIR}/parser_fixture.cmake")
+
+# Stage only the requested translations: a stray baseline can hide a missing file.
+FUNCTION(stage_diagen dir root)
+ FILE(GLOB inputs "${root}/*.dil" "${root}/room.lst")
+ FOREACH(locale IN LISTS ARGN)
+  LIST(APPEND inputs "${root}/${locale}")
+ ENDFOREACH()
+ FILE(COPY ${inputs} "${root}/scenario" DESTINATION "${dir}/data")
+ENDFUNCTION()
+
+FUNCTION(install_probe executable bin)
+ FILE(COPY "${executable}" DESTINATION "${bin}")
+ IF(WIN32)
+  GET_FILENAME_COMPONENT(directory "${executable}" DIRECTORY)
+  FILE(GLOB dlls "${directory}/*.dll")
+  IF(dlls)
+   FILE(COPY ${dlls} DESTINATION "${bin}")
+  ENDIF()
+ ENDIF()
+ENDFUNCTION()

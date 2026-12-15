@@ -1,8 +1,8 @@
+INCLUDE("${CMAKE_CURRENT_LIST_DIR}/locale_fixture.cmake")
 STRING(RANDOM LENGTH 12 ALPHABET 0123456789abcdef nonce)
 SET(stage "${TEST_ROOT}/third-${nonce}")
 FILE(MAKE_DIRECTORY "${stage}/data/zz-test")
-FILE(GLOB common "${SOURCE_ROOT}/*.dil" "${SOURCE_ROOT}/room.lst")
-FILE(COPY ${common} "${SOURCE_ROOT}/scenario" "${SOURCE_ROOT}/en" DESTINATION "${stage}/data")
+stage_diagen("${stage}" "${SOURCE_ROOT}" en)
 
 # Translate only two strings, deliberately in reverse order. First use their
 # original values: missing files AND missing individual keys must fall back to EN.

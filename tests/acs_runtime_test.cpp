@@ -4,16 +4,20 @@
 #include "actint/raster_text.h"
 #include "iscreen/hfont.h"
 #include "localization/catalog.h"
+#include "render_fixture.h"
 #include "saves/text.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
+#include "test_check.h"
 #include "text/utf8.h"
+
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <stdexcept>
+
+using test::check;
 
 void acsParseScript(const char *, const char *);
 void acsLoadFonts();
@@ -29,10 +33,6 @@ int acsStrLen(int, unsigned char *, int);
 extern HFont **acsFntTable;
 
 namespace {
-void check(bool ok, const char *message) {
-	if (!ok)
-		throw std::runtime_error(message);
-}
 void cleanup() {
 	while (acsScrD->scrList->fPtr) {
 		auto *screen = static_cast<aciScreen *>(acsScrD->scrList->fPtr);
@@ -58,53 +58,23 @@ void parse(const char *source, const char *binary, bool utf8, bool keyed = false
 	);
 	cleanup();
 }
-void init_video() {
-	std::filesystem::create_directories("resource/actint/hd");
-	auto *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGB24);
-	check(
-		surface && SDL_SaveBMP(surface, "resource/actint/hd/hd_background.bmp"),
-		"Background fixture failed"
-	);
-	SDL_DestroySurface(surface);
-	SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
-	XGR_Init(0);
-}
-
 void fonts() {
-	std::filesystem::create_directories("resource/actint/640x480/hfonts");
 	for (int f = 0; f < 2; ++f) {
-		std::ofstream file(
-			"resource/actint/640x480/hfonts/font0" + std::to_string(f) + ".fnc", std::ios::binary
-		);
-		file.write("HFNT 1.01", 9);
-		const auto word = [&](int value, int n) {
-			for (int i = 0; i < n; ++i)
-				file.put(char(value >> (i * 8)));
-		};
 		const int w = f ? 16 : 20, h = f ? 31 : 39;
-		word(w, 2);
-		word(h, 2);
-		word(0, 2);
-		word(255, 2);
-		for (int cp = 0; cp < 256; ++cp) {
-			word(w, 2);
-			word(h, 2);
-			const int flags = cp == 0 || cp == ' ' ? NULL_HCHAR : 0;
-			word(flags, 4);
-			if (!flags) {
-				for (int y = 0; y < h; ++y)
-					for (int x = 0; x < w; ++x)
-						file.put(
-							x > 2 && x < w - 2 && y > 4 && y < h - 4 ? char(x == 3 ? 1 : 10 + x) : 0
-						);
+		test::write_height_font(
+			"resource/actint/640x480/hfonts/font0" + std::to_string(f) + ".fnc",
+			w,
+			h,
+			[w, h](int x, int y) {
+				if (x <= 2 || x >= w - 2 || y <= 4 || y >= h - 4)
+					return 0;
+				return x == 3 ? 1 : 10 + x;
 			}
-		}
-		check(file.good(), "Font fixture failed");
+		);
 	}
 }
 void rendering(bool ttf) {
-	init_video();
+	test::init_video();
 	fonts();
 	vangers::settings::settings_manager().get_mutable().video.ttf_text = ttf;
 	acsLoadFonts();
@@ -309,7 +279,7 @@ void save_format() {
 	}
 }
 void loading(bool ttf) {
-	init_video();
+	test::init_video();
 	vangers::localization::request_locale("ja");
 	vangers::settings::settings_manager().get_mutable().video.ttf_text = ttf;
 	// The startup screen precedes the actint font loaders.
@@ -353,7 +323,7 @@ void loading(bool ttf) {
 }
 
 void runtime() {
-	init_video();
+	test::init_video();
 	acsScrD = new aciScreenDispatcher;
 	auto *screen = new aciScreen;
 	screen->ID = 1;
@@ -488,15 +458,6 @@ void runtime() {
 	SDL_Quit();
 }
 } // namespace
-extern "C" bool SDLCALL VangersTest_ShowSimpleMessageBox(
-	SDL_MessageBoxFlags,
-	const char *,
-	const char *message,
-	SDL_Window *
-) {
-	std::cerr << "ERROR_DIALOG: " << message << '\n';
-	return true;
-}
 int main(int argc, char **argv) {
 	try {
 		if (argc == 5 && std::string(argv[1]) == "--parse")

@@ -14,12 +14,16 @@
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
 
+#include "render_fixture.h"
+#include "test_check.h"
+
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <stdexcept>
+
+using test::check;
 
 extern iScreenDispatcher *iScrDisp;
 extern iListElement **ObjTable;
@@ -43,40 +47,12 @@ void scale_buf(int, int, int, const unsigned char *, unsigned char *);
 void smooth_buf(int, int, unsigned char *, int);
 
 namespace {
-void check(bool ok, const char *message) {
-	if (!ok)
-		throw std::runtime_error(message);
-}
-
 void font_fixture() {
-	std::filesystem::create_directories("resource/iscreen/fonts");
-	std::ofstream file("resource/iscreen/fonts/hfont00.fnh", std::ios::binary);
-	file.write("HFNT 1.01", 9);
-	const auto word = [&](int n) {
-		const char bytes[]{char(n), char(n >> 8)};
-		file.write(bytes, 2);
-	};
-	word(26);
-	word(50);
-	word(0);
-	word(255);
-	for (int cp = 0; cp < 256; ++cp) {
-		word(26);
-		word(50);
-		const int flags = cp == 0 || cp == ' ' ? NULL_HCHAR : 0;
-		const char bytes[]{char(flags), 0, 0, 0};
-		file.write(bytes, 4);
-		if (!flags) {
-			std::array<char, 1300> heights;
-			heights.fill(128);
-			for (int y = 8; y < 44; ++y)
-				for (int x = 4; x < 22; ++x)
-					heights[y * 26 + x] = char(x < 8 ? 124 : 128 + (x - 7) * 2);
-			file.write(heights.data(), heights.size());
-		}
-	}
-	check(file.good(), "Cannot create height font fixture");
-	file.close();
+	test::write_height_font("resource/iscreen/fonts/hfont00.fnh", 26, 50, [](int x, int y) {
+		if (x < 4 || x >= 22 || y < 8 || y >= 44)
+			return 128;
+		return x < 8 ? 124 : 128 + (x - 7) * 2;
+	});
 	for (const auto name : {"hfont01.fnh", "hfont02.fnh"})
 		std::filesystem::copy_file(
 			"resource/iscreen/fonts/hfont00.fnh",
@@ -216,20 +192,13 @@ void flow(bool ttf) {
 	font_fixture();
 	vangers::settings::settings_manager().get_mutable().video.ttf_text = ttf;
 	init_hfonts();
-	std::filesystem::create_directories("resource/actint/fonts");
-	for (int f = 0; f < AS_NUM_FONTS_32; ++f) {
-		std::ofstream out(
-			"resource/actint/fonts/cfont0" + std::to_string(f) + ".bml", std::ios::binary
+	for (int f = 0; f < AS_NUM_FONTS_32; ++f)
+		test::write_bitmap_font(
+			"resource/actint/fonts/cfont0" + std::to_string(f) + ".bml",
+			4,
+			18,
+			[](int, int x, int y) { return x == 0 && y == 4 ? 31 : 0; }
 		);
-		const char header[]{4, 0, 18, 0, 0, 1};
-		out.write(header, sizeof header);
-		for (int cp = 0; cp < 256; ++cp) {
-			std::array<char, 72> pixels{};
-			if (cp != ' ')
-				pixels[16] = 31;
-			out.write(pixels.data(), pixels.size());
-		}
-	}
 	aLoadFonts32();
 	iScrDisp = new iScreenDispatcher;
 	for (bool small_font : {false, true}) {
@@ -411,21 +380,8 @@ void flow(bool ttf) {
 	aScrFonts32 = nullptr;
 }
 
-void init_renderer_fixture() {
-	std::filesystem::create_directories("resource/actint/hd");
-	auto *background = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGB24);
-	check(
-		background && SDL_SaveBMP(background, "resource/actint/hd/hd_background.bmp"),
-		"Cannot create background fixture"
-	);
-	SDL_DestroySurface(background);
-	SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
-	XGR_Init(0);
-}
-
 void input() {
-	init_renderer_fixture();
+	test::init_video();
 	// Catalog labels are already UTF-8, including the control-removal fallback.
 	setLang(RUSSIAN);
 	check(std::string(iGetKeyNameText(0)) == "НЕТ", "Empty control lost the selected locale");
@@ -505,7 +461,7 @@ void input() {
 }
 
 void shadow_damage() {
-	init_renderer_fixture();
+	test::init_video();
 	XGR_Obj.set_resolution(I_RES_X, I_RES_Y);
 	auto *screen = XGR_Obj.get_active_render_buffer();
 	const size_t screen_size = size_t(XGR_MAXX) * XGR_MAXY;
@@ -795,15 +751,6 @@ void relief(bool ttf, bool procedural = false) {
 }
 } // namespace
 
-extern "C" bool SDLCALL VangersTest_ShowSimpleMessageBox(
-	SDL_MessageBoxFlags,
-	const char *,
-	const char *message,
-	SDL_Window *
-) {
-	std::cerr << "ERROR_DIALOG: " << message << '\n';
-	return true;
-}
 int main(int argc, char **argv) {
 	try {
 		if (argc == 2 && std::string(argv[1]) == "--description") {

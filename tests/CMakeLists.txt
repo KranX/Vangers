@@ -300,25 +300,20 @@ ADD_TEST(NAME iscreen_script_roundtrip COMMAND ${CMAKE_COMMAND}
 	"-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/iscreen-script-roundtrip"
 	-P "${CMAKE_CURRENT_SOURCE_DIR}/iscreen_script_roundtrip.cmake")
 SET_TESTS_PROPERTIES(iscreen_script_roundtrip PROPERTIES TIMEOUT 30)
-FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-input")
-ADD_TEST(NAME iscreen_input COMMAND iscreen_binary_test --input)
-SET_TESTS_PROPERTIES(iscreen_input PROPERTIES TIMEOUT 15 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-input")
-FOREACH(renderer bitmap ttf)
-	FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-relief-${renderer}")
-	ADD_TEST(NAME iscreen_relief_${renderer} COMMAND iscreen_binary_test --relief ${renderer})
-	SET_TESTS_PROPERTIES(iscreen_relief_${renderer} PROPERTIES TIMEOUT 15
-		WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-relief-${renderer}")
+
+# Runtime fixtures create resources, logs and saves relative to their working directory.
+FUNCTION(add_isolated_test name directory timeout)
+ SET(dir "${CMAKE_CURRENT_BINARY_DIR}/${directory}")
+ FILE(MAKE_DIRECTORY "${dir}")
+ ADD_TEST(NAME ${name} COMMAND ${ARGN} WORKING_DIRECTORY "${dir}")
+ SET_TESTS_PROPERTIES(${name} PROPERTIES TIMEOUT ${timeout})
+ENDFUNCTION()
+
+add_isolated_test(iscreen_input iscreen-input 15 iscreen_binary_test --input)
+FOREACH(renderer bitmap ttf procedural)
+ add_isolated_test(iscreen_relief_${renderer} iscreen-relief-${renderer} 15 iscreen_binary_test --relief ${renderer})
 ENDFOREACH()
-
-FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-relief-procedural")
-ADD_TEST(NAME iscreen_relief_procedural COMMAND iscreen_binary_test --relief procedural)
-SET_TESTS_PROPERTIES(iscreen_relief_procedural PROPERTIES TIMEOUT 15
- WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-relief-procedural")
-
-FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-shadow-damage")
-ADD_TEST(NAME iscreen_shadow_damage COMMAND iscreen_binary_test --shadow)
-SET_TESTS_PROPERTIES(iscreen_shadow_damage PROPERTIES TIMEOUT 15
- WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-shadow-damage")
+add_isolated_test(iscreen_shadow_damage iscreen-shadow-damage 15 iscreen_binary_test --shadow)
 
 ADD_EXECUTABLE(relief_cache_test relief_cache_test.cpp)
 TARGET_LINK_LIBRARIES(relief_cache_test PRIVATE vangers_iscreen_text)
@@ -333,9 +328,7 @@ ADD_TEST(NAME acs_script_roundtrip COMMAND ${CMAKE_COMMAND}
  "-DBINARY_PARSER=$<TARGET_FILE:acs_binary_test>"
  "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/acs-script-roundtrip"
  -P "${CMAKE_CURRENT_SOURCE_DIR}/acs_script_roundtrip.cmake")
-FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/acs-runtime")
-ADD_TEST(NAME acs_runtime COMMAND acs_binary_test --runtime)
-SET_TESTS_PROPERTIES(acs_runtime PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/acs-runtime")
+add_isolated_test(acs_runtime acs-runtime 30 acs_binary_test --runtime)
 ADD_EXECUTABLE(save_text_test save_text_test.cpp)
 TARGET_LINK_LIBRARIES(save_text_test PRIVATE vangers_save_text)
 FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/save-text")
@@ -343,23 +336,15 @@ ADD_TEST(NAME save_text COMMAND save_text_test)
 SET_TESTS_PROPERTIES(save_text PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/save-text")
 
 FOREACH(renderer bitmap ttf)
- FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/acs-${renderer}")
- ADD_TEST(NAME acs_render_${renderer} COMMAND acs_binary_test --render ${renderer})
- SET_TESTS_PROPERTIES(acs_render_${renderer} PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/acs-${renderer}")
- FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/loading-${renderer}")
- ADD_TEST(NAME loading_${renderer} COMMAND acs_binary_test --loading ${renderer})
- SET_TESTS_PROPERTIES(loading_${renderer} PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/loading-${renderer}")
+ add_isolated_test(acs_render_${renderer} acs-${renderer} 30 acs_binary_test --render ${renderer})
+ add_isolated_test(loading_${renderer} loading-${renderer} 30 acs_binary_test --loading ${renderer})
 ENDFOREACH()
-FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/acs-save")
-ADD_TEST(NAME acs_save_format COMMAND acs_binary_test --save)
-SET_TESTS_PROPERTIES(acs_save_format PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/acs-save")
+add_isolated_test(acs_save_format acs-save 30 acs_binary_test --save)
 
 FOREACH(encoding legacy utf8 ids)
  FOREACH(language ru en)
-  FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/diagen-${encoding}-${language}")
-  ADD_TEST(NAME diagen_${encoding}_${language} COMMAND diagen_runtime_test ${encoding} ${language})
-  SET_TESTS_PROPERTIES(diagen_${encoding}_${language} PROPERTIES TIMEOUT 30
-   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/diagen-${encoding}-${language}")
+  add_isolated_test(diagen_${encoding}_${language} diagen-${encoding}-${language} 30
+   diagen_runtime_test ${encoding} ${language})
  ENDFOREACH()
 ENDFOREACH()
 ADD_TEST(NAME diagen_resource_roundtrip COMMAND ${CMAKE_COMMAND}
@@ -378,29 +363,21 @@ SET_TESTS_PROPERTIES(diagen_shipped_roundtrip PROPERTIES TIMEOUT 90)
 SET(diagen_legacy_dir "${CMAKE_CURRENT_BINARY_DIR}/diagen-legacy")
 FILE(ARCHIVE_EXTRACT INPUT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/diagen-legacy.zip" DESTINATION "${diagen_legacy_dir}")
 FILE(ARCHIVE_EXTRACT INPUT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/diagen-en-progress.zip" DESTINATION "${diagen_legacy_dir}")
+
+FUNCTION(add_shipped_diagen_test name directory timeout)
+ add_isolated_test(${name} "${directory}" ${timeout} diagen_runtime_test ${ARGN} "${diagen_legacy_dir}")
+ FOREACH(archive diagen.text diagen_eng.text)
+  CONFIGURE_FILE("${PROJECT_SOURCE_DIR}/data/${archive}" "${CMAKE_CURRENT_BINARY_DIR}/${directory}/${archive}" COPYONLY)
+ ENDFOREACH()
+ENDFUNCTION()
 FOREACH(language ru en)
- SET(dir "${CMAKE_CURRENT_BINARY_DIR}/diagen-shipped-${language}")
- FILE(MAKE_DIRECTORY "${dir}")
- CONFIGURE_FILE("${PROJECT_SOURCE_DIR}/data/diagen.text" "${dir}/diagen.text" COPYONLY)
- CONFIGURE_FILE("${PROJECT_SOURCE_DIR}/data/diagen_eng.text" "${dir}/diagen_eng.text" COPYONLY)
- ADD_TEST(NAME diagen_shipped_${language} COMMAND diagen_runtime_test shipped ${language} "${diagen_legacy_dir}")
- SET_TESTS_PROPERTIES(diagen_shipped_${language} PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${dir}")
+ add_shipped_diagen_test(diagen_shipped_${language} diagen-shipped-${language} 30 shipped ${language})
 ENDFOREACH()
-
 FOREACH(mode canonical legacy-indices)
- SET(dir "${CMAKE_CURRENT_BINARY_DIR}/diagen-${mode}")
- FILE(MAKE_DIRECTORY "${dir}")
- CONFIGURE_FILE("${PROJECT_SOURCE_DIR}/data/diagen.text" "${dir}/diagen.text" COPYONLY)
- CONFIGURE_FILE("${PROJECT_SOURCE_DIR}/data/diagen_eng.text" "${dir}/diagen_eng.text" COPYONLY)
- ADD_TEST(NAME diagen_${mode} COMMAND diagen_runtime_test ${mode} "${diagen_legacy_dir}")
- SET_TESTS_PROPERTIES(diagen_${mode} PROPERTIES TIMEOUT 90 WORKING_DIRECTORY "${dir}")
+ add_shipped_diagen_test(diagen_${mode} diagen-${mode} 90 ${mode})
 ENDFOREACH()
-
 FOREACH(mode empty empty-legacy empty-all empty-all-legacy)
- FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/diagen-${mode}")
- ADD_TEST(NAME diagen_${mode} COMMAND diagen_runtime_test ${mode})
- SET_TESTS_PROPERTIES(diagen_${mode} PROPERTIES TIMEOUT 30
-  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/diagen-${mode}")
+ add_isolated_test(diagen_${mode} diagen-${mode} 30 diagen_runtime_test ${mode})
 ENDFOREACH()
 
 ADD_EXECUTABLE(text_layout_test text_layout_test.cpp)
@@ -412,9 +389,7 @@ FOREACH(renderer bitmap ttf)
 ENDFOREACH()
 
 FOREACH(renderer bitmap ttf)
- FILE(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-flow-${renderer}")
- ADD_TEST(NAME iscreen_flow_${renderer} COMMAND iscreen_binary_test --flow ${renderer})
- SET_TESTS_PROPERTIES(iscreen_flow_${renderer} PROPERTIES TIMEOUT 30 WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iscreen-flow-${renderer}")
+ add_isolated_test(iscreen_flow_${renderer} iscreen-flow-${renderer} 30 iscreen_binary_test --flow ${renderer})
 ENDFOREACH()
 
 GET_PROPERTY(locale_tests DIRECTORY PROPERTY TESTS)

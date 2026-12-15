@@ -1,4 +1,6 @@
 #include "actint/ttf_font.h"
+#include "test_check.h"
+
 #include <SDL3_ttf/SDL_ttf.h>
 #include <algorithm>
 #include <filesystem>
@@ -6,11 +8,9 @@
 #include <sstream>
 #include <stdexcept>
 
+using test::check;
+
 namespace {
-void check(bool ok, const char *message) {
-	if (!ok)
-		throw std::runtime_error(message);
-}
 auto raster(const vangers::actint::TextLayout &run) {
 	check(bool(run.image), "No font image");
 	return run.image->rasterize(run.ink_bounds.w, run.ink_bounds.h);

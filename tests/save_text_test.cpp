@@ -1,14 +1,14 @@
 #include "saves/text.h"
 #include "settings/text_encoding.h"
+#include "test_check.h"
+
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 
+using test::check;
+
 namespace {
-void check(bool value, const char *message) {
-	if (!value)
-		throw std::runtime_error(message);
-}
 void write(uint32_t header, const std::string &name, const std::string &description) {
 	std::ofstream file("test-save.dat", std::ios::binary);
 	for (int i = 0; i < 4; ++i)
