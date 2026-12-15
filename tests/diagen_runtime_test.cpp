@@ -790,6 +790,14 @@ std::string normalize_space(const std::string &text) {
 	return result;
 }
 Model englishWords(const Model &input, bool old) {
+	// These old atoms also contained verbatim copies of the following atoms.
+	// Only remove the suffix if every word still occurs in its own slot.
+	static const std::map<std::string, std::pair<int, int>> repeated{
+		{"Threall/molecule/Add Messiah SpectorsKill Function", {4, 35}},
+		{"VigBoo/molecule/Bad Larva Delivery", {0, 1}},
+		{"VigBoo/molecule/Boorawchick Return (Bad)", {0, 3}},
+		{"ZeePa/molecule/Zeex in Inventory", {0, 1}},
+	};
 	std::map<std::string, std::map<int, std::vector<std::string>>> objects;
 	for (const auto &[key, value] : input) {
 		const auto last = key.rfind('/');
@@ -812,7 +820,20 @@ Model englishWords(const Model &input, bool old) {
 				check(v[0] == atoms.at(index + 1)[0], "Expected duplicated English phrase changed");
 				continue;
 			}
-			joined += v[0] + ' ';
+			auto phrase = normalize_space(v[0]);
+			const auto repeat = repeated.find(key);
+			if (old && repeat != repeated.end() && index == repeat->second.first) {
+				std::string suffix;
+				for (int j = 1; j <= repeat->second.second; ++j)
+					suffix += ' ' + normalize_space(atoms.at(index + j)[0]);
+				check(
+					phrase.size() > suffix.size() &&
+						phrase.compare(phrase.size() - suffix.size(), suffix.size(), suffix) == 0,
+					"Historical English repeated suffix changed"
+				);
+				phrase.resize(phrase.size() - suffix.size());
+			}
+			joined += phrase + ' ';
 			for (int i = 0; i < std::stoi(v[1]); ++i)
 				for (int field : {3 + 3 * i, 4 + 3 * i}) {
 					const auto &t = v[field];
@@ -838,6 +859,13 @@ void compareEnglishWording(const Model &before, const Model &after) {
 		englishWords(before, true),
 		englishWords(after, false),
 		"English wording changed beyond reviewed repairs"
+	);
+	// These sentences were intact but attached to the wrong gameplay click.
+	check(
+		after.at("Podish/molecule/Cirt Story/4")[0].find("Another rumor") == 0 &&
+			after.at("VigBoo/molecule/NO-Cirt Delivery/1")[0].find("What I see") == 0 &&
+			after.at("ZeePa/molecule/Bad Larva Delivery/1")[0].find("Instead of me") == 0,
+		"English sentence moved to the wrong dialogue atom"
 	);
 	// Labels and prefix/postfix are not rewritten by regrouping dialogue atoms.
 	for (const auto &[key, value] : before) {
