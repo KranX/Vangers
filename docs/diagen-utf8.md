@@ -19,8 +19,8 @@ labels and migrates the shipped resources; the current contracts below include i
   tokens. Payloads are validated and kept as UTF-8 without alphabet detection.
 - `DIAGEN_TEST` accepts `utf8_text` on the first line of single-language source.
   Unmarked historical source remains CP1251 with bilingual filtering. Current
-  localized sources are in `data/data/ru/` and `data/data/en/`; common scenario
-  metadata stays shared. The compiler writes `DU` to `diagen_new.text`.
+  translations are TOML tables applied to `data/data/scenario/` after
+  tokenization. The compiler writes `DU` to `diagen_new.text`.
   Questions have `[#stable.id]` followed by `[localized label]`; use `{#stable.id}`
   for links. The older two-display-header syntax is a compatibility input only,
   not the authoring convention for new translations. Room-table lookup IDs stay

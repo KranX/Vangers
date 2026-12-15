@@ -20,6 +20,7 @@
 
 #ifdef DIAGEN_TEST
 #	include <filesystem>
+#	include <stdexcept>
 #endif
 
 #include "../actint/credits.h"
@@ -557,22 +558,97 @@ char *detect_text(char *ret) {
 	return (*ret2 == LINK_SYMBOL || *ret2 == '<') ? ret2 + 1 : ret2;
 }
 
+#ifdef DIAGEN_TEST
+namespace {
+using Dialogue = std::map<std::string, std::string>;
+
+Dialogue dialogueStrings(const std::filesystem::path &logical, const std::string &locale) {
+	auto filename = logical.filename();
+	filename += ".toml";
+	const auto path = [&](const std::string &id) { return logical.parent_path() / id / filename; };
+	const auto file = path(locale);
+	// Both reference languages must stand alone. Other languages may translate one
+	// key at a time; English supplies only missing keys, never malformed entries.
+	if (locale == "ru" || locale == "en")
+		return vangers::localization::read_dialogue(file);
+
+	Dialogue strings;
+	if (std::filesystem::exists(file))
+		strings = vangers::localization::read_dialogue(file);
+	auto english = vangers::localization::read_dialogue(path("en"));
+	const auto count = strings.size();
+	strings.merge(english);
+	if (strings.size() != count)
+		std::cerr << "Localization: missing Diagen source " << file.u8string() << ": "
+				  << strings.size() - count << " strings; using en\n";
+	return strings;
+}
+
+// Translators may repeat or move a substitution, but cannot choose a different
+// game variable. The template declares each required name once, after the key.
+std::set<std::string> dialogueVariables(const std::string &text, const std::string &key) {
+	std::set<std::string> ids;
+	for (auto i = text.find('$'); i != text.npos; i = text.find('$', i + 1)) {
+		const auto end = text.find(')', i);
+		if (text.compare(i, 2, "$(") || end == text.npos)
+			throw std::runtime_error("Malformed Diagen substitution: " + key);
+		ids.insert(text.substr(i, end - i + 1));
+		i = end;
+	}
+	return ids;
+}
+
+// Expand one already-tokenized field, never reparse translated prose as script.
+std::string dialogueToken(std::string token, Dialogue &strings, const char *file) {
+	const bool title = token.front() == '[';
+	const auto start = title ? 1u : 0u;
+	constexpr std::string_view marker = "@l10n:";
+	if (token.compare(start, marker.size(), marker) != 0)
+		return token;
+
+	const auto first = start + marker.size();
+	const auto end = token.find_first_of(" :]", first);
+	const auto key = token.substr(first, end - first);
+	const auto context = std::string(file) + ": " + key;
+	auto entry = strings.extract(key);
+	if (!entry)
+		throw std::runtime_error("Missing or reused Diagen string " + context);
+	const auto &value = entry.mapped();
+	if (value.find_first_not_of(" \r\n\t") == value.npos || value.find_first_of("[{@") == 0 ||
+		(title && value.find_first_of(":[]\r\n") != value.npos))
+		throw std::runtime_error("Invalid Diagen text " + context);
+	if (dialogueVariables(token, context) != dialogueVariables(value, context))
+		throw std::runtime_error("Diagen substitution mismatch " + context);
+	return title ? "[" + value + token.substr(end) : value;
+}
+} // namespace
+#endif
+
 void dgFile::load(char *fname, int _len, bool verbose) {
 	static char mss[] = "Wrong dgFile format";
 	int handle = 0;
+#ifdef DIAGEN_TEST
+	Dialogue strings;
+	bool shared = false;
+#endif
 	if (!_len) {
 #ifdef DIAGEN_TEST
 		external = 0;
-		// Canonical authoring files are per locale; archive entry keys remain data/<name>.
-		// Flat historical fixtures/mod sources retain their existing input layout.
+		// Keep archive keys and the legacy flat / per-language compiler inputs intact.
 		const std::filesystem::path logical(fname);
 		auto source = logical;
 		const auto &requested = vangers::localization::requested_locale();
-		const auto directory = logical.parent_path() / (requested.empty() ? "en" : requested);
-		if ((logical.extension() == ".query" || logical.extension() == ".text") &&
-			(std::filesystem::is_directory(logical.parent_path() / "ru") ||
-				std::filesystem::is_directory(logical.parent_path() / "en") ||
-				std::filesystem::is_directory(directory))) {
+		const auto locale = requested.empty() ? "en" : requested;
+		const auto directory = logical.parent_path() / locale;
+		const bool dialogue = logical.extension() == ".query" || logical.extension() == ".text";
+		const auto scenario = logical.parent_path() / "scenario";
+		shared = dialogue && std::filesystem::is_directory(scenario);
+		if (shared) {
+			source = scenario / logical.filename();
+			strings = dialogueStrings(logical, locale);
+		} else if (dialogue && (std::filesystem::is_directory(logical.parent_path() / "ru") ||
+								   std::filesystem::is_directory(logical.parent_path() / "en") ||
+								   std::filesystem::is_directory(directory))) {
 			source = directory / logical.filename();
 			const auto english = logical.parent_path() / "en" / logical.filename();
 			if (!std::filesystem::exists(source) && directory != english.parent_path() &&
@@ -612,6 +688,10 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 		utf8_text = bytes.substr(0, marker.size()) == marker &&
 					(bytes.size() == marker.size() || bytes[marker.size()] == '\n' ||
 						bytes[marker.size()] == '\r');
+#ifdef DIAGEN_TEST
+		if (shared && !utf8_text)
+			throw std::runtime_error("Missing utf8_text marker in " + std::string(fname));
+#endif
 		if (utf8_text)
 			bytes.remove_prefix(marker.size());
 		if (utf8_text && !vangers::settings::is_valid_utf8(bytes))
@@ -701,9 +781,7 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 #ifdef DIAGEN_TEST
 	if (external)
 		return;
-	char *b = new char[len];
-	memset(b, 0, len);
-	int off = 0, l;
+	std::string packed;
 	char *p, *p2;
 
 #	ifdef SAVE_SINGE_LANGUAGE
@@ -726,12 +804,27 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 			}
 		}
 #	endif
-		l = strlen(p);
-		memcpy(b + off, p, l);
-		off += l + 1;
+		if (shared)
+			packed += dialogueToken(p, strings, fname);
+		else
+			packed += p;
+		packed += '\0';
 	}
-	FBox->add(fname, b, off);
-	delete[] b;
+	if (!strings.empty())
+		throw std::runtime_error(
+			"Unused Diagen string " + std::string(fname) + ": " + strings.begin()->first
+		);
+	if (packed.size() > std::numeric_limits<int>::max())
+		throw std::runtime_error("Diagen entry too large: " + std::string(fname));
+	FBox->add(fname, packed.data(), int(packed.size()));
+	if (shared) {
+		// Validate the same expanded tokens through the normal room/query parser.
+		auto *expanded = new char[packed.size() + 1];
+		delete[] buf;
+		len = int(packed.size());
+		buf = expanded;
+		memcpy(buf, packed.c_str(), packed.size() + 1);
+	}
 #endif
 	index = 0;
 }
