@@ -1,7 +1,7 @@
 name        control_point
 version     1.0.0
-package     ed4489cd24c2c7ef
-manifest    4dd037f4d41b960d
+package     b21db9ff48c1ee02
+manifest    8ce2c877bee91f14
 mod_schema  b770b08a96406977
-behavior    28c5389519251657
+behavior    a0be47f91bb22a26
 view        0242759d03c970b2

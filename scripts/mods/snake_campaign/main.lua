@@ -1,5 +1,10 @@
 -- Snake campaign scripted multiplayer mode (schema 2).
 --
+-- Короткий маршрут из трёх чекпоинтов; используется та же оболочка
+-- setup_race_mode, что и в snake, но с фиксированным префиксом из трёх точек.
+-- Хост создаёт checkpoint'ы, каждый игрок ведёт свой progress.expected;
+-- -1 завершает режим (finish_on_chain).
+--
 -- Short three-checkpoint campaign route.
 -- All durable state lives in replicated objects from ctx.net.objects.
 
@@ -10,12 +15,15 @@ local checkpoint_type = nil
 local progress_type = nil
 local timer_type = nil
 
+-- Смещения checkpoint'ов относительно центра маршрута (origin);
+-- позиция в массиве = порядок прохождения.
 local CAMPAIGN_POINTS = {
 	{ 0, 0 },
 	{ 300, 0 },
 	{ 600, 0 },
 }
 
+-- Общие replicated-поля визуализации (модель, подпись, высота, масштаб).
 local function display_props(properties)
 	properties.model = { type = "text", max_text = 64 }
 	properties.label = { type = "text", max_text = 64 }
@@ -24,6 +32,7 @@ local function display_props(properties)
 	return properties
 end
 
+-- Читаем X актёра: он может быть таблицей с полем или объектом с методом.
 local function actor_x(actor)
 	if type(actor.x) == "function" then
 		return actor:x()
@@ -31,6 +40,7 @@ local function actor_x(actor)
 	return actor.x
 end
 
+-- Читаем Y актёра в том же формате (поле или метод).
 local function actor_y(actor)
 	if type(actor.y) == "function" then
 		return actor:y()
@@ -38,6 +48,8 @@ local function actor_y(actor)
 	return actor.y
 end
 
+-- Пока локальный юнит не создан (загрузка мира/смерть), тик режима
+-- пропускается: иначе позиция игрока и создание объектов невалидны.
 local function actor_has_unit(actor)
 	if actor == nil then
 		return false
@@ -48,6 +60,8 @@ local function actor_has_unit(actor)
 	return actor.x ~= nil or type(actor.x) == "function"
 end
 
+-- Центрируем bounding box маршрута по центру карты: смещения точек
+-- заданы относительно origin и одинаковы у всех клиентов.
 local function origin_for(points, map_size)
 	local min_x = points[1][1]
 	local max_x = points[1][1]
@@ -65,6 +79,8 @@ local function origin_for(points, map_size)
 		math.floor(map_y / 2 - (min_y + max_y) / 2)
 end
 
+-- В общем хранилище могут быть объекты других режимов/запусков с тем же
+-- типом; отбираем только свои по свойству game_mode.
 local function find_mode_objects(type_name, mode_name)
 	local found = ctx.net.objects.find({ object_type = type_name, limit = 1024 })
 	local result = {}
@@ -76,6 +92,7 @@ local function find_mode_objects(type_name, mode_name)
 	return result
 end
 
+-- Ищет checkpoint по его порядковому индексу (свойству index).
 local function find_at_index(objects, index)
 	for _, object in ipairs(objects) do
 		if object:get("index") == index then
@@ -85,6 +102,7 @@ local function find_at_index(objects, index)
 	return nil
 end
 
+-- Первый подходящий replicated-объект типа или nil.
 local function find_first_type(type_name, mode_name)
 	local objects = find_mode_objects(type_name, mode_name)
 	if #objects > 0 then
@@ -93,6 +111,7 @@ local function find_first_type(type_name, mode_name)
 	return nil
 end
 
+-- Объект, принадлежащий локальной станции (owner/station_id).
 local function own_object(objects, station_id)
 	for _, object in ipairs(objects) do
 		if object:station_id() == station_id then
@@ -102,7 +121,10 @@ local function own_object(objects, station_id)
 	return nil
 end
 
+-- Общая оболочка snake/timed_race/snake_campaign: режимы отличаются
+-- только config (точки, настройки, таймер, тексты завершения).
 local function setup_race_mode(mode, config)
+	-- Заголовок и значение настройки по умолчанию для UI выбора режима.
 	if config.checkpoint_setting then
 		mode:set_title(config.title)
 		mode:set_setting_default("checkpoints_number", config.default_count or #config.points)
@@ -113,19 +135,26 @@ local function setup_race_mode(mode, config)
 		mode:set_title(config.title)
 	end
 
+	-- Локальное состояние режима (не реплицируется):
 	local state = {
+		-- Геометрия карты/маршрута, пересчитывается из status.map_size.
 		map_x = 0,
 		map_y = 0,
 		origin_x = 0,
 		origin_y = 0,
+		-- Какие индексы checkpoint'ов уже отправлены в create (защита от повторов).
 		checkpoint_pending = {},
+		-- Таймер используется только при config.timed (сейчас — timed_race).
 		timer = nil,
 		timer_pending = false,
+		-- Локальная база отсчёта хоста: (re)стартует от replicated remaining_ms.
 		timer_started = 0,
 		timer_base = 0,
 		last_timer_second = -1,
+		-- Личный replicated progress игрока; expected = следующий чекпоинт.
 		progress = nil,
 		progress_pending = false,
+		-- Локальные флаги презентации, кэш последнего тика/прохода и антиспам.
 		finished = false,
 		route_done = false,
 		player_started = false,
@@ -135,6 +164,8 @@ local function setup_race_mode(mode, config)
 		host_world = nil,
 	}
 
+	-- Полный маршрут — config.points; настройка checkpoints_number ограничивает
+	-- используемый префикс, не меняя порядок точек.
 	local function active_points(mode_ctx)
 		local count = #config.points
 		if config.checkpoint_setting then
@@ -148,6 +179,8 @@ local function setup_race_mode(mode, config)
 		return points
 	end
 
+	-- Координаты checkpoint'ов = origin + смещение из config.points;
+	-- origin пересчитывается при входе в мир/смене размера карты.
 	local function update_origin(points, status)
 		local origin_x, origin_y = origin_for(points, status.map_size)
 		state.origin_x = origin_x
@@ -156,6 +189,8 @@ local function setup_race_mode(mode, config)
 		state.map_y = status.map_size and status.map_size.y or 0
 	end
 
+	-- Слот кольца выбирается по номеру станции, чтобы игроки появлялись в
+	-- разных точках вокруг маршрута. set_spawn публикуется до создания юнита.
 	local function apply_spawn(mode_ctx, status, points)
 		update_origin(points, status)
 		local slots = math.max(1, config.spawn_ring_slots or 8)
@@ -169,6 +204,8 @@ local function setup_race_mode(mode, config)
 		mode_ctx.multiplayer_mode.set_spawn(spawn_x, spawn_y)
 	end
 
+	-- Checkpoint'ы создаёт только хост (access.create = "host"). Ищем уже
+	-- существующие по index, чтобы пережить реконнект/смену хоста.
 	local function ensure_host_checkpoints(mode_ctx, status, points)
 		if not mode_ctx.multiplayer_mode.is_host() then
 			return
@@ -186,6 +223,7 @@ local function setup_race_mode(mode, config)
 		update_origin(points, status)
 		for position = 1, #points do
 			local index = position - 1
+			-- pending защищает от лавины create, если сервер отклонит запрос.
 			if existing[index] == nil and not state.checkpoint_pending[index] then
 				state.checkpoint_pending[index] = true
 				local checkpoint_index = index
@@ -227,6 +265,8 @@ local function setup_race_mode(mode, config)
 		end
 	end
 
+	-- Таймер создаёт только хост и только для режимов с config.timed;
+	-- остальные режимы пропускают эту ветку.
 	local function ensure_host_timer(mode_ctx, status, now)
 		if not config.timed or not mode_ctx.multiplayer_mode.is_host() then
 			return
@@ -270,6 +310,8 @@ local function setup_race_mode(mode, config)
 		state.timer_base = limit_ms
 	end
 
+	-- У каждого игрока свой owner-only progress; остальные клиенты видят его
+	-- через replicated-статистику, но менять может только владелец.
 	local function ensure_progress(mode_ctx, status, player, now, points)
 		if state.progress ~= nil and not state.progress:is_valid() then
 			state.progress = nil
@@ -284,6 +326,7 @@ local function setup_race_mode(mode, config)
 		state.progress_pending = true
 		local x = actor_x(player)
 		local y = actor_y(player)
+		-- expected = 0 — первый чекпоинт; -1 означает завершённый маршрут.
 		local creation, create_error = ctx.net.objects.create(progress_type, {
 			world_id = status.world_id,
 			x = x,
@@ -311,6 +354,8 @@ local function setup_race_mode(mode, config)
 		end)
 	end
 
+	-- Сброс локального кэша при входе в режим. Спавн публикуем сразу, если
+	-- соединение уже активно и map_size известен.
 	mode:on_start(function(mode_ctx)
 		state.checkpoint_pending = {}
 		state.timer = nil
@@ -333,6 +378,8 @@ local function setup_race_mode(mode, config)
 		end
 	end)
 
+	-- После миграции хоста пересоздаём общие checkpoint'ы/таймер; личные
+	-- progress-объекты остаются за своими владельцами.
 	mode:on_host_start(function(mode_ctx)
 		state.checkpoint_pending = {}
 		state.timer_pending = false
@@ -347,6 +394,7 @@ local function setup_race_mode(mode, config)
 		end
 		local now = ctx.world.now_ms()
 		local delta = 0
+		-- Локальный dt ограничен 250 мс, чтобы пауза/фриз не ломали таймеры.
 		if state.last_now ~= nil then
 			delta = math.max(0, math.min(250, now - state.last_now))
 		end
@@ -359,6 +407,7 @@ local function setup_race_mode(mode, config)
 		local points = active_points(mode_ctx)
 		apply_spawn(mode_ctx, status, points)
 
+		-- Первый тик в мире после входа/смены мира: показываем стартовую подсказку.
 		if not state.player_started or state.last_world ~= status.world_id then
 			state.player_started = true
 			state.last_world = status.world_id
@@ -366,6 +415,7 @@ local function setup_race_mode(mode, config)
 		end
 
 		if config.timed then
+			-- Общие объекты поддерживает хост; личный progress создаёт каждый клиент.
 			ensure_host_timer(mode_ctx, status, now)
 		end
 		ensure_host_checkpoints(mode_ctx, status, points)
@@ -374,9 +424,14 @@ local function setup_race_mode(mode, config)
 		if config.timed then
 			local timer = find_first_type(config.timer_object_type, config.name)
 			state.timer = timer
+			-- Таймер реплицируется как remaining_ms: хост раз в ~500 мс пишет
+			-- новое значение, остальные читают его и показывают HUD; по нулю
+			-- каждый клиент завершает режим локально (time_out).
 			if timer ~= nil then
 				local remaining = timer:get("remaining_ms") or 0
 				local limit_ms = timer:get("limit_ms") or 0
+				-- После смены хоста заново привязываем локальную базу к
+				-- текущему replicated remaining_ms.
 				if mode_ctx.multiplayer_mode.is_host() then
 					if state.timer_started == 0 then
 						state.timer_started = now
@@ -410,6 +465,7 @@ local function setup_race_mode(mode, config)
 			end
 		end
 
+		-- Без своего progress (ещё не создан/потерян) ждём следующий тик.
 		local progress = state.progress
 		if progress == nil then
 			return
@@ -419,6 +475,8 @@ local function setup_race_mode(mode, config)
 			expected = 0
 		end
 
+		-- expected = -1: все чекпоинты собраны. finish_on_chain завершает режим
+		-- (snake/snake_campaign), timed_race ждёт истечения таймера.
 		if expected < 0 then
 			if config.finish_on_chain and not state.finished then
 				state.finished = true
@@ -432,6 +490,9 @@ local function setup_race_mode(mode, config)
 			return
 		end
 
+		-- Ведём компас к текущему чекпоинту и проверяем попадание в его радиус.
+		-- Владелец progress сдвигает expected; сервер и нативный слой выводят
+		-- статистику и pass effect из replicated progress/checkpoint-объектов.
 		local checkpoint = find_at_index(find_mode_objects(config.checkpoint_object_type, config.name), expected)
 		if checkpoint ~= nil then
 			mode_ctx.multiplayer_mode.set_compass(checkpoint:x(), checkpoint:y(), checkpoint:world_id())
@@ -456,6 +517,7 @@ local function setup_race_mode(mode, config)
 		end
 	end)
 
+	-- Текстовое подтверждение завершения режима.
 	mode:on_finish(function(mode_ctx, reason)
 		if reason == config.finish_reason then
 			mode_ctx.multiplayer_mode.show_message(config.finish_message)
@@ -465,7 +527,10 @@ local function setup_race_mode(mode, config)
 	end)
 end
 
+-- mod:init — декларативная схема: типы объектов, свойства/видимость,
+-- права доступа и настройки режима.
 function mod:init(mod_schema)
+	-- Общие чекпоинты: видны всем, создаёт/меняет только хост; index 0..N-1.
 	checkpoint_type = mod_schema:add_object_type("snake_campaign:checkpoint", {
 		visible_to = "everyone",
 		properties = display_props({
@@ -473,6 +538,7 @@ function mod:init(mod_schema)
 			game_mode = { type = "text", max_text = 32 },
 		}),
 	})
+	-- Личный прогресс владельца: expected = следующий чекпоинт или -1.
 	progress_type = mod_schema:add_object_type("snake_campaign:progress", {
 		visible_to = "owner",
 		properties = {
@@ -481,6 +547,7 @@ function mod:init(mod_schema)
 		},
 	})
 
+	-- Слоты object_types/access/settings связывают schema-объекты с Lua.
 	mod_schema:add_multiplayer_mode("snake_campaign:snake_campaign", {
 		default_access = "owner",
 		object_types = {
@@ -505,14 +572,18 @@ function mod:init(mod_schema)
 	})
 end
 
+-- mod:start — императивная часть: handles типов, view по умолчанию и
+-- регистрация режима с его config.
 function mod:start(mod_ctx)
 	ctx = mod_ctx
 	checkpoint_type = mod:register_object_type("snake_campaign:checkpoint")
 	progress_type = mod:register_object_type("snake_campaign:progress")
 
+	-- Значения view по умолчанию для создаваемых объектов.
 	checkpoint_type:set_model("Teleport"):set_height(128):set_scale(2.5):set_label("Checkpoint")
 	progress_type:set_label("Race progress")
 
+	-- config фиксирует маршрут, правила завершения, тексты и параметры режима.
 	local mode = mod:register_multiplayer_mode("snake_campaign:snake_campaign")
 	setup_race_mode(mode, {
 		name = "snake_campaign:snake_campaign",

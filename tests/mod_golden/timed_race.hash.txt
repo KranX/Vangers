@@ -1,7 +1,7 @@
 name        timed_race
 version     1.0.0
-package     a227b0b2455723fb
-manifest    bd5da06a454bb0c3
+package     97165605197a6f7c
+manifest    e6968736826344e8
 mod_schema  45d986b6fad155e2
-behavior    12c6c24375d4911d
+behavior    e26ac5f6cb04a5d8
 view        85743eee52d4da2f

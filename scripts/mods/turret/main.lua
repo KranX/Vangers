@@ -7,12 +7,21 @@
 -- normal shell update then replicates the resulting armor change.
 --
 -- The mod does not register a game mode, so it runs next to any active mode.
+--
+-- Сценарий: по клавише Y локальный игрок создаёт replicated-турель перед
+-- своим мехом. Турель принадлежит владельцу; её симуляцию (позиция, TTL,
+-- залпы) выполняет только владелец, остальные видят replicated-объекты.
+-- Каждые FIRE_INTERVAL_MS владелец создаёт кольцо replicated fireball'ов.
+-- Все клиенты локально двигают fireball'ы по начальным angle/speed и проверяют
+-- попадание только в своего игрока; урон применяется локально через
+-- ctx.world.command.combat.damage, дальше armor реплицируется shell-обновлением.
 
 local mod = ...
 local ctx = nil
 local turret_type = nil
 local fireball_type = nil
 
+-- Константы баланса и визуала; меняются здесь без правки логики.
 local TURRET_MODEL = "BtrEng"
 local FIREBALL_MODEL = "Elec"
 local FIRE_INTERVAL_MS = 2000
@@ -32,12 +41,15 @@ local TURRET_Z = 0
 local FIREBALL_Z_MIN = 8
 local FIREBALL_Z_MAX = 56
 
+-- Локальные кэши симуляции по ID replicated-объекта; не реплицируются
+-- и восстанавливаются из свойств объекта после snapshot/реконнекта.
 local turret_state = {}
 local fireball_state = {}
 local last_now = nil
 local error_count = 0
 local damage_error_count = 0
 
+-- Ошибки логируем с ограничением, чтобы не спамить лог каждый тик.
 local function log_error(message)
 	if error_count < 10 then
 		error_count = error_count + 1
@@ -45,6 +57,7 @@ local function log_error(message)
 	end
 end
 
+-- Отдельный счётчик для ошибок урона (combat.damage).
 local function log_damage_error(message)
 	if damage_error_count < 10 then
 		damage_error_count = damage_error_count + 1
@@ -52,6 +65,7 @@ local function log_damage_error(message)
 	end
 end
 
+-- Актёр в live API может быть таблицей с полями или объектом с методами.
 local function actor_field(actor, method, field)
 	if actor == nil then
 		return nil
@@ -69,6 +83,7 @@ local function actor_field(actor, method, field)
 	return nil
 end
 
+-- Хелперы читают координаты/угол/ID в обоих вариантах представления актёра.
 local function actor_x(actor)
 	return actor_field(actor, "x", "x")
 end
@@ -99,6 +114,7 @@ local function actor_has_unit(actor)
 	return actor_x(actor) ~= nil
 end
 
+-- Размер карты из status; 0 означает, что размер ещё неизвестен.
 local function map_size(status)
 	local width = status.map_size and status.map_size.x or 0
 	local height = status.map_size and status.map_size.y or 0
@@ -111,6 +127,7 @@ local function map_size(status)
 	return width, height
 end
 
+-- Координаты на карте циклические: переносим их по модулю размера.
 local function wrap(value, size)
 	if size > 0 then
 		value = value % size
@@ -121,10 +138,12 @@ local function wrap(value, size)
 	return value
 end
 
+-- Все replicated-объекты типа (включая чужие/других миров).
 local function find_type(type_name)
 	return ctx.net.objects.find({ object_type = type_name, limit = 1024 })
 end
 
+-- Турели, принадлежащие локальной станции (создатель/владелец).
 local function own_turrets(status)
 	local result = {}
 	for _, object in ipairs(find_type("turret:turret")) do
@@ -135,12 +154,15 @@ local function own_turrets(status)
 	return result
 end
 
+-- Перед новым деплоем удаляем старые турели владельца (одна активная).
 local function remove_own_turrets(status)
 	for _, turret in ipairs(own_turrets(status)) do
 		turret:delete()
 	end
 end
 
+-- Деплой: точка перед игроком по углу, координаты wrap по карте,
+-- сервер проверит права owner на create. Возвращает ObjectCreation или nil, error.
 local function deploy_turret(player)
 	local status = ctx.net.status()
 	if not status.connected then
@@ -201,6 +223,8 @@ local function deploy_turret(player)
 	return creation
 end
 
+-- Залп владельца: 8 fireball'ов по кругу; z распределяем "лесенкой",
+-- чтобы снаряды не сливались; соблюдаем лимит активных fireball'ов.
 local function fire_volley(turret, status, now)
 	local state = turret_state[turret:id()]
 	if state ~= nil then
@@ -254,6 +278,9 @@ local function fire_volley(turret, status, now)
 	end
 end
 
+-- Симуляцию турели ведёт только владелец (own_turrets): создаёт залпы
+-- и удаляет истёкшие/ушедшие в другой мир объекты. Остальные клиенты
+-- просто видят replicated-турель.
 local function simulate_turrets(status, now)
 	local seen = {}
 	for _, turret in ipairs(own_turrets(status)) do
@@ -282,6 +309,9 @@ local function simulate_turrets(status, now)
 	end
 end
 
+-- Урон считаем локально от max_armor; combat.damage меняет armor
+-- локального игрока, а shell-обновление реплицирует его. fireball.hit
+-- не даёт нанести урон дважды на одном клиенте.
 local function damage_player(player, fireball)
 	if fireball.hit then
 		return
@@ -304,6 +334,9 @@ local function damage_player(player, fireball)
 	end
 end
 
+-- Все клиенты детерминированно двигают каждый fireball по angle/speed.
+-- Владелец обновляет позицию в сети раз в FIREBALL_UPDATE_MS и удаляет
+-- снаряд по TTL; каждый клиент проверяет только своего локального игрока.
 local function simulate_fireballs(status, now)
 	local width, height = map_size(status)
 	local player = ctx.world.local_player()
@@ -321,6 +354,7 @@ local function simulate_fireballs(status, now)
 				local angle = entity:get("angle") or 0
 				local speed = entity:get("speed") or FIREBALL_SPEED
 				local radians = angle * (2 * math.pi / 4096)
+				-- Начальные параметры берём из replicated-свойств, дальше движение локальное.
 				fireball = {
 					x = entity:x(),
 					y = entity:y(),
@@ -370,6 +404,7 @@ local function simulate_fireballs(status, now)
 	end
 end
 
+-- Тик мира: обновляем турели владельца и все видимые fireball'ы.
 local function on_world_tick()
 	local status = ctx.net.status()
 	if not status.connected then
@@ -382,6 +417,7 @@ local function on_world_tick()
 	simulate_fireballs(status, now)
 end
 
+-- pcall-обёртки нужны, чтобы ошибка Lua не роняла весь live-тик.
 local function safe_world_tick()
 	local ok, err = pcall(on_world_tick)
 	if not ok then
@@ -389,6 +425,7 @@ local function safe_world_tick()
 	end
 end
 
+-- Обёртка для вызова деплоя из input-события.
 local function safe_deploy()
 	local ok, err = pcall(deploy_turret)
 	if not ok then
@@ -396,7 +433,9 @@ local function safe_deploy()
 	end
 end
 
+-- mod:init — декларативная схема replicated-типов турели и fireball'а.
 function mod:init(mod_schema)
+	-- Турель: видна всем, создаётся/меняется владельцем (access.owner).
 	turret_type = mod_schema:add_object_type("turret:turret", {
 		visible_to = "everyone",
 		properties = {
@@ -408,6 +447,7 @@ function mod:init(mod_schema)
 			scale_percent = { type = "int", min = 1, max = 1000 },
 		},
 	})
+	-- Снаряд турели: виден всем; угол/скорость/урон — replicated-свойства.
 	fireball_type = mod_schema:add_object_type("turret:fireball", {
 		visible_to = "everyone",
 		properties = {
@@ -423,6 +463,8 @@ function mod:init(mod_schema)
 	})
 end
 
+-- mod:start — императивная часть: handles типов, публичный mod.deploy,
+-- подписки на input.key (Y) и world.tick.
 function mod:start(mod_ctx)
 	ctx = mod_ctx
 	turret_type = mod:register_object_type("turret:turret")
@@ -431,10 +473,12 @@ function mod:start(mod_ctx)
 	turret_type:set_model(TURRET_MODEL):set_height(TURRET_Z):set_scale(2.2):set_label("Turret")
 	fireball_type:set_model(FIREBALL_MODEL):set_height(FIREBALL_Z_MIN):set_scale(1.4):set_label(" ")
 
+	-- Публичный Lua-API мода; также используется по клавише Y ниже.
 	function mod.deploy(player)
 		return deploy_turret(player)
 	end
 
+	-- Реагируем только на нажатие Y (без повторов удержания).
 	ctx.events.on("input.key", function(event)
 		if not event.down or event.is_repeat then
 			return
@@ -445,6 +489,7 @@ function mod:start(mod_ctx)
 		safe_deploy()
 	end)
 
+	-- Симуляция турелей и fireball'ов выполняется на каждом тике мира.
 	ctx.events.on("world.tick", function()
 		safe_world_tick()
 	end)
