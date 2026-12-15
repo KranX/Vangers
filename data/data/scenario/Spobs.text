@@ -1,0 +1,60 @@
+utf8_text
+[quotha] @l10n:quotha.0
+[Empty Question] @l10n:empty_question.0
+[Empty Molecule] @l10n:empty_molecule.0
+[Block Molecule:B] @l10n:block_molecule.0
+[Out Molecule:B] @l10n:out_molecule.0
+[empty] @l10n:empty.0
+[Protractor is Absent] @l10n:protractor_is_absent.0
+[Introduction] @l10n:introduction.0 @l10n:introduction.1 @l10n:introduction.2 @l10n:introduction.3 {#topic.parapheen}
+    {#topic.protractor} {#topic.chain} {#topic.spectators}
+[Instruction to get Key2Threall] @l10n:instruction_to_get_key2threall.0
+    @l10n:instruction_to_get_key2threall.1 @l10n:instruction_to_get_key2threall.2
+    @l10n:instruction_to_get_key2threall.3 @l10n:instruction_to_get_key2threall.4
+    @l10n:instruction_to_get_key2threall.5
+[Key2Threall Accept] @l10n:key2threall_accept.0 {#topic.spectators} {#topic.threall} {#topic.protractor}
+    @l10n:key2threall_accept.1 @l10n:key2threall_accept.2 @l10n:key2threall_accept.3
+    @l10n:key2threall_accept.4 {#topic.threall}
+[Global Spectors Task] @l10n:global_spectors_task.0 @l10n:global_spectors_task.1
+    @l10n:global_spectors_task.2 @l10n:global_spectors_task.3 @l10n:global_spectors_task.4
+    @l10n:global_spectors_task.5 @l10n:global_spectors_task.6 @l10n:global_spectors_task.7
+    @l10n:global_spectors_task.8 @l10n:global_spectors_task.9 @l10n:global_spectors_task.10
+    @l10n:global_spectors_task.11 @l10n:global_spectors_task.12 @l10n:global_spectors_task.13
+    @l10n:global_spectors_task.14 @l10n:global_spectors_task.15 @l10n:global_spectors_task.16
+    @l10n:global_spectors_task.17 @l10n:global_spectors_task.18 @l10n:global_spectors_task.19
+    @l10n:global_spectors_task.20 @l10n:global_spectors_task.21 @l10n:global_spectors_task.22
+    @l10n:global_spectors_task.23 @l10n:global_spectors_task.24 @l10n:global_spectors_task.25
+    @l10n:global_spectors_task.26 @l10n:global_spectors_task.27 @l10n:global_spectors_task.28
+    @l10n:global_spectors_task.29 @l10n:global_spectors_task.30 @l10n:global_spectors_task.31
+    @l10n:global_spectors_task.32 @l10n:global_spectors_task.33 @l10n:global_spectors_task.34
+    @l10n:global_spectors_task.35 @l10n:global_spectors_task.36 @l10n:global_spectors_task.37
+    @l10n:global_spectors_task.38 {#topic.parapheen} {#topic.spectators} {#topic.creature_soup} {#topic.threall}
+    {#topic.larvae} {#topic.weexow} {#topic.ark_a_noi} {#topic.boozeena} {#topic.khox} {#topic.chain}
+    {#topic.departed_bios} {#topic.softie} {#topic.cryspo} {#topic.spobs} {#topic.infernals}
+[Add Protractor InfernalsKill Function] @l10n:add_protractor_infernalskill_function.0
+    @l10n:add_protractor_infernalskill_function.1 @l10n:add_protractor_infernalskill_function.2
+    @l10n:add_protractor_infernalskill_function.3 @l10n:add_protractor_infernalskill_function.4
+    @l10n:add_protractor_infernalskill_function.5 @l10n:add_protractor_infernalskill_function.6
+    @l10n:add_protractor_infernalskill_function.7 @l10n:add_protractor_infernalskill_function.8
+    @l10n:add_protractor_infernalskill_function.9 @l10n:add_protractor_infernalskill_function.10
+    @l10n:add_protractor_infernalskill_function.11 @l10n:add_protractor_infernalskill_function.12
+    @l10n:add_protractor_infernalskill_function.13 @l10n:add_protractor_infernalskill_function.14
+    @l10n:add_protractor_infernalskill_function.15 @l10n:add_protractor_infernalskill_function.16
+    @l10n:add_protractor_infernalskill_function.17 @l10n:add_protractor_infernalskill_function.18
+    @l10n:add_protractor_infernalskill_function.19 @l10n:add_protractor_infernalskill_function.20
+    @l10n:add_protractor_infernalskill_function.21 @l10n:add_protractor_infernalskill_function.22
+    @l10n:add_protractor_infernalskill_function.23 @l10n:add_protractor_infernalskill_function.24
+    @l10n:add_protractor_infernalskill_function.25 @l10n:add_protractor_infernalskill_function.26
+    @l10n:add_protractor_infernalskill_function.27 @l10n:add_protractor_infernalskill_function.28
+    @l10n:add_protractor_infernalskill_function.29 @l10n:add_protractor_infernalskill_function.30
+    @l10n:add_protractor_infernalskill_function.31 @l10n:add_protractor_infernalskill_function.32
+    @l10n:add_protractor_infernalskill_function.33 @l10n:add_protractor_infernalskill_function.34 {#topic.protractor}
+    {#topic.spobs} {#topic.threall} {#topic.infernals} {#topic.spectators} {#topic.softie} {#topic.cryspo}
+    {#topic.creature_soup} {#topic.chain} {#topic.passage} {#topic.function_83_plus} {#topic.hmok}
+[Unique Mechos Waiting] @l10n:unique_mechos_waiting.0 @l10n:unique_mechos_waiting.1
+    @l10n:unique_mechos_waiting.2
+[Threall Visit Waiting] @l10n:threall_visit_waiting.0 @l10n:threall_visit_waiting.1
+    @l10n:threall_visit_waiting.2
+[Spectors Task Waiting] @l10n:spectors_task_waiting.0 @l10n:spectors_task_waiting.1
+    @l10n:spectors_task_waiting.2
+[Threall Killing Waiting] @l10n:threall_killing_waiting.0 @l10n:threall_killing_waiting.1

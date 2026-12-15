@@ -1,0 +1,147 @@
+utf8_text
+[quotha] @l10n:quotha.0
+[Empty Question] @l10n:empty_question.0
+[Empty Molecule] @l10n:empty_molecule.0
+[Block Molecule:B] @l10n:block_molecule.0
+[Out Molecule:B] @l10n:out_molecule.0
+[Dead Molecule] @l10n:dead_molecule.0
+[empty] @l10n:empty.0
+[Boond ruBeecation:B] @l10n:boond_rubeecation.0 {#topic.buro} {#topic.boorawchick} {#topic.rubeecation}
+    @l10n:boond_rubeecation.1 {#topic.slave} @l10n:boond_rubeecation.2 {#topic.rubbox} {#topic.beeboorats}
+    @l10n:boond_rubeecation.3 {#topic.manual} @l10n:boond_rubeecation.4 {#topic.lampasso} {#topic.valorin}
+    @l10n:boond_rubeecation.5
+[Commissar ruBeecation:B] @l10n:commissar_rubeecation.0 {#topic.buro} {#topic.commissar} {#topic.boorawchick}
+    {#topic.rubeecation} @l10n:commissar_rubeecation.1 {#topic.rubbox} @l10n:commissar_rubeecation.2
+    @l10n:commissar_rubeecation.3 @l10n:commissar_rubeecation.4 {#topic.lampasso} {#topic.valorin}
+    @l10n:commissar_rubeecation.5
+[Agent ruBeecation:B] @l10n:agent_rubeecation.0 {#topic.buro} {#topic.agent} {#topic.rubeecation}
+    {#topic.boorawchick} @l10n:agent_rubeecation.1 {#topic.rubbox} @l10n:agent_rubeecation.2
+    @l10n:agent_rubeecation.3 @l10n:agent_rubeecation.4 {#topic.lampasso} {#topic.valorin}
+    @l10n:agent_rubeecation.5
+[Commissar Promotion:G] @l10n:commissar_promotion.0 {#topic.slave} {#topic.buro}
+    @l10n:commissar_promotion.1 {#topic.rubbox} {#topic.commissar} @l10n:commissar_promotion.2 {#topic.nuclear_war}
+    {#topic.peepshow} {#topic.geer_ah} {#topic.oboorez} @l10n:commissar_promotion.3
+[Agent Promotion:G] @l10n:agent_promotion.0 {#topic.buro} {#topic.commissar} @l10n:agent_promotion.1
+    {#topic.nuclear_war} {#topic.peepshow} @l10n:agent_promotion.2 @l10n:agent_promotion.3 {#topic.rubbox}
+    {#topic.agent} {#topic.beeboorats} @l10n:agent_promotion.4 @l10n:agent_promotion.5
+[Boond Arrival] @l10n:boond_arrival.0 @l10n:boond_arrival.1 {#topic.buro} {#topic.boorawchick} {#topic.slave}
+    {#topic.vigboo}
+[Commissar Arrival] @l10n:commissar_arrival.0 {#topic.buro} {#topic.boorawchick} {#topic.commissar} {#topic.vigboo}
+[Agent Arrival] @l10n:agent_arrival.0 {#topic.buro} {#topic.agent} {#topic.boorawchick}
+[Shrub in Inventory (Boond):B] @l10n:shrub_in_inventory_boond.0 {#topic.slave} {#topic.shrub} {#topic.ogorod}
+    @l10n:shrub_in_inventory_boond.1 @l10n:shrub_in_inventory_boond.2 {#topic.oboorez}
+    @l10n:shrub_in_inventory_boond.3 @l10n:shrub_in_inventory_boond.4 {#topic.buro}
+[+Shrub in Inventory (Boond):B] @l10n:plus_shrub_in_inventory_boond.0 @l10n:plus_shrub_in_inventory_boond.1
+    @l10n:plus_shrub_in_inventory_boond.2 @l10n:plus_shrub_in_inventory_boond.3 {#topic.lampasso}
+[Heroin in Inventory (Boond):B] @l10n:heroin_in_inventory_boond.0 {#topic.slave} {#topic.buro} {#topic.valorin}
+    {#topic.lampasso} @l10n:heroin_in_inventory_boond.1
+[+Heroin in Inventory (Boond):B] @l10n:plus_heroin_in_inventory_boond.0
+    @l10n:plus_heroin_in_inventory_boond.1 @l10n:plus_heroin_in_inventory_boond.2 {#topic.jablees}
+[Pipetka in Inventory (Boond):B] @l10n:pipetka_in_inventory_boond.0 {#topic.slave} {#topic.peeperette}
+    {#topic.beeboorats} @l10n:pipetka_in_inventory_boond.1
+[+Pipetka in Inventory (Boond):B] @l10n:plus_pipetka_in_inventory_boond.0 {#topic.castaway}
+[Kernoboo in Inventory (Boond):B] @l10n:kernoboo_in_inventory_boond.0 {#topic.slave} {#topic.shrub}
+    {#topic.nucleoboom} @l10n:kernoboo_in_inventory_boond.1
+[+Kernoboo in Inventory (Boond):B] @l10n:plus_kernoboo_in_inventory_boond.0
+    @l10n:plus_kernoboo_in_inventory_boond.1 @l10n:plus_kernoboo_in_inventory_boond.2
+    @l10n:plus_kernoboo_in_inventory_boond.3
+[Shrub in Inventory (Commissar):B] @l10n:shrub_in_inventory_commissar.0 {#topic.commissar} {#topic.shrub}
+    @l10n:shrub_in_inventory_commissar.1
+[+Shrub in Inventory (Commissar):B] @l10n:plus_shrub_in_inventory_commissar.0
+    @l10n:plus_shrub_in_inventory_commissar.1
+[Heroin in Inventory (Commissar):B] @l10n:heroin_in_inventory_commissar.0 {#topic.commissar} {#topic.valorin}
+    {#topic.lampasso} @l10n:heroin_in_inventory_commissar.1
+[+Heroin in Inventory (Commissar):B] @l10n:plus_heroin_in_inventory_commissar.0
+    @l10n:plus_heroin_in_inventory_commissar.1
+[Pipetka in Inventory (Commissar):B] @l10n:pipetka_in_inventory_commissar.0 {#topic.commissar} {#topic.peepshow}
+    {#topic.peeperette} {#topic.vigboo} {#topic.ogorod} @l10n:pipetka_in_inventory_commissar.1
+[+Pipetka in Inventory (Commissar):B] @l10n:plus_pipetka_in_inventory_commissar.0
+    @l10n:plus_pipetka_in_inventory_commissar.1
+[Kernoboo in Inventory (Commissar):B] @l10n:kernoboo_in_inventory_commissar.0 {#topic.commissar} {#topic.nucleoboom}
+    {#topic.lampasso} {#topic.progress} {#topic.heroism} @l10n:kernoboo_in_inventory_commissar.1
+[+Kernoboo in Inventory (Commissar):B] @l10n:plus_kernoboo_in_inventory_commissar.0
+    @l10n:plus_kernoboo_in_inventory_commissar.1
+[Shrub in Inventory (Agent):B] @l10n:shrub_in_inventory_agent.0 {#topic.agent} {#topic.shrub}
+[+Shrub in Inventory (Agent):B] @l10n:plus_shrub_in_inventory_agent.0 @l10n:plus_shrub_in_inventory_agent.1
+[Heroin in Inventory (Agent):B] @l10n:heroin_in_inventory_agent.0 @l10n:heroin_in_inventory_agent.1 {#topic.agent}
+    {#topic.valorin} {#topic.geer_ah}
+[+Heroin in Inventory (Agent):B] @l10n:plus_heroin_in_inventory_agent.0
+    @l10n:plus_heroin_in_inventory_agent.1
+[Pipetka in Inventory (Agent):B] @l10n:pipetka_in_inventory_agent.0 {#topic.agent} {#topic.peeperette}
+    @l10n:pipetka_in_inventory_agent.1
+[+Pipetka in Inventory (Agent):B] @l10n:plus_pipetka_in_inventory_agent.0
+    @l10n:plus_pipetka_in_inventory_agent.1
+[Kernoboo in Inventory (Agent):B] @l10n:kernoboo_in_inventory_agent.0 {#topic.agent} {#topic.lampasso}
+    {#topic.geer_ah} {#topic.nucleoboom} @l10n:kernoboo_in_inventory_agent.1
+[+Kernoboo in Inventory (Agent):B] @l10n:plus_kernoboo_in_inventory_agent.0
+    @l10n:plus_kernoboo_in_inventory_agent.1 @l10n:plus_kernoboo_in_inventory_agent.2
+    @l10n:plus_kernoboo_in_inventory_agent.3
+[Nymbos in Inventory:G] @l10n:nymbos_in_inventory.0
+[Phlegma in Inventory:G] @l10n:phlegma_in_inventory.0
+[Poponka in Inventory:B] @l10n:poponka_in_inventory.0 {#topic.popon}
+[Toxick in Inventory:B] @l10n:toxick_in_inventory.0 {#topic.toxick} @l10n:toxick_in_inventory.1
+[eLeech in Inventory:G] @l10n:eleech_in_inventory.0 @l10n:eleech_in_inventory.1
+[WeeZyk in Inventory:B] @l10n:weezyk_in_inventory.0 {#topic.protozeek} @l10n:weezyk_in_inventory.1
+[Kernowar Waiting?] @l10n:kernowar_waiting.0 {#topic.heroism} {#topic.progress} {#topic.nucleoboom} {#topic.jablees}
+    @? 2 6 0 @l10n:kernowar_waiting.yes @l10n:kernowar_waiting.yes.comment @l10n:kernowar_waiting.no
+    @l10n:kernowar_waiting.no.comment
+[Pipiska Waiting?] @l10n:pipiska_waiting.0 {#topic.election_of_the_castaways} {#topic.peeperette}
+    @? 2 6 0 @l10n:pipiska_waiting.yes @l10n:pipiska_waiting.yes.comment @l10n:pipiska_waiting.no
+    @l10n:pipiska_waiting.no.comment
+[Bad Cirt Delivery:B] @l10n:bad_cirt_delivery.0 {#topic.mechos} {#topic.cirt} @l10n:bad_cirt_delivery.1
+[Good Cirt Delivery:G] @l10n:good_cirt_delivery.0 @l10n:good_cirt_delivery.1
+    "@l10n:good_cirt_delivery.2 $(Cirt Delivery)" {#topic.cirt}
+[NO-Cirt Delivery] @l10n:no_cirt_delivery.0 {#topic.cirt} @l10n:no_cirt_delivery.1
+[MP0 Start] @l10n:mp0_start.0
+[MP1 Start] @l10n:mp1_start.0
+[MP2 Start] @l10n:mp2_start.0
+[MP3 Start] @l10n:mp3_start.0
+[MP4 Start] @l10n:mp4_start.0
+[MP0 Comment] @l10n:mp0_comment.0
+[MP1 Comment] @l10n:mp1_comment.0
+[MP2 Comment] @l10n:mp2_comment.0
+[MP3 Comment] @l10n:mp3_comment.0
+[MP4 Comment] @l10n:mp4_comment.0
+[Larva 0 Note] "@l10n:larva_0_note.0 $(World of Larva0)"
+[Larva 1 Note] "@l10n:larva_1_note.0 $(World of Larva1)"
+[Larva 2 Note] "@l10n:larva_2_note.0 $(World of Larva2)"
+[Bad Larva Delivery:B] @l10n:bad_larva_delivery.0 @l10n:bad_larva_delivery.1 {#topic.glorx} {#topic.buro}
+    @l10n:bad_larva_delivery.2 {#topic.beeboorats} {#topic.shrub} {#topic.larvae} {#topic.toxick} {#topic.eleech}
+    @l10n:bad_larva_delivery.3 {#topic.buro} {#topic.beeboorats} {#topic.beebs} @l10n:bad_larva_delivery.4
+    {#topic.vigboo} {#topic.larvae} {#topic.cirt}
+[Good Larva Delivery:G] "@l10n:good_larva_delivery.0 $(Cycle Name of Locked Larva)"
+    @l10n:good_larva_delivery.1 {#topic.beeboorats} {#topic.shrub} {#topic.buro} {#topic.agent}
+    @l10n:good_larva_delivery.2 {#topic.toxick} {#topic.glorx} {#topic.vangers} {#topic.buro}
+    @l10n:good_larva_delivery.3 @l10n:good_larva_delivery.4 {#topic.popon} {#topic.jablees} {#topic.glorx}
+    {#topic.beeboorats} @l10n:good_larva_delivery.5 {#topic.boorawchick} {#topic.beeboorats} {#topic.manual}
+    @l10n:good_larva_delivery.6 {#topic.boorawchick} {#topic.agent} {#topic.escave} {#topic.glorx} {#topic.buro}
+    @l10n:good_larva_delivery.7 @l10n:good_larva_delivery.8
+    "@l10n:good_larva_delivery.9 $(Cycle Name of Locked Larva)"
+[Protractor in Inventory] @l10n:protractor_in_inventory.0 {#topic.protractor}
+[Mechanic Messiah in Inventory:B] @l10n:mechanic_messiah_in_inventory.0
+    @l10n:mechanic_messiah_in_inventory.1 {#topic.mechanical_messiah}
+[Function-83 in Inventory] @l10n:function_83_in_inventory.0 @l10n:function_83_in_inventory.1
+    {#topic.function_83_plus}
+[Spummy in Inventory:B] @l10n:spummy_in_inventory.0 {#topic.chomper} @l10n:spummy_in_inventory.1
+[Boot Sector in Inventory] @l10n:boot_sector_in_inventory.0 @l10n:boot_sector_in_inventory.1 {#topic.boot_sector}
+[Peelot in Inventory] @l10n:peelot_in_inventory.0 {#topic.flymatic}
+[Boorawchick absent] @l10n:boorawchick_absent.0
+[Boorawchick Return (Good):G] @l10n:boorawchick_return_good.0 @l10n:boorawchick_return_good.1
+    @l10n:boorawchick_return_good.2
+[Boorawchick Return (Bad):B] @l10n:boorawchick_return_bad.0 @l10n:boorawchick_return_bad.1
+    @l10n:boorawchick_return_bad.2 @l10n:boorawchick_return_bad.3
+[Sandoll part note] @l10n:sandoll_part_note.0 @l10n:sandoll_part_note.1
+[Last Moggy part note] @l10n:last_moggy_part_note.0 @l10n:last_moggy_part_note.1
+[Weexow visit] @l10n:weexow_visit.0 {#topic.weexow}
+[Boozeena visit] @l10n:boozeena_visit.0 {#topic.boozeena}
+[Ark-a-Znoy visit] @l10n:ark_a_znoy_visit.0 {#topic.ark_a_noi}
+[Khox visit] @l10n:khox_visit.0 {#topic.khox}
+[hMok visit] @l10n:hmok_visit.0 {#topic.hmok}
+[Threall visit] @l10n:threall_visit.0 {#topic.threall}
+[Eleepod in Inventory] @l10n:eleepod_in_inventory.0 @l10n:eleepod_in_inventory.1
+[Beeboorat in Inventory] @l10n:beeboorat_in_inventory.0
+[Zeex in Inventory] @l10n:zeex_in_inventory.0 @l10n:zeex_in_inventory.1
+[Key to Boozeena Gift:G] @l10n:key_to_boozeena_gift.0 {#topic.khox}
+[Zyklope warning] @l10n:zyklope_warning.0 @l10n:zyklope_warning.1 {#topic.zeepa} {#topic.b_zone}
+[Hideout Open] @l10n:hideout_open.0 @l10n:hideout_open.1
+[Larvae Vision note:G] @l10n:larvae_vision_note.0 @l10n:larvae_vision_note.1 {#topic.larvae}

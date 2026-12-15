@@ -23,7 +23,11 @@ change variant labels/comments, not the association with scenario action codes.
 Invalid payloads neither consume a choice nor send its events. The text-based
 `getAnswer` facade is retained only for the interactive legacy debug console.
 
-## New resources
+## Compiled resources
+
+The examples below describe tokens **after** the compiler inserts translated
+strings. Author new translations as [TOML fields](../data/data/README.md), not
+as a copy of these scripts.
 
 The existing two-header question grammar is retained, with an explicit ID in
 the first header and the localized label in the second:
@@ -61,8 +65,8 @@ requires a stable-ID-capable executable; older builds need their original data.
 
 Both packaged archives are now `DU` UTF-8. All **619 questions per locale**
 carry explicit IDs (89 distinct concepts), and all effective question links use
-`{#id}`. The authoritative sources are `data/data/ru/` and `data/data/en/`;
-shared scenario metadata remains outside the locale folders. The source compiler
+`{#id}`. The common script lives in `data/data/scenario/`;
+`data/data/ru/` and `data/data/en/` contain only translated fields. The source compiler
 keeps logical archive keys unchanged. Rebuild instructions and the byte-identical
 source/archive check are in [`data/data/README.md`](../data/data/README.md).
 

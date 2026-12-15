@@ -3,7 +3,7 @@ SET(stage "${TEST_ROOT}/pilot-${nonce}")
 SET(source "${stage}/source")
 FILE(MAKE_DIRECTORY "${source}/data")
 FILE(GLOB common "${DATA_ROOT}/data/*.dil" "${DATA_ROOT}/data/room.lst")
-FILE(COPY ${common} "${DATA_ROOT}/data/en" "${DATA_ROOT}/data/ja" DESTINATION "${source}/data")
+FILE(COPY ${common} "${DATA_ROOT}/data/scenario" "${DATA_ROOT}/data/en" "${DATA_ROOT}/data/ja" DESTINATION "${source}/data")
 EXECUTE_PROCESS(COMMAND "${SOURCE_PARSER}" pack ja
  WORKING_DIRECTORY "${source}" RESULT_VARIABLE result OUTPUT_VARIABLE stdout ERROR_VARIABLE stderr)
 IF(NOT result STREQUAL "0")
