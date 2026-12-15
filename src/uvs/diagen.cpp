@@ -814,7 +814,7 @@ void dgFile::load(char *fname, int _len, bool verbose) {
 		throw std::runtime_error(
 			"Unused Diagen string " + std::string(fname) + ": " + strings.begin()->first
 		);
-	if (packed.size() > std::numeric_limits<int>::max())
+	if (packed.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
 		throw std::runtime_error("Diagen entry too large: " + std::string(fname));
 	FBox->add(fname, packed.data(), int(packed.size()));
 	if (shared) {

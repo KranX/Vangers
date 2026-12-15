@@ -864,7 +864,8 @@ void compareEnglishWording(const Model &before, const Model &after) {
 	check(
 		after.at("Podish/molecule/Cirt Story/4")[0].find("Another rumor") == 0 &&
 			after.at("VigBoo/molecule/NO-Cirt Delivery/1")[0].find("What I see") == 0 &&
-			after.at("ZeePa/molecule/Bad Larva Delivery/1")[0].find("Instead of me") == 0,
+			after.at("ZeePa/molecule/Bad Larva Delivery/1")[0].find("Instead of me") == 0 &&
+			after.at("ZeePa/molecule/Spummy in Inventory/4")[0].find("That's where") == 0,
 		"English sentence moved to the wrong dialogue atom"
 	);
 	// Labels and prefix/postfix are not rewritten by regrouping dialogue atoms.
