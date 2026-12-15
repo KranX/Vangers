@@ -558,6 +558,10 @@ void LayoutUiRenderer::SetGameModeRows(std::vector<LayoutGameModeRow> rows) {
 	game_mode_page_ = 0;
 	game_mode_focus_.clear();
 	game_mode_scales_.clear();
+	game_mode_press_id_.clear();
+	game_mode_press_action_.clear();
+	game_mode_press_frames_ = 0;
+	game_mode_press_ready_ = false;
 	RebuildGameModeWidgets();
 	if (!game_mode_rows_.empty()) {
 		for (const std::string &id : GameModeItemIds()) {
@@ -637,7 +641,7 @@ void LayoutUiRenderer::SyncNativeGameModeSelection() {
 		}
 		return;
 	}
-	iScreenObject *focused_base = nullptr;
+	iScreenObject *first_base = nullptr;
 	for (const std::string &id : base_ids) {
 		const script::UiWidgetModel *widget = screen_.Find(id);
 		if (widget == nullptr || widget->native_object.empty()) {
@@ -649,30 +653,22 @@ void LayoutUiRenderer::SyncNativeGameModeSelection() {
 		if (object == nullptr) {
 			continue;
 		}
-		if (!widget->visible) {
-			object->flags |= OBJ_LOCKED;
-			object->flags &= ~OBJ_SELECTED;
-			if ((object->flags & OBJ_SELECTABLE) != 0) {
-				object->curHeightScale = I_UNSELECT_SCALE;
-			}
-			object->SmoothLevel = 0;
-			continue;
+		if (first_base == nullptr) {
+			first_base = object;
 		}
-		object->flags &= ~OBJ_LOCKED;
-		if (widget->id == game_mode_focus_) {
-			focused_base = object;
-			object->flags |= OBJ_SELECTED;
-			object->curHeightScale = 256;
-		} else {
-			object->flags &= ~OBJ_SELECTED;
-			if ((object->flags & OBJ_SELECTABLE) != 0) {
-				object->curHeightScale = I_UNSELECT_SCALE;
-			}
+		// Unified rows are owned by the layout, including hover and press
+		// animation. Lock the native base objects so a legacy -3 hover event
+		// or a stale queued event cannot select/animate a second row behind
+		// the shared layout focus.
+		object->flags |= OBJ_LOCKED;
+		object->flags &= ~OBJ_SELECTED;
+		if ((object->flags & OBJ_SELECTABLE) != 0) {
+			object->curHeightScale = I_UNSELECT_SCALE;
 		}
 		object->SmoothLevel = 0;
 	}
-	if (focused_base != nullptr) {
-		escave_screen_->curObj = focused_base;
+	if (first_base != nullptr) {
+		escave_screen_->curObj = first_base;
 	}
 }
 
@@ -835,7 +831,7 @@ void LayoutUiRenderer::RebuildGameModeWidgets() {
 }
 
 bool LayoutUiRenderer::FocusGameModeItem(const std::string &id) {
-	if (game_mode_rows_.empty()) {
+	if (game_mode_rows_.empty() || !game_mode_press_id_.empty()) {
 		return false;
 	}
 	const std::vector<std::string> items = GameModeItemIds();
@@ -862,17 +858,58 @@ bool LayoutUiRenderer::FocusGameModeItem(const std::string &id) {
 	return true;
 }
 
+void LayoutUiRenderer::BeginGameModePress(const std::string &action) {
+	if (game_mode_rows_.empty() || game_mode_focus_.empty() || !game_mode_press_id_.empty()) {
+		return;
+	}
+	if (game_mode_scales_.find(game_mode_focus_) == game_mode_scales_.end()) {
+		game_mode_scales_[game_mode_focus_] = 256;
+	}
+	game_mode_press_id_ = game_mode_focus_;
+	game_mode_press_action_ = action;
+	game_mode_press_frames_ = 7;
+	game_mode_press_ready_ = false;
+}
+
+void LayoutUiRenderer::ActivateUnifiedGameModeAction(const std::string &action) {
+	ActivateAction(action, script::UiActionPayload{}, false);
+}
+
+void LayoutUiRenderer::CompleteGameModePressIfReady() {
+	if (!game_mode_press_ready_) {
+		return;
+	}
+	const std::string action = game_mode_press_action_;
+	game_mode_press_ready_ = false;
+	game_mode_press_id_.clear();
+	game_mode_press_action_.clear();
+	game_mode_press_frames_ = 0;
+	ActivateUnifiedGameModeAction(action);
+}
+
 void LayoutUiRenderer::AdvanceGameModeAnimations() {
 	if (game_mode_rows_.empty()) {
 		return;
 	}
 	constexpr int kStep = 73;
+	const bool pressing = !game_mode_press_id_.empty();
 	for (auto &entry : game_mode_scales_) {
-		const int target = entry.first == game_mode_focus_ ? 256 : I_UNSELECT_SCALE;
+		const int target =
+			(!pressing && entry.first == game_mode_focus_) ? 256 : I_UNSELECT_SCALE;
 		if (entry.second < target) {
 			entry.second = std::min(target, entry.second + kStep);
 		} else if (entry.second > target) {
 			entry.second = std::max(target, entry.second - kStep);
+		}
+	}
+	if (pressing) {
+		if (game_mode_press_frames_ > 0) {
+			--game_mode_press_frames_;
+		}
+		const auto pressed = game_mode_scales_.find(game_mode_press_id_);
+		if (game_mode_press_frames_ <= 0 &&
+			(pressed == game_mode_scales_.end() || pressed->second <= I_UNSELECT_SCALE)) {
+			game_mode_press_ready_ = true;
 		}
 	}
 }
@@ -901,7 +938,7 @@ void LayoutUiRenderer::FocusGameMode(int delta) {
 }
 
 void LayoutUiRenderer::ChangeGameModePage(int delta) {
-	if (game_mode_rows_.empty() || delta == 0) {
+	if (game_mode_rows_.empty() || delta == 0 || !game_mode_press_id_.empty()) {
 		return;
 	}
 	const int total_count =
@@ -1966,6 +2003,13 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 	if (!EscaveActive() || iScrDisp == nullptr) {
 		return false;
 	}
+	const bool unified_select =
+		screen_.name == "server_select_game" && !game_mode_rows_.empty();
+	if (unified_select && !game_mode_press_id_.empty()) {
+		// The legacy selection event ignores input while its press animation
+		// runs; the unified rows keep the same rule for both base and mod rows.
+		return true;
+	}
 	if (code != -1 && code != -2) {
 		if (code == -3) {
 			// Mouse motion: unified mode rows focus from the same state that
@@ -2004,16 +2048,16 @@ bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
 				code == SDL_SCANCODE_SPACE) {
 				constexpr std::string_view prefix = "mod_mode_";
 				if (game_mode_focus_.rfind(prefix, 0) == 0) {
-					ActivateAction(
+					BeginGameModePress(
 						"select_mode:" +
-							game_mode_focus_.substr(std::strlen("mod_mode_")),
-						script::UiActionPayload{}
+						game_mode_focus_.substr(std::strlen("mod_mode_"))
 					);
 					return true;
 				}
-				// A base row is focused: SyncNativeGameModeSelection has already
-				// pointed curObj at it, so let the native Select Game page handle
-				// Return and run the original parameter-page transition.
+				if (IsBaseGameModeAction(game_mode_focus_)) {
+					BeginGameModePress(game_mode_focus_);
+					return true;
+				}
 				return false;
 			}
 		}
@@ -2088,6 +2132,10 @@ void LayoutUiRenderer::Stop() {
 	game_mode_page_ = 0;
 	game_mode_focus_.clear();
 	game_mode_scales_.clear();
+	game_mode_press_id_.clear();
+	game_mode_press_action_.clear();
+	game_mode_press_frames_ = 0;
+	game_mode_press_ready_ = false;
 	if (save_screen_ != nullptr) {
 		if (acsScrD != nullptr && acsScrD->activeInput != nullptr &&
 			acsScrD->curScr == save_screen_) {
@@ -2695,6 +2743,10 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 	if (!press_id_.empty()) {
 		return;
 	}
+	if (escave_mode_ && screen_.name == "server_select_game" && !game_mode_rows_.empty() &&
+		!game_mode_press_id_.empty()) {
+		return;
+	}
 	if (const script::UiWidgetModel *decoration = DecorationAt(x, y)) {
 		// The native global Bug* objects consumed the click before the page
 		// widgets; keep that priority and run the same scale/smooth pulse.
@@ -2718,17 +2770,15 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 		const bool base_row = unified_mode && IsBaseGameModeAction(widget->action);
 		if (mod_row || base_row) {
 			// Unified built-in/mod rows share the same selection semantics:
-			// clicking an unfocused row focuses it; clicking the focused mod row
-			// opens its parameters, while a focused base row falls through to the
-			// native parameter-page event below.
+			// clicking an unfocused row focuses it; clicking the focused row
+			// plays the same press-into-terrain animation before opening the
+			// parameters page.
 			if (widget->id != game_mode_focus_) {
 				FocusGameModeItem(widget->id);
 				return;
 			}
-			if (mod_row) {
-				ActivateAction(widget->action, script::UiActionPayload{}, false);
-				return;
-			}
+			BeginGameModePress(widget->action);
+			return;
 		}
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
@@ -3081,9 +3131,19 @@ void LayoutUiRenderer::ActivateAction(
 		ChangeGameModePage(payload.has_delta ? payload.delta : 1);
 		return;
 	} else if (action == "van_war" || action == "mechosoma" || action == "passembloss") {
-		// The native Select Game row still runs its own event transition; only
-		// clear the mod override so the base flow builds a legacy config.
+		// Clear the mod override so the base flow builds a legacy config.
 		network_set_game_mode("");
+		if (!game_mode_rows_.empty() && screen_.name == "server_select_game" &&
+			iScrDisp != nullptr) {
+			const int base = action == "van_war" ? 0 : (action == "mechosoma" ? 1 : 2);
+			iHandleExtEvent(iEXT_SELECT_GAME, base);
+			const std::string screen_name = "Game Params " + std::to_string(base);
+			auto *target =
+				static_cast<iScreen *>(iScrDisp->get_object(screen_name.c_str()));
+			if (target != nullptr) {
+				iScrDisp->move2screen(target, 10);
+			}
+		}
 	} else if (action == "select") {
 		if (!slots_[static_cast<std::size_t>(payload.slot)].present) {
 			SetStatus(empty_slot_label_);
@@ -3794,6 +3854,7 @@ void LayoutUiRenderer::Render() {
 		// iQuantSecond already advanced the legacy escave events; don't run
 		// EventQuant twice per frame.
 		RenderEscave();
+		CompleteGameModePressIfReady();
 		return;
 	}
 	AdvanceAnimations();
