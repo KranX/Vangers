@@ -216,6 +216,7 @@ class LayoutUiRenderer {
 	void RebuildFocus();
 	void RebuildGameModeWidgets();
 	void FocusGameMode(int delta);
+	void ChangeGameModePage(int delta);
 	void SetFocus(std::string id);
 	void FocusNext(int delta);
 	void AdvanceAnimations();
@@ -264,7 +265,7 @@ class LayoutUiRenderer {
 	void RestoreBackground();
 	void Render();
 	void RenderEscave();
-	void DrawScreenWidgets();
+	void DrawScreenWidgets(std::string_view only_prefix = {});
 	bool NativeWidgetState(const script::UiWidgetModel &widget, int *scale, int *smooth) const;
 	bool NativeWidgetText(const script::UiWidgetModel &widget, std::string *text) const;
 	bool NativeWidgetTerrain(const script::UiWidgetModel &widget, int *terrain) const;
