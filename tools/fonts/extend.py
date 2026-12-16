@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add European accents to the game outlines, preserving existing glyphs/metrics.
+"""Add European letters and Kiba menu outlines, preserving existing glyphs/metrics.
 Requires fontTools. Usage: extend.py SOURCE_DIRECTORY OUTPUT_DIRECTORY
 The unchanged three v0.10 faces are the inputs (see fonts/README.md).
 """
@@ -12,6 +12,7 @@ from array import array
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from fontTools.ttLib import TTFont
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from kiba import add_menu_glyphs
 
 
 def polygon(pen, points):
@@ -147,6 +148,8 @@ def extend(src, dst):
             polygon(stroke_pen,[(left,mid-stroke),(left,mid),(right,mid+rise),(right,mid+rise-stroke)])
         sn=f'vgstroke{cp:04X}';glyf[sn]=stroke_pen.glyph();metrics[sn]=(0,0);pen.addComponent(sn,(1,0,0,1,0,0))
         name=f'vgext{cp:04X}';glyf[name]=pen.glyph();metrics[name]=metrics[b];generated[cp]=name
+    if src.name == 'VangersMenu-Regular.ttf':
+        add_menu_glyphs(font, generated)
     for name in generated.values():
         glyf[name].recalcBounds(glyf)
         metrics[name]=(metrics[name][0],glyf[name].xMin)

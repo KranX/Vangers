@@ -44,13 +44,19 @@ experiments remain on the original lab branch. New extension tools are maintaine
 here, as described below.
 
 
-## European extension and Japanese fallback
+## European extension, Kiba and Japanese fallback
 
 The existing three faces now add 183 European characters each. Base letters use
 our existing game outlines; accents, strokes and eszett are new font-space
 geometry, and ligatures combine our own outlines. No Noto contours were merged
 into these game-artwork faces. Old glyph outlines/cmap/advances remain unchanged.
 The original artwork rights described above still apply.
+
+`VangersMenu-Regular.ttf` also contains 41 hand-drawn **Kiba** glyphs for the
+Japanese main menu, submenus and loading title. Their editable strokes are in
+[`tools/fonts/kiba.py`](../../../../tools/fonts/kiba.py). The build-time curves
+keep the former 42-pixel advance in a 50-pixel Menu cell. New labels do not
+require regenerating the font: Menu gives fallback glyphs extra optical weight.
 
 `tools/fonts/extend.py SOURCE_DIRECTORY OUTPUT_DIRECTORY` reproduces them from
 the three unmodified v0.10 fonts at integration `337dfbc`. Export those inputs to

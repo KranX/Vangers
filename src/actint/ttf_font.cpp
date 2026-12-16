@@ -406,6 +406,7 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 	if (narrow)
 		run->em_y = run->em_x;
 	double x = 0, y = 0, maximum = 0;
+	bool uses_fallback = false;
 	const char *cursor = text.data();
 	size_t left = text.size();
 	while (left) {
@@ -440,6 +441,7 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 			cp = '?'; // Presentation only; retain the original UTF-8 at the input boundary.
 			backup = false;
 		}
+		uses_fallback |= backup;
 		run->glyphs.push_back(
 			{cp,
 				x,
@@ -480,7 +482,7 @@ TextLayout TtfFont::layout(std::string_view text, const FontStyle &style) const 
 		glyph.x += padding;
 		glyph.y += padding;
 	}
-	return {width, height, {-padding, -padding, run->width, run->height}, run};
+	return {width, height, {-padding, -padding, run->width, run->height}, run, uses_fallback};
 }
 
 void TextLayout::paint(

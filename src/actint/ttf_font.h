@@ -39,6 +39,7 @@ struct TextLayout {
 	int width = 0, height = 0;
 	SDL_Rect ink_bounds{};
 	std::shared_ptr<const text::Image> image;
+	bool uses_fallback = false; // At least one glyph used the secondary face.
 	void paint(
 		uint8_t *buffer,
 		int width,
