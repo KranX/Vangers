@@ -23,6 +23,7 @@ concurrency:
 env:
   BUILD_TYPE: RelWithDebInfo
   CLUNK_COMMIT: b52d1fda2237ef9ec81d09664ad2bb3aadd0de68
+  FFMPEG_VERSION: 9.0.2
   MACOSX_DEPLOYMENT_TARGET: "13"
   TOML11_VERSION: 4.4.0
   TOML11_SHA256: 815bfe6792aa11a13a133b86e7f0f45edc5d71eb78f5fb6686c49c7f792b9049
@@ -49,16 +50,53 @@ jobs:
           echo "/opt/local/bin" >> "$GITHUB_PATH"
           echo "/opt/local/sbin" >> "$GITHUB_PATH"
           sudo port -N -q sync
-          # Most dependencies come from MacPorts' Intel binary archives; fall
-          # back to a local source build for the few archives missing on the
-          # buildbot (for example mpg123).
           sudo port -N -q install \
             dylibbundler \
-            ffmpeg \
             libogg \
             libvorbis \
             SDL3 \
             SDL3_net
+
+      - name: Build minimal FFmpeg
+        run: |
+          # The MacPorts ffmpeg package pulls a large desktop stack (GTK,
+          # librsvg, cairo) whose dylibs cannot all be rebundled. Vangers only
+          # decodes MPNG/indeo3/raw AVI plus PCM audio, so build just those.
+          mkdir -p external
+          curl --fail --location --retry 3 \
+            --output "external/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+            "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          tar --extract --xz \
+            --file "external/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+            --directory external
+          src="$PWD/external/ffmpeg-${FFMPEG_VERSION}"
+          prefix="$PWD/external/ffmpeg-prefix"
+          cd "$src"
+          ./configure \
+            --prefix="$prefix" \
+            --disable-autodetect \
+            --disable-everything \
+            --disable-doc \
+            --disable-programs \
+            --disable-network \
+            --disable-avdevice \
+            --disable-avfilter \
+            --disable-static \
+            --enable-shared \
+            --enable-zlib \
+            --disable-x86asm \
+            --enable-avcodec \
+            --enable-avformat \
+            --enable-avutil \
+            --enable-swscale \
+            --enable-decoder=png,indeo3,rawvideo,pcm_s16le \
+            --enable-demuxer=avi \
+            --enable-protocol=file \
+            --extra-cflags="-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}" \
+            --extra-ldflags="-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}"
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+          echo "FFMPEG_ROOT=$prefix" >> "$GITHUB_ENV"
 
       - name: Install latest CMake 4
         run: |
@@ -125,7 +163,8 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}" \
-            -DCMAKE_PREFIX_PATH=/opt/local
+            -DCMAKE_PREFIX_PATH="/opt/local;${FFMPEG_ROOT}" \
+            -DFFMPEG_ROOT="${FFMPEG_ROOT}"
 
       - name: Build Vangers
         run: cmake --build build --parallel
