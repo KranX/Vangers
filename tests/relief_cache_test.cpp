@@ -163,5 +163,10 @@ int main() {
 		std::cerr << "Flat TTF rasterize_cached allocated on warm hit: " << allocations << '\n';
 		return 1;
 	}
+	flat_run.image->release_cache();
+	if (flat_first.use_count() != 2) {
+		std::cerr << "release_cache did not drop internal raster reference\n";
+		return 1;
+	}
 	return 0;
 }

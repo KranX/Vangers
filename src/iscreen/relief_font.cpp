@@ -108,6 +108,8 @@ std::vector<uint8_t> ReliefGlyph::generate_heights(int width, int height) const 
 		return result;
 	const int w = width * ss, h = height * ss;
 	auto mask = outline->rasterize(w, h);
+	// ReliefGlyph caches the 1-byte height field itself; drop the 4x4 mask.
+	outline->release_cache();
 	if (!decorative)
 		strengthen_strokes(mask, 1);
 	else if (fallback)

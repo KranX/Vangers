@@ -31,6 +31,7 @@ class Image {
 	virtual std::shared_ptr<const Raster> rasterize_cached(int width, int height) const {
 		return std::make_shared<Raster>(rasterize(width, height));
 	}
+	virtual void release_cache() const {}
 };
 
 // ACS labels can overhang their background sprites. Remember only the ink
