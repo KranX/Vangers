@@ -1602,8 +1602,8 @@ void KeyCenter(SDL_Event *key) {
 	extern int entry_scan_code;
 	SDL_Keymod mod;
 
-	// Chat uses actint's SDL event queue even in builds without the old ACTINT define.
-	if (iChatON ||
+	// Focused editors own keyboard input, including keys used by the IME.
+	if (iChatON || SDL_TextInputActive(XGR_Obj.get_window()) ||
 		(!aciKeyboardLocked && NetworkON &&
 			(key->type == SDL_EVENT_KEY_DOWN || key->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) &&
 			iCheckKeyID(iKEY_CHAT, sdlEventToCode(key)))) {

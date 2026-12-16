@@ -95,6 +95,7 @@ SET(vangers_SRCS
 	iscreen/i_chat.cpp
 	iscreen/iextern.cpp
 	iscreen/ikeys.cpp
+	iscreen/ime.cpp
 	iscreen/imap_fnc.cpp
 	iscreen/iml.cpp
 	iscreen/iscr_fnc.cpp

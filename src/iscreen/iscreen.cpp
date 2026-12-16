@@ -14,6 +14,7 @@
 #include "../text/utf8.h"
 #include "hfont.h"
 #include "i_mem.h"
+#include "ime.h"
 #include "iscreen.h"
 #include "ivmap.h"
 #include "text.h"
@@ -1416,6 +1417,30 @@ void iBitmapElement::free(void) {
 	}
 }
 
+namespace {
+bool editing_field(const iScreenElement *element) {
+	return iScrDisp && (iScrDisp->flags & SD_INPUT_STRING) && iScrDisp->ActiveEl == element &&
+		   !(element->flags & EL_KEY_NAME);
+}
+
+vangers::ime::Line input_line(iScreenElement *element) {
+	const auto *obj = static_cast<iScreenObject *>(element->owner);
+	const int width = obj->flags & OBJ_AUTO_SIZE
+						  ? I_RES_X - 2 * (obj->ShadowSize + std::abs(obj->align_x_offs) + 1)
+						  : obj->SizeX;
+	if (element->type == I_STRING_ELEM) {
+		auto *e = static_cast<iStringElement *>(element);
+		return vangers::ime::field_line(e->string, width, [&](const char *text) {
+			return iStrLen((unsigned char *)text, e->font, e->space);
+		});
+	}
+	auto *e = static_cast<iS_StringElement *>(element);
+	return vangers::ime::field_line(e->string, width, [&](const char *text) {
+		return aStrLen32Utf8(text, e->font, e->space);
+	});
+}
+} // namespace
+
 #define iS_STR_COL_START 144
 #define iS_STR_COL_SIZE 1
 
@@ -1497,6 +1522,13 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 		bsx = ((iScreenObject *)owner)->SizeX;
 		bsy = ((iScreenObject *)owner)->SizeY;
 		break;
+	}
+
+	vangers::ime::Line input;
+	if (editing_field(this)) {
+		input = input_line(this);
+		data = (unsigned char *)input.text.data();
+		input.place(x + lX - iScreenOffs, y + lY, SizeY);
 	}
 
 	if (scale != 256)
@@ -2015,6 +2047,9 @@ void iScreenObject::init(void) {
 			((iBitmapElement *)p)->bSizeY = p->SizeY;
 		}
 
+		// Auto-sized fields must center and restore the same run they draw.
+		if (!p->SizeX && editing_field(p))
+			p->SizeX = input_line(p).advance;
 		if (!p->SizeX) {
 			if (p->type == I_BITMAP_ELEM || p->type == I_SCROLLER_ELEM) {
 				((iBitmapElement *)p)->init_size();
@@ -3398,6 +3433,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 }
 
 void iScreenDispatcher::free_mem(void) {
+	if (flags & SD_INPUT_STRING)
+		vangers::ime::stop();
 	iScreenObject *obj;
 
 	if (!actIntLog) {
@@ -3950,11 +3987,12 @@ void iScreenDispatcher::init_input_string(iScreenElement *p) {
 	}
 	ActiveEl = p;
 	flags |= SD_INPUT_STRING;
+	// Keep SDL text focus during key binding too: gamepad UI shortcuts
+	// are suspended while the editor captures the next button.
+	vangers::ime::start();
 }
 
 void iScreenDispatcher::input_string_quant(void) {
-	if (!SDL_StartTextInput(XGR_Obj.get_window()))
-		ErrH.Abort(SDL_GetError(), XERR_USER, 0);
 	int sz, init_flag = 0, redraw_flag = 0;
 	iListElementPtr *tmp;
 	iScreenObject *obj;
@@ -3977,12 +4015,16 @@ void iScreenDispatcher::input_string_quant(void) {
 	while (KeyBuf->size) {
 		SDL_Event *event = KeyBuf->get();
 		if (event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-			event->type != SDL_EVENT_TEXT_INPUT)
+			event->type != SDL_EVENT_TEXT_INPUT && event->type != SDL_EVENT_TEXT_EDITING)
 			continue;
 		if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadGeneratedButtonEvent(*event))
 			continue;
 
 		if (!(ActiveEl->flags & EL_KEY_NAME)) {
+			if (vangers::ime::consume(*event)) {
+				init_flag = redraw_flag = 1;
+				continue;
+			}
 			if (event->type == SDL_EVENT_KEY_DOWN) {
 				switch (event->key.key) {
 				case SDLK_RETURN:
@@ -3992,7 +4034,6 @@ void iScreenDispatcher::input_string_quant(void) {
 					flags |= SD_FINISH_INPUT;
 					init_flag = 1;
 					redraw_flag = 1;
-					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				case SDLK_ESCAPE:
 					strcpy((char *)ptr, BackupStr);
@@ -4000,7 +4041,6 @@ void iScreenDispatcher::input_string_quant(void) {
 					flags |= SD_FINISH_INPUT;
 					init_flag = 1;
 					redraw_flag = 1;
-					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				case SDLK_LEFT:
 				case SDLK_BACKSPACE:
@@ -4016,6 +4056,8 @@ void iScreenDispatcher::input_string_quant(void) {
 					break;
 				}
 			} else if (event->type == SDL_EVENT_TEXT_INPUT) {
+				// Even a filtered or over-limit commit removes the preview.
+				init_flag = redraw_flag = 1;
 				sz = strlen((char *)ptr);
 				std::string value((char *)ptr, sz ? sz - 1 : 0);
 				const auto maximum = std::min(
@@ -4027,10 +4069,10 @@ void iScreenDispatcher::input_string_quant(void) {
 								   )) {
 					value += '_';
 					strcpy((char *)ptr, value.c_str());
-					init_flag = redraw_flag = 1;
 				}
 			}
-		} else {
+		} else if (event->type == SDL_EVENT_KEY_DOWN ||
+				   event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
 			int k = sdlEventToCode(event);
 			if (!(k & 0x1000)) {
 				switch (k) {
@@ -4041,7 +4083,6 @@ void iScreenDispatcher::input_string_quant(void) {
 					init_flag = 1;
 					redraw_flag = 1;
 					iScreenLastInput = k;
-					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				default:
 					key_name = iGetKeyNameText(k, lang());
@@ -4057,15 +4098,16 @@ void iScreenDispatcher::input_string_quant(void) {
 							init_flag = 1;
 							redraw_flag = 1;
 							iScreenLastInput = k;
-							SDL_StopTextInput(XGR_Obj.get_window());
 						}
 					}
 					break;
 				}
 			}
 		}
-		if (!(flags & SD_INPUT_STRING))
+		if (!(flags & SD_INPUT_STRING)) {
+			vangers::ime::stop();
 			break;
+		}
 	}
 	if (init_flag) {
 		obj = (iScreenObject *)ActiveEl->owner;

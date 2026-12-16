@@ -16,6 +16,7 @@
 #include "hfont.h"
 #include "i_mem.h"
 #include "ikeys.h"
+#include "ime.h"
 #include "iscreen.h"
 #include "iscript.h"
 #include "relief_font.h"
@@ -748,7 +749,7 @@ int iQuantSecond(void) {
 			}
 		}
 		if (!(iScrDisp->flags & SD_EXIT)) {
-			if (iKeyPressed(iKEY_EXIT)) {
+			if (!vangers::ime::composing() && iKeyPressed(iKEY_EXIT)) {
 				i_slake_pal(iscrPal, 32);
 				if (!actIntLog) {
 					iSaveControls();
@@ -764,8 +765,11 @@ int iQuantSecond(void) {
 			if (!(iScrDisp->flags & SD_INPUT_STRING)) {
 				while (KeyBuf->size) {
 					k = KeyBuf->get();
-					if (iChatON)
+					if (iChatON) {
 						iChatKeyQuant(k);
+						if (k->type == SDL_EVENT_KEY_DOWN && vangers::ime::composing())
+							continue;
+					}
 					if ((k->type == SDL_EVENT_KEY_DOWN && k->key.scancode == SDL_SCANCODE_ESCAPE) &&
 						actIntLog) {
 						if (!iPause)

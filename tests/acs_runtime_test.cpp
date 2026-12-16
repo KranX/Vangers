@@ -3,6 +3,8 @@
 #include "actint/aci_scr.h"
 #include "actint/raster_text.h"
 #include "iscreen/hfont.h"
+#include "iscreen/ikeys.h"
+#include "iscreen/ime.h"
 #include "localization/catalog.h"
 #include "render_fixture.h"
 #include "saves/text.h"
@@ -20,6 +22,7 @@
 using test::check;
 
 void acsParseScript(const char *, const char *);
+int xtDispatchMessage(SDL_Event *);
 void acsLoadFonts();
 void acsFreeFonts();
 void acsCompressData(char *);
@@ -73,6 +76,71 @@ void fonts() {
 		);
 	}
 }
+void ime_rendering(aciScreenInputField &field) {
+	XGR_Obj.set_resolution(1280, 720);
+	XGR_Obj.set_is_scaled_renderer(true);
+	static unsigned char blank = 0;
+	XGR_MouseObj.SetCursor(1, 1, 1, &blank);
+	field.font = 0;
+	field.set_string("Ё_");
+	field.flags |= ACS_ACTIVE_STRING;
+	acsScrD->activeInput = &field;
+	vangers::ime::start();
+	SDL_Event event{};
+	event.type = SDL_EVENT_TEXT_EDITING;
+	event.edit.text = "にほん";
+	event.edit.start = 1;
+	event.edit.length = 2;
+	acsScrD->InputQuant(&event);
+	field.redraw();
+	const auto &cursor = XGR_Obj.textCursor;
+	// One committed cell, then three reading cells; select the last two.
+	const int cell = 21, left = field.PosX + (field.SizeX - 4 * cell) / 2;
+	check(
+		std::string(field.string) == "Ё_" && cursor.span.x == left + cell &&
+			cursor.span.w == 3 * cell && cursor.caret == cell && cursor.selection == 2 * cell,
+		"ACS composition did not use the centered UTF-8 run"
+	);
+	auto *buffer = XGR_Obj.get_active_render_buffer();
+	check(
+		std::any_of(
+			field.textBackground.changes.begin(),
+			field.textBackground.changes.end(),
+			[&](auto c) { return int(c.offset % XGR_MAXX) > left + 2 * cell && buffer[c.offset]; }
+		),
+		"ACS did not paint the reading"
+	);
+	for (int size : {1280, 960}) {
+		auto *window = XGR_Obj.get_window();
+		check(SDL_SetWindowSize(window, size, size), "Resize failed");
+		SDL_PumpEvents();
+		XGR_Obj.flip();
+		SDL_Rect area{};
+		const double scale = size / 1280.0;
+		check(
+			SDL_GetTextInputArea(window, &area, nullptr) &&
+				std::abs(area.x - (160 + (left + 2 * cell) * 1.2) * scale) <= 1 &&
+				std::abs(area.y - (280 + field.PosY * 1.2) * scale) <= 1 &&
+				std::abs(area.h - 39 * 1.2 * scale) <= 1,
+			"IME popup anchor missed inset, letterbox or resize"
+		);
+	}
+	event.edit.text = "ひらがなのながいよみかたがはみだしてもへいき";
+	event.edit.start = -1;
+	acsScrD->InputQuant(&event);
+	field.redraw();
+	check(
+		cursor.span.w > 0 && cursor.span.w <= field.SizeX && cursor.caret == cursor.span.w,
+		"Overlong preedit did not scroll to the caret"
+	);
+	acsScrD->DoneInput();
+	check(
+		std::string(field.string) == "Ё" && !cursor.span.h && !vangers::ime::composing(),
+		"Closing the field committed a preview or left it on screen"
+	);
+	XGR_Obj.set_is_scaled_renderer(false);
+}
+
 void rendering(bool ttf) {
 	test::init_video();
 	fonts();
@@ -166,6 +234,7 @@ void rendering(bool ttf) {
 		}
 	}
 	if (ttf) {
+		ime_rendering(field);
 		// A real ACS field restores only its BMO rectangle, not the whole screen.
 		// Restore overhanging ink even outside the field.
 		// Palette zero is transparent in ACS object restoration.
@@ -322,6 +391,79 @@ void loading(bool ttf) {
 	SDL_Quit();
 }
 
+void ime_events(aciScreenInputField *field) {
+	// Feed both real queues, including Return and the commit in a single pump.
+	XMsgBuf = new XMessageBuffer;
+	KBD_init();
+	field->MaxStrLen = 2;
+	acsScrD->PrepareInput(field->ID);
+	SDL_Event edit{};
+	edit.type = SDL_EVENT_TEXT_EDITING;
+	char reading[] = "にほん";
+	edit.edit.text = reading;
+	edit.edit.start = 3;
+	SDL_Event enter{};
+	enter.type = SDL_EVENT_KEY_DOWN;
+	enter.key.key = SDLK_RETURN;
+	enter.key.scancode = SDL_SCANCODE_RETURN;
+	SDL_Event commit{};
+	commit.type = SDL_EVENT_TEXT_INPUT;
+	commit.text.text = "日本語";
+	check(
+		SDL_PushEvent(&edit) && SDL_PushEvent(&enter) && SDL_PushEvent(&commit), "SDL push failed"
+	);
+	xtClearMessageQueue();
+	reading[0] = 0;
+	SDL_Event event;
+	while (XMsgBuf->get(&event))
+		xtDispatchMessage(&event);
+	check(KeyBuf->size == 3, "Missing text/key events");
+	// Reuse the first platform slot before the game consumes its own copy.
+	XMsgBuf->clear();
+	edit.edit.text = "や";
+	XMsgBuf->put(&edit);
+	auto *stored = KeyBuf->get();
+	check(
+		stored->type == SDL_EVENT_TEXT_EDITING && std::string(stored->edit.text) == "にほん",
+		"Deferred composition was reordered or lost its storage"
+	);
+	acsScrD->KeyTrap(0, stored);
+	acsScrD->KeyTrap(0, KeyBuf->get());
+	check(
+		acsScrD->activeInput == field && std::string(field->string) == "_",
+		"Conversion Return finished a save or changed the name"
+	);
+	acsScrD->KeyTrap(0, KeyBuf->get());
+	check(
+		std::string(field->string) == "日本_" && !vangers::ime::composing(),
+		"Committed kanji did not use the normal save limit"
+	);
+	acsScrD->InputQuant(&enter);
+	check(!acsScrD->activeInput && std::string(field->string) == "日本", "Save did not finish");
+
+	acsScrD->PrepareInput(field->ID);
+	SDL_Event lost{};
+	lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+	lost.window.windowID = SDL_GetWindowID(XGR_Obj.get_window());
+	check(SDL_PushEvent(&lost), "Could not enqueue focus loss");
+	xtClearMessageQueue();
+	while (XMsgBuf->get(&event))
+		xtDispatchMessage(&event);
+	while (KeyBuf->size)
+		acsScrD->KeyTrap(0, KeyBuf->get());
+	check(
+		acsScrD->activeInput == field && !vangers::ime::composing() &&
+			std::string(field->string) == "日本_",
+		"Losing focus left a stale reading or changed the saved name"
+	);
+	acsScrD->CancelInput();
+	set_key_handlers(nullptr, nullptr);
+	delete KeyBuf;
+	KeyBuf = nullptr;
+	delete XMsgBuf;
+	XMsgBuf = nullptr;
+}
+
 void runtime() {
 	test::init_video();
 	acsScrD = new aciScreenDispatcher;
@@ -334,6 +476,7 @@ void runtime() {
 	field->MaxStrLen = 20;
 	field->alloc_str();
 	screen->AddObject(field);
+	ime_events(field);
 	const auto text = [&](const char *value) {
 		SDL_Event e{};
 		e.type = SDL_EVENT_TEXT_INPUT;

@@ -11,6 +11,7 @@
 #include "aci_evnt.h"
 #include "aci_scr.h"
 
+#include "../iscreen/ime.h"
 #include "../iscreen/text.h"
 #include "../settings/settings.h"
 #include "../text/utf8.h"
@@ -69,6 +70,7 @@ void acsOutStr(
 );
 void aciPutSpr32(int x, int y, int sx, int sy, void *buf, int col, int col_sz);
 int acsStrLen(int fnt, unsigned char *str, int space);
+int aStrHeight(int font);
 
 void acsChangeStrState(int id);
 
@@ -854,9 +856,9 @@ void aciScreenDispatcher::KeyTrap(int code, SDL_Event *event) {
 	if (activeInput) {
 		InputQuant(event);
 	}
-	if (event == nullptr || event->type != SDL_EVENT_TEXT_INPUT) {
-		curScr->KeyTrap(code);
-	}
+	if (event && (event->type != SDL_EVENT_KEY_DOWN || (activeInput && vangers::ime::composing())))
+		return;
+	curScr->KeyTrap(code);
 }
 
 void aciScreen::KeyTrap(int code) {
@@ -1464,23 +1466,24 @@ void aciScreenScroller::Change(int x) {
 void aciScreenInputField::redraw(void) {
 	textBackground.restore(XGR_Obj.get_active_render_buffer(), XGR_MAXX, XGR_MAXY);
 	aciScreenObject::redraw();
+	const auto measure = [&](const char *text) {
+		return flags & ACS_ISCREEN_FONT ? acsStrLen(font, (unsigned char *)text, Space)
+										: aStrLenUtf8(text, font, Space);
+	};
+	const bool editing = flags & ACS_ACTIVE_STRING;
+	vangers::ime::Line line;
+	if (editing)
+		line = vangers::ime::field_line(string, SizeX, measure);
+	char *shown = editing ? line.text.data() : string;
 	int x = PosX;
-	if (flags & ACS_ALIGN_CENTER) {
-		// Reserve underscore advance even while the cursor blinks as a space.
-		// TTF space/underscore metrics differ; measuring the blinking bytes
-		// directly would move the entire centered label on every blink.
-		std::string measured(string);
-		if ((flags & ACS_ACTIVE_STRING) && !measured.empty())
-			measured.back() = '_';
-		const int width = flags & ACS_ISCREEN_FONT
-							  ? acsStrLen(font, (unsigned char *)measured.data(), Space)
-							  : aStrLenUtf8(measured.c_str(), font, Space);
-		x += (SizeX - width) / 2;
-	}
+	if (flags & ACS_ALIGN_CENTER)
+		x += (SizeX - (editing ? line.advance : measure(shown))) / 2;
+	if (editing)
+		line.place(x, PosY, flags & ACS_ISCREEN_FONT ? acsFntTable[font]->SizeY : aStrHeight(font));
 	if (flags & ACS_ISCREEN_FONT)
-		acsOutStr(x, PosY, font, Color, (unsigned char *)string, Space, &textBackground);
+		acsOutStr(x, PosY, font, Color, (unsigned char *)shown, Space, &textBackground);
 	else
-		aOutStrUtf8(x, PosY, font, Color, string, Space, &textBackground);
+		aOutStrUtf8(x, PosY, font, Color, shown, Space, &textBackground);
 }
 
 void aciScreenDispatcher::ChangeScroller(int obj_id, int x) {
@@ -1511,6 +1514,10 @@ void aciScreenScroller::init(void) {
 void aciScreenDispatcher::InputQuant(SDL_Event *event) {
 	if (!activeInput || !event)
 		return;
+	if (vangers::ime::consume(*event)) {
+		activeInput->flags |= ACS_REDRAW_OBJECT;
+		return;
+	}
 	if (event->type == SDL_EVENT_KEY_DOWN) {
 		if (event->key.key == SDLK_RETURN) {
 			DoneInput();
@@ -1551,8 +1558,7 @@ void aciScreenDispatcher::PrepareInput(int obj_id) {
 		p->string[end + 1] = 0;
 		p->flags |= ACS_ACTIVE_STRING | ACS_REDRAW_OBJECT;
 		activeInput = p;
-		if (!SDL_StartTextInput(XGR_Obj.get_window()))
-			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+		vangers::ime::start();
 	}
 }
 
@@ -1711,7 +1717,7 @@ void aciScreenDispatcher::CancelInput(void) {
 	activeInput->flags &= ~ACS_ACTIVE_STRING;
 	activeInput = NULL;
 	inputBackup.clear();
-	SDL_StopTextInput(XGR_Obj.get_window());
+	vangers::ime::stop();
 }
 
 void aciScreenDispatcher::DoneInput(void) {
@@ -1727,7 +1733,7 @@ void aciScreenDispatcher::DoneInput(void) {
 	activeInput->flags &= ~ACS_ACTIVE_STRING;
 	activeInput = NULL;
 	inputBackup.clear();
-	SDL_StopTextInput(XGR_Obj.get_window());
+	vangers::ime::stop();
 }
 
 void aciScreenInputField::Quant(void) {

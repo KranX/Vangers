@@ -4,7 +4,7 @@ Display names and chat text live in UTF-8 in the client. The existing player
 option is already UTF-8; that value goes to the registration boundary, not
 through the legacy option getter. Chat accepts all committed SDL text, and
 clipboard, selection, cursor movement, deletion and limits use complete Unicode
-scalars. This is not grapheme editing or a custom IME composition UI.
+scalars, not grapheme clusters. [IME preedit](fonts.md#ime-input) is display-only.
 
 Chat input/history, player buttons, the player list/results, compass selection
 captions, vehicle labels, and notifications that contain player names use the

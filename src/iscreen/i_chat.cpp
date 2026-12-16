@@ -13,6 +13,7 @@
 #include "controls.h"
 #include "hfont.h"
 #include "i_chat.h"
+#include "ime.h"
 
 #include "iscreen.h"
 
@@ -309,9 +310,23 @@ iChatInputField::iChatInputField(void) {
 void iChatInputField::redraw(void) {
 	iChatScreenObject::redraw();
 
-	this->selectionRedraw();
+	iChatNormalizeInput();
 	this->counterRedraw();
-
+	if (vangers::ime::composing()) {
+		const auto left = std::min(cursorPosition, selectionPosition);
+		const auto right = std::max(cursorPosition, selectionPosition);
+		const std::string_view draft(string);
+		const auto prefix = chatInputLabel({});
+		const auto measure = [&](const char *s) { return aTextWidth32Utf8(s, font, 1); };
+		const int indent = measure(prefix.c_str());
+		const auto line = vangers::ime::preview(
+			draft.substr(1, left - 1), draft.substr(right), SizeX - indent - 10, measure
+		);
+		line.place(PosX + indent, PosY, SizeY);
+		aOutText32Utf8(PosX, PosY, color, (prefix + line.text).c_str(), font, 1, 0);
+		return;
+	}
+	this->selectionRedraw();
 	const auto label = chatInputLabel(
 		std::string_view(string).substr(leftDrawPosition, rightDrawPosition - leftDrawPosition)
 	);
@@ -1020,8 +1035,7 @@ void iChatInit(void) {
 	XGR_MouseShow();
 
 	iInitChatScreen();
-	if (!SDL_StartTextInput(XGR_Obj.get_window()))
-		ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+	vangers::ime::start();
 }
 
 void iChatQuant(int flush) {
@@ -1049,9 +1063,8 @@ void iChatQuant(int flush) {
 		iChatCursorTimer = 0;
 		iChatCursorFlag = !iChatCursorFlag;
 	}
-	if (iChatCursorFlag) {
+	if (!vangers::ime::composing())
 		iChatInputDrawCursor();
-	}
 
 	if (flush) {
 		p = (iChatButton *)iChatButtons->fPtr;
@@ -1094,11 +1107,11 @@ void iChatFinit(void) {
 	iChatHistory = NULL;
 	iChatInput = NULL;
 	iChatButtons = NULL;
-	SDL_StopTextInput(XGR_Obj.get_window());
+	vangers::ime::stop();
 }
 
 void iChatKeyQuant(SDL_Event *k) {
-	if (!k || !iChatReady()) {
+	if (!k || !iChatReady() || vangers::ime::consume(*k)) {
 		return;
 	}
 
@@ -1298,6 +1311,9 @@ void iChatInputDrawCursor(void) {
 			.substr(iChatInput->leftDrawPosition, cursorPosition - iChatInput->leftDrawPosition)
 	);
 	const int x = aTextWidth32Utf8(label.c_str(), iChatInput->font, 1);
+	XGR_Obj.textCursor = {{iChatInput->PosX + x, iChatInput->PosY, 0, iChatInput->SizeY}};
+	if (!iChatCursorFlag)
+		return;
 
 	XGR_Rectangle(
 		iChatInput->PosX + x - cursorWidth / 2,

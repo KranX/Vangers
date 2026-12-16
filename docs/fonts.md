@@ -38,13 +38,25 @@ HarfBuzz's default Unicode functions provide canonical pairs and mark categories
 (Mn, Mc, Me) independently of SDL3_ttf shaping support. Measurement and drawing
 compose adjacent pairs such as `e` + acute or kana + dakuten **for display only**.
 This is not full NFC, grapheme editing, OpenType shaping or bidi. Editing counts
-Unicode scalars. Committed SDL input does not cover IME preedit.
+Unicode scalars.
 
 [Horizontal layout](text-flow.md) avoids opening brackets at line ends and
 closing punctuation, small kana, iteration/prolonged sound marks and half-width
 dakuten at line starts. Folding Japanese lines adds no ASCII space. Combining
 marks stay attached. This is a subset of [Japanese layout rules](https://www.w3.org/TR/jlreq/),
 not full JIS X 4051/UAX #14, vertical writing or ruby.
+
+## IME input
+
+Save titles, player names and chat show the uncommitted reading underlined,
+with a thicker line under the active conversion segment. SDL positions the
+system candidate picker at the caret. Only committed text counts against the
+field limit or replaces a chat selection.
+
+To check Japanese input, enable TTF and a Japanese system IME. Type `にほん`,
+use Space to select `日本` and press Enter. The field should still be open.
+Press Enter again to finish or send. Also check cancellation and resize the
+window during conversion: the candidate picker should follow the caret.
 
 ## Check a translation
 

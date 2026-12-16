@@ -7,7 +7,7 @@ is shared with actint and iscreen.
 ## Text and presentation
 
 - Fixed buffers reserve four bytes per Unicode scalar plus cursor/NUL.
-  `MaxStrLen` counts scalars, not bytes. Full SDL text events are handled;
+  `MaxStrLen` counts committed scalars, not bytes. Outside [IME composition](fonts.md#ime-input),
   backspace removes a scalar, Escape restores the backup, Enter removes only
   the cursor. Centering reserves a constant cursor width while blinking.
   Invalid UTF-8 and input control characters are rejected.
@@ -70,7 +70,7 @@ slots, then save once without a name and once with a title identical to the
 empty-slot label. Restart with a different locale and verify that only the
 unnamed title changes and that both slots load. Compare TTF against bitmap at
 the same logical size, including the green controls, the pause heading and the
-save list. Software-renderer captures do not exercise GPU output or IME input.
+save list. Synthetic IME events test the field, not the system candidate picker.
 
 ## Procedural ACS surface
 
