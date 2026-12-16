@@ -1,0 +1,14 @@
+復刻とコミュニティによるサポート　2013年〜
+Andrey "KranK" Kouzmine　原作の構想・制作指揮・開発
+コミュニティ発の企画への協力と支援
+Alexey "Alex1001" Postnikov　復刻の発案と取りまとめ
+Yury "stalkerg" Zhuravlev　ソースコードの改修と公開
+マルチプラットフォーム化・SteamとGOGでの更新
+Dmitry "AMDmi3" Marakasov　ソースコード改修
+Nikita "lpenguin" Prianichnikov　HD対応
+Egor V.D.　HD用グラフィック制作
+Aigars "Zuzon" Zeiza　60 FPS対応
+Aleksander "caiiiycuk" Guryanov　SURMAPエディターの復活と
+ブラウザー版の制作・ゲームのブラウザー移植
+Alexander "Аид"（Haedes） Dormidontov　コミュニティ支援
+新しい世界の追加手順の確立

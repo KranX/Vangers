@@ -1101,6 +1101,15 @@ void run_japanese_pilot() {
 
 	request_locale("ja");
 	setLocale(startup_locale("en"));
+	check(catalog().diagnostics().empty(), "Japanese package still uses English fallback");
+	for (const auto *page :
+		{"A", "B", "CA", "CB", "DA", "DB", "EA", "EB", "F", "G", "H", "IA", "IB"}) {
+		const auto role = std::string("credits.") + page;
+		check(
+			catalog().resource_is_utf8(role) && std::filesystem::file_size(resource_path(role)) > 0,
+			"Missing Japanese credits page"
+		);
+	}
 	for (const auto &[role, prefix] : {std::pair{"history.prelude", "二十世紀"},
 			 std::pair{"history.genesis", "ソフティ"},
 			 std::pair{"history.present", "ゲームの舞台"}}) {
@@ -1112,12 +1121,18 @@ void run_japanese_pilot() {
 	}
 	dgD = new DiagenDispatcher;
 	dgD->init();
-	compare(english, model(true, false), "Japanese pilot changed dialogue structure");
+	compare(english, model(true, false), "Japanese package changed dialogue structure");
 	const auto localized = model(true);
 	check(
-		localized.at("Podish/molecule/Leepky Introduction/0")[0].find("目を覚ましたか") == 0 &&
+		localized.at("Podish/molecule/Leepky Introduction/0")[0].find("目が覚めたか") == 0 &&
 			localized.at("Podish/query/topic.mechos")[0] == "メホス",
-		"Pilot did not load the Japanese introductory phrase or topic"
+		"Japanese introductory phrase or topic missing"
+	);
+	check(
+		localized.at("Inventory/molecule/Tabutask P19/0")[0].find("報酬：10000") !=
+				std::string::npos &&
+			localized.at("ZeePa/query/topic.zeeklope")[0] == "ツィクロプス",
+		"Japanese archive did not localize inventory and later topics"
 	);
 	dgAtom links;
 	links.question_ids.push_back("topic.mechos");

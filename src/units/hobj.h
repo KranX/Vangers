@@ -289,6 +289,7 @@ const int MAX_MLLINK_NAME = 32;
 const int MAX_AI_MESSAGE_SPEED = 0;
 
 struct aiMessageType {
+	int Index = -1;
 	int LastFrame;
 	int Num;
 	int Type;
@@ -296,7 +297,7 @@ struct aiMessageType {
 	int Time[AI_MESSAGE_MAX_STRING];
 	int Color[AI_MESSAGE_MAX_STRING];
 
-	void Load(Parser &in);
+	void Load(Parser &in, int index);
 	void Send(int speed = 0, int n = 0xff, int sf = 1);
 	int GetTime(int n = 0xff);
 };

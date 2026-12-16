@@ -3,7 +3,12 @@ STRING(RANDOM LENGTH 12 ALPHABET 0123456789abcdef nonce)
 SET(stage "${TEST_ROOT}/pilot-${nonce}")
 SET(source "${stage}/source")
 stage_diagen("${source}" "${DATA_ROOT}/data" en ja)
-run_parser("${source}" 0 "${SOURCE_PARSER}" pack ja)
+# A matching archive alone would also pass if a missing line was packed in English.
+EXECUTE_PROCESS(COMMAND "${SOURCE_PARSER}" pack ja WORKING_DIRECTORY "${source}"
+ RESULT_VARIABLE result ERROR_VARIABLE stderr)
+IF(NOT result STREQUAL "0" OR stderr MATCHES "missing Diagen source")
+ MESSAGE(FATAL_ERROR "Japanese dialogue is incomplete: ${result}: ${stderr}")
+ENDIF()
 EXECUTE_PROCESS(COMMAND "${CMAKE_COMMAND}" -E compare_files
  "${source}/diagen_new.text" "${DATA_ROOT}/locales/ja/diagen.text" RESULT_VARIABLE result)
 IF(NOT result STREQUAL "0")

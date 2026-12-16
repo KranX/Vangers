@@ -13,6 +13,7 @@
 #include "../sqexp.h"
 
 #include "../actint/item_api.h"
+#include "../localization/catalog.h"
 #include "../network.h"
 #include "uvsapi.h"
 
@@ -476,7 +477,7 @@ void GeneralSystemInit(void) {
 		aiNumMessage = in.get_int();
 		aiMessageData = new aiMessageType[aiNumMessage];
 		for (i = 0; i < aiNumMessage; i++)
-			aiMessageData[i].Load(in);
+			aiMessageData[i].Load(in, i);
 
 		aiMessageQueue.Open();
 
@@ -3986,10 +3987,11 @@ void NetworkWorldOpen(void) {
 
 void GeneralObject::GetUser(void) {};
 
-void aiMessageType::Load(Parser &in) {
+void aiMessageType::Load(Parser &in, int index) {
 	int i;
 	char *n;
 
+	Index = index;
 	in.search_name("TypeString");
 	Type = in.get_int();
 	if (lang() == RUSSIAN)
@@ -4032,9 +4034,19 @@ void aiMessageType::Load(Parser &in) {
 void aiMessageType::Send(int speed, int ind, int sf) {
 	aciPromptData prompt;
 	prompt.align_type = Type;
-	for (int i = 0; i < Num; ++i, ind >>= 1)
-		if (ind & 1)
+	// Preserve the original mask, per-line lifetimes and GetTime's script byte count.
+	const auto *locale = Index >= 0 ? &vangers::localization::catalog() : nullptr;
+	for (int i = 0; i < Num; ++i, ind >>= 1) {
+		if (!(ind & 1))
+			continue;
+		const auto *text =
+			locale ? locale->find_text("prompt." + std::to_string(Index) + "." + std::to_string(i))
+				   : nullptr;
+		if (text)
+			prompt.add_utf8_str(*text, Time[i], Color[i]);
+		else
 			prompt.add_str(Data[i], Time[i], Color[i]);
+	}
 	aciSendPrompt(std::move(prompt));
 }
 

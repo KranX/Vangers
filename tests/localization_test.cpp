@@ -9,6 +9,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <sstream>
 #include <stdexcept>
 #include <toml.hpp>
 #include <zlib.h>
@@ -30,6 +31,22 @@ void write(const fs::path &path, const std::string &value) {
 	std::ofstream f(path, std::ios::binary);
 	f << value;
 	check(f.good(), "Unable to write locale fixture");
+}
+void check_japanese_prompts(const fs::path &root) {
+	const Catalog ja(root, "ja");
+	std::ifstream script(root.parent_path() / "game.lst", std::ios::binary);
+	int messages = 0;
+	for (std::string line; std::getline(script, line);) {
+		std::istringstream fields(line);
+		std::string key;
+		int rows;
+		if (!(fields >> key >> rows) || key != "NumString")
+			continue;
+		for (int row = 0; row < rows; ++row)
+			ja.text("prompt." + std::to_string(messages) + "." + std::to_string(row));
+		++messages;
+	}
+	check(messages == 52, "Audit game.lst prompt coverage");
 }
 void conservation(const fs::path &root, const char *id, unsigned long expected, int group = 0) {
 	Catalog c(root, id);
@@ -77,6 +94,7 @@ int main(int argc, char **argv) {
 		}
 		check(argc == 2, "Expected stock package directory");
 		const fs::path root(argv[1]);
+		check_japanese_prompts(root);
 		// Based on the original macro tables (8af1017), with the EN terminology from #725.
 		conservation(root, "en", 0x314096fb);
 		conservation(root, "ru", 0xd3e862b5);
@@ -274,6 +292,15 @@ int main(int argc, char **argv) {
 		rejects([&] { Catalog c(temporary, "zz-test"); }, "Embedded NUL accepted");
 		write(strings, "[strings]\n\"\" = 'empty key'\n");
 		rejects([&] { Catalog c(temporary, "zz-test"); }, "Empty stable key accepted");
+		for (const auto *invalid : {"'1.' = 'a'",
+				 "'0.0' = ''",
+				 "'1.2' = \"a\\nb\"",
+				 "'01.2' = 'a'",
+				 "'1.02' = 'b'",
+				 "'1.2' = \"a\\u2028b\""}) {
+			write(strings, std::string("[strings]\n[prompts]\n") + invalid);
+			rejects([&] { Catalog c(temporary, "zz-test"); }, "Invalid script prompt accepted");
+		}
 		write(
 			strings, "[strings]\n\"menu.iSTR_NEW_GAME\" = \"" + std::string(1, char(0xff)) + "\"\n"
 		);

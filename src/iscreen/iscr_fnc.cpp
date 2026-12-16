@@ -567,8 +567,8 @@ void iQuantFirst(void) {
 
 #ifndef _ACI_SKIP_MAINMENU_
 		iSetOptionText(iPLAYER_NAME2, vangers::localization::text("service.player_default"));
-		iSetOptionValueCHR(
-			iPLAYER_PASSWORD, vangers::localization::legacy_text("iscreen.iSTR_DefaultPassword")
+		iSetOptionText(
+			iPLAYER_PASSWORD, vangers::localization::text("iscreen.iSTR_DefaultPassword")
 		);
 		iSetOptionValueCHR(iHOST_NAME, "v5.vangers.net");
 		iSetOptionText(iSERVER_NAME, vangers::localization::text("iscreen.iSTR_NONE"));
