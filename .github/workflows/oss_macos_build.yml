@@ -49,7 +49,10 @@ jobs:
           echo "/opt/local/bin" >> "$GITHUB_PATH"
           echo "/opt/local/sbin" >> "$GITHUB_PATH"
           sudo port -N -q sync
-          sudo port -N -b -q install \
+          # Most dependencies come from MacPorts' Intel binary archives; fall
+          # back to a local source build for the few archives missing on the
+          # buildbot (for example mpg123).
+          sudo port -N -q install \
             dylibbundler \
             ffmpeg \
             libogg \
