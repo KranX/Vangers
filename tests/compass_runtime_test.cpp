@@ -191,6 +191,19 @@ void check_legacy_prompts(aciPromptData &prompt) {
 	);
 	message.Send(0, 0);
 	check(prompt.lines().empty(), "Empty AI prompt retained a previous message");
+
+	// A stock translation must use the original bit positions, not the visible row numbers.
+	message.Index = AI_MESSAGE_FOSTRAL;
+	message.Send(0, 5);
+	const auto &catalog = vangers::localization::catalog();
+	if (catalog.find_text("prompt.0.0"))
+		check(
+			prompt.lines().size() == 2 && prompt.lines()[0].text == catalog.text("prompt.0.0") &&
+				prompt.lines()[1].text == catalog.text("prompt.0.2") &&
+				prompt.lines()[1].duration == 12 && prompt.lines()[1].color == 22 &&
+				message.GetTime(5) == 2,
+			"Translated prompt changed the selected lines or script timing"
+		);
 }
 
 void run() {

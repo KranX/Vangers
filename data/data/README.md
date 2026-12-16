@@ -41,7 +41,7 @@ as `\r\n` or `\n` in TOML. Text is inserted **after** tokenization.
 
 RU and EN must each be complete. Other locales may supply just the keys they
 translate; absent files and keys fall back to EN with diagnostics. Unknown,
-empty or invalid entries are errors. Use `ja/` as a small example. To build
+empty or invalid entries are errors. See `ja/` for a complete example. To build
 a third language, stage the common files, `scenario/`, `en/` and the new
 locale directory under `data/`, then run `diagen_source_test pack <locale>`.
 Do not copy the scenario into each locale. Historical flat and per-language

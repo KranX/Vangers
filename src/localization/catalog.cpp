@@ -71,10 +71,10 @@ Table table(const toml::ordered_value &document, const std::string &name) {
 		const auto &s = value.as_string(std::nothrow);
 		if (s.find('\0') != std::string::npos || !settings::is_valid_utf8(s))
 			throw std::runtime_error("Invalid UTF-8 locale string: " + key);
-		if (name == "strings" && key.rfind("compass.", 0) == 0 &&
+		if ((name == "prompts" || (name == "strings" && key.rfind("compass.", 0) == 0)) &&
 			(s.find_first_of("\r\n\f") != std::string::npos ||
 				s.find("\u2028") != std::string::npos || s.find("\u2029") != std::string::npos))
-			throw std::runtime_error("Compass caption must be a single line: " + key);
+			throw std::runtime_error("Locale caption must be a single line: " + key);
 		if (name == "strings" && key == "uvs.task_complete") {
 			try {
 				(void)format_task_complete(s, {}, 0);
@@ -202,7 +202,8 @@ Catalog::Catalog(const std::filesystem::path &root, const std::string &id): id_(
 			throw std::runtime_error("Invalid legacy_language in " + manifest.u8string());
 		russian_ = language == "ru";
 	}
-	const auto translated = table(read(root / id / "strings.toml"), "strings");
+	const auto document = read(root / id / "strings.toml");
+	const auto translated = table(document, "strings");
 	for (const auto &[key, value] : strings_) {
 		(void)value;
 		if (!translated.count(key))
@@ -219,6 +220,21 @@ Catalog::Catalog(const std::filesystem::path &root, const std::string &id): id_(
 		if (key.rfind("notification.", 0) == 0 && english_text != value)
 			english_notifications_.emplace(key, english_text);
 		strings_[key] = value;
+	}
+	// Optional game.lst overrides. Missing rows keep their original script text.
+	if (document.contains("prompts")) {
+		const auto number = [](std::string_view part) {
+			return !part.empty() && (part.size() == 1 || part.front() != '0') &&
+				   part.find_first_not_of("0123456789") == part.npos;
+		};
+		for (const auto &[key, value] : table(document, "prompts")) {
+			const std::string_view id = key;
+			const auto dot = id.find('.');
+			if (dot == id.npos || !number(id.substr(0, dot)) || !number(id.substr(dot + 1)) ||
+				value.empty())
+				throw std::runtime_error("Invalid game.lst prompt: " + key);
+			strings_.emplace("prompt." + key, value);
+		}
 	}
 	const auto assets = resolve_paths(table(local, "resources"), manifest.parent_path());
 	const auto encodings = local.contains("encodings") ? table(local, "encodings") : Table{};
