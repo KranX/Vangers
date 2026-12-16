@@ -36,12 +36,25 @@ void free_relief_fonts() {
 }
 
 namespace {
-constexpr double relief_grain_amplitude = 2.1;
+constexpr int ss = 4; // Samples per logical pixel on each axis.
+
+// Sample the distance field at logical pixel centres within one bevel
+// (two pixels). Its local maximum estimates the half-width of the stroke.
+double stroke_radius(const std::vector<float> &d, int width, int height, int x, int y) {
+	float radius = 0;
+	for (int yy = std::max(0, y - 2); yy <= std::min(height - 1, y + 2); ++yy) {
+		const auto row = size_t(yy * ss + ss / 2) * width * ss;
+		for (int xx = std::max(0, x - 2); xx <= std::min(width - 1, x + 2); ++xx)
+			radius = std::max(radius, d[row + xx * ss + ss / 2]);
+	}
+	return std::max(0.5f, radius / ss);
+}
 
 // Optical weight, not a new outline or advance. A separable max filter
 // widens the mask within the same padded cell; keep the original raster for
 // the first pass so traversal order cannot stretch strokes on one side.
-void strengthen_strokes(vangers::text::Raster &mask, int radius) {
+void strengthen_display_strokes(text::Raster &mask) {
+	constexpr int radius = 1;
 	const int w = mask.width, h = mask.height;
 	std::vector<uint8_t> horizontal(size_t(w) * h);
 	for (int y = 0; y < h; ++y)
@@ -84,42 +97,54 @@ std::vector<uint8_t> ReliefGlyph::generate_heights(int width, int height) const 
 	}
 	if (!outline)
 		return result;
-	constexpr int ss = 4;
 	const int w = width * ss, h = height * ss;
 	auto mask = outline->rasterize(w, h);
-	strengthen_strokes(mask, decorative ? 2 : 1); // 1/2 px for Menu, 1/4 px for Display.
+	if (!decorative)
+		strengthen_display_strokes(mask);
 	const auto d = text::inside_distance(w, h, [&](int x, int y) {
 		return mask.pixels[size_t(y) * w + x].alpha;
 	});
-	// On a busy terrain, a broad bevel alone leaves thin strokes nearly flat.
-	// Give Menu strokes a raised face and a shorter flank; keep some slope for
-	// lighting and grain. This applies to any glyph from either font in the chain.
-	const double floor = decorative ? 15.0 : 12.0;
-	const double peak = decorative ? 36.0 : 27.0;
-	const double bevel = (decorative ? 1.5 : 1.2) * height / 52.0;
+
+	const double bevel = (decorative ? 2.0 : 1.2) * height / 52.0;
 	for (int y = 0; y < height; ++y)
 		for (int x = 0; x < width; ++x) {
-			double sum = 0;
+			double sum = 0, coverage = 0;
+			const double radius = decorative ? stroke_radius(d, width, height, x, y) : bevel;
+			const double flank = std::min(bevel, radius);
+			// Thin strokes need less depth and grain: a full-strength recess
+			// shadows the whole stroke. Fade to the carved face over 4–6 px.
+			const double weight = std::clamp(radius - 2.0, 0.0, 1.0);
+			const double floor = decorative ? 6 * (1 + weight * text::grain(x, y)) : 12.0;
+			const double peak = decorative ? 13 + 11 * weight : 27.0;
+			const double texture = decorative ? 0.2 + 0.6 * weight : 1.0;
 			for (int sy = 0; sy < ss; ++sy)
 				for (int sx = 0; sx < ss; ++sx) {
 					const int i = (y * ss + sy) * w + x * ss + sx;
 					const double alpha = mask.pixels[i].alpha / 255.0;
+					if (!alpha)
+						continue;
+					coverage += alpha;
 					const double distance = std::max(0.0, (d[i] - 0.5) / ss);
 					const double px = x + (sx + 0.5) / ss, py = y + (sy + 0.5) / ss;
 					double relief =
 						floor +
-						(peak - floor) * std::sin(std::min(1.0, distance / bevel) * 1.5707963268);
-					relief *= 0.88 + 0.17 * text::smooth_grain(px / 5.0, py / 5.0) +
-							  0.06 * text::smooth_grain(px / 2.3 + 17, py / 2.3 + 29);
+						(peak - floor) * std::sin(std::min(1.0, distance / flank) * 1.5707963268);
+					relief *= 0.88 + 0.17 * texture * text::smooth_grain(px / 5.0, py / 5.0) +
+							  0.06 * texture * text::smooth_grain(px / 2.3 + 17, py / 2.3 + 29);
 					sum += relief * alpha;
 				}
-			double relief = sum / (ss * ss);
+			// put_tbuf writes a whole terrain cell even for a faint fringe.
+			// Use coverage for the Menu silhouette, not to flatten its edges.
+			if (decorative && coverage < (0.25 + 0.25 * weight) * ss * ss)
+				continue;
+			double relief = sum / (decorative ? coverage : ss * ss);
 			// Grain belongs to the FINAL height grid, not the supersampled mask:
 			// downsampling must not average the surface texture away.
-			relief += relief_grain_amplitude * (decorative ? 1.0 : 0.45) *
-					  text::grain(x + 41, y + 67) * std::min(1.0, relief / 8.0);
-			result[size_t(y) * width + x] =
-				uint8_t(HFONT_NULL_LEVEL + std::clamp(int(std::lround(relief)), 0, 127));
+			relief += (decorative ? 1.75 * texture : 0.945) * text::grain(x + 41, y + 67) *
+					  std::min(1.0, relief / 8.0);
+			result[size_t(y) * width + x] = uint8_t(
+				HFONT_NULL_LEVEL + std::clamp(int(std::lround(relief)), decorative ? 4 : 0, 127)
+			);
 		}
 	return result;
 }

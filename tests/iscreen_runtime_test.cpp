@@ -524,7 +524,7 @@ void relief(bool ttf, bool procedural = false) {
 	iMemHeap = heap.data();
 	iHeapSize = heap.size();
 	iHeapOffs = 0;
-	const int w = 240, h = 60;
+	const int w = 240, h = 64;
 	std::vector<unsigned char> heights(w * h, 128), scaled(w * h), blurred;
 	std::string label = procedural ? "語が" : "Есть Ёж";
 	iPutStr2buf(
@@ -711,6 +711,35 @@ void relief(bool ttf, bool procedural = false) {
 						menu[size_t(y) * w + x] == 128,
 						"Menu outline escaped its restored height cell"
 					);
+		// Exercise the element draw path, not just scale_buf: flattening a
+		// negative scale here used to put recessed letters above the terrain.
+		check(*std::max_element(menu.begin(), menu.end()) > HFONT_NULL_LEVEL, "Empty Menu");
+		ivrtMap map;
+		std::vector<unsigned char> terrain(h * H2_SIZE, 0);
+		std::array<unsigned char *, h> rows;
+		for (int y = 0; y < h; ++y)
+			rows[y] = terrain.data() + y * H2_SIZE;
+		map.lineT = rows.data();
+		iStringElement button;
+		button.init_string(capitals.c_str());
+		button.font = vangers::iscreen::menu_font_index;
+		button.terrainNum = 2;
+		button.null_level = 150;
+		const auto saved_mask = iclip_mask_y;
+		iclip_mask_y = h - 1;
+		ivMap = &map;
+		button.redraw(5, 5, I_UNSELECT_SCALE, 0, 0);
+		iclip_mask_y = saved_mask;
+		ivMap = nullptr;
+		for (int y = 0; y < h; ++y)
+			for (int x = 0; x < w; ++x) {
+				const int depth = menu[y * w + x] - HFONT_NULL_LEVEL;
+				check(
+					rows[y][x] == (depth ? button.null_level - depth : 0),
+					"Wrong recessed Menu height"
+				);
+			}
+
 		iPutStr2buf(
 			5, 5, 2, w, h, reinterpret_cast<unsigned char *>(label.data()), icon.data(), 0, 256, 5
 		);

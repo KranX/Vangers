@@ -12,23 +12,23 @@ retain their advances, spacing and hit boxes. For non-space glyphs with blank
 cells or no CP866 equivalent, use TTF metrics rather than a blank cell or
 the replacement `?` width.
 
-[Relief generation](../src/iscreen/relief_font.cpp) uses one algorithm for all
-outlines, including fallback:
+[Relief generation](../src/iscreen/relief_font.cpp) depends on the role and
+stroke geometry, not the alphabet or whether the glyph came from fallback:
 
-1. Rasterize a 4× mask. Thicken strokes inside the glyph box by up to ½ of a
-   logical pixel per side for Menu and ¼ for Display. A broad bevel alone
-   leaves thin, unfocused strokes almost flat against textured terrain.
-2. Compute inside distances with a two-pass chamfer transform. A rounded
-   sine bevel raises Menu from 15 to 36 height units and Display from 12 to 27.
-   Bevel widths scale with height. Apply broad smooth variation and average
-   the coverage-weighted heights back to the logical grid.
-3. Add deterministic glyph-local grain **after** downsampling so antialiasing
-   cannot erase the texture. Amplitudes are 2.1 (Menu) and 0.945 (Display),
-   fading towards the background at low heights.
+1. Rasterize a 4× mask and compute inside distances by a two-pass chamfer
+   transform. Only Display thickens the mask (¼ logical pixel per side).
+2. Menu estimates stroke radius from nearby distances. Narrow strokes get a
+   shorter bevel, less grain and a shallower cut. Across stroke widths of
+   4–6 pixels the nominal peak rises from 13 to 24 height units. Display
+   retains its 12–27 profile.
+3. A nonzero height paints a whole terrain cell. Menu averages only covered
+   samples and rejects pixels below a coverage threshold that rises from
+   25% for fine strokes to 50% for wide ones. Display averages over the full pixel. Add
+   deterministic glyph-local grain on the final grid.
 4. Use the original `scale_buf`, `smooth_buf`, `put_buf`/`put_tbuf` and
    `iregRender` for terrain lighting, shadows, masks, negative scale and hiding.
-   Draw recessed TTF Menu text at a quarter of the signed depth to keep the
-   shadows out of adjacent strokes. Raised text and bitmap depths are unchanged.
+   Use the same signed scale for both faces of the button. Reducing only
+   the negative scale can lift the rim above the surrounding terrain.
    Copy exact relit scanline spans outside the nominal object, including wrapped
    shadow tails. A larger rectangle would copy stale pixels over neighbours.
 
