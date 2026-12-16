@@ -21,6 +21,9 @@ CMakeLists.txt text eol=lf
 *.cc text eol=lf
 *.cpp text eol=lf
 *.cxx text eol=lf
+# Mod source hashes are computed over the checked-out file bytes, so keep the
+# shipped schema 2 mod packages byte-identical across Windows and Unix.
+scripts/mods/** text eol=lf
 *.h text eol=lf
 *.hh text eol=lf
 *.hpp text eol=lf

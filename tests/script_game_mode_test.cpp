@@ -187,9 +187,10 @@ int main() {
 	using namespace vangers;
 	using namespace vangers::script;
 
+	const std::string data_root = std::string(TEST_DATA_DIR) + "/game_data";
 	GameData data;
 	std::string error;
-	Check(data.LoadDirectory(std::string(TEST_DATA_DIR) + "/game_data", &error), "load data", error);
+	Check(data.LoadDirectory(data_root, &error), "load data", error);
 
 	// Schema 2 built-in mods are compiled by ScriptHost, not by the legacy
 	// content-pack TOML loader.
@@ -212,9 +213,9 @@ int main() {
 	// the schema 2 path and register their behavior types and modes.
 	std::error_code ec;
 	if (std::filesystem::is_regular_file(
-			std::filesystem::path(TEST_BIN_DIR) / "worlds.prm", ec
+			std::filesystem::path(data_root) / "worlds.prm", ec
 		)) {
-		LiveScriptSession live(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		LiveScriptSession live(TEST_SCRIPTS_DIR, data_root);
 		live.SetExtTypesEnabled(true);
 		error.clear();
 		Check(live.Initialize(&error), "initialize live session", error);
@@ -275,7 +276,7 @@ int main() {
 	// progress, and the turret side mod deploys from the Y key and fires a
 	// replicated volley.
 	{
-		LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		LiveScriptSession session(TEST_SCRIPTS_DIR, data_root);
 		TestNetworkSink sink;
 		sink.next_id = 0x100000001ULL;
 		TestModeSink mode_sink;
@@ -432,7 +433,7 @@ int main() {
 	// must still publish the compass target and evaluate its zone from the
 	// deterministic map position on the very first tick.
 	{
-		LiveScriptSession session(TEST_SCRIPTS_DIR, TEST_BIN_DIR);
+		LiveScriptSession session(TEST_SCRIPTS_DIR, data_root);
 		TestNetworkSink sink;
 		sink.station = 2;
 		sink.next_id = 0x200000001ULL;
