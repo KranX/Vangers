@@ -167,7 +167,9 @@ cmake --build /path/to/build --target compile_interface_scripts
 Историческое имя `compile_iscreen_scripts` также работает и теперь собирает
 все восемь файлов. Этот target записывает бинарники в `data/resource` исходного
 дерева, как прежний target. Для изолированной проверки запускать компилятор
-из **копии** полного каталога данных:
+из **копии** полного каталога данных. Сначала обновите в ней исходники
+`iscreen/` и `actint/` из `data/` той же ревизии, что и исполняемый файл.
+Иначе даже заново собранные SCB воспроизведут старую разметку меню:
 
 ```sh
 /path/to/build/src/vangers_iscreen_compiler --compile-iscreen iscreen/oftr.scr resource/iscreen/oftr.scb
