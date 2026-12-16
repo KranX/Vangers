@@ -103,8 +103,8 @@ int main(int argc, char **argv) {
 		conservation(root, "en", 0xaae6d5ca, 2);
 		conservation(root, "ru", 0xc509d86e, 2);
 		// Descriptions are audited independently of the UI labels.
-		conservation(root, "en", 0x59139e54, 4);
-		conservation(root, "ru", 0xc9799444, 4);
+		conservation(root, "en", 0x0593dbd2, 4);
+		conservation(root, "ru", 0x72105f64, 4);
 		conservation(root, "ru", 0x126051b0, 5);
 		conservation(root, "en", 0xe97f8473, 5);
 		conservation(root, "ru", 0xa197fd66, 6);

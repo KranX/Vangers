@@ -115,12 +115,33 @@ int main(int argc, char **argv) {
 			}
 		}
 		check(keys.size() == 92, "Description inventory changed without an audit");
+		const std::set<std::string> missing_sources{
+			"descriptions.item.20",
+			"descriptions.item.21",
+			"descriptions.item.42",
+			"descriptions.item.71",
+			"descriptions.item.72",
+			"descriptions.item.77",
+		};
 		for (const auto *locale : {"en", "ru", "ja"}) {
 			Catalog catalog(argv[1], locale);
 			check_mechos_label(catalog);
 			// RU/EN must fit the primary font. font_coverage_ja tests all three fallback chains.
 			const bool primary_only = std::string_view(locale) != "ja";
-			int empty = 0;
+			// The ritual cards use the current inventory names, not the old AVI labels.
+			for (const auto *id : {"34", "35", "36"}) {
+				const auto key = std::string("descriptions.item.") + id;
+				const auto &name = catalog.text(std::string("items.ITM") + id + "_NAME");
+				check(
+					catalog.text(key).rfind(name + "\u2028", 0) == 0,
+					"Ritual description and inventory disagree"
+				);
+				check(
+					catalog.description_style(key) != DescriptionStyle::RegularTop,
+					"Ritual description lost its centered layout"
+				);
+			}
+			std::set<std::string> empty;
 			for (const auto &key : keys) {
 				const auto &text = catalog.text(key);
 				const char *cursor = text.data();
@@ -132,7 +153,8 @@ int main(int argc, char **argv) {
 						"Stock description contains a missing font glyph"
 					);
 				}
-				empty += text.empty();
+				if (text.empty())
+					empty.insert(key);
 				try {
 					Description image(text, catalog.description_style(key));
 					check(image.pixels().size() == 340 * 255, "Description canvas changed");
@@ -195,7 +217,7 @@ int main(int argc, char **argv) {
 					throw std::runtime_error(std::string(locale) + ":" + key + ": " + e.what());
 				}
 			}
-			check(empty == 9, "Missing source descriptions silently changed");
+			check(empty == missing_sources, "Missing source descriptions silently changed");
 			check(catalog.diagnostics().empty(), "Stock descriptions use fallback");
 		}
 		overlapping_lines();
