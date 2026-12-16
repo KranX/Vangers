@@ -1,5 +1,4 @@
 #include "localization/catalog.h"
-#include "settings/text_encoding.h"
 
 #include "temp_dir.h"
 #include "test_check.h"
@@ -182,10 +181,6 @@ int main(int argc, char **argv) {
 		check(ru.legacy_russian() && !en.legacy_russian(), "Wrong legacy-resource adapter");
 		check(ru.text("actint.aciSTR_PRICE") == "Цена: ", "Russian UTF-8 catalog corrupted");
 		const auto *stable = ru.text("actint.aciSTR_PRICE").c_str();
-		check(
-			ru.legacy_text("actint.aciSTR_PRICE") == vangers::settings::utf8_to_cp866("Цена: "),
-			"Wrong output-boundary encoding"
-		);
 		check(
 			stable == ru.text("actint.aciSTR_PRICE").c_str(),
 			"Lookup invalidated borrowed UI storage"

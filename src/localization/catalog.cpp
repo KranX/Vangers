@@ -274,11 +274,6 @@ const std::string *Catalog::find_text(const std::string &key) const {
 	const auto it = strings_.find(key);
 	return it == strings_.end() ? nullptr : &it->second;
 }
-const std::string &Catalog::legacy_text(const std::string &key) const {
-	if (const auto it = legacy_.find(key); it != legacy_.end())
-		return it->second;
-	return legacy_.emplace(key, settings::utf8_to_cp866(text(key))).first->second;
-}
 const std::filesystem::path &Catalog::resource(const std::string &key) const {
 	const auto it = resources_.find(key);
 	if (it == resources_.end())
@@ -328,9 +323,6 @@ const Catalog &catalog() {
 }
 const char *text(const std::string &key) {
 	return catalog().text(key).c_str();
-}
-const char *legacy_text(const std::string &key) {
-	return catalog().legacy_text(key).c_str();
 }
 const char *resource(const std::string &key) {
 	return catalog().legacy_resource(key).c_str();

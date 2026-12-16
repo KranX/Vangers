@@ -168,6 +168,10 @@ struct TtfFont::Face {
 			return *rasterize_cached(output_width, output_height);
 		}
 
+		void release_cache() const override {
+			surface_cache.reset();
+		}
+
 		std::shared_ptr<const text::Raster>
 		rasterize_cached(int output_width, int output_height) const override {
 			if (surface_cache && surface_cache->width == output_width &&

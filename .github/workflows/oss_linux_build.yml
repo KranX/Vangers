@@ -9,7 +9,6 @@ on:
     branches:
       - master
       - alpha
-      - feature/text-rendering
   workflow_dispatch:
 
 permissions:
