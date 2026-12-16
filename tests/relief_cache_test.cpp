@@ -22,31 +22,37 @@ struct Outline: vangers::text::Image {
 	}
 };
 
-struct ThinOutline: vangers::text::Image {
+struct MenuStrokes: vangers::text::Image {
 	vangers::text::Raster rasterize(int width, int height) const override {
 		vangers::text::Raster mask{
 			width, height, std::vector<vangers::text::Pixel>(size_t(width) * height)};
+		// A wide stem, two hairlines and faint coverage in the gap.
+		constexpr uint8_t alpha[15] = {
+			255, 255, 255, 255, 255, 255, 255, 48, 0, 255, 48, 255, 0, 0, 0};
 		for (int y = 2 * height / 14; y < 12 * height / 14; ++y)
 			for (int x = 0; x < width; ++x)
-				if (x * 15 / width == 4 || x * 15 / width == 10)
-					mask.pixels[size_t(y) * width + x].alpha = 255;
+				mask.pixels[size_t(y) * width + x].alpha = alpha[x * 15 / width];
 		return mask;
 	}
 };
 
 bool menu_strokes_keep_relief() {
 	vangers::iscreen::ReliefGlyph glyph;
-	glyph.outline = std::make_shared<ThinOutline>();
+	glyph.outline = std::make_shared<MenuStrokes>();
 	glyph.decorative = true;
 	const auto &heights = glyph.heights(15, 14);
 	const auto level = [&](int x, int y) { return heights[y * 15 + x] - HFONT_NULL_LEVEL; };
-	// Give a one-pixel stroke both a raised face and two visible shoulders,
-	// but keep the shoulders below half height so neighbouring strokes stay distinct.
-	const int core = level(4, 7);
-	for (int x : {3, 5})
-		if (level(x, 7) < 8 || 2 * level(x, 7) > core)
+	// A nonzero shoulder paints a whole terrain cell. Preserve contrast
+	// inside fine strokes without expanding them into adjacent cells.
+	for (int y = 3; y < 11; ++y) {
+		if (level(7, y) || level(8, y) || level(10, y) || level(12, y))
 			return false;
-	return core >= 24 && level(7, 7) == 0 && level(4, 0) == 0;
+		if (level(9, y) < 8 || level(11, y) < 8)
+			return false;
+		if (level(3, y) <= level(9, y) || level(3, y) > 29)
+			return false;
+	}
+	return level(3, 0) == 0;
 }
 } // namespace
 
