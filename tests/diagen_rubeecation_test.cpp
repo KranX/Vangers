@@ -1,0 +1,316 @@
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "global.h"
+#include "lang.h"
+
+#include "common.h"
+#include "uvs/diagen.h"
+
+#include "actint/credits.h"
+#include "actint/mlconsts.h"
+
+#include "3d/parser.h"
+#include "units/compas.h"
+#include "units/uvsapi.h"
+#include "uvs/univang.h"
+
+int aciCurCredits00, aciCurCredits01, aciCurCredits02, aciCurCredits03;
+int aciCurCredits04, aciCurCredits05, aciCurCredits06, aciCurCredits07;
+int aciEscaveDead = 0;
+int aciEscaveEmpty = 0;
+int NetworkON = 0;
+int RACE_WAIT = 100;
+int uvsCurrentWorldUnableBefore = 0;
+int GlobalFuryLevel = 0;
+uvsGamerResult GamerResult;
+uvsWorld *WorldTable[10] = {};
+
+namespace {
+
+int g_lang = RUSSIAN;
+int g_dgdata[DG_EXTERNS::MAX];
+std::vector<int> g_luck_changes;
+
+void check(bool condition, const char *message) {
+	if (!condition) {
+		std::fprintf(stderr, "FAIL: %s\n", message);
+		std::exit(1);
+	}
+}
+
+bool containsMolecule(const std::vector<std::string> &molecules, const char *name) {
+	return std::find(molecules.begin(), molecules.end(), name) != molecules.end();
+}
+
+void resetState() {
+	std::memset(g_dgdata, 0, sizeof(g_dgdata));
+	std::memset(&GamerResult, 0, sizeof(GamerResult));
+	g_luck_changes.clear();
+	aciEscaveDead = 0;
+	aciEscaveEmpty = 0;
+	NetworkON = 0;
+	uvsCurrentWorldUnableBefore = 0;
+	aciUpdateCurCredits(50000);
+	g_dgdata[DG_EXTERNS::HERE_BOORAWCHICK] = 1;
+}
+
+void initFreshDiagen() {
+	dgD = new DiagenDispatcher();
+	dgD->init();
+	resetState();
+}
+
+std::vector<std::string> runFullSession(const char *roomName) {
+	std::vector<std::string> molecules;
+	dgD->checkSession(roomName);
+	dgD->startSession(roomName);
+	int guard = 0;
+	while (!dgD->isEnd() && guard++ < 200) {
+		dgD->getNextPhrase();
+		if (dgD->currentR && dgD->currentR->currentM) {
+			std::string name = dgD->currentR->currentM->name;
+			if (molecules.empty() || molecules.back() != name)
+				molecules.push_back(name);
+		}
+	}
+	check(guard < 200, "Dialogue session did not terminate");
+	dgD->endSession();
+	return molecules;
+}
+
+void testAgentRuBeecationDemotesAndResetsProgress() {
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
+	GamerResult.heroin_total = 5;
+	GamerResult.shrub_total = 5;
+	GamerResult.game_ker_result = 150;
+	GamerResult.game_pip_result = 150;
+	aciUpdateCurCredits(50000);
+
+	auto ruBeecationMolecules = runFullSession("VigBoo");
+	check(
+		containsMolecule(ruBeecationMolecules, "Agent ruBeecation"),
+		"Expected Agent ruBeecation to trigger"
+	);
+	check(dgD->bStatus == 0, "Agent ruBeecation must demote bStatus to 0 (Boond)");
+	check(aciGetCurCredits() == 600, "Agent ruBeecation must cap credits at 600");
+	check(g_luck_changes.empty(), "RuBeecation must not apply bDegradation luck penalty");
+	check(GamerResult.heroin_total == 0, "RuBeecation must reset heroin_total");
+	check(GamerResult.shrub_total == 0, "RuBeecation must reset shrub_total");
+	check(GamerResult.game_ker_result == 0, "RuBeecation must reset game_ker_result");
+	check(GamerResult.game_pip_result == 0, "RuBeecation must reset game_pip_result");
+
+	// Next VigBoo visit with Rubbox and kept mechos must greet as Boond and not auto-promote.
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
+	auto followUpVigBoo = runFullSession("VigBoo");
+	check(
+		containsMolecule(followUpVigBoo, "Boond Arrival"),
+		"Demoted Agent must be greeted as Boond on next VigBoo visit"
+	);
+	check(
+		!containsMolecule(followUpVigBoo, "Agent Arrival"),
+		"Demoted Agent must not be greeted as Agent"
+	);
+	check(
+		!containsMolecule(followUpVigBoo, "Commissar Promotion"),
+		"Demoted Agent must not immediately re-promote to Commissar"
+	);
+	check(dgD->bStatus == 0, "bStatus must stay 0 before re-earning promotion");
+
+	// Lampasso with Heroin must no longer treat the player as an Agent.
+	g_dgdata[DG_EXTERNS::INV_HEROIN] = 1;
+	auto lampassoMolecules = runFullSession("Lampasso");
+	check(
+		containsMolecule(lampassoMolecules, "Boond Arrival"),
+		"Demoted Agent must be greeted as Boond in Lampasso"
+	);
+	check(
+		!containsMolecule(lampassoMolecules, "Heroin in Inventory (Agent)"),
+		"Demoted Agent must not trigger Agent-only Heroin dialogue in Lampasso"
+	);
+	g_dgdata[DG_EXTERNS::INV_HEROIN] = 0;
+
+	// Re-earning Commissar via deliveries must promote to Commissar, not straight to Agent.
+	GamerResult.heroin_total = 3;
+	GamerResult.shrub_total = 3;
+	auto commissarPromo = runFullSession("VigBoo");
+	check(
+		containsMolecule(commissarPromo, "Commissar Promotion"),
+		"Re-earning delivery quota must allow Commissar Promotion"
+	);
+	check(
+		!containsMolecule(commissarPromo, "Agent Promotion"),
+		"Re-earning Commissar must not immediately jump to Agent"
+	);
+	check(dgD->bStatus == 1, "bStatus must advance to 1 (Commissar)");
+
+	// Discounted wasRubeecated threshold (> 50000 beebs instead of 150000) promotes back to Agent.
+	aciUpdateCurCredits(50001);
+	auto agentPromo = runFullSession("VigBoo");
+	check(
+		containsMolecule(agentPromo, "Agent Promotion"),
+		"wasRubeecated beebs threshold (>50000) must allow Agent Promotion"
+	);
+	check(dgD->bStatus == 2, "bStatus must advance back to 2 (Agent)");
+}
+
+void testCommissarRuBeecationDemotesAndKeepsDiscount() {
+	initFreshDiagen();
+	dgD->bStatus = 1;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	GamerResult.heroin_total = 4;
+	GamerResult.shrub_total = 4;
+	GamerResult.game_ker_result = 120;
+	GamerResult.game_pip_result = 120;
+	aciUpdateCurCredits(20000);
+
+	auto ruBeecationMolecules = runFullSession("VigBoo");
+	check(
+		containsMolecule(ruBeecationMolecules, "Commissar ruBeecation"),
+		"Expected Commissar ruBeecation to trigger"
+	);
+	check(dgD->bStatus == 0, "Commissar ruBeecation must demote bStatus to 0 (Boond)");
+	check(g_luck_changes.empty(), "Commissar ruBeecation must not penalize luck");
+	check(
+		GamerResult.heroin_total == 0 && GamerResult.shrub_total == 0,
+		"Commissar ruBeecation must reset delivery counters"
+	);
+	check(
+		GamerResult.game_ker_result == 0 && GamerResult.game_pip_result == 0,
+		"Commissar ruBeecation must reset sport ratings"
+	);
+
+	// Verify discounted 30000 beebs threshold for Commissar Promotion works.
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
+	aciUpdateCurCredits(30000);
+	auto promoMolecules = runFullSession("VigBoo");
+	check(
+		containsMolecule(promoMolecules, "Commissar Promotion"),
+		"wasRubeecated beebs threshold (>=30000) must allow Commissar Promotion"
+	);
+	check(dgD->bStatus == 1, "bStatus must advance to 1 (Commissar)");
+}
+
+void testBoondRuBeecationResetsCountersWithoutLuckPenalty() {
+	initFreshDiagen();
+	dgD->bStatus = 0;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	GamerResult.heroin_total = 3;
+	GamerResult.shrub_total = 3;
+	aciUpdateCurCredits(10000);
+
+	auto ruBeecationMolecules = runFullSession("VigBoo");
+	check(
+		containsMolecule(ruBeecationMolecules, "Boond ruBeecation"),
+		"Expected Boond ruBeecation to trigger"
+	);
+	check(dgD->bStatus == 0, "Boond ruBeecation must keep bStatus at 0");
+	check(g_luck_changes.empty(), "Boond ruBeecation must not penalize luck");
+	check(
+		GamerResult.heroin_total == 0 && GamerResult.shrub_total == 0,
+		"Boond ruBeecation must reset delivery counters"
+	);
+}
+
+void runSuiteForLanguage(int language) {
+	g_lang = language;
+	testAgentRuBeecationDemotesAndResetsProgress();
+	testCommissarRuBeecationDemotesAndKeepsDiscount();
+	testBoondRuBeecationResetsCountersWithoutLuckPenalty();
+}
+
+} // namespace
+
+Language lang() {
+	return static_cast<Language>(g_lang);
+}
+
+Parser::Parser(const char *name, const char *): XBuffer(1024U) {
+	std::string path = std::string(TEST_DATA_DIR) + "/" + name;
+	std::FILE *file = std::fopen(path.c_str(), "rb");
+	check(file != nullptr, "Failed to open diagen container");
+	std::fseek(file, 0, SEEK_END);
+	long size = std::ftell(file);
+	std::fseek(file, 0, SEEK_SET);
+	check(size > 0, "Empty diagen container");
+	alloc(static_cast<unsigned int>(size) + 1);
+	size_t readBytes = std::fread(address(), 1, static_cast<size_t>(size), file);
+	std::fclose(file);
+	check(static_cast<long>(readBytes) == size, "Short read on diagen container");
+	set(0, XB_BEG);
+}
+
+void dg_SendEvent(int) {}
+void aciOpenWorldLink(int, int) {}
+void OpenCrypt(int, int) {}
+void uvsLuckChange(int val) {
+	g_luck_changes.push_back(val);
+}
+void uvsSetTownName(const char *) {}
+char *uvsGetLarvaWorld(int) {
+	static char worldName[] = "Fostral";
+	return worldName;
+}
+int uvsgetDGdata(int code) {
+	switch (code) {
+	case DG_EXTERNS::BEEBS:
+		return aciGetCurCredits();
+	case DG_EXTERNS::HEROIN_DELIVERY:
+		return GamerResult.heroin_total;
+	case DG_EXTERNS::SHRUB_DELIVERY:
+		return GamerResult.shrub_total;
+	case DG_EXTERNS::KER_RATING:
+		return GamerResult.game_ker_result;
+	case DG_EXTERNS::PIP_RATING:
+		return GamerResult.game_pip_result;
+	default:
+		return (code >= 0 && code < DG_EXTERNS::MAX) ? g_dgdata[code] : 0;
+	}
+}
+int getPreviousCycle(int) {
+	return 0;
+}
+int isCycleExist(int, char) {
+	return 1;
+}
+int getWorldVisitStats(char) {
+	return 0;
+}
+int getPassangerStats(char, char) {
+	return 0;
+}
+int getPassangerFrom(char) {
+	return 0;
+}
+char *StringOfBoozeeniada(void) {
+	static char code[] = "000";
+	return code;
+}
+int getSpobsState(void) {
+	return 1;
+}
+int getThreallState(void) {
+	return 1;
+}
+void addInfernalsKill2Protractor(void) {}
+void addSpectorsKill2Messiah(void) {}
+int isSpummyDeath(void) {
+	return 0;
+}
+void uvsBoorawchickZero(void) {}
+int aciWorldLinkExist(int, int, int) {
+	return 0;
+}
+
+int main() {
+	runSuiteForLanguage(RUSSIAN);
+	runSuiteForLanguage(ENGLISH);
+	return 0;
+}

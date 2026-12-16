@@ -1968,6 +1968,14 @@ int dgCell::doCMD(int startup) {
 				break;
 			case CMD::RUBEECATION:
 				wasRubeecated = 1;
+				owner->owner->bStatus = 0;
+				owner->updateLevel();
+				// #ifndef DIAGEN_TEST
+				GamerResult.heroin_total = 0;
+				GamerResult.shrub_total = 0;
+				GamerResult.game_ker_result = 0;
+				GamerResult.game_pip_result = 0;
+				// #endif
 				break;
 				// #ifndef DIAGEN_TEST
 			case CMD::ABORT:
