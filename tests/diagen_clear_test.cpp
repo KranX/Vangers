@@ -1,0 +1,407 @@
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "global.h"
+#include "lang.h"
+
+#include "common.h"
+#include "uvs/diagen.h"
+
+#include "actint/credits.h"
+#include "actint/mlconsts.h"
+
+#include "3d/parser.h"
+#include "units/compas.h"
+#include "units/uvsapi.h"
+#include "uvs/univang.h"
+
+int aciCurCredits00, aciCurCredits01, aciCurCredits02, aciCurCredits03;
+int aciCurCredits04, aciCurCredits05, aciCurCredits06, aciCurCredits07;
+int aciEscaveDead = 0;
+int aciEscaveEmpty = 0;
+int NetworkON = 0;
+int RACE_WAIT = 100;
+int uvsCurrentWorldUnableBefore = 0;
+int GlobalFuryLevel = 0;
+uvsGamerResult GamerResult;
+uvsWorld *WorldTable[10] = {};
+
+namespace {
+
+int g_lang = RUSSIAN;
+int g_dgdata[DG_EXTERNS::MAX];
+int g_cycle_exist = 1;
+int g_spummy_death = 0;
+int g_messiah_kill_added = 0;
+int g_protractor_kill_added = 0;
+std::vector<std::pair<int, int>> g_opened_links;
+std::vector<std::pair<int, int>> g_opened_crypts;
+
+void check(bool condition, const char *message) {
+	if (!condition) {
+		std::fprintf(stderr, "FAIL: %s\n", message);
+		std::exit(1);
+	}
+}
+
+bool hasLink(int w1, int w2) {
+	for (const auto &link : g_opened_links) {
+		if ((link.first == w1 && link.second == w2) || (link.first == w2 && link.second == w1))
+			return true;
+	}
+	return false;
+}
+
+bool hasCrypt(int world, int id) {
+	for (const auto &crypt : g_opened_crypts) {
+		if (crypt.first == world && crypt.second == id)
+			return true;
+	}
+	return false;
+}
+
+int findCellStatus(dgRoom *room, const char *name) {
+	for (int i = 0; i < room->gridSX * room->gridSY; i++) {
+		if (room->grid[i] && !std::strcmp(room->grid[i]->Name, name))
+			return room->status[i];
+	}
+	return -1;
+}
+
+void setCellStatus(dgRoom *room, const char *name, uchar statusValue) {
+	for (int i = 0; i < room->gridSX * room->gridSY; i++) {
+		if (room->grid[i] && !std::strcmp(room->grid[i]->Name, name)) {
+			room->status[i] = statusValue;
+			return;
+		}
+	}
+	check(false, "Expected dialogue cell not found");
+}
+
+void resetState() {
+	std::memset(g_dgdata, 0, sizeof(g_dgdata));
+	g_cycle_exist = 1;
+	g_spummy_death = 0;
+	g_messiah_kill_added = 0;
+	g_protractor_kill_added = 0;
+	g_opened_links.clear();
+	g_opened_crypts.clear();
+	aciEscaveDead = 0;
+	aciEscaveEmpty = 0;
+	NetworkON = 0;
+	uvsCurrentWorldUnableBefore = 0;
+	aciUpdateCurCredits(50000);
+	g_dgdata[DG_EXTERNS::HERE_BOORAWCHICK] = 1;
+}
+
+void initFreshDiagen() {
+	dgD = new DiagenDispatcher();
+	dgD->init();
+	resetState();
+}
+
+void runFullSession(const char *roomName) {
+	dgD->checkSession(roomName);
+	dgD->startSession(roomName);
+	int guard = 0;
+	while (!dgD->isEnd() && guard++ < 200)
+		dgD->getNextPhrase();
+	check(guard < 200, "Dialogue session did not terminate");
+	dgD->endSession();
+}
+
+void testVigBooRuBeecationPreservesStoryCells() {
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	g_dgdata[DG_EXTERNS::CIRT_DELIVERY] = 80;
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 5;
+
+	dgRoom *vig = dgD->seekR("VigBoo");
+	check(
+		findCellStatus(vig, "Key to Boozeena Gift") == DG_CELLSTATUS::WAITING,
+		"Key to Boozeena Gift should start WAITING"
+	);
+	check(
+		findCellStatus(vig, "Hideout Open") == DG_CELLSTATUS::WAITING,
+		"Hideout Open should start WAITING"
+	);
+
+	runFullSession("VigBoo");
+
+	check(
+		findCellStatus(vig, "Key to Boozeena Gift") == DG_CELLSTATUS::WAITING,
+		"Key to Boozeena Gift must remain WAITING after Agent ruBeecation clear"
+	);
+	check(
+		findCellStatus(vig, "Hideout Open") == DG_CELLSTATUS::WAITING,
+		"Hideout Open must remain WAITING after Agent ruBeecation clear"
+	);
+	check(!hasLink(1, 4), "Khox link must not open during ruBeecation");
+	check(!hasCrypt(1, 1), "Hideout crypt must not open during ruBeecation");
+
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
+	runFullSession("VigBoo");
+
+	check(hasLink(1, 4), "Khox link must open on follow-up visit with Rubbox");
+	check(hasCrypt(1, 1), "Hideout crypt must open on follow-up visit with Rubbox");
+	check(
+		findCellStatus(vig, "Key to Boozeena Gift") == DG_CELLSTATUS::USED,
+		"Key to Boozeena Gift should become USED once delivered"
+	);
+	check(
+		findCellStatus(vig, "Hideout Open") == DG_CELLSTATUS::USED,
+		"Hideout Open should become USED once delivered"
+	);
+}
+
+void testVigBooEarlyExitRespectsClear() {
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	g_dgdata[DG_EXTERNS::CIRT_DELIVERY] = 80;
+
+	dgRoom *vig = dgD->seekR("VigBoo");
+	dgD->checkSession("VigBoo");
+	dgD->startSession("VigBoo");
+	dgD->getNextPhrase(); // Executes Agent ruBeecation StartCMD (sets ClearStatus = 1)
+	dgD->endSession();	  // Exit early before remaining phrases
+
+	check(
+		findCellStatus(vig, "Key to Boozeena Gift") == DG_CELLSTATUS::WAITING,
+		"Early exit after clear must keep Key to Boozeena Gift WAITING"
+	);
+	check(!hasLink(1, 4), "Early exit after clear must not open Khox link prematurely");
+
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
+	runFullSession("VigBoo");
+	check(hasLink(1, 4), "Khox link must open on subsequent normal visit");
+}
+
+void testSpobsNoProtractorPreservesKey2Threall() {
+	initFreshDiagen();
+	g_dgdata[DG_EXTERNS::INV_PROTRACTOR] = 0;
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 5;
+
+	dgRoom *spobs = dgD->seekR("Spobs");
+	runFullSession("Spobs");
+
+	check(
+		findCellStatus(spobs, "Introduction") == DG_CELLSTATUS::WAITING,
+		"Spobs Introduction must remain WAITING when Protractor is absent"
+	);
+	check(
+		findCellStatus(spobs, "Key2Threall Accept") == DG_CELLSTATUS::WAITING,
+		"Key2Threall Accept must remain WAITING when Protractor is absent"
+	);
+	check(dgD->sStatus == 0, "sStatus must stay 0 when Protractor is absent");
+	check(!hasLink(3, 8), "Threall link must not open when Protractor is absent");
+
+	// Also verify exiting immediately before any getNextPhrase() stops at clear in endSession().
+	dgD->checkSession("Spobs");
+	dgD->startSession("Spobs");
+	dgD->endSession();
+	check(
+		findCellStatus(spobs, "Key2Threall Accept") == DG_CELLSTATUS::WAITING,
+		"Immediate exit without Protractor must not consume Key2Threall Accept"
+	);
+	check(dgD->sStatus == 0, "Immediate exit without Protractor must not promote sStatus");
+	check(!hasLink(3, 8), "Immediate exit without Protractor must not open Threall");
+
+	g_dgdata[DG_EXTERNS::INV_PROTRACTOR] = 1;
+	runFullSession("Spobs");
+
+	check(dgD->sStatus == 1, "sStatus must advance to 1 on visit with Protractor");
+	check(hasLink(3, 8), "Threall link must open on visit with Protractor");
+	check(
+		findCellStatus(spobs, "Key2Threall Accept") == DG_CELLSTATUS::USED,
+		"Key2Threall Accept should become USED once delivered"
+	);
+}
+
+void testThreallNoMessiahPreservesAddMessiahKill() {
+	initFreshDiagen();
+	g_dgdata[DG_EXTERNS::INV_MESSIAH] = 0;
+	g_cycle_exist = 0; // infernals_task > 0
+
+	dgRoom *threall = dgD->seekR("Threall");
+	// Threall is entered via dgInThreall() without checkSession().
+	dgD->startSession("Threall");
+	int guard = 0;
+	while (!dgD->isEnd() && guard++ < 200)
+		dgD->getNextPhrase();
+	dgD->endSession();
+
+	check(
+		findCellStatus(threall, "Introduction and Infernals Task") == DG_CELLSTATUS::WAITING,
+		"Threall intro must remain WAITING when Messiah is absent"
+	);
+	check(
+		findCellStatus(threall, "Add Messiah SpectorsKill Function") == DG_CELLSTATUS::WAITING,
+		"Add Messiah SpectorsKill Function must remain WAITING when Messiah is absent"
+	);
+	check(g_messiah_kill_added == 0, "addSpectorsKill2Messiah must not run without Messiah");
+
+	g_dgdata[DG_EXTERNS::INV_MESSIAH] = 1;
+	dgD->startSession("Threall");
+	guard = 0;
+	while (!dgD->isEnd() && guard++ < 200)
+		dgD->getNextPhrase();
+	dgD->endSession();
+
+	check(g_messiah_kill_added == 1, "addSpectorsKill2Messiah must run on return with Messiah");
+}
+
+void testPodishSpummyDeathPreservesWeexowKey() {
+	initFreshDiagen();
+	// Complete Leepky Introduction first.
+	runFullSession("Podish");
+
+	dgRoom *podish = dgD->seekR("Podish");
+	g_spummy_death = 1;
+	g_dgdata[DG_EXTERNS::CIRT_DELIVERY] = 80;
+	runFullSession("Podish");
+
+	check(
+		findCellStatus(podish, "Key to Weexow Gift") == DG_CELLSTATUS::WAITING,
+		"Key to Weexow Gift must remain WAITING after Spummy Death clear"
+	);
+	check(!hasLink(0, 6), "Weexow link must not open during Spummy Death clear");
+
+	g_spummy_death = 0;
+	runFullSession("Podish");
+	check(hasLink(0, 6), "Weexow link must open once Podish session is not cleared");
+}
+
+void testRecoverDamagedSaves() {
+	// VigBoo: Key to Boozeena Gift burned to USED without Khox link.
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
+	g_dgdata[DG_EXTERNS::CIRT_DELIVERY] = 80;
+	dgRoom *vig = dgD->seekR("VigBoo");
+	setCellStatus(vig, "Key to Boozeena Gift", DG_CELLSTATUS::USED);
+
+	runFullSession("VigBoo");
+	check(hasLink(1, 4), "Damaged VigBoo save must recover and open Khox link");
+	check(g_opened_links.size() == 1, "Khox link should open exactly once");
+
+	// Subsequent visit with link already open must not re-trigger the cell.
+	runFullSession("VigBoo");
+	check(g_opened_links.size() == 1, "Already-open Khox link must not re-open");
+
+	// Podish: Key to Weexow Gift burned to USED without Weexow link.
+	initFreshDiagen();
+	runFullSession("Podish");
+	g_dgdata[DG_EXTERNS::CIRT_DELIVERY] = 80;
+	dgRoom *podish = dgD->seekR("Podish");
+	setCellStatus(podish, "Key to Weexow Gift", DG_CELLSTATUS::USED);
+	runFullSession("Podish");
+	check(hasLink(0, 6), "Damaged Podish save must recover and open Weexow link");
+
+	// Spobs: Key2Threall Accept burned to USED while sStatus == 0 and Threall link absent.
+	initFreshDiagen();
+	g_dgdata[DG_EXTERNS::INV_PROTRACTOR] = 1;
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 5;
+	dgRoom *spobs = dgD->seekR("Spobs");
+	setCellStatus(spobs, "Key2Threall Accept", DG_CELLSTATUS::USED);
+	runFullSession("Spobs");
+	check(dgD->sStatus == 1, "Damaged Spobs save must recover and promote sStatus");
+	check(hasLink(3, 8), "Damaged Spobs save must recover and open Threall link");
+}
+
+void runSuiteForLanguage(int language) {
+	g_lang = language;
+	testVigBooRuBeecationPreservesStoryCells();
+	testVigBooEarlyExitRespectsClear();
+	testSpobsNoProtractorPreservesKey2Threall();
+	testThreallNoMessiahPreservesAddMessiahKill();
+	testPodishSpummyDeathPreservesWeexowKey();
+	testRecoverDamagedSaves();
+}
+
+} // namespace
+
+Language lang() {
+	return static_cast<Language>(g_lang);
+}
+
+Parser::Parser(const char *name, const char *): XBuffer(1024U) {
+	std::string path = std::string(TEST_DATA_DIR) + "/" + name;
+	std::FILE *file = std::fopen(path.c_str(), "rb");
+	check(file != nullptr, "Failed to open diagen container");
+	std::fseek(file, 0, SEEK_END);
+	long size = std::ftell(file);
+	std::fseek(file, 0, SEEK_SET);
+	check(size > 0, "Empty diagen container");
+	alloc(static_cast<unsigned int>(size) + 1);
+	size_t readBytes = std::fread(address(), 1, static_cast<size_t>(size), file);
+	std::fclose(file);
+	check(static_cast<long>(readBytes) == size, "Short read on diagen container");
+	set(0, XB_BEG);
+}
+
+void dg_SendEvent(int) {}
+void aciOpenWorldLink(int w1, int w2) {
+	g_opened_links.push_back({w1, w2});
+}
+void OpenCrypt(int world, int id) {
+	g_opened_crypts.push_back({world, id});
+}
+void uvsLuckChange(int) {}
+void uvsSetTownName(const char *) {}
+char *uvsGetLarvaWorld(int) {
+	static char worldName[] = "Fostral";
+	return worldName;
+}
+int uvsgetDGdata(int code) {
+	return (code >= 0 && code < DG_EXTERNS::MAX) ? g_dgdata[code] : 0;
+}
+int getPreviousCycle(int) {
+	return 0;
+}
+int isCycleExist(int, char) {
+	return g_cycle_exist;
+}
+int getWorldVisitStats(char) {
+	return 0;
+}
+int getPassangerStats(char, char) {
+	return 0;
+}
+int getPassangerFrom(char) {
+	return 0;
+}
+char *StringOfBoozeeniada(void) {
+	static char code[] = "000";
+	return code;
+}
+int getSpobsState(void) {
+	return 1;
+}
+int getThreallState(void) {
+	return 1;
+}
+void addInfernalsKill2Protractor(void) {
+	g_protractor_kill_added++;
+}
+void addSpectorsKill2Messiah(void) {
+	g_messiah_kill_added++;
+}
+int isSpummyDeath(void) {
+	return g_spummy_death;
+}
+void uvsBoorawchickZero(void) {}
+int aciWorldLinkExist(int w1, int w2, int) {
+	return hasLink(w1, w2) ? 1 : 0;
+}
+
+int main() {
+	runSuiteForLanguage(RUSSIAN);
+	runSuiteForLanguage(ENGLISH);
+	return 0;
+}

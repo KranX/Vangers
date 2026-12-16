@@ -196,3 +196,28 @@ IF(UNIX)
 	ADD_TEST(NAME error_log_path_missing_cwd COMMAND error_log_path_test missing-cwd)
 	SET_TESTS_PROPERTIES(error_log_path_missing_cwd PROPERTIES TIMEOUT 15)
 ENDIF()
+
+ADD_EXECUTABLE(diagen_clear_test
+	diagen_clear_test.cpp
+	../src/uvs/diagen.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(diagen_clear_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+	${PROJECT_SOURCE_DIR}/lib/xtool
+	${PROJECT_SOURCE_DIR}/lib/xgraph
+	${PROJECT_SOURCE_DIR}/lib/xsound
+	${PROJECT_SOURCE_DIR}/lib/utils
+)
+
+TARGET_COMPILE_DEFINITIONS(diagen_clear_test PRIVATE
+	TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/data"
+)
+
+TARGET_LINK_LIBRARIES(diagen_clear_test PRIVATE
+	xtool
+	SDL3::SDL3
+)
+
+ADD_TEST(NAME diagen_clear COMMAND diagen_clear_test)
+SET_TESTS_PROPERTIES(diagen_clear PROPERTIES TIMEOUT 15)
