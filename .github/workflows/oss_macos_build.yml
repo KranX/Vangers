@@ -38,27 +38,24 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          brew untap aws/tap 2>/dev/null || true
-
-          install_if_missing() {
-            for formula in "$@"; do
-              if brew list --formula "$formula" >/dev/null 2>&1; then
-                echo "$formula is already installed"
-              else
-                brew install "$formula"
-              fi
-            done
-          }
-
-          install_if_missing \
+          # Homebrew no longer publishes bottles for Intel macOS 15, so a
+          # `brew install ffmpeg` builds the whole dependency tree from source.
+          # MacPorts still provides Intel binary packages for this runner.
+          curl --fail --location --retry 3 \
+            --output "$RUNNER_TEMP/MacPorts.pkg" \
+            "https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg"
+          sudo installer -pkg "$RUNNER_TEMP/MacPorts.pkg" -target /
+          export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
+          echo "/opt/local/bin" >> "$GITHUB_PATH"
+          echo "/opt/local/sbin" >> "$GITHUB_PATH"
+          sudo port -N -q sync
+          sudo port -N -b -q install \
             dylibbundler \
             ffmpeg \
             libogg \
             libvorbis \
-            ninja \
-            pkgconf \
-            sdl3 \
-            sdl3_net
+            SDL3 \
+            SDL3_net
 
       - name: Install latest CMake 4
         run: |
@@ -123,7 +120,8 @@ jobs:
           cmake -S . -B build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}"
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}" \
+            -DCMAKE_PREFIX_PATH=/opt/local
 
       - name: Build Vangers
         run: cmake --build build --parallel
@@ -161,7 +159,7 @@ jobs:
           fix_install_names() {
             local target="$1"
             otool -L "$target" \
-              | awk '$1 ~ /^\/usr\/local\// || $1 ~ /^\/opt\/homebrew\// { print $1 }' \
+              | awk '$1 ~ /^\/usr\/local\// || $1 ~ /^\/opt\/homebrew\// || $1 ~ /^\/opt\/local\// { print $1 }' \
               | while read -r dep; do
                 local dep_name
                 dep_name="$(basename "$dep")"
