@@ -182,6 +182,7 @@
 #define iSTR_Connection_failed2 "@l10n:menu.iSTR_Connection_failed"
 #define iSTR_OK1 "@l10n:menu.iSTR_OK"
 #define iSTR_OK2 "@l10n:menu.iSTR_OK"
+#define iSTR_CancelHint "@l10n:menu.iSTR_CancelHint"
 #define iSTR_CANCEL1 "@l10n:menu.iSTR_CANCEL"
 #define iSTR_CANCEL2 "@l10n:menu.iSTR_CANCEL"
 #define iSTR_MORE1 "@l10n:menu.iSTR_MORE"
@@ -192,10 +193,8 @@
 #define iSTR_RESTORE_ALL2 "@l10n:menu.iSTR_RESTORE_ALL"
 #define iSTR_SELECT_GAME1 "@l10n:menu.iSTR_SELECT_GAME"
 #define iSTR_SELECT_GAME2 "@l10n:menu.iSTR_SELECT_GAME"
-#define iSTR_Nascency1			"Nascency:"
-#define iSTR_Nascency2			"Рождение:"             // whats that? An artificial word -
-								// cloned from nasty...? Difficulty?
-								// if yes, please use: 'Schwierigkeit'
+#define iSTR_Nascency1 "@l10n:menu.iSTR_Nascency"
+#define iSTR_Nascency2 "@l10n:menu.iSTR_Nascency"
 
 #define iSTR_Any_World1 "@l10n:menu.iSTR_Any_World"
 #define iSTR_Any_World2 "@l10n:menu.iSTR_Any_World"
@@ -289,8 +288,8 @@
 #define iSTR_NO2 "@l10n:menu.iSTR_NO"
 #define iSTR_In_Escave_Time1 "@l10n:menu.iSTR_In_Escave_Time"
 #define iSTR_In_Escave_Time2 "@l10n:menu.iSTR_In_Escave_Time"
-#define iSTR_min1			"min"           // this one means "minutes"...
-#define iSTR_min2			"мин"           // this one means "minutes"...
+#define iSTR_min1 "@l10n:menu.iSTR_min"
+#define iSTR_min2 "@l10n:menu.iSTR_min"
 
 
 #define iSTR_ACHTUNG1 "@l10n:menu.iSTR_ACHTUNG"

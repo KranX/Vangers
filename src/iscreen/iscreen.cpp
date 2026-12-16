@@ -16,6 +16,7 @@
 #include "i_mem.h"
 #include "iscreen.h"
 #include "ivmap.h"
+#include "relief_font.h"
 #include "text.h"
 
 #include "../actint/a_consts.h"
@@ -1501,6 +1502,13 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 
 	if (scale != 256)
 		sc = (sc * scale) >> 8;
+
+	// Deeply engraved Menu strokes shadow their neighbours. Keep the raised
+	// face and animation timing, but cut a shallower recess on both draw paths.
+	if (sc < 0 && type == I_STRING_ELEM &&
+		static_cast<iStringElement *>(this)->font == vangers::iscreen::menu_font_index &&
+		vangers::settings::settings_manager().get().video.ttf_text)
+		sc /= 4;
 
 	if (!sm) {
 		// std::cout<<"sm = 0"<<std::endl;
@@ -4464,7 +4472,8 @@ void iTextData::layout_for(iScreenObject *object) {
 			measure,
 			flow_width ? vangers::text::LineMode::Paragraphs : vangers::text::LineMode::Preserve
 		),
-		layout_rows
+		layout_rows,
+		/*skip_page_separator=*/true
 	);
 	lines.clear();
 	for (size_t i = 0; i < pages.size(); ++i) {

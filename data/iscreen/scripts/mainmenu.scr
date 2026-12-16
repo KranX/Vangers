@@ -19,7 +19,7 @@
 /* ------------------------ Joystick screen Defines ------------------------- */
 
 #define JOYSTICK_START_Y	150
-#define JOYSTICK_DELTA_Y	50
+#define JOYSTICK_DELTA_Y	55
 
 /* ------------------------ Controls screen2 Defines ------------------------ */
 
@@ -37,8 +37,8 @@
 
 /* -------------------------- Host Screen Defines --------------------------- */
 
-#define HOST_START_Y	100
-#define HOST_DELTA_Y	50
+#define HOST_START_Y	85
+#define HOST_DELTA_Y	55
 
 #define HOST_BACK_OFFS	70
 #define HOST_BACK_Y	400
@@ -46,11 +46,11 @@
 /* ---------------------- Config Failed Screen Defines ---------------------- */
 
 #define CFG_FAILED_START_Y	130
-#define CFG_FAILED_DELTA_Y	50
+#define CFG_FAILED_DELTA_Y	55
 
 /* ----------------------- Main Server Screen Defines ----------------------- */
 
-#define MSERVER_START_Y 	70
+#define MSERVER_START_Y	75
 #define MSERVER_DELTA_Y 	48
 
 /* -------------------------- Game Screen Defines --------------------------- */
@@ -58,81 +58,42 @@
 #define GAME_FNT		0
 #define PARAM_FNT		3
 
-// MUSTODONT --- Unique Mechos
-#define MECHOS_STR_X		180
-#define MECHOS_TRG_X		430
+// Anchor the object, not just its text: shadows and hit boxes follow its measured width.
+#define PARAM_LABEL	align_x right align_x_offs 354
+#define PARAM_VALUE	x 475
+#define PARAM_MINUTES	x 550
+#define HOST_LABEL	align_x right align_x_offs 434
+#define HOST_VALUE	x 400
 
-// PASSEMBLOSS --- Checkpoints Number
-#define NUM_CHECKS_STR_X	220
-#define NUM_CHECKS_IN_STR_X	570
+#define PAIR_LEFT	align_x right align_x_offs 420
+#define PAIR_RIGHT	x 420
+#define EDGE_LEFT	x 40
+#define EDGE_RIGHT	align_x right align_x_offs 40
 
-// PASSEMBLOSS --- Escave
-#define ESCAVE_BIRTH_STR_X	240
-
-// MECHOSOMA --- One at a time
-#define ONE_AT_A_TIME_STR_X	250
-#define ONE_AT_A_TIME_TRG_X	470
-
-// MECHOSOMA --- Items (Nymbos/Phlegma, etc.)
-#define ITEM_START_X		210
-#define ITEM_DELTA_X		200
-#define ITEM_SIZE_X		140
-
-// MECHOSOMA --- World
-#define WORLD_STR_X		300
-#define WORLD_TRG_X		405
-
-// VAN WAR --- Nascency
-#define BIRTH_STR_X		245
-#define BIRTH_TRG_X		405
-
-// VAN WAR --- Team Mode
-#define TEAM_STR_X		260
-#define TEAM_TRG_X		445
-
-// VAN WAR --- Worlds Access
-#define ACCESS_STR_X		245
-#define ACCESS_TRG_X		380
-
-//#define SELECT_SCREEN_START_Y   130
-//#define SELECT_SCREEN_DELTA_Y   50
+#define CONTROLS_NAV_Y	395
+#define CONTROLS_MENU_Y	450
+#define SEARCH_NAV_Y	400
+#define SEARCH_BACK_Y	455
+#define CHAT_NAV_Y	550
+#define RESULTS_BACK_Y	539
+#define PORT_Y		188
+#define PORT_NAV_Y	290
 
 #define SELECT_SCREEN_START_Y	170
-#define SELECT_SCREEN_DELTA_Y	50
+#define SELECT_SCREEN_DELTA_Y	55
 
 #define PARAMS_START_Y		80
 #define PARAMS_DELTA_Y		40
 
-// Initial Cash
-#define CASH_STR_X		180
-#define BEEBOS_NUM_STR_X	320
-#define BEEBOS_STR_X		520
-
-// Artefacts using
-#define ARTEFACTS_STR_X 	240
-#define ARTEFACTS_TRG_X 	480
-
-// In-Escave Time
-#define ESCAVE_STR_X		210
-#define ESCAVE_TRG_X		450
-#define ESCAVE_MIN_STR_X	500
-
 /* -------------------------- Main Screen Defines --------------------------- */
 
-#define NEW_GAME_X		60
+// Diagonal through the label centres. Leave room for the longest Load caption.
 #define NEW_GAME_Y		20
-
-#define LOAD_GAME_X		60
 #define LOAD_GAME_Y		90
-
-#define OPTIONS_X		160
 #define OPTIONS_Y		160
-
-#define CREDITS_X		80
-#define CREDITS_Y		310
-
-#define MULTIPLAYER_X		230
 #define MULTIPLAYER_Y		240
+#define CREDITS_Y		310
+#define EXIT_Y			380
 
 #define MAIN_FNT		1
 
@@ -148,9 +109,6 @@
 #define OPTIONS_START_Y 	135
 #define OPTIONS_DELTA_Y 	75
 
-#define BACK_X			20
-#define BACK_Y			20
-
 #define BACK2_X 		300
 #define BACK2_Y 		500
 
@@ -159,48 +117,18 @@
 
 /* ------------------------ Graphics Screen Defines ------------------------- */
 
-#define GRAPHICS_SCR_START_Y	50
-#define GRAPHICS_SCR_DELTA_Y	50
-
-#define TUTORIAL_STR_X		220
-#define TUTORIAL_TRG_X		500
-
-#define DETAIL_STR_X		200
-#define DETAIL_TRG_X		400
-
-#define RESOLUTION_STR_X	90
-#define RESOLUTION_TRG_X	600
-
-#define DESTR_STR_X			90
-
-#define IN_USE_STR_X		90
-#define CLEAN_STR_X			550
+#define GRAPHICS_SCR_START_Y	80
+#define GRAPHICS_SCR_DELTA_Y	44
+#define GRAPHICS_LABEL		align_x right align_x_offs 286
+#define GRAPHICS_VALUE		x 548
 
 /* -------------------------- Sound Screen Defines -------------------------- */
 
 #define SOUND_SCR_START_Y	80
 #define SOUND_SCR_DELTA_Y	45
 
-#define SOUND_STR_X		150
-#define SOUND_TRG_X		550
-
-#define MUSIC_STR_X		240
-#define MUSIC_TRG_X		550
-
-#define SOUND_STR_X2		180
-#define SOUND_SCL_X		450
-
-#define MUSIC_STR_X2		180
-#define MUSIC_SCL_X		450
-
-#define PAN_STR_X		150
-#define PAN_TRG_X		550
-
-#define MECH_SND_STR_X		190
-#define MECH_SND_TRG_X		550
-
-#define BACK_SND_STR_X		130
-#define BACK_SND_TRG_X		550
+#define SOUND_LABEL		align_x right align_x_offs 404
+#define SOUND_VALUE		x 430
 
 /* ------------------------ Load Game Screen Defines ------------------------ */
 
@@ -233,9 +161,12 @@
 #define SLIST_DELTA_Y		50
 
 #define SEARCH_START_Y		200
-#define SEARCH_DELTA_Y		50
+#define SEARCH_DELTA_Y	55
 
 /* ---------------------- Configuration Screen Defines ---------------------- */
+
+#define PLAYER_START_Y	125
+#define PLAYER_DELTA_Y	60
 
 #define CFG_START_Y		110
 #define CFG_DELTA_Y		40
@@ -247,7 +178,7 @@
 
 /* ----------------------- Controls Screen 0 Defines ------------------------ */
 
-#define KEYS0_START_Y		60
+#define KEYS0_START_Y		65
 #define KEYS0_DELTA_Y		40
 
 #define KEYS0_X 		445
@@ -267,7 +198,8 @@ Screen "Main Screen"
 
 	Object "Load Game Option"
 	{
-		x	$LOAD_GAME_X
+		align_x center
+		align_x_offs	-15
 		y	$LOAD_GAME_Y
 
 		selectable_obj
@@ -400,7 +332,8 @@ Screen "Main Screen"
 
 Object "Multiplayer Option"
 	{
-		x	$MULTIPLAYER_X
+		align_x center
+		align_x_offs	75
 		y	$MULTIPLAYER_Y
 
 		selectable_obj
@@ -531,7 +464,8 @@ Object "Multiplayer Option"
 
 	Object "New Game Option"
 	{
-		x	$NEW_GAME_X
+		align_x center
+		align_x_offs	-80
 		y	$NEW_GAME_Y
 
 		selectable_obj
@@ -676,8 +610,8 @@ Object "Multiplayer Option"
 
 	Object "Options Option"
 	{
-		align_x 	right
-		align_x_offs	$OPTIONS_X
+		align_x center
+		align_x_offs	30
 		y		$OPTIONS_Y
 
 		selectable_obj
@@ -799,8 +733,8 @@ Object "Multiplayer Option"
 
 	Object "Credits Option"
 	{
-		align_x 	right
-		align_x_offs	$CREDITS_X
+		align_x center
+		align_x_offs	120
 		y		$CREDITS_Y
 
 		selectable_obj
@@ -921,7 +855,8 @@ Object "Multiplayer Option"
 	}
 	Object "Exit Option"
 	{
-		x	$EXIT_X
+		align_x center
+		align_x_offs	165
 		y	$EXIT_Y
 
 		selectable_obj
@@ -1532,7 +1467,7 @@ Screen "Graphics screen"
 	}
 	/*Object "DetailStr"
 	{
-		x	$DETAIL_STR_X
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y }
 
 		Element STRING {
@@ -1547,7 +1482,7 @@ Screen "Graphics screen"
 		}
 	}*/
 	Trigger "DetailTrig" {
-		x	$DETAIL_TRG_X
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y }
 
 		num_state	2
@@ -1591,7 +1526,7 @@ Screen "Graphics screen"
 	}
 	Object "TutorialStr"
 	{
-		x	$KEEP_STR_X
+		$GRAPHICS_LABEL
 		y	$GRAPHICS_SCR_START_Y
 
 		Element STRING {
@@ -1606,7 +1541,7 @@ Screen "Graphics screen"
 		}
 	}
 	Trigger "TutorialTrig" {
-		x	$KEEP_TRG_X
+		$GRAPHICS_VALUE
 		y	$GRAPHICS_SCR_START_Y
 
 		num_state	2
@@ -1706,7 +1641,7 @@ Screen "Graphics screen"
 
 	Object "ResStr"
 	{
-		x	$RESOLUTION_STR_X
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 1 }
 
 		Element STRING {
@@ -1721,7 +1656,7 @@ Screen "Graphics screen"
 		}
 	}
 	Trigger "ResTrig" {
-		x	$RESOLUTION_TRG_X
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 1 }
 
 		num_state	2
@@ -1766,7 +1701,7 @@ Screen "Graphics screen"
 
 	Object "FpsStr"
 	{
-		x	$KEEP_STR_X
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 2 }
 
 		Element STRING {
@@ -1781,7 +1716,7 @@ Screen "Graphics screen"
 		}
 	}
 	Trigger "FpsTrig" {
-		x	$KEEP_TRG_X
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 2 }
 
 		num_state	2
@@ -1827,7 +1762,7 @@ Screen "Graphics screen"
 	}
 	Object "DestrStr"
 	{
-		x	$DESTR_STR_X
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 3 }
 
 		Element STRING {
@@ -1842,7 +1777,7 @@ Screen "Graphics screen"
 		}
 	}
 	Trigger "DestrTrig" {
-		x	$DESTR_TRG_X
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 3 }
 
 		num_state	2
@@ -1884,7 +1819,7 @@ Screen "Graphics screen"
 	}
 	Object "KeepStr"
 	{
-		x	$KEEP_STR_X
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 4 }
 
 		Element STRING {
@@ -1899,7 +1834,7 @@ Screen "Graphics screen"
 		}
 	}
 	Trigger "KeepTrig" {
-		x	$KEEP_TRG_X
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 4 }
 
 		num_state	2
@@ -1945,7 +1880,7 @@ Screen "Graphics screen"
 	}
 	Object "FullScreenObj"
 	{
-		x	$KEEP_STR_X
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 5 }
 
 		Element STRING {
@@ -1960,7 +1895,7 @@ Screen "Graphics screen"
 		}
 	}
 	Trigger "FullScreenTrig" {
-		x	$KEEP_TRG_X
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 5 }
 
 		num_state	2
@@ -2006,7 +1941,7 @@ Screen "Graphics screen"
 	}
 	Object "InUseObj"
 	{
-		x	$Graphics_screen_InUseObj_PosX
+		$GRAPHICS_LABEL
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 6 }
 
 		Element STRING {
@@ -2024,7 +1959,7 @@ Screen "Graphics screen"
 	}
 	Object "CleanUpObj"
 	{
-		x	$Graphics_screen_CleanUpObj_PosX
+		$GRAPHICS_VALUE
 		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 6 }
 
 		not_unlock
@@ -2115,7 +2050,7 @@ Screen "Sound screen"
 	}
 	Object "SoundStr"
 	{
-		x	$Sound_screen_SoundStr_PosX
+		$SOUND_LABEL
 		y	$SOUND_SCR_START_Y
 
 		Element STRING {
@@ -2130,7 +2065,7 @@ Screen "Sound screen"
 		}
 	}
 	Trigger "SoundTrig" {
-		x	$Sound_screen_SoundTrig_PosX
+		$SOUND_VALUE
 		y	$SOUND_SCR_START_Y
 
 		num_state	2
@@ -2176,7 +2111,7 @@ Screen "Sound screen"
 	}
 	Object "MusicStr"
 	{
-		x	$Sound_screen_MusicStr_PosX
+		$SOUND_LABEL
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 1 }
 
 		Element STRING {
@@ -2191,7 +2126,7 @@ Screen "Sound screen"
 		}
 	}
 	Trigger "MusicTrig" {
-		x	$Sound_screen_MusicTrig_PosX
+		$SOUND_VALUE
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 1 }
 
 		num_state	2
@@ -2237,7 +2172,7 @@ Screen "Sound screen"
 	}
 	Object "SoundStr2"
 	{
-		x	$Sound_screen_SoundStr2_PosX
+		$SOUND_LABEL
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 5 }
 
 		Element STRING {
@@ -2253,7 +2188,7 @@ Screen "Sound screen"
 	}
 	Object "SndScrlObj"
 	{
-		x	$Sound_screen_SndScrlObj_PosX
+		$SOUND_VALUE
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 5 }
 
 		Element SCROLLER "SndVolumeScroller" {
@@ -2289,7 +2224,7 @@ Screen "Sound screen"
 	}
 	Object "MusicStr2"
 	{
-		x	$Sound_screen_MusicStr2_PosX
+		$SOUND_LABEL
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 6 }
 
 		Element STRING {
@@ -2305,7 +2240,7 @@ Screen "Sound screen"
 	}
 	Object "MusScrlObj"
 	{
-		x	$Sound_screen_MusScrlObj_PosX
+		$SOUND_VALUE
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 6 }
 
 		Element SCROLLER "MusVolumeScroller" {
@@ -2392,7 +2327,7 @@ Screen "Sound screen"
 	}
 	Object "PanningStr"
 	{
-		x	$Sound_screen_PanningStr_PosX
+		$SOUND_LABEL
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 2 }
 
 		Element STRING {
@@ -2407,7 +2342,7 @@ Screen "Sound screen"
 		}
 	}
 	Trigger "PanningTrig" {
-		x	$Sound_screen_PanningTrig_PosX
+		$SOUND_VALUE
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 2 }
 
 		num_state	2
@@ -2452,7 +2387,7 @@ Screen "Sound screen"
 	}
 	Object "MechSndStr"
 	{
-		x	$Sound_screen_MechSndStr_PosX
+		$SOUND_LABEL
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 3 }
 
 		Element STRING {
@@ -2467,7 +2402,7 @@ Screen "Sound screen"
 		}
 	}
 	Trigger "MechSndTrig" {
-		x	$Sound_screen_MechSndTrig_PosX
+		$SOUND_VALUE
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 3 }
 
 		num_state	2
@@ -2508,7 +2443,7 @@ Screen "Sound screen"
 	}
 	Object "BackSndStr"
 	{
-		x	$Sound_screen_BackSndStr_PosX
+		$SOUND_LABEL
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 4 }
 
 		Element STRING {
@@ -2523,7 +2458,7 @@ Screen "Sound screen"
 		}
 	}
 	Trigger "BackSndTrig" {
-		x	$Sound_screen_BackSndTrig_PosX
+		$SOUND_VALUE
 		y	{ $SOUND_SCR_START_Y + $SOUND_SCR_DELTA_Y * 4 }
 
 		num_state	2
@@ -3767,8 +3702,8 @@ Screen "Server screen"
 
 	Object "Back Option"
 	{
-		x	$Server_screen_Back_Option_PosX
-		y	$Server_screen_Back_Option_PosY
+		align_x center
+		y	$OPTIONS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -4164,8 +4099,8 @@ Screen "Create server screen"
 
 	Object "Back Option"
 	{
-		x	$BACK_X
-		y	$BACK_Y
+		align_x center
+		y	$OPTIONS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -4262,8 +4197,8 @@ Screen "Search server screen"
 
 	Object "Back Option"
 	{
-		x	$SLIST_BACK_X
-		y	$SLIST_BACK_Y
+		align_x center
+		y	$SEARCH_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -4414,8 +4349,8 @@ Screen "Search server screen"
 
 	Object "Up Option"
 	{
-		x	$Search_server_screen_Up_Option_PosX
-		y	$Search_server_screen_Up_Option_PosY
+		$EDGE_LEFT
+		y	$SEARCH_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -4477,8 +4412,8 @@ Screen "Search server screen"
 	}
 	Object "Down Option"
 	{
-		x	$Search_server_screen_Down_Option_PosX
-		y	$Search_server_screen_Down_Option_PosY
+		$EDGE_RIGHT
+		y	$SEARCH_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -4540,9 +4475,8 @@ Screen "Search server screen"
 	}
 	Object "Update Option"
 	{
-//		  x	  $UPDATE_LIST_X
 		align_x center
-		y	$UPDATE_LIST_Y
+		y	$SEARCH_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -4674,7 +4608,7 @@ Screen "Searching screen"
 
 			font		0
 			null_level	$DEFAULT_NULL
-			string		"ESC - CANCEL"
+			string		$iSTR_CancelHint
 		}
 	}
 }
@@ -4754,7 +4688,7 @@ Screen "Configuration screen"
 	Object "NameStr"
 	{
 		align_x center
-		y	{ $CFG_START_Y + $CFG_DELTA_Y * 0 }
+		y	{ $PLAYER_START_Y + $PLAYER_DELTA_Y * 0 }
 
 		Element STRING {
 			align_x center
@@ -4769,7 +4703,7 @@ Screen "Configuration screen"
 	Object "PlayerStr"
 	{
 		align_x center
-		y	{ $CFG_START_Y + $CFG_DELTA_Y * 1 }
+		y	{ $PLAYER_START_Y + $PLAYER_DELTA_Y * 1 }
 
 		shadow_size	30
 
@@ -4800,7 +4734,7 @@ Screen "Configuration screen"
 	Object "ColorStr"
 	{
 		align_x center
-		y	{ $CFG_START_Y + $CFG_DELTA_Y * 2 }
+		y	{ $PLAYER_START_Y + $PLAYER_DELTA_Y * 2 }
 
 		Element STRING {
 			align_x center
@@ -4814,7 +4748,7 @@ Screen "Configuration screen"
 	}
 	Trigger "ColorTrig" {
 		align_x center
-		y	{ $CFG_START_Y + $CFG_DELTA_Y * 3 }
+		y	{ $PLAYER_START_Y + $PLAYER_DELTA_Y * 3 }
 
 		num_state	10
 
@@ -5107,8 +5041,8 @@ Screen "Failed screen"
 
 #define BACK_OBJ	Object "Back Option"                                            \
 			{								\
-				x	$Controls_screen_Back_Option_PosX		\
-				y	$Controls_screen_Back_Option_PosY		\
+				$EDGE_LEFT		\
+				y	$CONTROLS_NAV_Y		\
 										\
 				Element STRING {					\
 					align_x center					\
@@ -5159,8 +5093,8 @@ Screen "Failed screen"
 
 #define MORE_OBJ	Object "More Option"                                            \
 			{								\
-				x	$Controls_screen_More_Option_PosX		\
-				y	$Controls_screen_More_Option_PosY		\
+				$EDGE_RIGHT		\
+				y	$CONTROLS_NAV_Y		\
 										\
 				Element STRING {					\
 					align_x center					\
@@ -5244,7 +5178,7 @@ Screen "Controls screen"
 	Object "Defaults Option"
 	{
 		align_x center
-		y	$Controls_screen_Defaults_Option_PosY
+		y	$CONTROLS_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -5308,7 +5242,7 @@ Screen "Controls screen"
 	Object "Menu Option"
 	{
 		align_x center
-		y	$Controls_screen_Menu_Option_PosY
+		y	$CONTROLS_MENU_Y
 
 		Element STRING {
 			align_x center
@@ -5361,9 +5295,6 @@ Screen "Controls screen"
 
 	Object "AutoAccelerationObj"
 	{
-		x	$KEEP_STR_X
-		y	{ $GRAPHICS_SCR_START_Y + $GRAPHICS_SCR_DELTA_Y * 7 }
-
 		align_x right
 		align_x_offs	$KEYS0_X
 		y	{ $KEYS0_START_Y + $KEYS0_DELTA_Y * 7 }
@@ -5571,7 +5502,7 @@ Screen "Controls screen 2"
 	Object "Defaults Option"
 	{
 		align_x center
-		y	$Controls_screen_Defaults_Option_PosY
+		y	$CONTROLS_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -5635,7 +5566,7 @@ Screen "Controls screen 2"
 	Object "Menu Option"
 	{
 		align_x center
-		y	$Controls_screen_Menu_Option_PosY
+		y	$CONTROLS_MENU_Y
 
 		Element STRING {
 			align_x center
@@ -5817,7 +5748,7 @@ Screen "Controls screen 3"
 	Object "Defaults Option"
 	{
 		align_x center
-		y	$Controls_screen_Defaults_Option_PosY
+		y	$CONTROLS_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -5881,7 +5812,7 @@ Screen "Controls screen 3"
 	Object "Menu Option"
 	{
 		align_x center
-		y	$Controls_screen_Menu_Option_PosY
+		y	$CONTROLS_MENU_Y
 
 		Element STRING {
 			align_x center
@@ -6093,7 +6024,7 @@ Screen "Controls screen 4"
 	Object "Defaults Option"
 	{
 		align_x center
-		y	$Controls_screen_Defaults_Option_PosY
+		y	$CONTROLS_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -6157,7 +6088,7 @@ Screen "Controls screen 4"
 	Object "Menu Option"
 	{
 		align_x center
-		y	$Controls_screen_Menu_Option_PosY
+		y	$CONTROLS_MENU_Y
 
 		Element STRING {
 			align_x center
@@ -6354,7 +6285,7 @@ Screen "Controls screen 5"
 	Object "Defaults Option"
 	{
 		align_x center
-		y	$Controls_screen_Defaults_Option_PosY
+		y	$CONTROLS_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -6418,7 +6349,7 @@ Screen "Controls screen 5"
 	Object "Menu Option"
 	{
 		align_x center
-		y	$Controls_screen_Menu_Option_PosY
+		y	$CONTROLS_MENU_Y
 
 		Element STRING {
 			align_x center
@@ -6675,8 +6606,8 @@ Screen "Select Game"
 
 	Object "Back Option"
 	{
-		x	$Select_Game_Back_Option_PosX
-		y	$Select_Game_Back_Option_PosY
+		align_x center
+		y	$OPTIONS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -6781,7 +6712,7 @@ Screen "Game Params 0"  // VAN-WAR
 
 	Object "BirthStr"
 	{
-		x	$Game_Params_0_BirthStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 3 }
 
 		Element STRING {
@@ -6797,7 +6728,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Trigger "BirthTrig"
 	{
-		x	$Game_Params_0_BirthTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 3 }
 
 		not_unlock
@@ -6866,7 +6797,7 @@ Screen "Game Params 0"  // VAN-WAR
 
 	Object "TeamStr"
 	{
-		x	$Game_Params_0_TeamStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		Element STRING {
@@ -6882,7 +6813,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Trigger "TeamTrig"
 	{
-		x	$Game_Params_0_TeamTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		not_unlock
@@ -6926,7 +6857,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Object "AccessStr"
 	{
-		x	$Game_Params_0_AccessStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 5 }
 
 		Element STRING {
@@ -6942,7 +6873,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Trigger "AccessTrig"
 	{
-		x	$Game_Params_0_AccessTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 5 }
 
 		not_unlock
@@ -6986,7 +6917,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Object "MaxTimeStr"
 	{
-		x	$Game_Params_0_MaxTimeStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 7 }
 
 		Element STRING {
@@ -7002,7 +6933,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Object "MaxTimeMinStr"
 	{
-		x	$Game_Params_0_MaxTimeMinStr_PosX
+		$PARAM_MINUTES
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 7 }
 
 		Element STRING {
@@ -7018,7 +6949,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Object "MaxTimeNumberStr"
 	{
-		x	$Game_Params_0_MaxTimeNumberStr_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 7 }
 
 		not_unlock
@@ -7049,7 +6980,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Object "MaxKillsStr"
 	{
-		x	$Game_Params_0_MaxKillsStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 6 }
 
 		Element STRING {
@@ -7065,7 +6996,7 @@ Screen "Game Params 0"  // VAN-WAR
 	}
 	Object "MaxKillsNumberStr"
 	{
-		x	$Game_Params_0_MaxKillsNumberStr_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 6 }
 
 		not_unlock
@@ -7102,7 +7033,7 @@ Screen "Game Params 1"  // MECHOSOMA
 
 	Object "WorldStr"
 	{
-		x	$Game_Params_1_WorldStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 3 }
 
 		Element STRING {
@@ -7118,7 +7049,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Trigger "WorldTrig"
 	{
-		x	$Game_Params_1_WorldTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 3 }
 
 		not_unlock
@@ -7182,7 +7113,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Object "TeamStr"
 	{
-		x	$Game_Params_1_TeamStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 6 }
 
 		Element STRING {
@@ -7198,7 +7129,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Trigger "TeamTrig"
 	{
-		x	$Game_Params_1_TeamTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 6 }
 
 		not_unlock
@@ -7242,7 +7173,8 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Trigger "ItemStrTrig1"
 	{
-		x	$Game_Params_1_ItemStrTrig1_PosX
+		align_x right
+		align_x_offs	495
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		num_state	3
@@ -7286,7 +7218,8 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Trigger "ItemStrTrig2"
 	{
-		x	$Game_Params_1_ItemStrTrig2_PosX
+		align_x right
+		align_x_offs	195
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		num_state	3
@@ -7330,7 +7263,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Object "ItemsNumber1"
 	{
-		x	$Game_Params_1_ItemsNumber1_PosX
+		x	335
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		not_unlock
@@ -7361,7 +7294,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Object "ItemsNumber2"
 	{
-		x	$Game_Params_1_ItemsNumber2_PosX
+		x	635
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		not_unlock
@@ -7392,7 +7325,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Object "OneTimeStr"
 	{
-		x	$Game_Params_1_OneTimeStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 5 }
 
 		Element STRING {
@@ -7408,7 +7341,7 @@ Screen "Game Params 1"  // MECHOSOMA
 	}
 	Object "OneTimeNum"
 	{
-		x	$Game_Params_1_OneTimeNum_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 5 }
 
 		not_unlock
@@ -7445,7 +7378,7 @@ Screen "Game Params 2"  // PASSEMBLOSS
 
 	Object "ChecksStr"
 	{
-		x	$NUM_CHECKS_STR_X
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		Element STRING {
@@ -7461,7 +7394,7 @@ Screen "Game Params 2"  // PASSEMBLOSS
 	}
 	Object "ChecksInputStr"
 	{
-		x	$NUM_CHECKS_IN_STR_X
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		not_unlock
@@ -7491,7 +7424,7 @@ Screen "Game Params 2"  // PASSEMBLOSS
 
 	Object "EscaveStr"
   {
-    x	$ESCAVE_BIRTH_STR_X
+		$PARAM_LABEL
     y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 5 }
 
     Element STRING {
@@ -7507,7 +7440,7 @@ Screen "Game Params 2"  // PASSEMBLOSS
   }
   Trigger "EscaveTrig"
   {
-  	x	$Game_Params_0_EscaveTrig_PosX
+		$PARAM_VALUE
   	y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 5 }
 
   	not_unlock
@@ -7586,7 +7519,7 @@ Screen "Game Params 4"  // MUSTODONT
 
 	Object "MechosStr"
 	{
-		x	$MECHOS_STR_X
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 3 }
 
 		Element STRING {
@@ -7602,7 +7535,7 @@ Screen "Game Params 4"  // MUSTODONT
 	}
 	Trigger "MechosTrig"
 	{
-		x	$MECHOS_TRG_X
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 3 }
 
 		not_unlock
@@ -7683,7 +7616,7 @@ Screen "Game Params 4"  // MUSTODONT
 
 	Object "TeamStr"
 	{
-		x	$Game_Params_0_TeamStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		Element STRING {
@@ -7699,7 +7632,7 @@ Screen "Game Params 4"  // MUSTODONT
 	}
 	Trigger "TeamTrig"
 	{
-		x	$Game_Params_0_TeamTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 4 }
 
 		not_unlock
@@ -8244,7 +8177,7 @@ Screen "Identification screen"
 
 			font		0
 			null_level	$DEFAULT_NULL
-			string		"ESC - CANCEL"
+			string		$iSTR_CancelHint
 		}
 	}
 }
@@ -8999,7 +8932,7 @@ Screen "Server Info screen"
 	}
 	Object "Chat Option"
 	{
-		x	$Server_Info_screen_Chat_Option_PosX
+		$EDGE_LEFT
 		y	{ $MSERVER_START_Y + $MSERVER_DELTA_Y * 6 }
 
 		Element STRING {
@@ -9111,7 +9044,7 @@ Screen "Server Info screen"
 	}
 	Object "Game Option"
 	{
-		x	$Server_Info_screen_Game_Option_PosX
+		$EDGE_RIGHT
 		y	{ $MSERVER_START_Y + $MSERVER_DELTA_Y * 6 }
 
 		Element STRING {
@@ -9250,8 +9183,8 @@ Screen "Chat screen"
 
 	Object "Server Option"
 	{
-		x	$Chat_screen_Server_Option_PosX
-		y	$Chat_screen_Server_Option_PosY
+		$EDGE_LEFT
+		y	$CHAT_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -9310,8 +9243,8 @@ Screen "Chat screen"
 	}
 	Object "Game Option"
 	{
-		x	$Chat_screen_Game_Option_PosX
-		y	$Chat_screen_Game_Option_PosY
+		$EDGE_RIGHT
+		y	$CHAT_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -9400,8 +9333,8 @@ Screen "iSearch server screen"
 
 	Object "Back Option"
 	{
-		x	$iSearch_server_screen_Back_Option_PosX
-		y	$iSearch_server_screen_Back_Option_PosY
+		align_x center
+		y	$SEARCH_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -9552,8 +9485,8 @@ Screen "iSearch server screen"
 
 	Object "Up Option"
 	{
-		x	$iSearch_server_screen_Up_Option_PosX
-		y	$iSearch_server_screen_Up_Option_PosY
+		$EDGE_LEFT
+		y	$SEARCH_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -9615,8 +9548,8 @@ Screen "iSearch server screen"
 	}
 	Object "Down Option"
 	{
-		x	$iSearch_server_screen_Down_Option_PosX
-		y	$iSearch_server_screen_Down_Option_PosY
+		$EDGE_RIGHT
+		y	$SEARCH_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -9678,9 +9611,8 @@ Screen "iSearch server screen"
 	}
 	Object "Update Option"
 	{
-//		  x	  $UPDATE_LIST_X
 		align_x center
-		y	$UPDATE_LIST_Y
+		y	$SEARCH_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -10025,8 +9957,8 @@ Screen "MultiGame Results screen"
 	}
 
 	Object "Back Option" {
-		x	{ $HallOfFame_screen_Back_Option_PosX + 20 }
-		y	$HallOfFame_screen_Back_Option_PosY
+		align_x center
+		y	$RESULTS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -10252,8 +10184,8 @@ Screen "MultiGame Results screen 2"
 	}
 
 	Object "Back Option" {
-		x	$HallOfFame_screen_Back_Option_PosX
-		y	$HallOfFame_screen_Back_Option_PosY
+		align_x center
+		y	$RESULTS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -11390,7 +11322,7 @@ Screen "INet Host screen"
 
 	Object "Back Option"
 	{
-		x	$INet_Host_screen_Back_Option_PosX
+		$PAIR_RIGHT
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 6 }
 
 		Element STRING {
@@ -11441,7 +11373,7 @@ Screen "INet Host screen"
 	}
 	Object "Ok Option"
 	{
-		x	$INet_Host_screen_Ok_Option_PosX
+		$PAIR_LEFT
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 6 }
 
 		Element STRING {
@@ -11572,7 +11504,7 @@ Screen "INet Host screen"
 	}
 	Object "IP_Str"
 	{
-		x	$INet_Host_screen_IP_Str_PosX
+		$HOST_LABEL
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 2 }
 
 		Element STRING {
@@ -11588,7 +11520,7 @@ Screen "INet Host screen"
 	}
 	Object "IP_Addr"
 	{
-		x	$INet_Host_screen_IP_Addr_PosX
+		$HOST_VALUE
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 2 }
 
 		Element STRING {
@@ -11648,7 +11580,7 @@ Screen "INet Host screen"
 	}
 	Object "ProxyStr"
 	{
-		x	$INet_Host_screen_ProxyStr_PosX
+		$HOST_LABEL
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 3 }
 
 		Element STRING {
@@ -11664,7 +11596,7 @@ Screen "INet Host screen"
 	}
 	Trigger "ProxyTrg"
 	{
-		x	$INet_Host_screen_ProxyTrg_PosX
+		$HOST_VALUE
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 3 }
 
 		num_state	2
@@ -11705,7 +11637,7 @@ Screen "INet Host screen"
 	}
 	Object "ProxyServerStr"
 	{
-		x	$INet_Host_screen_ProxyServerStr_PosX
+		$HOST_LABEL
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 4 }
 
 		not_unlock
@@ -11724,7 +11656,7 @@ Screen "INet Host screen"
 	}
 	Object "ProxyServerNameStr"
 	{
-		x	$INet_Host_screen_ProxyServerNameStr_PosX
+		$HOST_VALUE
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 4 }
 
 		not_unlock
@@ -11756,7 +11688,7 @@ Screen "INet Host screen"
 	}
 	Object "ProxyPortStr"
 	{
-		x	$INet_Host_screen_ProxyPortStr_PosX
+		$HOST_LABEL
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 5 }
 
 		not_unlock
@@ -11775,7 +11707,7 @@ Screen "INet Host screen"
 	}
 	Object "ProxyPortNumStr"
 	{
-		x	$INet_Host_screen_ProxyPortNumStr_PosX
+		$HOST_VALUE
 		y	{ $HOST_START_Y + $HOST_DELTA_Y * 5 }
 
 		not_unlock
@@ -11933,8 +11865,8 @@ Screen "Select Game2"
 
 	Object "Back Option"
 	{
-		x	$Select_Game_Back_Option_PosX
-		y	$Select_Game_Back_Option_PosY
+		align_x center
+		y	$OPTIONS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -12190,8 +12122,8 @@ Screen "HallOfFame screen"
 	}
 
 	Object "Back Option" {
-		x	$HallOfFame_screen_Back_Option_PosX
-		y	$HallOfFame_screen_Back_Option_PosY
+		align_x center
+		y	$RESULTS_BACK_Y
 
 		Element STRING {
 			align_x center
@@ -12264,8 +12196,9 @@ Screen "Port screen"
 
 	Object "TitleStr"
 	{
-		x	$Port_screen_TitleStr_PosX
-		y	$Port_screen_TitleStr_PosY
+		align_x right
+		align_x_offs	309
+		y	$PORT_Y
 
 		Element STRING {
 			align_x center
@@ -12280,8 +12213,8 @@ Screen "Port screen"
 
 	Object "Back Option"
 	{
-		x	$Port_screen_Back_Option_PosX
-		y	$Port_screen_Back_Option_PosY
+		$PAIR_RIGHT
+		y	$PORT_NAV_Y
 
 		Element STRING {
 			align_x center
@@ -12332,8 +12265,8 @@ Screen "Port screen"
 	}
 	Object "PortStr"
 	{
-		x	$Port_screen_PortStr_PosX
-		y	$Port_screen_TitleStr_PosY
+		x	525
+		y	$PORT_Y
 
 		Element STRING {
 			id		"PortStrID"
@@ -12364,8 +12297,8 @@ Screen "Port screen"
 	}
 	Object "Default Option"
 	{
-		x	$Port_screen_Default_Option_PosX
-		y	$Port_screen_Default_Option_PosY
+		$PAIR_LEFT
+		y	$PORT_NAV_Y
 
 		Element STRING {
 			space		1
@@ -12929,7 +12862,7 @@ Screen "Identification screen2"
 
 			font		0
 			null_level	$DEFAULT_NULL
-			string		"ESC - CANCEL"
+			string		$iSTR_CancelHint
 		}
 	}
 }

@@ -2205,23 +2205,6 @@ static void iDisarmConnectCancel(void) {
 	XSocketResetCancel();
 }
 
-static void iSetCancelHint(iScreen *screen) {
-	if (!screen)
-		return;
-	iStringElement *el = (iStringElement *)screen->get_object("CancelHintStr");
-	if (!el)
-		return;
-	if (!HFntTable || el->font < 0 || el->font >= iNumFonts)
-		return;
-	const char *text = (lang() == RUSSIAN) ? "ESC - ОТМЕНА" : "ESC - CANCEL";
-	el->init_string(text);
-	el->init_size();
-	el->init_align();
-	iScreenObject *obj = (iScreenObject *)el->owner;
-	if (obj)
-		obj->flags |= OBJ_REINIT | OBJ_MUST_REDRAW;
-}
-
 static void iShowConnectError(void) {
 	if (network_last_connect_error.empty())
 		return;
@@ -2232,18 +2215,11 @@ static void iShowConnectError(void) {
 	network_last_connect_error.clear();
 }
 
-static void iInitCancelHints(void) {
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Identification screen"));
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Identification screen2"));
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Searching screen"));
-}
-
 void iHandleExtEvent(int code, int data) {
 	int mode;
 	switch (code) {
 	case iEXT_INIT_SOCKETS:
 		XSocketInit();
-		iInitCancelHints();
 		iGetIP();
 		break;
 	case iEXT_INIT_PORT:

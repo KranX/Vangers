@@ -15,7 +15,7 @@ the replacement `?` width.
 [Relief generation](../src/iscreen/relief_font.cpp) uses one algorithm for all
 outlines, including fallback:
 
-1. Rasterize a 4× mask. Thicken strokes inside the glyph box by up to ¾ of a
+1. Rasterize a 4× mask. Thicken strokes inside the glyph box by up to ½ of a
    logical pixel per side for Menu and ¼ for Display. A broad bevel alone
    leaves thin, unfocused strokes almost flat against textured terrain.
 2. Compute inside distances with a two-pass chamfer transform. A rounded
@@ -27,8 +27,15 @@ outlines, including fallback:
    fading towards the background at low heights.
 4. Use the original `scale_buf`, `smooth_buf`, `put_buf`/`put_tbuf` and
    `iregRender` for terrain lighting, shadows, masks, negative scale and hiding.
+   Draw recessed TTF Menu text at a quarter of the signed depth to keep the
+   shadows out of adjacent strokes. Raised text and bitmap depths are unchanged.
    Copy exact relit scanline spans outside the nominal object, including wrapped
    shadow tails. A larger rectangle would copy stale pixels over neighbours.
+
+The [menu script](../data/iscreen/scripts/mainmenu.scr) aligns objects, not
+just their string elements. The six centres form a diagonal, while settings
+labels align to the right before a shared value column. The same anchors drive
+all languages, including the clickable bounds and shadow margins.
 
 The `buttons.inc` press/release and blur commands keep their original timing
 (seven ticks each). There is no separate easing or flat shadow overlay.
@@ -46,8 +53,8 @@ resource bytes and encoding flag. For `@resource:` roles the owning
 - Fields reserve four bytes per scalar plus cursor/NUL. Consume whole SDL text
   events. Backspace/left remove one scalar; Enter removes only the cursor;
   Escape restores the UTF-8 backup.
-- `iTextData` owns decoded source and [layout rows](text-flow.md). Blank page
-  lines, LF/CRLF and an unterminated final line survive. Static lists skip blanks.
+- `iTextData` owns decoded source and [layout rows](text-flow.md). LF/CRLF and
+  an unterminated final line survive. Static lists skip blanks.
 - `iGetOptionText` / `iSetOptionText` preserve UTF-8 through settings, even if
   the font lacks a glyph. `iGetOptionValueCHR` / `iSetOptionValueCHR` remain
   CP866 boundaries for legacy fields such as the default password. Refresh

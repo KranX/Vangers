@@ -12,12 +12,9 @@
 #include "iscreen/scripts/oftr.inc"
 #include "iscreen/scripts/buttons.inc"
 
-#include "iscreen/scripts/mainmenu.inc"
-#include "iscreen/scripts/mmenu2.inc"
-
 #include "iscreen/scripts/main.inc"
 
-#include "iscreen/scripts/cr_main2.inc"
+#include "iscreen/scripts/cr_main.inc"
 
 /* ------------------------------ TEXT SECTION ------------------------------ */
 

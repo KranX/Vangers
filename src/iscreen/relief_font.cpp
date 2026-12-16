@@ -26,7 +26,7 @@ ReliefFont *relief_font(int index) {
 	if (!faces[index])
 		faces[index] = std::make_unique<ReliefFont>(
 			*HFntTable[index],
-			index == 1 ? actint::FontFamily::Menu : actint::FontFamily::Display,
+			index == menu_font_index ? actint::FontFamily::Menu : actint::FontFamily::Display,
 			index == 2
 		);
 	return faces[index].get();
@@ -87,7 +87,7 @@ std::vector<uint8_t> ReliefGlyph::generate_heights(int width, int height) const 
 	constexpr int ss = 4;
 	const int w = width * ss, h = height * ss;
 	auto mask = outline->rasterize(w, h);
-	strengthen_strokes(mask, decorative ? 3 : 1); // 3/4 px for Menu, 1/4 px for Display.
+	strengthen_strokes(mask, decorative ? 2 : 1); // 1/2 px for Menu, 1/4 px for Display.
 	const auto d = text::inside_distance(w, h, [&](int x, int y) {
 		return mask.pixels[size_t(y) * w + x].alpha;
 	});

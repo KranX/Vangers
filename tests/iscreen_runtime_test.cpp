@@ -243,6 +243,13 @@ void flow(bool ttf) {
 		check(
 			shown.size() == text.lines.size() && shown.back() == "END", "History lost its last page"
 		);
+		iTextData history;
+		history.source_text = "a\nb\n\nc\n\nd";
+		history.layout_for(&object);
+		check(
+			history.lines == vangers::text::Lines{"a", "b", "c", "", "d"},
+			"History must skip a page-top separator, not a blank inside the page"
+		);
 		while (object.ElementList->last) {
 			auto *el = (iScreenElement *)object.ElementList->last;
 			object.remove_element(el);

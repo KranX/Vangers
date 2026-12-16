@@ -193,7 +193,7 @@ Lines layout_lines(
 	return out;
 }
 
-Pages paginate(const Lines &lines, int rows) {
+Pages paginate(const Lines &lines, int rows, bool skip_page_separator) {
 	if (rows <= 0)
 		throw std::invalid_argument("Text box must fit at least one row");
 	Pages pages(1);
@@ -203,8 +203,13 @@ Pages paginate(const Lines &lines, int rows) {
 				pages.emplace_back();
 			continue;
 		}
-		if (int(pages.back().size()) == rows)
+		if (int(pages.back().size()) == rows) {
 			pages.emplace_back();
+			// The automatic page break already separates these paragraphs.
+			// Leave explicit page starts and additional blank lines alone.
+			if (skip_page_separator && line.empty())
+				continue;
+		}
 		pages.back().push_back(line);
 	}
 	if (pages.size() > 1 && pages.back().empty())

@@ -119,6 +119,15 @@ int main() {
 		paginate(layout_lines("one\f\r\ntwo", 20, measure), 5) == Pages({{"one"}, {"two"}}),
 		"Page marker line created an empty row"
 	);
+	const Lines paragraphs{"a", "b", "", "c", "d", "\f", "", "e"};
+	check(
+		paginate(paragraphs, 2, true) == Pages({{"a", "b"}, {"c", "d"}, {"", "e"}}),
+		"History should skip the separator only at an automatic page break"
+	);
+	check(
+		paginate(paragraphs, 2) == Pages({{"a", "b"}, {"", "c"}, {"d"}, {"", "e"}}),
+		"Other panels must preserve blank rows"
+	);
 	for (const auto &text : {std::string(),
 			 std::string("  hello world again"),
 			 std::string("Ёж 日本 😀 longwordwithoutspaces")})

@@ -24,7 +24,7 @@
 
 	Object "Back Option"
 	{
-		x	$Game_Params_0_Back_Option_PosX
+		$PAIR_RIGHT
 		y	$GAMESCR_BACK_Y
 
 		Element STRING {
@@ -97,7 +97,7 @@
 	}
 	Object "Ok Option"
 	{
-		x	$Game_Params_0_Ok_Option_PosX
+		$PAIR_LEFT
 		y	$GAMESCR_BACK_Y
 
 		Element STRING {
@@ -170,7 +170,7 @@
 	}
 	Object "CashStr"
 	{
-		x	$Game_Params_0_CashStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 0 }
 
 		Element STRING {
@@ -186,7 +186,7 @@
 	}
 	Object "BeebosStr"
 	{
-		x	$Game_Params_0_BeebosStr_PosX
+		x	604
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 0 }
 
 		Element STRING {
@@ -202,7 +202,7 @@
 	}
 	Object "BeebosNumberStr"
 	{
-		x	$Game_Params_0_BeebosNumberStr_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 0 }
 
 		not_unlock
@@ -233,7 +233,7 @@
 	}
 	Object "ArtefactsStr"
 	{
-		x	$Game_Params_0_ArtefactsStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 1 }
 
 		Element STRING {
@@ -249,7 +249,7 @@
 	}
 	Trigger "ArtefactsTrig"
 	{
-		x	$Game_Params_0_ArtefactsTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 1 }
 
 		not_unlock
@@ -294,7 +294,7 @@
 
 	Trigger "TimeTrig"
 	{
-		x	$Game_Params_0_TimeTrig_PosX
+		$PARAM_VALUE
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 2 }
 
 		num_state	10
@@ -442,7 +442,7 @@
 	}
 	Object "EscaveTimeStr"
 	{
-		x	$Game_Params_0_EscaveTimeStr_PosX
+		$PARAM_LABEL
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 2 }
 
 		Element STRING {
@@ -458,7 +458,7 @@
 	}
 	Object "EscaveMinStr"
 	{
-		x	$Game_Params_0_EscaveMinStr_PosX
+		$PARAM_MINUTES
 		y	{ $PARAMS_START_Y + $PARAMS_DELTA_Y * 2 }
 
 		Element STRING {
