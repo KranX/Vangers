@@ -148,14 +148,14 @@ bool test_defaults_and_round_trip() {
 			first.get().video.resolution == ResolutionMode::Desktop,
 			"fresh installs no longer use the pre-settings desktop resolution"
 		) ||
-		!check(!first.get().video.ttf_text, "bitmap text must remain the default") ||
+		!check(first.get().video.ttf_text, "TTF text must be the default") ||
 		!check(first.get().video.fps == 60, "fresh installs must default to 60 FPS"))
 		return false;
 
 	GameSettings &changed = first.get_mutable();
 	changed.locale = "zz-test";
 	changed.video.fullscreen = true;
-	changed.video.ttf_text = true;
+	changed.video.ttf_text = false;
 	changed.video.resolution = ResolutionMode::Desktop;
 	changed.video.fps = 20;
 	changed.audio.sound_volume = 17;
@@ -175,7 +175,7 @@ bool test_defaults_and_round_trip() {
 	return check(second_result.source == SettingsLoadSource::Toml, "TOML source was not used") &&
 		   check(loaded.locale == "zz-test", "locale ID was not restored") &&
 		   check(loaded.video.fullscreen, "fullscreen was not restored") &&
-		   check(loaded.video.ttf_text, "TTF selection was not restored") &&
+		   check(!loaded.video.ttf_text, "bitmap fallback selection was not restored") &&
 		   check(
 			   loaded.video.resolution == ResolutionMode::Desktop, "resolution was not restored"
 		   ) &&
@@ -688,11 +688,11 @@ bool test_nonempty_settings_directory_is_preserved() {
 		return false;
 
 	std::filesystem::rename(paths.settings_file, directory.path() / "saved");
-	write_file(paths.settings_file, "format_version = 1\n[video]\nttf_text = true\n");
+	write_file(paths.settings_file, "format_version = 1\n[video]\nttf_text = false\n");
 	SettingsManager retry(paths);
 	const auto retried = retry.load();
 	return check(retried.source == SettingsLoadSource::Toml, "repaired settings not loaded") &&
-		   check(retry.get().video.ttf_text, "repaired settings lost their value") &&
+		   check(!retry.get().video.ttf_text, "repaired settings lost their value") &&
 		   check(!retried.read_only && retry.save(), "repaired settings cannot be saved");
 }
 

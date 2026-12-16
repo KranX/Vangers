@@ -1,15 +1,16 @@
 # Text rendering and font coverage
 
 Build with SDL3_ttf 3.2+ and HarfBuzz (also required for bitmap mode;
-see [INSTALL](../INSTALL)). The fonts are embedded. To enable TTF, edit
-the existing `[video]` table in `settings.toml` and restart:
+see [INSTALL](../INSTALL)). The fonts are embedded and TTF is enabled by
+default. To switch back to the original bitmap fonts, edit the existing
+`[video]` table in `settings.toml` and restart:
 
 ```toml
 [video]
-ttf_text = true
+ttf_text = false
 ```
 
-The default is bitmap. This switch affects presentation, not resource, save
+This switch affects presentation, not resource, save
 or network encodings. [Shop descriptions](item-descriptions.md) always use TTF.
 The game renders at logical resolution. XGR presents the indexed frame, not
 a separate text overlay. SDL scales the finished image to the window: enlarged
@@ -53,7 +54,7 @@ with a thicker line under the active conversion segment. SDL positions the
 system candidate picker at the caret. Only committed text counts against the
 field limit or replaces a chat selection.
 
-To check Japanese input, enable TTF and a Japanese system IME. Type `にほん`,
+To check Japanese input, keep TTF enabled (the default) and use a Japanese system IME. Type `にほん`,
 use Space to select `日本` and press Enter. The field should still be open.
 Press Enter again to finish or send. Also check cancellation and resize the
 window during conversion: the candidate picker should follow the caret.
