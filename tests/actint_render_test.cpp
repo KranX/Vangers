@@ -34,6 +34,8 @@ extern int aciSpeechEndLocked, aciSpeechBegLocked, aciSpeechStarted, dgMood;
 void aLoadFonts();
 void aLoadFonts32();
 void aFreeFonts();
+void iChatKeyQuant(SDL_Event *);
+extern int iChatExit;
 void iChatInit();
 void iChatFinit();
 void iInitChatScreen();
@@ -585,6 +587,37 @@ void chat_button_bounds_test() {
 	auto *old = players_list.find(2);
 	old->register_chat_name("Éloïse");
 	iChatInit();
+	iChatInput->string = ">A前B";
+	iChatInput->selectionPosition = 2;
+	iChatInput->cursorPosition = 5;
+	const auto before = events_out.tell();
+	SDL_Event edit{};
+	edit.type = SDL_EVENT_TEXT_EDITING;
+	edit.edit.text = "にほん";
+	edit.edit.start = 3;
+	iChatKeyQuant(&edit);
+	iChatInput->redraw();
+	check(XGR_Obj.textCursor.span.w > 0, "Chat did not draw the preedit");
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.key = SDLK_RETURN;
+	key.key.scancode = SDL_SCANCODE_RETURN;
+	iChatKeyQuant(&key);
+	key.key.key = SDLK_ESCAPE;
+	key.key.scancode = SDL_SCANCODE_ESCAPE;
+	iChatKeyQuant(&key);
+	check(
+		!iChatExit && iChatInput->string == ">A前B" && events_out.tell() == before,
+		"IME key closed chat, sent the draft or replaced the selection"
+	);
+	SDL_Event commit{};
+	commit.type = SDL_EVENT_TEXT_INPUT;
+	commit.text.text = "日本";
+	iChatKeyQuant(&commit);
+	check(
+		iChatInput->string == ">A日本B" && iChatInput->cursorPosition == 8,
+		"IME commit did not replace the chat selection exactly once"
+	);
 	const auto visible_recipient = []() -> iChatButton * {
 		for (auto *node = iChatButtons->fPtr; node; node = node->next) {
 			auto *button = static_cast<iChatButton *>(node);

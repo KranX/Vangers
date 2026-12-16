@@ -6,6 +6,7 @@
 #include "xbmp.h"
 #include "xside.h"
 
+#include <algorithm>
 #include <assert.h>
 #include <cmath>
 
@@ -138,6 +139,8 @@ int XGR_Screen::init(int flags_in) {
 	std::cout << "XGR_Screen::init" << std::endl;
 	// Init SDL video
 	if (XGR_ScreenSurface == NULL) {
+		// Render the preedit inline, but keep the system's candidate picker.
+		SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
 		if (!SDL_Init(SDL_INIT_VIDEO)) {
 			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
 		}
@@ -946,6 +949,38 @@ SDL_Surface *XGR_Screen::get_screenshot() {
 	return SDL_RenderReadPixels(sdlRenderer, NULL);
 }
 
+void XGR_Screen::present_text_cursor(float offset, float scale_x, float scale_y) {
+	const auto &span = textCursor.span;
+	if (!span.h || !SDL_TextInputActive(sdlWindow))
+		return;
+
+	// The menu can be inset inside the scene, which is itself letterboxed by
+	// SDL. Reproject on presentation so even a stationary cursor follows resizes.
+	const float x = offset + span.x * scale_x;
+	const float caret = x + textCursor.caret * scale_x;
+	const float top = span.y * scale_y, bottom = (span.y + span.h) * scale_y;
+	float wx, wy, end;
+	if (SDL_RenderCoordinatesToWindow(sdlRenderer, caret, top, &wx, &wy) &&
+		SDL_RenderCoordinatesToWindow(sdlRenderer, caret, bottom, &wx, &end)) {
+		const SDL_Rect area{
+			int(std::lround(wx)), int(std::lround(wy)), 1, std::max(1, int(std::lround(end - wy)))};
+		SDL_Rect old{};
+		if (!SDL_GetTextInputArea(sdlWindow, &old, nullptr) || !SDL_RectsEqual(&area, &old))
+			SDL_SetTextInputArea(sdlWindow, &area, 0);
+	}
+	if (span.w > 0) {
+		// Decorations are transient: never bake them into a saved background
+		// or into the menu's terrain. Thicken the segment under conversion.
+		const SDL_FRect underline{x, bottom - 1, span.w * scale_x, 1};
+		const SDL_FRect segment{
+			caret, bottom - 3, std::max(1.f, textCursor.selection * scale_x), 2};
+		SDL_SetRenderDrawColor(sdlRenderer, 255, 235, 165, 255);
+		SDL_RenderFillRect(sdlRenderer, &underline);
+		SDL_RenderFillRect(sdlRenderer, &segment);
+		SDL_SetRenderDrawColor(sdlRenderer, 0, 0, 0, 255);
+	}
+}
+
 void XGR_Screen::flip() {
 	if (flags & XGR_INIT) {
 		set_2d_render_buffer();
@@ -1017,9 +1052,11 @@ void XGR_Screen::flip() {
 			if (!XGR_RenderSides(sdlRenderer, new_width) ||
 				!SDL_RenderTexture(sdlRenderer, sdlTexture, &src_rect, &dst_rect))
 				ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+			present_text_cursor(dst_rect.x, dst_rect.w / src_rect.w, dst_rect.h / src_rect.h);
 		} else {
 			if (!SDL_RenderTexture(sdlRenderer, sdlTexture, NULL, NULL))
 				ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+			present_text_cursor(0, 1, 1);
 		}
 
 		if (!SDL_RenderPresent(sdlRenderer))

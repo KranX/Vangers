@@ -5179,7 +5179,7 @@ void aciDeactivateItemFunction(int itemID, int fncID) {
 }
 
 int acsQuant(void) {
-	int ret, k, firstQuant = 0;
+	int ret, firstQuant = 0;
 	if (!acsAllocFlag) {
 		acsAllocFlag = 1;
 		if (NetworkON)
@@ -5205,12 +5205,11 @@ int acsQuant(void) {
 	}
 	while (KeyBuf->size) {
 		SDL_Event *e = KeyBuf->get();
-		if (e->type == SDL_EVENT_KEY_DOWN) {
-			k = sdlEventToCode(e);
-		}
-		if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT) {
+		if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT ||
+			e->type == SDL_EVENT_TEXT_EDITING) {
 			acsScrD->KeyTrap(0, e);
-			if (e->key.scancode == SDL_SCANCODE_ESCAPE && !acsScrD->QuantCode) {
+			if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_ESCAPE &&
+				!acsScrD->activeInput && !acsScrD->QuantCode) {
 				acsScrD->QuantCode = 1;
 			}
 		}

@@ -5,6 +5,7 @@
 #include "iscreen/hfont.h"
 #include "iscreen/i_mem.h"
 #include "iscreen/ikeys.h"
+#include "iscreen/ime.h"
 #include "iscreen/iscreen.h"
 #include "iscreen/iscreen_options.h"
 #include "iscreen/ivmap.h"
@@ -438,6 +439,29 @@ void input() {
 			KeyBuf->put(&ev, CUR_KEY_PRESSED);
 			iScrDisp->input_string_quant();
 		};
+		const auto edit = [&](const char *s) {
+			SDL_Event ev{};
+			ev.type = SDL_EVENT_TEXT_EDITING;
+			ev.edit.text = s;
+			::key(&ev);
+			iScrDisp->input_string_quant();
+		};
+		edit("にほん");
+		key(SDLK_BACKSPACE);
+		key(SDLK_ESCAPE);
+		key(SDLK_RETURN);
+		check(
+			vangers::ime::composing() && (iScrDisp->flags & SD_INPUT_STRING) &&
+				std::string(value) == "Ё_",
+			"IME keys leaked into the player name"
+		);
+		edit("");
+		check(!vangers::ime::composing() && std::string(value) == "Ё_", "Preedit cancel failed");
+		edit("にほん");
+		text("日本");
+		check(std::string(value) == "Ё日本_" && !vangers::ime::composing(), "IME commit failed");
+		key(SDLK_ESCAPE);
+		iScrDisp->init_input_string(element);
 		text("ж日😀abc");
 		check(std::string(value) == "Ёж日😀a_", "SDL event must append whole scalars up to limit");
 		key(SDLK_BACKSPACE);
