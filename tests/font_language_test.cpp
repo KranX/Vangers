@@ -91,6 +91,30 @@ int main(int argc, char **argv) {
 			style.cell_height = family == FontFamily::Text ? 18 : 50;
 			style.spacing = 1;
 			style.highlight_numbers = false;
+			// The hand-drawn set belongs to Menu alone. It must fit exactly
+			// where the full-width Noto glyphs used to sit, including in mixed labels.
+			constexpr std::u32string_view kiba =
+				U"くしめるィイウクグサジタチットドネバフプポマラルレロンー"
+				U"了作始定意成操新検注索終設";
+			for (char32_t cp : kiba) {
+				char encoded[5]{};
+				*SDL_UCS4ToUTF8(cp, encoded) = 0;
+				const auto run = font.layout(encoded, style);
+				check(
+					run.uses_fallback == (family != FontFamily::Menu) && font.has_glyph(cp),
+					"Wrong or missing Kiba glyph"
+				);
+				if (family == FontFamily::Menu)
+					check(run.width == 42 + style.spacing, "Kiba changed the menu advance");
+			}
+			if (family == FontFamily::Menu) {
+				check(!font.layout("設定 ЖA", style).uses_fallback, "Menu used fallback");
+				const auto mixed = font.layout("設定語", style);
+				check(
+					mixed.uses_fallback && mixed.width == 3 * (42 + style.spacing),
+					"Mixed Kiba and Noto menu label changed width or lost fallback"
+				);
+			}
 			auto composed = font.layout("é í ï ĵ が ガ", style),
 				 decomposed =
 					 font.layout("e\u0301 i\u0301 i\u0308 j\u0302 か\u3099 カ\u3099", style);

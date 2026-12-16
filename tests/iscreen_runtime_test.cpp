@@ -515,6 +515,34 @@ void shadow_damage() {
 	iScreenOffs = 0;
 }
 
+void menu_fallback_weight() {
+	using vangers::actint::FontFamily;
+	for (auto family : {FontFamily::Menu, FontFamily::Display}) {
+		vangers::iscreen::ReliefFont face(*HFntTable[0], family);
+		for (auto cp : {U'A', U'Ж', U'設', U'オ', U'語'}) {
+			const auto &glyph = face.glyph(cp);
+			const int w = glyph.bounds.w, h = glyph.bounds.h;
+			// Compare against the same outline with the role's ordinary profile.
+			vangers::iscreen::ReliefGlyph normal;
+			normal.decorative = family == FontFamily::Menu;
+			normal.outline = glyph.outline;
+			const auto &actual = glyph.heights(w, h);
+			const auto &reference = normal.heights(w, h);
+			if (family == FontFamily::Menu && (cp == U'オ' || cp == U'語')) {
+				const auto ink = [](const auto &heights) {
+					return std::count_if(heights.begin(), heights.end(), [](auto v) {
+						return v > HFONT_NULL_LEVEL;
+					});
+				};
+				check(ink(actual) > ink(reference), "Menu fallback was not strengthened");
+				check(glyph.advance == 42, "Menu fallback changed the cell width");
+			} else {
+				check(actual == reference, "Extra weight leaked into primary or Display relief");
+			}
+		}
+	}
+}
+
 void relief(bool ttf, bool procedural = false) {
 	font_fixture();
 	iNumFonts = 3;
@@ -600,6 +628,7 @@ void relief(bool ttf, bool procedural = false) {
 			}
 	}
 	if (procedural) {
+		menu_fallback_weight();
 		struct MaskImage: vangers::text::Image {
 			bool filled;
 			mutable int calls = 0;

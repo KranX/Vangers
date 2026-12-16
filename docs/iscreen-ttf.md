@@ -12,11 +12,14 @@ retain their advances, spacing and hit boxes. For non-space glyphs with blank
 cells or no CP866 equivalent, use TTF metrics rather than a blank cell or
 the replacement `?` width.
 
-[Relief generation](../src/iscreen/relief_font.cpp) depends on the role and
-stroke geometry, not the alphabet or whether the glyph came from fallback:
+[Relief generation](../src/iscreen/relief_font.cpp) uses the selected face
+and role, not the language:
 
-1. Rasterize a 4× mask and compute inside distances by a two-pass chamfer
-   transform. Only Display thickens the mask (¼ logical pixel per side).
+1. Rasterize a 4× mask. Leave primary Menu outlines (including Kiba) alone.
+   For Menu fallback, expand sparse strokes by up to 1¼ logical pixels per
+   side, tapering to ¼ for dense glyphs. Display always uses ¼. This leaves
+   advances and hit boxes intact. Compute inside distances by a two-pass
+   chamfer transform.
 2. Menu estimates stroke radius from nearby distances. Narrow strokes get a
    shorter bevel, less grain and a shallower cut. Across stroke widths of
    4–6 pixels the nominal peak rises from 13 to 24 height units. Display

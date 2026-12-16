@@ -23,7 +23,8 @@ text can look softer, but resizing alone cannot change line breaks or hit boxes.
 - For each glyph try the chosen Vangers face, embedded **Noto Sans JP Medium**,
   then `?`. Warn once per missing scalar; never change the stored UTF-8.
   Selection and relief depend on glyphs and styles, not language.
-- The Vangers faces cover Latin with European accents and Cyrillic. See
+- The Vangers faces cover Latin with European accents and Cyrillic. Menu also
+  includes hand-drawn Kiba outlines for Japanese menu labels. See
   [font sources and construction](../data/resource/actint/fonts/README.md).
   Noto covers kana, common kanji and punctuation, not every ideograph or emoji.
   Medium keeps small strokes visible. Its square em is 84% of the line cell

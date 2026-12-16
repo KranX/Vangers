@@ -50,11 +50,20 @@ double stroke_radius(const std::vector<float> &d, int width, int height, int x, 
 	return std::max(0.5f, radius / ss);
 }
 
+// Sparse fallback strokes need more weight than tightly packed ones. Taper
+// from 1.25 to 0.25 logical pixels per side as ink fills 15–30% of the cell.
+int menu_fallback_radius(const text::Raster &mask) {
+	double ink = 0;
+	for (const auto &pixel : mask.pixels)
+		ink += pixel.alpha;
+	const double coverage = ink / (255.0 * mask.pixels.size());
+	return 1 + int(std::lround(ss * std::clamp((0.30 - coverage) / 0.15, 0.0, 1.0)));
+}
+
 // Optical weight, not a new outline or advance. A separable max filter
 // widens the mask within the same padded cell; keep the original raster for
 // the first pass so traversal order cannot stretch strokes on one side.
-void strengthen_display_strokes(text::Raster &mask) {
-	constexpr int radius = 1;
+void strengthen_strokes(text::Raster &mask, int radius) {
 	const int w = mask.width, h = mask.height;
 	std::vector<uint8_t> horizontal(size_t(w) * h);
 	for (int y = 0; y < h; ++y)
@@ -100,7 +109,9 @@ std::vector<uint8_t> ReliefGlyph::generate_heights(int width, int height) const 
 	const int w = width * ss, h = height * ss;
 	auto mask = outline->rasterize(w, h);
 	if (!decorative)
-		strengthen_display_strokes(mask);
+		strengthen_strokes(mask, 1);
+	else if (fallback)
+		strengthen_strokes(mask, menu_fallback_radius(mask));
 	const auto d = text::inside_distance(w, h, [&](int x, int y) {
 		return mask.pixels[size_t(y) * w + x].alpha;
 	});
@@ -184,6 +195,7 @@ const ReliefGlyph &ReliefFont::glyph(char32_t cp) {
 		style.spacing = style.line_spacing = 0;
 		style.highlight_numbers = false;
 		const auto layout = font_.layout(encoded, style);
+		result.fallback = layout.uses_fallback;
 		result.bounds = layout.ink_bounds;
 		result.outline = layout.image;
 		// Known glyphs keep legacy hit boxes/spacing; newly supplied outlines

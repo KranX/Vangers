@@ -20,6 +20,7 @@ struct ReliefGlyph {
 	std::vector<uint8_t> source;
 	bool bitmap = false;
 	bool decorative = false;
+	bool fallback = false;
 	// References stay valid until this glyph is destroyed; other sizes do not invalidate them.
 	const std::vector<uint8_t> &heights(int width, int height) const;
 
