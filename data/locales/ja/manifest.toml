@@ -1,9 +1,34 @@
-# Experimental first-game route; all other resources retain the English fallback.
+# First full translation draft. Keep opt-in until reviewed in game.
 legacy_language = "en"
 cli_only = true
 
 [resources]
 "diagen" = "@package:diagen.text"
+# Use the shared script keys with the English layout and original artwork.
+"iscreen.binary" = "resource/iscreen/oftr.scb"
+"iscreen.source" = "iscreen/oftr.scr"
+"mainmenu.map" = "resource/iscreen/mainmenu.ini"
+"actint.low.binary" = "resource/actint/aci_low.scb"
+"actint.high.binary" = "resource/actint/aci_hi.scb"
+"acs.binary" = "resource/actint/acs_low.scb"
+"actint.low.source" = "actint/aci_low.scr"
+"actint.high.source" = "actint/aci_hi.scr"
+"acs.source" = "actint/acs_low.scr"
+"image.explosion" = "img/img0.bmp"
+"image.ending" = "img/img6.bmp"
 "history.prelude" = "@package:prehist.txt"
 "history.genesis" = "@package:genesis.txt"
 "history.present" = "@package:present.txt"
+"credits.A" = "@package:credits1.txt"
+"credits.B" = "@package:credits2.txt"
+"credits.CA" = "@package:credits31.txt"
+"credits.CB" = "@package:credits32.txt"
+"credits.DA" = "@package:credits41.txt"
+"credits.DB" = "@package:credits42.txt"
+"credits.EA" = "@package:credits51.txt"
+"credits.EB" = "@package:credits52.txt"
+"credits.F" = "@package:credits6.txt"
+"credits.G" = "@package:credits7.txt"
+"credits.H" = "@package:credits8.txt"
+"credits.IA" = "@package:credits91.txt"
+"credits.IB" = "@package:credits92.txt"

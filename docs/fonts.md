@@ -66,7 +66,7 @@ pass this check; it does not prove completeness, fit or correct meaning.
 
 Use separate copies of the complete data, with [rebuilt interface scripts](localization-packages.md#контракт-исходников-и-сборка-ресурсов)
 and separate saves. Compare RU/EN bitmap and TTF at identical logical sizes
-(640×480 and 800×600), then check the [Japanese pilot](japanese-localization-pilot.md)
+(640×480 and 800×600), then check the [Japanese translation](japanese-localization-pilot.md)
 in TTF. Recheck palette fades, cursor restoration and overlap in a scaled
 Full HD or 4K window. See each renderer's page for specific scenes.
 Distinguish software captures, synthetic events and debugger previews from

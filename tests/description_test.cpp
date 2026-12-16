@@ -11,6 +11,7 @@
 #include <iostream>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 
 using test::check;
 
@@ -25,13 +26,15 @@ template<class F> void rejects(F action) {
 	throw std::runtime_error("Invalid fixed-panel description accepted");
 }
 
-void check_mechos_label(const Catalog &en) {
-	const auto &name = en.text("hud.MECH15_NAME");
+void check_mechos_label(const Catalog &catalog) {
+	const auto &name = catalog.text("hud.MECH15_NAME");
 	for (auto key :
 		{"hud.MECH26_NAME", "hud.MECH27_NAME", "hud.MECH28_NAME", "menu.iSTR_Last_Moggy"})
-		check(en.text(key) == name, "Inconsistent mechos name across assembly stages and menu");
+		check(
+			catalog.text(key) == name, "Inconsistent mechos name across assembly stages and menu"
+		);
 	check(
-		en.text("descriptions.mechos.15").rfind(name + "\u2028", 0) == 0,
+		catalog.text("descriptions.mechos.15").rfind(name + "\u2028", 0) == 0,
 		"Mechos description and shop disagree"
 	);
 
@@ -112,15 +115,17 @@ int main(int argc, char **argv) {
 			}
 		}
 		check(keys.size() == 92, "Description inventory changed without an audit");
-		check_mechos_label(Catalog(argv[1], "en"));
-		for (const auto *locale : {"en", "ru"}) {
+		for (const auto *locale : {"en", "ru", "ja"}) {
 			Catalog catalog(argv[1], locale);
+			check_mechos_label(catalog);
+			// RU/EN must fit the primary font. font_coverage_ja tests all three fallback chains.
+			const bool primary_only = std::string_view(locale) != "ja";
 			int empty = 0;
 			for (const auto &key : keys) {
 				const auto &text = catalog.text(key);
 				const char *cursor = text.data();
 				std::size_t left = text.size();
-				while (left) {
+				while (primary_only && left) {
 					const auto cp = SDL_StepUTF8(&cursor, &left);
 					check(
 						cp == 0x2028 || TTF_FontHasGlyph(font.face, cp),
@@ -197,7 +202,7 @@ int main(int argc, char **argv) {
 		rejects([] { Description bad("one\ftwo"); });
 		rejects([] { Description bad(std::string(100000, 'W')); });
 		rejects([] { Description bad(std::string("bad\xff", 4)); });
-		std::cout << "117 IDs, 92 descriptions, RU/EN fixed-panel layout and clipping OK\n";
+		std::cout << "117 IDs, 92 descriptions, RU/EN/JA fixed-panel layout and clipping OK\n";
 		return 0;
 	} catch (const std::exception &e) {
 		std::cerr << e.what() << '\n';

@@ -1,0 +1,21 @@
+ロシアのゲーム開発会社 K-D LAB
+開発チーム
+Andrey "KranK" Kouzmine　総指揮・ゲーム原案
+技術開発・脚本・音楽
+Yulia "Ylitka" Kouzmina　アートディレクター
+世界と登場人物のデザイン・品質管理
+Andrey "Kron" Soukhanov　主任プログラマー
+エンジン・ゲームロジック・AI・エフェクト・ネットワーク
+Eugene "Steeler" Hudenko　主任プログラマー・UI・基盤
+Alexander "Sicher" Kotliar　主任プログラマー
+3D技術・物理モデル・ネットワーク
+Michail "ChSnark" Piskounov　3D・ゲーム設計・台詞・説明書
+Vlad Spitsky　2D・3D・世界の制作・静止画
+Anatoly "Koto" Konyk　プログラマー
+全体イベント制御・エフェクト・アルゴリズム
+Vladimir "Spika" Golidnichuk　翻訳・プログラム
+Victor "Ruber" Krasnokutsky　編曲・効果音
+Alexey "Alex1001" Postnikov　広報・説明書
+Alexey Ivanov　プログラム・低レベル最適化
+管理
+Dmitry "Rooble" Radinovich　オフィス運営
