@@ -8,6 +8,8 @@
 
 namespace vangers::iscreen {
 
+constexpr int menu_font_index = 1;
+
 // Text heights are generated from the outline. Only non-text icons retain
 // bitmap heights. Scale/smooth/terrain illumination remain separate.
 struct ReliefGlyph {

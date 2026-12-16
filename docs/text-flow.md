@@ -85,8 +85,10 @@ declarations independently of `utf8_text`, including source/SCB round trips.
 Its opcode is appended, so existing SCB option numbers are unchanged.
 
 The existing text-screen transition/button scripts still perform next/previous
-navigation. Explicit short pages are padded to the row capacity so these scripts
-do not mix two pages. Returning to the preceding document selects its last page,
+navigation. Both history screens reserve the same gap below the title. A blank
+separator just after a full page is skipped; explicit page starts and interior
+blanks are preserved. Explicit short pages are padded to the row capacity so
+these scripts do not mix two pages. Returning to the preceding document selects its last page,
 including exact-full, partial and empty cases. Static `text`/`s_text` lists (for
 example credits) retain their authored layout; long paged prose belongs in a
 `text_object`, not a static list of menu elements.

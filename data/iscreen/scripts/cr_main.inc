@@ -76,7 +76,7 @@ Screen "Credits screen"
 	{
 		align_x	center
 		align_x_offs -200
-		y	90
+		y	78
 		Element STRING {
 			align_x	center
 			terrain_num	$TERRAIN3
@@ -90,7 +90,7 @@ Screen "Credits screen"
 	{
 		align_x	center
 		align_x_offs 200
-		y	90
+		y	78
 		Element STRING {
 			align_x	center
 			terrain_num	$TERRAIN3
@@ -103,7 +103,7 @@ Screen "Credits screen"
 	{
 		align_x	center
 		align_x_offs 200
-		y	122
+		y	119
 		Element STRING {
 			align_x	center
 			terrain_num	$TERRAIN3
@@ -117,7 +117,7 @@ Screen "Credits screen"
 	{
 		align_x	center
 		align_x_offs 200
-		y	250
+		y	262
 		Element STRING {
 			align_x	center
 			terrain_num	$TERRAIN3
@@ -130,7 +130,7 @@ Screen "Credits screen"
 	{
 		align_x	center
 		align_x_offs 200
-		y	282
+		y	303
 		Element STRING {
 			align_x	center
 			terrain_num	$TERRAIN3
@@ -139,11 +139,12 @@ Screen "Credits screen"
 			string		$iSTR_CreditsSubCB
 		}
 	}
-	
+
+
 	Object "Main Menu Option"
 	{
 		align_x center
-		y	450
+		y	470
 
 		Element STRING {
 			align_x center
@@ -278,7 +279,7 @@ Screen "Credits screen"
 	Object "Logo4" {
 		align_x	center
 		align_x_offs 200
-		y	340
+		y	345
 
 		Element BITMAP {
 			align_x 	center
@@ -341,3 +342,4 @@ Screen "Credits screen"
 #include "iscreen/scripts/cr2.inc"
 #include "iscreen/scripts/cr1.inc"
 #include "iscreen/scripts/cr0.inc"
+

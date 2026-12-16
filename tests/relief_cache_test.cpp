@@ -41,9 +41,12 @@ bool menu_strokes_keep_relief() {
 	const auto &heights = glyph.heights(15, 14);
 	const auto level = [&](int x, int y) { return heights[y * 15 + x] - HFONT_NULL_LEVEL; };
 	// Give a one-pixel stroke both a raised face and two visible shoulders,
-	// without filling the gap between strokes or the empty outer rows.
-	return level(4, 7) >= 24 && level(3, 7) >= 8 && level(5, 7) >= 8 && level(7, 7) == 0 &&
-		   level(4, 0) == 0;
+	// but keep the shoulders below half height so neighbouring strokes stay distinct.
+	const int core = level(4, 7);
+	for (int x : {3, 5})
+		if (level(x, 7) < 8 || 2 * level(x, 7) > core)
+			return false;
+	return core >= 24 && level(7, 7) == 0 && level(4, 0) == 0;
 }
 } // namespace
 

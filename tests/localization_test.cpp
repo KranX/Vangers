@@ -51,7 +51,7 @@ void conservation(const fs::path &root, const char *id, unsigned long expected, 
 			continue;
 		sorted.emplace(key, c.text(key));
 	}
-	const std::size_t sizes[]{394, 219, 19, 2, 92, 36, 6, 25};
+	const std::size_t sizes[]{397, 219, 19, 2, 92, 36, 6, 25};
 	check(sorted.size() == sizes[group], "Incomplete stock UI catalog");
 	auto checksum = crc32(0, nullptr, 0);
 	for (const auto &[key, value] : sorted) {
@@ -78,8 +78,8 @@ int main(int argc, char **argv) {
 		check(argc == 2, "Expected stock package directory");
 		const fs::path root(argv[1]);
 		// Based on the original macro tables (8af1017), with the EN terminology from #725.
-		conservation(root, "en", 0x9f0e589d);
-		conservation(root, "ru", 0x03c56c3b);
+		conservation(root, "en", 0x314096fb);
+		conservation(root, "ru", 0xd3e862b5);
 		conservation(root, "en", 0x5f07e8e8, 1);
 		conservation(root, "ru", 0x59e0c209, 1);
 		conservation(root, "en", 0xaae6d5ca, 2);

@@ -32,6 +32,7 @@
 #define TEXT_BT_NULL		90
 #define TEXT_BT_NULL_LEV	128
 
+#define TEXT_BODY_Y	84
 #define TEXT_BT_Y	380
 
 #define TEXT_BT_DELTA	100
@@ -351,7 +352,7 @@ Screen "TextScreen00"
 		null_level	200
 		align_x center
 
-		y	70
+		y	$TEXT_BODY_Y
 
 		space	2
 
@@ -565,7 +566,7 @@ Screen "TextScreen01"
 		null_level	200
 		align_x center
 
-		y	70
+		y	$TEXT_BODY_Y
 
 		space	2
 

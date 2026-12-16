@@ -24,6 +24,6 @@ Lines layout_lines(
 	bool keep_wrap_spaces = false,
 	BreakPolicy breaks = BreakPolicy::Strict
 );
-Pages paginate(const Lines &lines, int rows);
+Pages paginate(const Lines &lines, int rows, bool skip_page_separator = false);
 } // namespace vangers::text
 #endif
