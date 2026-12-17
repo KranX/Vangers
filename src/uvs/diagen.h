@@ -518,3 +518,4 @@ struct DiagenDispatcher {
 /* ------------ Prototypes & Externs ----------------*/
 void diagenPrepare(void);
 void diagenEventHandle(int code);
+int dgWasRubeecated(void);

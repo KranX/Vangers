@@ -35,6 +35,16 @@ namespace {
 int g_lang = RUSSIAN;
 int g_dgdata[DG_EXTERNS::MAX];
 std::vector<int> g_luck_changes;
+std::vector<int> g_events;
+
+int countEvents(int code) {
+	int count = 0;
+	for (int ev : g_events) {
+		if (ev == code)
+			count++;
+	}
+	return count;
+}
 
 void check(bool condition, const char *message) {
 	if (!condition) {
@@ -51,6 +61,7 @@ void resetState() {
 	std::memset(g_dgdata, 0, sizeof(g_dgdata));
 	std::memset(&GamerResult, 0, sizeof(GamerResult));
 	g_luck_changes.clear();
+	g_events.clear();
 	aciEscaveDead = 0;
 	aciEscaveEmpty = 0;
 	NetworkON = 0;
@@ -85,6 +96,7 @@ std::vector<std::string> runFullSession(const char *roomName) {
 
 void testAgentRuBeecationDemotesAndResetsProgress() {
 	initFreshDiagen();
+	check(!dgWasRubeecated(), "Fresh game must start with wasRubeecated == 0");
 	dgD->bStatus = 2;
 	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
 	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
@@ -106,6 +118,12 @@ void testAgentRuBeecationDemotesAndResetsProgress() {
 	check(GamerResult.shrub_total == 0, "RuBeecation must reset shrub_total");
 	check(GamerResult.game_ker_result == 0, "RuBeecation must reset game_ker_result");
 	check(GamerResult.game_pip_result == 0, "RuBeecation must reset game_pip_result");
+	check(
+		dgWasRubeecated() == 1, "RuBeecation must set wasRubeecated for Glorx task/discount checks"
+	);
+	check(countEvents(AML_EXPROPRIATION) == 1, "Agent ruBeecation must confiscate exactly once");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Agent ruBeecation must not swap mechos to Raffa");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Agent ruBeecation must issue a new Rubbox");
 
 	// Next VigBoo visit with Rubbox and kept mechos must greet as Boond and not auto-promote.
 	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
@@ -186,6 +204,10 @@ void testCommissarRuBeecationDemotesAndKeepsDiscount() {
 		GamerResult.game_ker_result == 0 && GamerResult.game_pip_result == 0,
 		"Commissar ruBeecation must reset sport ratings"
 	);
+	check(dgWasRubeecated() == 1, "Commissar ruBeecation must set wasRubeecated");
+	check(countEvents(AML_EXPROPRIATION) == 1, "Commissar ruBeecation must confiscate once");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 1, "Commissar ruBeecation must swap to Raffa");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Commissar ruBeecation must issue a new Rubbox");
 
 	// Verify discounted 30000 beebs threshold for Commissar Promotion works.
 	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
@@ -217,6 +239,10 @@ void testBoondRuBeecationResetsCountersWithoutLuckPenalty() {
 		GamerResult.heroin_total == 0 && GamerResult.shrub_total == 0,
 		"Boond ruBeecation must reset delivery counters"
 	);
+	check(dgWasRubeecated() == 1, "Boond ruBeecation must set wasRubeecated");
+	check(countEvents(AML_EXPROPRIATION) == 1, "Boond ruBeecation must confiscate once");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 1, "Boond ruBeecation must swap to Raffa");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Boond ruBeecation must issue a new Rubbox");
 }
 
 void runSuiteForLanguage(int language) {
@@ -247,7 +273,9 @@ Parser::Parser(const char *name, const char *): XBuffer(1024U) {
 	set(0, XB_BEG);
 }
 
-void dg_SendEvent(int) {}
+void dg_SendEvent(int code) {
+	g_events.push_back(code);
+}
 void aciOpenWorldLink(int, int) {}
 void OpenCrypt(int, int) {}
 void uvsLuckChange(int val) {
@@ -301,6 +329,9 @@ int getThreallState(void) {
 }
 void addInfernalsKill2Protractor(void) {}
 void addSpectorsKill2Messiah(void) {}
+int isMessiahSpectorsKillActive(void) {
+	return 0;
+}
 int isSpummyDeath(void) {
 	return 0;
 }

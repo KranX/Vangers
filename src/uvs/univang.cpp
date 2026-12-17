@@ -5785,6 +5785,8 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 		break;
 	case 1:
 		may_tabu += GamerResult.heroin_total + GamerResult.shrub_total;
+		if (dgWasRubeecated())
+			may_tabu += 2;
 		break;
 	case 2:
 		may_tabu += GamerResult.poponka_total + GamerResult.toxick_total;
@@ -5919,6 +5921,8 @@ void uvsSpot::add_goods_to_shop(void) {
 		break;
 	case 1:
 		may_tabu += GamerResult.heroin_total + GamerResult.shrub_total;
+		if (dgWasRubeecated())
+			may_tabu += 2;
 		break;
 	case 2:
 		may_tabu += GamerResult.poponka_total + GamerResult.toxick_total;

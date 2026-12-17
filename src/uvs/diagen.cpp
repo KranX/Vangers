@@ -2672,6 +2672,7 @@ char *DiagenDispatcher::getQdead(void) {
 
 void DiagenDispatcher::init(void) {
 	std::cout << "DiagenDispatcher::init " << getDGname("room", ".lst") << std::endl;
+	wasRubeecated = 0;
 	FBox = new FileBox;
 #ifndef DIAGEN_TEST
 	FBox->load();
@@ -3145,4 +3146,8 @@ void dgOutThreall(void) {
 }
 char *dgGetThreallPhrase(void) {
 	return dgD->getNextPhrase();
+}
+
+int dgWasRubeecated(void) {
+	return wasRubeecated;
 }
