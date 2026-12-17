@@ -340,14 +340,12 @@ int main(int argc, char **argv) {
 		// English [prompts] must load for en, missing fallback, and English-based
 		// locales without leaking into [strings] validation or Russian legacy_language.
 		{
-			std::ifstream in(temporary / "en" / "strings.toml", std::ios::binary);
-			std::string en_toml(
-				(std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()
-			);
-			if (const auto existing = en_toml.find("\n[prompts]"); existing != std::string::npos)
-				en_toml.erase(existing);
-			en_toml += "\n[prompts]\n'0.0' = 'English override 0'\n'0.1' = 'English override 1'\n";
-			write(temporary / "en" / "strings.toml", en_toml);
+			auto en_doc = toml::parse<toml::ordered_type_config>(temporary / "en" / "strings.toml");
+			en_doc["prompts"] = toml::ordered_value::table_type{
+				{"0.0", "English override 0"},
+				{"0.1", "English override 1"},
+			};
+			write(temporary / "en" / "strings.toml", toml::format(en_doc));
 		}
 		{
 			Catalog en_prompts(temporary, "en");
