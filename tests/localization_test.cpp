@@ -325,6 +325,50 @@ int main(int argc, char **argv) {
 		rejects([&] { Catalog c(temporary, "zz-test"); }, "Invalid description style accepted");
 		write(manifest, "[resources]\n[description_styles]\n'descriptions.typo' = 'regular-top'\n");
 		rejects([&] { Catalog c(temporary, "zz-test"); }, "Unknown description style key accepted");
+		// English [prompts] must load for en, missing fallback, and English-based
+		// locales without leaking into [strings] validation or Russian legacy_language.
+		{
+			std::ofstream append(
+				temporary / "en" / "strings.toml", std::ios::binary | std::ios::app
+			);
+			append << "\n[prompts]\n'0.0' = 'English override 0'\n'0.1' = 'English override 1'\n";
+		}
+		{
+			Catalog en_prompts(temporary, "en");
+			check(
+				en_prompts.find_text("prompt.0.0") &&
+					*en_prompts.find_text("prompt.0.0") == "English override 0",
+				"English catalog ignored [prompts]"
+			);
+			Catalog missing_prompts(temporary, "missing");
+			check(
+				missing_prompts.find_text("prompt.0.0") &&
+					*missing_prompts.find_text("prompt.0.0") == "English override 0",
+				"Missing locale fallback ignored English [prompts]"
+			);
+			write(manifest, "[resources]\n");
+			write(strings, "[strings]\n[prompts]\n'0.1' = 'Local override 1'\n");
+			Catalog local_prompts(temporary, "zz-test");
+			check(
+				local_prompts.find_text("prompt.0.0") &&
+					*local_prompts.find_text("prompt.0.0") == "English override 0" &&
+					local_prompts.find_text("prompt.0.1") &&
+					*local_prompts.find_text("prompt.0.1") == "Local override 1",
+				"Locale did not inherit/override English [prompts]"
+			);
+			for (const auto &diag : local_prompts.diagnostics())
+				check(
+					diag.find("prompt.0.") == std::string::npos,
+					"English [prompts] leaked into [strings] diagnostics"
+				);
+			write(manifest, "legacy_language = 'ru'\n[resources]\n");
+			Catalog ru_prompts(temporary, "zz-test");
+			check(
+				!ru_prompts.find_text("prompt.0.0") && ru_prompts.find_text("prompt.0.1") &&
+					*ru_prompts.find_text("prompt.0.1") == "Local override 1",
+				"Russian legacy_language inherited English [prompts]"
+			);
+		}
 		request_locale("ru");
 		check(resolve("@l10n:actint.aciSTR_PRICE") == "Цена: ", "Keyed script text not resolved");
 		check(
