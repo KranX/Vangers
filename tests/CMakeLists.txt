@@ -237,6 +237,8 @@ TARGET_COMPILE_DEFINITIONS(diagen_rubeecation_test PRIVATE
 )
 
 TARGET_LINK_LIBRARIES(diagen_rubeecation_test PRIVATE
+	vangers_localization
+	vangers_settings
 	xtool
 	SDL3::SDL3
 )
@@ -288,6 +290,8 @@ TARGET_COMPILE_DEFINITIONS(diagen_clear_test PRIVATE
 )
 
 TARGET_LINK_LIBRARIES(diagen_clear_test PRIVATE
+	vangers_localization
+	vangers_settings
 	xtool
 	SDL3::SDL3
 )
