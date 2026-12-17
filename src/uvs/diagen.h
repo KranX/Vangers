@@ -460,6 +460,7 @@ struct DiagenDispatcher {
 	int endSessionLog;
 
 	int eStatus, bStatus, zStatus, sStatus;
+	bool pendingRubeecation = false;
 
 	dgAtom
 		*varAtom; // != NULL в случае, если текущий атом содержит в себе вопрос с вариантами ответа
@@ -500,6 +501,7 @@ struct DiagenDispatcher {
 	void startSession(const char *rname);
 	void endSession(void);
 	void checkSession(const char *rname);
+	void onRubboxPickedUp();
 	char *getNextPhrase(void);
 	char *getAnswer(char *subject);
 	char *findQfirst(void);

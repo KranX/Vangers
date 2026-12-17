@@ -1968,7 +1968,7 @@ int dgCell::doCMD(int startup) {
 				owner->owner->seekR("O", 1)->comingCounter = 0;
 				break;
 			case CMD::RUBEECATION:
-				wasRubeecated = 1;
+				owner->owner->pendingRubeecation = true;
 				break;
 				// #ifndef DIAGEN_TEST
 			case CMD::ABORT:
@@ -2689,6 +2689,8 @@ char *DiagenDispatcher::getQdead(void) {
 
 void DiagenDispatcher::init(void) {
 	std::cout << "DiagenDispatcher::init " << getDGname("room", ".lst") << std::endl;
+	wasRubeecated = 0;
+	pendingRubeecation = false;
 	FBox = new FileBox;
 #ifndef DIAGEN_TEST
 	FBox->load();
@@ -2768,6 +2770,7 @@ void DiagenDispatcher::startSession(const char *rname) {
 
 	dgAbortStatus = 0;
 	endSessionLog = 0;
+	pendingRubeecation = false;
 	dgRoom *r = seekR(rname);
 #ifdef DIAGEN_TEST
 	if (!r) {
@@ -2792,6 +2795,25 @@ void DiagenDispatcher::startSession(const char *rname) {
 	enter_sStatus = sStatus;
 }
 
+void DiagenDispatcher::onRubboxPickedUp() {
+	// acceptRubbox only opens the offer. Other dialogue branches also offer
+	// Rubboxes, but only a pickup during ruBeecation should change the rank.
+	if (!pendingRubeecation || !currentR)
+		return;
+
+	pendingRubeecation = false;
+	wasRubeecated = 1;
+	// INV_RUBBOX uses the entry snapshot. Refresh it before endSession()
+	// can evaluate Boond ruBeecation against the new rank.
+	GamerResult.rubbox = 1;
+	bStatus = 0;
+	currentR->updateLevel();
+	GamerResult.heroin_total = 0;
+	GamerResult.shrub_total = 0;
+	GamerResult.game_ker_result = 0;
+	GamerResult.game_pip_result = 0;
+}
+
 void DiagenDispatcher::checkSession(const char *rname) {
 	if (currentR)
 		endSession();
@@ -2814,6 +2836,7 @@ void DiagenDispatcher::endSession(void) {
 					  << " finished" << strLine << "\n\n";
 #endif
 		currentR->endSession();
+		pendingRubeecation = false;
 		if (!checkStatus)
 			lastR = currentR;
 		currentR = NULL;
