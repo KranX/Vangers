@@ -156,6 +156,23 @@ void description_styles(
 		styles[key] = parse_description_style(value);
 	}
 }
+void load_prompts(const toml::ordered_value &document, Table &strings) {
+	// Optional game.lst overrides. Missing rows keep their original script text.
+	if (!document.contains("prompts"))
+		return;
+	const auto number = [](std::string_view part) {
+		return !part.empty() && (part.size() == 1 || part.front() != '0') &&
+			   part.find_first_not_of("0123456789") == part.npos;
+	};
+	for (const auto &[key, value] : table(document, "prompts")) {
+		const std::string_view id = key;
+		const auto dot = id.find('.');
+		if (dot == id.npos || !number(id.substr(0, dot)) || !number(id.substr(dot + 1)) ||
+			value.empty())
+			throw std::runtime_error("Invalid game.lst prompt: " + key);
+		strings["prompt." + key] = value;
+	}
+}
 } // namespace
 
 Table read_dialogue(const std::filesystem::path &path) {
@@ -180,17 +197,21 @@ Catalog::Catalog(const std::filesystem::path &root, const std::string &id): id_(
 	const auto english = read(root / "en" / "manifest.toml");
 	description_style_ = read_description_style(english, description_style_);
 	resources_ = resolve_paths(table(english, "resources"), root / "en");
-	strings_ = table(read(root / "en" / "strings.toml"), "strings");
+	const auto english_strings = read(root / "en" / "strings.toml");
+	strings_ = table(english_strings, "strings");
 	description_styles(english, strings_, description_styles_);
 	encodings_ = table(english, "encodings");
 	for (const auto &[key, value] : encodings_)
 		if (!resources_.count(key) || (value != "utf8" && value != "cp866"))
 			throw std::runtime_error("Invalid locale resource encoding: " + key);
-	if (id == "en")
+	if (id == "en") {
+		load_prompts(english_strings, strings_);
 		return;
+	}
 	const auto manifest = root / id / "manifest.toml";
 	if (!std::filesystem::exists(manifest)) {
 		report("missing package; using en");
+		load_prompts(english_strings, strings_);
 		return;
 	}
 	const auto local = read(manifest);
@@ -221,21 +242,9 @@ Catalog::Catalog(const std::filesystem::path &root, const std::string &id): id_(
 			english_notifications_.emplace(key, english_text);
 		strings_[key] = value;
 	}
-	// Optional game.lst overrides. Missing rows keep their original script text.
-	if (document.contains("prompts")) {
-		const auto number = [](std::string_view part) {
-			return !part.empty() && (part.size() == 1 || part.front() != '0') &&
-				   part.find_first_not_of("0123456789") == part.npos;
-		};
-		for (const auto &[key, value] : table(document, "prompts")) {
-			const std::string_view id = key;
-			const auto dot = id.find('.');
-			if (dot == id.npos || !number(id.substr(0, dot)) || !number(id.substr(dot + 1)) ||
-				value.empty())
-				throw std::runtime_error("Invalid game.lst prompt: " + key);
-			strings_.emplace("prompt." + key, value);
-		}
-	}
+	if (!russian_)
+		load_prompts(english_strings, strings_);
+	load_prompts(document, strings_);
 	const auto assets = resolve_paths(table(local, "resources"), manifest.parent_path());
 	const auto encodings = local.contains("encodings") ? table(local, "encodings") : Table{};
 	for (const auto &[key, value] : encodings)
