@@ -33,6 +33,9 @@ void write(const fs::path &path, const std::string &value) {
 }
 void check_japanese_prompts(const fs::path &root) {
 	const Catalog ja(root, "ja");
+	const auto parsed = toml::parse<toml::ordered_type_config>(root / "ja" / "strings.toml");
+	check(parsed.contains("prompts"), "Japanese package is missing authored [prompts]");
+	const auto &authored = parsed.at("prompts").as_table();
 	std::ifstream script(root.parent_path() / "game.lst", std::ios::binary);
 	int messages = 0;
 	for (std::string line; std::getline(script, line);) {
@@ -41,8 +44,17 @@ void check_japanese_prompts(const fs::path &root) {
 		int rows;
 		if (!(fields >> key >> rows) || key != "NumString")
 			continue;
-		for (int row = 0; row < rows; ++row)
-			ja.text("prompt." + std::to_string(messages) + "." + std::to_string(row));
+		for (int row = 0; row < rows; ++row) {
+			const std::string prompt_key = std::to_string(messages) + "." + std::to_string(row);
+			check(
+				authored.count(prompt_key) > 0,
+				"Japanese package relies on fallback instead of authoring game.lst prompt"
+			);
+			check(
+				ja.text("prompt." + prompt_key) == authored.at(prompt_key).as_string(),
+				"Japanese catalog prompt did not match authored strings.toml"
+			);
+		}
 		++messages;
 	}
 	check(messages == 52, "Audit game.lst prompt coverage");
@@ -328,10 +340,14 @@ int main(int argc, char **argv) {
 		// English [prompts] must load for en, missing fallback, and English-based
 		// locales without leaking into [strings] validation or Russian legacy_language.
 		{
-			std::ofstream append(
-				temporary / "en" / "strings.toml", std::ios::binary | std::ios::app
+			std::ifstream in(temporary / "en" / "strings.toml", std::ios::binary);
+			std::string en_toml(
+				(std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()
 			);
-			append << "\n[prompts]\n'0.0' = 'English override 0'\n'0.1' = 'English override 1'\n";
+			if (const auto existing = en_toml.find("\n[prompts]"); existing != std::string::npos)
+				en_toml.erase(existing);
+			en_toml += "\n[prompts]\n'0.0' = 'English override 0'\n'0.1' = 'English override 1'\n";
+			write(temporary / "en" / "strings.toml", en_toml);
 		}
 		{
 			Catalog en_prompts(temporary, "en");

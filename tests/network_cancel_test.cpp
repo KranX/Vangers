@@ -156,6 +156,52 @@ bool run_player_list_cancellation_test() {
 		))
 		return false;
 
+	// A malformed TOTAL_LIST_OF_PLAYERS_DATA response must fail and retain the prior roster.
+	events.reset();
+	events < char(1); // Declares one player, but provides no player record.
+	const auto malformed_size = events.tell();
+	events.set(0);
+	events.set_event_bounds(static_cast<unsigned int>(malformed_size));
+	if (!check(
+			!process_total_players_response(
+				TOTAL_LIST_OF_PLAYERS_DATA, events, players, 8, my_player, true
+			),
+			"malformed player-list response was treated as complete"
+		))
+		return false;
+	if (!check(
+			players.size() == 1 && players.first() == parsed && my_player == parsed &&
+				events.tell() == malformed_size,
+			"malformed player-list response corrupted the existing roster or event pointer"
+		))
+		return false;
+
+	// When active and finished records share our station ID, prefer the active player.
+	events.reset();
+	events < char(2);
+	events < char(9) < char(GAMING_STATUS) < char(2) < short(1) < short(2) < "active" < char(0);
+	events.write(&body, sizeof(body));
+	events < char(9) < char(FINISHED_STATUS) < char(2) < short(3) < short(4) < "former" < char(0);
+	events.write(&body, sizeof(body));
+	const auto duplicate_size = events.tell();
+	events.set(0);
+	events.set_event_bounds(static_cast<unsigned int>(duplicate_size));
+	if (!check(
+			process_total_players_response(
+				TOTAL_LIST_OF_PLAYERS_DATA, events, players, 9, my_player, true
+			),
+			"roster with active and finished duplicate station IDs failed to parse"
+		))
+		return false;
+	if (!check(
+			players.size() == 2 && my_player != nullptr && my_player->name == "active" &&
+				my_player->status == GAMING_STATUS && my_player->chat_identity != 0 &&
+				players.last() != nullptr && players.last()->status == FINISHED_STATUS &&
+				players.last()->chat_identity == 0,
+			"initial roster selected a finished player over the active local player"
+		))
+		return false;
+
 	return true;
 }
 
