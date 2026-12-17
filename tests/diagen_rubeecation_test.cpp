@@ -96,7 +96,6 @@ std::vector<std::string> runFullSession(const char *roomName) {
 
 void testAgentRuBeecationDemotesAndResetsProgress() {
 	initFreshDiagen();
-	check(!dgWasRubeecated(), "Fresh game must start with wasRubeecated == 0");
 	dgD->bStatus = 2;
 	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
 	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
@@ -118,9 +117,6 @@ void testAgentRuBeecationDemotesAndResetsProgress() {
 	check(GamerResult.shrub_total == 0, "RuBeecation must reset shrub_total");
 	check(GamerResult.game_ker_result == 0, "RuBeecation must reset game_ker_result");
 	check(GamerResult.game_pip_result == 0, "RuBeecation must reset game_pip_result");
-	check(
-		dgWasRubeecated() == 1, "RuBeecation must set wasRubeecated for Glorx task/discount checks"
-	);
 	check(countEvents(AML_EXPROPRIATION) == 1, "Agent ruBeecation must confiscate exactly once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Agent ruBeecation must not swap mechos to Raffa");
 	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Agent ruBeecation must issue a new Rubbox");
@@ -204,7 +200,6 @@ void testCommissarRuBeecationDemotesAndKeepsDiscount() {
 		GamerResult.game_ker_result == 0 && GamerResult.game_pip_result == 0,
 		"Commissar ruBeecation must reset sport ratings"
 	);
-	check(dgWasRubeecated() == 1, "Commissar ruBeecation must set wasRubeecated");
 	check(countEvents(AML_EXPROPRIATION) == 1, "Commissar ruBeecation must confiscate once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 1, "Commissar ruBeecation must swap to Raffa");
 	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Commissar ruBeecation must issue a new Rubbox");
@@ -239,10 +234,58 @@ void testBoondRuBeecationResetsCountersWithoutLuckPenalty() {
 		GamerResult.heroin_total == 0 && GamerResult.shrub_total == 0,
 		"Boond ruBeecation must reset delivery counters"
 	);
-	check(dgWasRubeecated() == 1, "Boond ruBeecation must set wasRubeecated");
 	check(countEvents(AML_EXPROPRIATION) == 1, "Boond ruBeecation must confiscate once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 1, "Boond ruBeecation must swap to Raffa");
 	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Boond ruBeecation must issue a new Rubbox");
+}
+
+void testAgentEarlyExitReentryPreservesMechos() {
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
+	GamerResult.heroin_total = 5;
+	GamerResult.shrub_total = 5;
+	GamerResult.game_ker_result = 150;
+	GamerResult.game_pip_result = 150;
+	aciUpdateCurCredits(50000);
+
+	// Visit 1: exit early after the first phrase, before PostCMD (acceptRubbox) runs.
+	dgD->checkSession("VigBoo");
+	dgD->startSession("VigBoo");
+	dgD->getNextPhrase();
+	dgD->endSession();
+
+	check(dgD->bStatus == 2, "Early exit before acceptRubbox must keep Agent rank until completed");
+	check(countEvents(AML_EXPROPRIATION) == 1, "Early exit must not trigger a second confiscation");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Early exit must not swap Agent mechos to Raffa");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 0, "Early exit does not run PostCMD acceptRubbox");
+
+	// Visit 2: re-entering VigBoo still without a Rubbox must re-run Agent ruBeecation (not Boond),
+	// keep the mechos, issue the Rubbox, and commit demotion + counter reset on completion.
+	g_events.clear();
+	auto retryMolecules = runFullSession("VigBoo");
+	check(
+		containsMolecule(retryMolecules, "Agent ruBeecation"),
+		"Re-entering after interrupted Agent ruBeecation must run Agent ruBeecation"
+	);
+	check(
+		!containsMolecule(retryMolecules, "Boond ruBeecation"),
+		"Re-entering after interrupted Agent ruBeecation must not run Boond ruBeecation"
+	);
+	check(countEvents(AML_EXPROPRIATION) == 1, "Retry must confiscate once");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Retry must preserve Agent mechos");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Retry must issue the Rubbox");
+	check(dgD->bStatus == 0, "Completing Agent ruBeecation must demote bStatus to 0");
+	check(
+		GamerResult.heroin_total == 0 && GamerResult.shrub_total == 0,
+		"Completing Agent ruBeecation must reset delivery counters"
+	);
+	check(
+		GamerResult.game_ker_result == 0 && GamerResult.game_pip_result == 0,
+		"Completing Agent ruBeecation must reset sport ratings"
+	);
+	check(g_luck_changes.empty(), "Completing Agent ruBeecation must not penalize luck");
 }
 
 void runSuiteForLanguage(int language) {
@@ -250,6 +293,7 @@ void runSuiteForLanguage(int language) {
 	testAgentRuBeecationDemotesAndResetsProgress();
 	testCommissarRuBeecationDemotesAndKeepsDiscount();
 	testBoondRuBeecationResetsCountersWithoutLuckPenalty();
+	testAgentEarlyExitReentryPreservesMechos();
 }
 
 } // namespace

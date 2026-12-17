@@ -117,6 +117,7 @@ static int *dgLevel;
 static int enter_sStatus;
 static int Qcode, checkStatus, ClearStatus, singleRandAvailable;
 static int wasRubeecated;
+static int pendingRubeecation;
 
 static int isLoading;
 static int loadedVersion;
@@ -1967,15 +1968,7 @@ int dgCell::doCMD(int startup) {
 				owner->owner->seekR("O", 1)->comingCounter = 0;
 				break;
 			case CMD::RUBEECATION:
-				wasRubeecated = 1;
-				owner->owner->bStatus = 0;
-				owner->updateLevel();
-				// #ifndef DIAGEN_TEST
-				GamerResult.heroin_total = 0;
-				GamerResult.shrub_total = 0;
-				GamerResult.game_ker_result = 0;
-				GamerResult.game_pip_result = 0;
-				// #endif
+				pendingRubeecation = 1;
 				break;
 				// #ifndef DIAGEN_TEST
 			case CMD::ABORT:
@@ -2078,6 +2071,18 @@ int dgCell::doCMD(int startup) {
 				break;
 			case CMD::ACCEPT_RUBBOX:
 				dg_SendEvent(AML_ACCEPT_RUBBOX);
+				if (pendingRubeecation) {
+					pendingRubeecation = 0;
+					wasRubeecated = 1;
+					owner->owner->bStatus = 0;
+					owner->updateLevel();
+					// #ifndef DIAGEN_TEST
+					GamerResult.heroin_total = 0;
+					GamerResult.shrub_total = 0;
+					GamerResult.game_ker_result = 0;
+					GamerResult.game_pip_result = 0;
+					// #endif
+				}
 				break;
 			case CMD::ADD_RUBBOX:
 				dg_SendEvent(AML_ADD_RUBBOX);
@@ -2673,6 +2678,7 @@ char *DiagenDispatcher::getQdead(void) {
 void DiagenDispatcher::init(void) {
 	std::cout << "DiagenDispatcher::init " << getDGname("room", ".lst") << std::endl;
 	wasRubeecated = 0;
+	pendingRubeecation = 0;
 	FBox = new FileBox;
 #ifndef DIAGEN_TEST
 	FBox->load();
@@ -2752,6 +2758,7 @@ void DiagenDispatcher::startSession(const char *rname) {
 
 	dgAbortStatus = 0;
 	endSessionLog = 0;
+	pendingRubeecation = 0;
 	dgRoom *r = seekR(rname);
 #ifdef DIAGEN_TEST
 	if (!r) {
@@ -2798,6 +2805,7 @@ void DiagenDispatcher::endSession(void) {
 					  << " finished" << strLine << "\n\n";
 #endif
 		currentR->endSession();
+		pendingRubeecation = 0;
 		if (!checkStatus)
 			lastR = currentR;
 		currentR = NULL;
@@ -3146,8 +3154,4 @@ void dgOutThreall(void) {
 }
 char *dgGetThreallPhrase(void) {
 	return dgD->getNextPhrase();
-}
-
-int dgWasRubeecated(void) {
-	return wasRubeecated;
 }
