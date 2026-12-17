@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -76,10 +78,8 @@ void initFreshDiagen() {
 	resetState();
 }
 
-std::vector<std::string> runFullSession(const char *roomName) {
+std::vector<std::string> readDialogue() {
 	std::vector<std::string> molecules;
-	dgD->checkSession(roomName);
-	dgD->startSession(roomName);
 	int guard = 0;
 	while (!dgD->isEnd() && guard++ < 200) {
 		dgD->getNextPhrase();
@@ -90,6 +90,17 @@ std::vector<std::string> runFullSession(const char *roomName) {
 		}
 	}
 	check(guard < 200, "Dialogue session did not terminate");
+	return molecules;
+}
+
+std::vector<std::string> runFullSession(const char *roomName) {
+	const int offers = countEvents(AML_ACCEPT_RUBBOX);
+	dgD->checkSession(roomName);
+	dgD->startSession(roomName);
+	auto molecules = readDialogue();
+	// Simulate clicking the offered Rubbox before leaving, as in aciGetRubox().
+	if (countEvents(AML_ACCEPT_RUBBOX) > offers)
+		dgD->onRubboxPickedUp();
 	dgD->endSession();
 	return molecules;
 }
@@ -97,7 +108,7 @@ std::vector<std::string> runFullSession(const char *roomName) {
 void testAgentRuBeecationDemotesAndResetsProgress() {
 	initFreshDiagen();
 	dgD->bStatus = 2;
-	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	GamerResult.rubbox = 0;
 	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
 	GamerResult.heroin_total = 5;
 	GamerResult.shrub_total = 5;
@@ -119,10 +130,10 @@ void testAgentRuBeecationDemotesAndResetsProgress() {
 	check(GamerResult.game_pip_result == 0, "RuBeecation must reset game_pip_result");
 	check(countEvents(AML_EXPROPRIATION) == 1, "Agent ruBeecation must confiscate exactly once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Agent ruBeecation must not swap mechos to Raffa");
-	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Agent ruBeecation must issue a new Rubbox");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Agent ruBeecation must offer a new Rubbox");
 
 	// Next VigBoo visit with Rubbox and kept mechos must greet as Boond and not auto-promote.
-	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
+	check(GamerResult.rubbox == 1, "Pickup must update the inventory seen by Diagen");
 	auto followUpVigBoo = runFullSession("VigBoo");
 	check(
 		containsMolecule(followUpVigBoo, "Boond Arrival"),
@@ -178,7 +189,7 @@ void testAgentRuBeecationDemotesAndResetsProgress() {
 void testCommissarRuBeecationDemotesAndKeepsDiscount() {
 	initFreshDiagen();
 	dgD->bStatus = 1;
-	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	GamerResult.rubbox = 0;
 	GamerResult.heroin_total = 4;
 	GamerResult.shrub_total = 4;
 	GamerResult.game_ker_result = 120;
@@ -202,10 +213,9 @@ void testCommissarRuBeecationDemotesAndKeepsDiscount() {
 	);
 	check(countEvents(AML_EXPROPRIATION) == 1, "Commissar ruBeecation must confiscate once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 1, "Commissar ruBeecation must swap to Raffa");
-	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Commissar ruBeecation must issue a new Rubbox");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Commissar ruBeecation must offer a new Rubbox");
 
 	// Verify discounted 30000 beebs threshold for Commissar Promotion works.
-	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
 	aciUpdateCurCredits(30000);
 	auto promoMolecules = runFullSession("VigBoo");
 	check(
@@ -218,7 +228,7 @@ void testCommissarRuBeecationDemotesAndKeepsDiscount() {
 void testBoondRuBeecationResetsCountersWithoutLuckPenalty() {
 	initFreshDiagen();
 	dgD->bStatus = 0;
-	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	GamerResult.rubbox = 0;
 	GamerResult.heroin_total = 3;
 	GamerResult.shrub_total = 3;
 	aciUpdateCurCredits(10000);
@@ -236,13 +246,13 @@ void testBoondRuBeecationResetsCountersWithoutLuckPenalty() {
 	);
 	check(countEvents(AML_EXPROPRIATION) == 1, "Boond ruBeecation must confiscate once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 1, "Boond ruBeecation must swap to Raffa");
-	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Boond ruBeecation must issue a new Rubbox");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Boond ruBeecation must offer a new Rubbox");
 }
 
 void testAgentEarlyExitReentryPreservesMechos() {
 	initFreshDiagen();
 	dgD->bStatus = 2;
-	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 0;
+	GamerResult.rubbox = 0;
 	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
 	GamerResult.heroin_total = 5;
 	GamerResult.shrub_total = 5;
@@ -275,7 +285,7 @@ void testAgentEarlyExitReentryPreservesMechos() {
 	);
 	check(countEvents(AML_EXPROPRIATION) == 1, "Retry must confiscate once");
 	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Retry must preserve Agent mechos");
-	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Retry must issue the Rubbox");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Retry must offer the Rubbox");
 	check(dgD->bStatus == 0, "Completing Agent ruBeecation must demote bStatus to 0");
 	check(
 		GamerResult.heroin_total == 0 && GamerResult.shrub_total == 0,
@@ -288,12 +298,79 @@ void testAgentEarlyExitReentryPreservesMechos() {
 	check(g_luck_changes.empty(), "Completing Agent ruBeecation must not penalize luck");
 }
 
+void testUnclaimedOfferExpiresOnExit() {
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	dgD->checkSession("VigBoo");
+	dgD->startSession("VigBoo");
+	readDialogue();
+	dgD->endSession();
+	check(dgD->bStatus == 2, "Leaving an offer unclaimed must not demote the Agent");
+
+	// A later pickup outside ruBeecation must not complete the abandoned offer.
+	GamerResult.rubbox = 1;
+	dgD->startSession("VigBoo");
+	dgD->onRubboxPickedUp();
+	check(dgD->bStatus == 2, "Unrelated Rubbox pickup must not demote the Agent");
+	dgD->endSession();
+}
+
+void testSaveBeforeRubboxPickup() {
+	initFreshDiagen();
+	dgD->bStatus = 2;
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
+	GamerResult.heroin_total = 5;
+	GamerResult.game_ker_result = 150;
+	dgD->checkSession("VigBoo");
+	dgD->startSession("VigBoo");
+	readDialogue();
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Expected a Rubbox offer before saving");
+
+	// Save while the offer is visible, before the separate EV_GET_RUBOX click.
+	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+	const auto path = std::filesystem::temp_directory_path() /
+					  ("vangers-rubbox-" + std::to_string(stamp) + ".sav");
+	const auto savedResult = GamerResult;
+	const int savedCredits = aciGetCurCredits();
+	{
+		XStream out(path.string().c_str(), XS_OUT);
+		dgD->save(out);
+	}
+	initFreshDiagen();
+	GamerResult = savedResult;
+	aciUpdateCurCredits(savedCredits);
+	g_dgdata[DG_EXTERNS::MECHOS_TYPE] = 2;
+	{
+		XStream in(path.string().c_str(), XS_IN);
+		dgD->load(in);
+	}
+	std::filesystem::remove(path);
+
+	dgD->startSession("VigBoo");
+	dgD->getNextPhrase(); // The UI requests the first phrase even when the saved dialogue ended.
+	readDialogue();
+	dgD->endSession();
+	check(dgD->bStatus == 2, "Loading an unclaimed offer must keep Agent rank");
+	check(
+		GamerResult.heroin_total == 5 && GamerResult.game_ker_result == 150,
+		"An unclaimed offer must not reset progress"
+	);
+
+	auto retry = runFullSession("VigBoo");
+	check(containsMolecule(retry, "Agent ruBeecation"), "Agent must be able to retry after load");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "The retry must offer one replacement");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Loading before pickup must not cost the mechos");
+	check(dgD->bStatus == 0, "Picking up the replacement on retry must demote the Agent");
+}
+
 void runSuiteForLanguage(int language) {
 	g_lang = language;
 	testAgentRuBeecationDemotesAndResetsProgress();
 	testCommissarRuBeecationDemotesAndKeepsDiscount();
 	testBoondRuBeecationResetsCountersWithoutLuckPenalty();
 	testAgentEarlyExitReentryPreservesMechos();
+	testUnclaimedOfferExpiresOnExit();
+	testSaveBeforeRubboxPickup();
 }
 
 } // namespace
@@ -334,6 +411,8 @@ int uvsgetDGdata(int code) {
 	switch (code) {
 	case DG_EXTERNS::BEEBS:
 		return aciGetCurCredits();
+	case DG_EXTERNS::INV_RUBBOX:
+		return GamerResult.rubbox;
 	case DG_EXTERNS::HEROIN_DELIVERY:
 		return GamerResult.heroin_total;
 	case DG_EXTERNS::SHRUB_DELIVERY:

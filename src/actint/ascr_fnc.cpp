@@ -5761,6 +5761,7 @@ void aciGetRubox(void) {
 
 	p->link(el);
 	GGamer = (uvsActInt *)el;
+	dgD->onRubboxPickedUp();
 }
 
 void aciAddRubox(void) {
