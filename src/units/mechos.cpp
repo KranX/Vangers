@@ -14778,6 +14778,10 @@ void addSpectorsKill2Messiah(void) {
 	aciActivateItemFunction(ACI_MECHANIC_MESSIAH, ACI_MECH_MESSIAH_EVENT6);
 };
 
+int isMessiahSpectorsKillActive(void) {
+	return ActD.SpobsDestroyActive != 0;
+};
+
 int getSpobsState(void) {
 	if (ActD.SpobsDestroy == 0)
 		return 1;

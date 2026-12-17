@@ -91,6 +91,7 @@ int getSpobsState(void);
 int getThreallState(void);
 void addInfernalsKill2Protractor(void);
 void addSpectorsKill2Messiah(void);
+int isMessiahSpectorsKillActive(void);
 int isSpummyDeath(void);
 void OpenCrypt(int world, int id);
 void uvsBoorawchickZero(void);
@@ -2312,32 +2313,47 @@ void dgRoom::nextState(int x, int y) {
 	}
 }
 
-static void recoverSpobsSpectorsTask(dgRoom *room) {
-	static const char protractorKillCellName[] = "Add Protractor InfernalsKill Function";
-
-	if (checkStatus || strcmp(room->roomName, "Spobs") || room->owner->sStatus != 2 ||
-		!getSpectorsTaskStatus())
-		return;
-
+static void recoverUsedCell(dgRoom *room, const char *cellName) {
 	for (int i = 0; i < room->gridSX * room->gridSY; i++) {
 		if (room->grid[i] && room->status[i] == DG_CELLSTATUS::USED &&
-			!strcmp(room->grid[i]->Name, protractorKillCellName)) {
+			!strcmp(room->grid[i]->Name, cellName)) {
 			room->status[i] = DG_CELLSTATUS::WAITING;
 			break;
 		}
 	}
 }
 
+static void recoverClearedStoryCells(dgRoom *room) {
+	if (checkStatus || NetworkON)
+		return;
+
+	if (!strcmp(room->roomName, "Spobs")) {
+		if (room->owner->sStatus == 2 && getSpectorsTaskStatus())
+			recoverUsedCell(room, "Add Protractor InfernalsKill Function");
+		if (room->owner->sStatus == 0 && !aciWorldLinkExist(3, 8, 0))
+			recoverUsedCell(room, "Key2Threall Accept");
+	} else if (!strcmp(room->roomName, "VigBoo")) {
+		if (!aciWorldLinkExist(1, 4, 0))
+			recoverUsedCell(room, "Key to Boozeena Gift");
+	} else if (!strcmp(room->roomName, "Podish")) {
+		if (!aciWorldLinkExist(0, 6, 0))
+			recoverUsedCell(room, "Key to Weexow Gift");
+	} else if (!strcmp(room->roomName, "Threall")) {
+		if (!isMessiahSpectorsKillActive() && getInfernalsTaskStatus())
+			recoverUsedCell(room, "Add Messiah SpectorsKill Function");
+	}
+}
+
 void dgRoom::startSession(void) {
 	currentM = NULL;
 	Qcode = eventOUT = 0;
-	recoverSpobsSpectorsTask(this);
-	owner->endSessionLog = isEmptySession();
+	recoverClearedStoryCells(this);
 	cIndex = -1;
 	if (!isLoading) {
 		singleRandAvailable = 1;
 		ClearStatus = 0;
 	}
+	owner->endSessionLog = isEmptySession();
 	updateLevel();
 	solidQ = (bios == 1);
 	// #ifndef DIAGEN_TEST
@@ -2370,20 +2386,25 @@ void dgRoom::endSession(void) {
 		restore();
 	else if (!repeatable && !((aciEscaveEmpty || aciEscaveDead))) {
 		owner->restHandle(currentM);
-		for (cIndex = 0; cIndex < gridSX * gridSY; cIndex++)
-			switch (status[cIndex]) {
-			case DG_CELLSTATUS::WAITING:
-				if (grid[cIndex]->isACCESS()) {
-					status[cIndex] = DG_CELLSTATUS::OPENED;
-					currentM = seekM(grid[cIndex]->Name);
-					if (currentM)
-						currentM->reset();
-					owner->restHandle(currentM);
-					grid[cIndex]->doCMD(1);
-					grid[cIndex]->doCMD(0);
+		if (!ClearStatus) {
+			for (cIndex = 0; cIndex < gridSX * gridSY; cIndex++) {
+				switch (status[cIndex]) {
+				case DG_CELLSTATUS::WAITING:
+					if (grid[cIndex]->isACCESS()) {
+						status[cIndex] = DG_CELLSTATUS::OPENED;
+						currentM = seekM(grid[cIndex]->Name);
+						if (currentM)
+							currentM->reset();
+						owner->restHandle(currentM);
+						grid[cIndex]->doCMD(1);
+						grid[cIndex]->doCMD(0);
+					}
+					break;
 				}
-				break;
+				if (ClearStatus)
+					break;
 			}
+		}
 	}
 	currentM = NULL;
 	if (!checkStatus && !(aciEscaveEmpty || aciEscaveDead)) {
@@ -2426,6 +2447,10 @@ int dgRoom::isEmptySession(void) {
 void dgRoom::locateActiveMolecule(void) {
 	owner->varAtom = NULL;
 	currentM = NULL;
+	if (ClearStatus) {
+		cIndex = -1;
+		return;
+	}
 	for (cIndex = 0; cIndex < gridSX * gridSY; cIndex++)
 		switch (status[cIndex]) {
 		case DG_CELLSTATUS::WAITING:
@@ -2433,7 +2458,7 @@ void dgRoom::locateActiveMolecule(void) {
 				continue;
 			status[cIndex] = DG_CELLSTATUS::OPENED;
 		case DG_CELLSTATUS::OPENED:
-			if (!strcasecmp(grid[cIndex]->Name, "empty") || ClearStatus)
+			if (!strcasecmp(grid[cIndex]->Name, "empty"))
 				continue;
 			currentM = seekM(grid[cIndex]->Name);
 			currentM->reset();
