@@ -91,6 +91,7 @@ int getSpobsState(void);
 int getThreallState(void);
 void addInfernalsKill2Protractor(void);
 void addSpectorsKill2Messiah(void);
+int isMessiahSpectorsKillActive(void);
 int isSpummyDeath(void);
 void OpenCrypt(int world, int id);
 void uvsBoorawchickZero(void);
@@ -2337,6 +2338,9 @@ static void recoverClearedStoryCells(dgRoom *room) {
 	} else if (!strcmp(room->roomName, "Podish")) {
 		if (!aciWorldLinkExist(0, 6, 0))
 			recoverUsedCell(room, "Key to Weexow Gift");
+	} else if (!strcmp(room->roomName, "Threall")) {
+		if (!isMessiahSpectorsKillActive() && getInfernalsTaskStatus())
+			recoverUsedCell(room, "Add Messiah SpectorsKill Function");
 	}
 }
 

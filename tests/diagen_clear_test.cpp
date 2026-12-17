@@ -38,8 +38,18 @@ int g_cycle_exist = 1;
 int g_spummy_death = 0;
 int g_messiah_kill_added = 0;
 int g_protractor_kill_added = 0;
+std::vector<int> g_events;
 std::vector<std::pair<int, int>> g_opened_links;
 std::vector<std::pair<int, int>> g_opened_crypts;
+
+int countEvents(int code) {
+	int count = 0;
+	for (int ev : g_events) {
+		if (ev == code)
+			count++;
+	}
+	return count;
+}
 
 void check(bool condition, const char *message) {
 	if (!condition) {
@@ -88,6 +98,7 @@ void resetState() {
 	g_spummy_death = 0;
 	g_messiah_kill_added = 0;
 	g_protractor_kill_added = 0;
+	g_events.clear();
 	g_opened_links.clear();
 	g_opened_crypts.clear();
 	aciEscaveDead = 0;
@@ -143,16 +154,26 @@ void testVigBooRuBeecationPreservesStoryCells() {
 	);
 	check(!hasLink(1, 4), "Khox link must not open during ruBeecation");
 	check(!hasCrypt(1, 1), "Hideout crypt must not open during ruBeecation");
+	check(countEvents(AML_EXPROPRIATION) == 1, "Agent ruBeecation should confiscate once");
+	check(countEvents(AML_ACCEPT_RUBBOX) == 1, "Full Agent ruBeecation should issue a Rubbox");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Agent ruBeecation must not swap to Raffa");
 
+	// Key to Boozeena Gift does not require Agent rank and must open on return with a Rubbox.
 	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
 	runFullSession("VigBoo");
 
 	check(hasLink(1, 4), "Khox link must open on follow-up visit with Rubbox");
-	check(hasCrypt(1, 1), "Hideout crypt must open on follow-up visit with Rubbox");
 	check(
 		findCellStatus(vig, "Key to Boozeena Gift") == DG_CELLSTATUS::USED,
 		"Key to Boozeena Gift should become USED once delivered"
 	);
+
+	// Hideout Open also requires Agent rank (BSTATUS == 2); restore Agent eligibility explicitly
+	// so this test stays valid regardless of whether ruBeecation demotes bStatus.
+	dgD->bStatus = 2;
+	runFullSession("VigBoo");
+
+	check(hasCrypt(1, 1), "Hideout crypt must open once Agent returns with Rubbox");
 	check(
 		findCellStatus(vig, "Hideout Open") == DG_CELLSTATUS::USED,
 		"Hideout Open should become USED once delivered"
@@ -176,7 +197,12 @@ void testVigBooEarlyExitRespectsClear() {
 		"Early exit after clear must keep Key to Boozeena Gift WAITING"
 	);
 	check(!hasLink(1, 4), "Early exit after clear must not open Khox link prematurely");
+	check(countEvents(AML_EXPROPRIATION) == 1, "Early exit must not trigger a second confiscation");
+	check(countEvents(AML_CHANGE_TO_RAFFA) == 0, "Early exit must not trigger Boond change2raffa");
+	// Exiting before reading to the end skips the current molecule's PostCMD (acceptRubbox).
+	check(countEvents(AML_ACCEPT_RUBBOX) == 0, "Early exit does not run unfinished PostCMD");
 
+	// Simulate returning later after obtaining a Rubbox.
 	g_dgdata[DG_EXTERNS::INV_RUBBOX] = 1;
 	runFullSession("VigBoo");
 	check(hasLink(1, 4), "Khox link must open on subsequent normal visit");
@@ -312,6 +338,28 @@ void testRecoverDamagedSaves() {
 	runFullSession("Spobs");
 	check(dgD->sStatus == 1, "Damaged Spobs save must recover and promote sStatus");
 	check(hasLink(3, 8), "Damaged Spobs save must recover and open Threall link");
+
+	// Threall: Add Messiah SpectorsKill Function burned to USED while ability is still inactive.
+	initFreshDiagen();
+	g_dgdata[DG_EXTERNS::INV_MESSIAH] = 1;
+	g_cycle_exist = 0; // infernals_task > 0
+	dgRoom *threall = dgD->seekR("Threall");
+	setCellStatus(threall, "Introduction and Infernals Task", DG_CELLSTATUS::USED);
+	setCellStatus(threall, "Add Messiah SpectorsKill Function", DG_CELLSTATUS::USED);
+	dgD->startSession("Threall");
+	int guard = 0;
+	while (!dgD->isEnd() && guard++ < 200)
+		dgD->getNextPhrase();
+	dgD->endSession();
+	check(g_messiah_kill_added == 1, "Damaged Threall save must recover and call addMessiahKill");
+
+	// Subsequent visit once ability is active must not re-trigger the cell.
+	dgD->startSession("Threall");
+	guard = 0;
+	while (!dgD->isEnd() && guard++ < 200)
+		dgD->getNextPhrase();
+	dgD->endSession();
+	check(g_messiah_kill_added == 1, "Already-active Messiah kill ability must not re-trigger");
 }
 
 void runSuiteForLanguage(int language) {
@@ -345,7 +393,9 @@ Parser::Parser(const char *name, const char *): XBuffer(1024U) {
 	set(0, XB_BEG);
 }
 
-void dg_SendEvent(int) {}
+void dg_SendEvent(int code) {
+	g_events.push_back(code);
+}
 void aciOpenWorldLink(int w1, int w2) {
 	g_opened_links.push_back({w1, w2});
 }
@@ -391,6 +441,9 @@ void addInfernalsKill2Protractor(void) {
 }
 void addSpectorsKill2Messiah(void) {
 	g_messiah_kill_added++;
+}
+int isMessiahSpectorsKillActive(void) {
+	return g_messiah_kill_added > 0 ? 1 : 0;
 }
 int isSpummyDeath(void) {
 	return g_spummy_death;
