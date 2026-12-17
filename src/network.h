@@ -98,7 +98,7 @@ struct PlayersList: XTList<PlayerData> {
 	void reset_states();
 	void delete_old_players();
 	void parsing_names_query();
-	void parsing_total_body_query(
+	bool parsing_total_body_query(
 		InputEventBuffer &events,
 		int global_station_id,
 		PlayerData *&my_player,

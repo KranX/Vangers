@@ -108,7 +108,7 @@ read_player_snapshot(InputEventBuffer &events, bool unicode) {
 	return result;
 }
 
-void PlayersList::parsing_total_body_query(
+bool PlayersList::parsing_total_body_query(
 	InputEventBuffer &events,
 	int global_station_id,
 	PlayerData *&my_player,
@@ -117,7 +117,7 @@ void PlayersList::parsing_total_body_query(
 	auto rows = read_player_snapshot(events, unicode);
 	if (!rows) {
 		events.ignore_event();
-		return;
+		return false;
 	}
 	delete_all();
 	my_player = nullptr;
@@ -129,10 +129,13 @@ void PlayersList::parsing_total_body_query(
 		p->x = row.x;
 		p->y = row.y;
 		p->register_chat_name(std::move(row.name));
+		if (p->status == FINISHED_STATUS)
+			p->chat_identity = 0;
 		p->body = row.body;
-		if (p->client_ID == global_station_id)
+		if (p->client_ID == global_station_id && (p->status != FINISHED_STATUS || !my_player))
 			my_player = p;
 	}
+	return true;
 }
 
 bool process_total_players_response(
@@ -145,8 +148,7 @@ bool process_total_players_response(
 ) {
 	if (received_event != TOTAL_LIST_OF_PLAYERS_DATA)
 		return false;
-	players.parsing_total_body_query(events, global_station_id, my_player, unicode);
-	return true;
+	return players.parsing_total_body_query(events, global_station_id, my_player, unicode);
 }
 
 void reset_network_session_state(

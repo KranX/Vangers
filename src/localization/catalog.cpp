@@ -119,8 +119,13 @@ std::string requested;
 std::unique_ptr<Catalog> active;
 
 std::filesystem::path locale_root() {
+#ifdef _WIN32
+	if (const wchar_t *root = _wgetenv(L"VANGERS_LOCALES"); root && *root)
+		return std::filesystem::path(root);
+#else
 	if (const auto *root = std::getenv("VANGERS_LOCALES"); root && *root)
 		return std::filesystem::u8path(root);
+#endif
 	// A local package wins; do not hide malformed data with the installed copy.
 	if (!std::filesystem::exists("locales"))
 		if (const char *base = SDL_GetBasePath())
