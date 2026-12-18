@@ -1,6 +1,8 @@
 #ifndef VANGERS_GAMEPAD_UI_CONTEXT_H
 #define VANGERS_GAMEPAD_UI_CONTEXT_H
 
+#include <array>
+#include <cstddef>
 #include <string_view>
 
 namespace vangers::gamepad {
@@ -39,47 +41,61 @@ constexpr bool is_world_inventory_passthrough_action(std::string_view action) {
 		   action == "chat";
 }
 
-// Tracks world-inventory UI buttons so buttons held while closing world
-// inventory stay suppressed from gameplay actions until physically released.
-struct WorldInventoryActionLatch {
-	bool confirm_latched = false;
-	bool secondary_latched = false;
-	bool cancel_latched = false;
+enum class PhysicalInputOwner {
+	Idle,
+	Gameplay,
+	Inventory,
+};
+
+// Tracks ownership per physical button/trigger independently so:
+// 1) inputs already held for gameplay before world inventory opens (e.g. charging KiD
+//    or holding throttle) are NOT synthetically released on inventory entry;
+// 2) inputs pressed while world inventory is active stay suppressed from gameplay
+//    (both digital actions and trigger axes) until that specific physical input is
+//    released, without suppressing other physical bindings of the same UI action.
+template<std::size_t SlotCount> struct PhysicalInputOwnership {
+	std::array<PhysicalInputOwner, SlotCount> slots{};
 
 	void reset() {
-		confirm_latched = false;
-		secondary_latched = false;
-		cancel_latched = false;
+		slots.fill(PhysicalInputOwner::Idle);
 	}
 
-	void
-	update(bool world_inventory_active, bool confirm_down, bool secondary_down, bool cancel_down) {
-		if (!confirm_down)
-			confirm_latched = false;
-		else if (world_inventory_active)
-			confirm_latched = true;
-
-		if (!secondary_down)
-			secondary_latched = false;
-		else if (world_inventory_active)
-			secondary_latched = true;
-
-		if (!cancel_down)
-			cancel_latched = false;
-		else if (world_inventory_active)
-			cancel_latched = true;
+	void update_slot(
+		std::size_t index,
+		bool world_inventory_active,
+		bool physical_active,
+		bool bound_to_inventory_ui
+	) {
+		if (index >= SlotCount)
+			return;
+		if (!physical_active) {
+			slots[index] = PhysicalInputOwner::Idle;
+			return;
+		}
+		if (slots[index] == PhysicalInputOwner::Idle) {
+			slots[index] = (world_inventory_active && bound_to_inventory_ui)
+							   ? PhysicalInputOwner::Inventory
+							   : PhysicalInputOwner::Gameplay;
+		}
 	}
 
-	bool suppresses_confirm(bool world_inventory_active) const {
-		return world_inventory_active || confirm_latched;
+	bool suppresses_gameplay(
+		std::size_t index,
+		bool world_inventory_active,
+		bool bound_to_inventory_ui
+	) const {
+		if (index >= SlotCount)
+			return false;
+		if (slots[index] == PhysicalInputOwner::Inventory)
+			return true;
+		return slots[index] == PhysicalInputOwner::Idle && world_inventory_active &&
+			   bound_to_inventory_ui;
 	}
 
-	bool suppresses_secondary(bool world_inventory_active) const {
-		return world_inventory_active || secondary_latched;
-	}
-
-	bool suppresses_cancel(bool world_inventory_active) const {
-		return world_inventory_active || cancel_latched;
+	bool allows_inventory_ui(std::size_t index) const {
+		if (index >= SlotCount)
+			return false;
+		return slots[index] != PhysicalInputOwner::Gameplay;
 	}
 };
 

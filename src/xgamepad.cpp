@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <optional>
 
 void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
 bool aciGamepadWorldInventoryActive();
@@ -26,6 +27,10 @@ namespace {
 constexpr int XGAMEPAD_SYSOBJ_ID = 0x05;
 constexpr float CURSOR_PIXELS_PER_SECOND = 600.0f;
 constexpr SDL_KeyboardID XGAMEPAD_VIRTUAL_KEYBOARD_ID = std::numeric_limits<SDL_KeyboardID>::max();
+constexpr std::size_t LEFT_TRIGGER_SLOT = static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT);
+constexpr std::size_t RIGHT_TRIGGER_SLOT = static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT) + 1;
+constexpr std::size_t PHYSICAL_INPUT_SLOT_COUNT =
+	static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT) + 2;
 
 SDL_Gamepad *active_gamepad = nullptr;
 SDL_JoystickID active_gamepad_id = 0;
@@ -39,7 +44,7 @@ bool secondary_action_down = false;
 bool cancel_action_down = false;
 bool pause_action_down = false;
 bool focus_navigation_active = false;
-vangers::gamepad::WorldInventoryActionLatch world_inventory_latch;
+vangers::gamepad::PhysicalInputOwnership<PHYSICAL_INPUT_SLOT_COUNT> physical_input_ownership;
 Uint64 previous_cursor_time = 0;
 float cursor_remainder_x = 0.0f;
 float cursor_remainder_y = 0.0f;
@@ -97,7 +102,7 @@ void reset_ui_actions() {
 	cancel_action_down = false;
 	pause_action_down = false;
 	focus_navigation_active = false;
-	world_inventory_latch.reset();
+	physical_input_ownership.reset();
 }
 
 void close_active_gamepad() {
@@ -140,6 +145,18 @@ bool open_first_gamepad() {
 	return opened;
 }
 
+std::size_t button_slot(SDL_GamepadButton button) {
+	return static_cast<std::size_t>(button);
+}
+
+std::optional<std::size_t> trigger_slot(SDL_GamepadAxis axis) {
+	if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER)
+		return LEFT_TRIGGER_SLOT;
+	if (axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
+		return RIGHT_TRIGGER_SLOT;
+	return std::nullopt;
+}
+
 bool action_has_binding(std::string_view action, std::string_view binding_name) {
 	const auto &bindings = current_settings().input.sdl_gamepad.bindings;
 	const auto action_bindings = bindings.find(std::string(action));
@@ -166,6 +183,22 @@ bool action_has_button(std::string_view action, SDL_GamepadButton button) {
 	return false;
 }
 
+bool binding_bound_to_world_inventory_ui(std::string_view binding_name) {
+	return action_has_binding("menu_confirm", binding_name) ||
+		   action_has_binding("menu_secondary", binding_name) ||
+		   action_has_binding("menu_cancel", binding_name);
+}
+
+bool button_bound_to_world_inventory_ui(SDL_GamepadButton button) {
+	return action_has_button("menu_confirm", button) ||
+		   action_has_button("menu_secondary", button) || action_has_button("menu_cancel", button);
+}
+
+bool trigger_bound_to_world_inventory_ui(SDL_GamepadAxis axis) {
+	const auto name = vangers::settings::gamepad_axis_name(axis);
+	return name && binding_bound_to_world_inventory_ui(*name);
+}
+
 bool raw_button_pressed(SDL_GamepadButton button) {
 	return active_gamepad && controller_enabled() && SDL_GamepadHasButton(active_gamepad, button) &&
 		   SDL_GetGamepadButton(active_gamepad, button);
@@ -184,25 +217,45 @@ float axis_value(SDL_GamepadAxis axis, bool inverted) {
 	);
 }
 
-bool binding_suppressed_for_gameplay(std::string_view binding_name, bool world_inventory_active) {
-	return (world_inventory_latch.suppresses_confirm(world_inventory_active) &&
-			   action_has_binding("menu_confirm", binding_name)) ||
-		   (world_inventory_latch.suppresses_secondary(world_inventory_active) &&
-			   action_has_binding("menu_secondary", binding_name)) ||
-		   (world_inventory_latch.suppresses_cancel(world_inventory_active) &&
-			   action_has_binding("menu_cancel", binding_name));
+void update_physical_input_ownership(bool world_inventory_cursor) {
+	for (int index = 0; index < SDL_GAMEPAD_BUTTON_COUNT; ++index) {
+		const auto button = static_cast<SDL_GamepadButton>(index);
+		physical_input_ownership.update_slot(
+			button_slot(button),
+			world_inventory_cursor,
+			raw_button_pressed(button),
+			button_bound_to_world_inventory_ui(button)
+		);
+	}
+	for (const SDL_GamepadAxis trigger :
+		{SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
+		if (const auto slot = trigger_slot(trigger)) {
+			physical_input_ownership.update_slot(
+				*slot,
+				world_inventory_cursor,
+				axis_value(trigger, false) > 0.0f,
+				trigger_bound_to_world_inventory_ui(trigger)
+			);
+		}
+	}
 }
 
 bool button_suppressed_for_gameplay(SDL_GamepadButton button, bool world_inventory_active) {
-	return (world_inventory_latch.suppresses_confirm(world_inventory_active) &&
-			   action_has_button("menu_confirm", button)) ||
-		   (world_inventory_latch.suppresses_secondary(world_inventory_active) &&
-			   action_has_button("menu_secondary", button)) ||
-		   (world_inventory_latch.suppresses_cancel(world_inventory_active) &&
-			   action_has_button("menu_cancel", button));
+	return physical_input_ownership.suppresses_gameplay(
+		button_slot(button), world_inventory_active, button_bound_to_world_inventory_ui(button)
+	);
 }
 
-bool raw_action_pressed(std::string_view action) {
+bool trigger_suppressed_for_gameplay(SDL_GamepadAxis axis, bool world_inventory_active) {
+	const auto slot = trigger_slot(axis);
+	if (!slot)
+		return false;
+	return physical_input_ownership.suppresses_gameplay(
+		*slot, world_inventory_active, trigger_bound_to_world_inventory_ui(axis)
+	);
+}
+
+bool raw_action_pressed(std::string_view action, bool ignore_gameplay_owned = false) {
 	if (!active_gamepad || !controller_enabled())
 		return false;
 
@@ -213,14 +266,23 @@ bool raw_action_pressed(std::string_view action) {
 
 	for (const std::string &name : action_bindings->second) {
 		if (const auto button = vangers::settings::gamepad_button_from_name(name)) {
+			if (ignore_gameplay_owned &&
+				!physical_input_ownership.allows_inventory_ui(button_slot(*button))) {
+				continue;
+			}
 			if (raw_button_pressed(*button))
 				return true;
 			continue;
 		}
 		const auto axis = vangers::settings::gamepad_axis_from_name(name);
-		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis) &&
-			vangers::settings::gamepad_trigger_pressed(axis_value(*axis, false))) {
-			return true;
+		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis)) {
+			if (ignore_gameplay_owned) {
+				const auto slot = trigger_slot(*axis);
+				if (slot && !physical_input_ownership.allows_inventory_ui(*slot))
+					continue;
+			}
+			if (vangers::settings::gamepad_trigger_pressed(axis_value(*axis, false)))
+				return true;
 		}
 	}
 	return false;
@@ -255,7 +317,8 @@ void update_ui_actions(
 	else if (gamepad_navigation_pressed())
 		focus_navigation_active = true;
 
-	const bool confirm = raw_action_pressed("menu_confirm");
+	const bool world_inventory_cursor = cursor_visible && context.world_inventory_active;
+	const bool confirm = raw_action_pressed("menu_confirm", world_inventory_cursor);
 	if (actions_enabled && cursor_visible && confirm && !confirm_action_down) {
 		if (focus_navigation_active) {
 			push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN);
@@ -268,7 +331,7 @@ void update_ui_actions(
 		release_confirm();
 	confirm_action_down = confirm;
 
-	const bool secondary = raw_action_pressed("menu_secondary");
+	const bool secondary = raw_action_pressed("menu_secondary", world_inventory_cursor);
 	const bool secondary_allowed =
 		actions_enabled && cursor_visible && context.inventory_secondary_allowed;
 	if (secondary_allowed && secondary && !secondary_action_down) {
@@ -279,13 +342,10 @@ void update_ui_actions(
 		release_secondary();
 	secondary_action_down = secondary;
 
-	const bool cancel = raw_action_pressed("menu_cancel");
-	const bool world_inventory_cursor = cursor_visible && context.world_inventory_active;
+	const bool cancel = raw_action_pressed("menu_cancel", world_inventory_cursor);
 	if (actions_enabled && world_inventory_cursor && cancel && !cancel_action_down)
 		aciGamepadCloseWorldInventory();
 	cancel_action_down = cancel;
-
-	world_inventory_latch.update(world_inventory_cursor, confirm, secondary, cancel);
 
 	const bool pause = raw_action_pressed("pause");
 	if (actions_enabled && pause && !pause_action_down)
@@ -388,6 +448,7 @@ void update_gamepad_input() {
 	SDL_UpdateGamepads();
 	const auto context = current_ui_context();
 	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
+	update_physical_input_ownership(cursor_active && context.world_inventory_active);
 	update_gamepad_cursor(elapsed, cursor_active);
 	update_ui_actions(cursor_active, context, !SDL_TextInputActive(XGR_Obj.get_window()));
 }
@@ -452,18 +513,21 @@ bool XGamepadActionPressed(std::string_view action) {
 	const bool check_suppression = !vangers::gamepad::is_world_inventory_passthrough_action(action);
 
 	for (const std::string &name : action_bindings->second) {
-		if (check_suppression && binding_suppressed_for_gameplay(name, world_inventory_cursor))
-			continue;
 		if (const auto button = vangers::settings::gamepad_button_from_name(name)) {
+			if (check_suppression &&
+				button_suppressed_for_gameplay(*button, world_inventory_cursor))
+				continue;
 			if (raw_button_pressed(*button)) {
 				return true;
 			}
 			continue;
 		}
 		const auto axis = vangers::settings::gamepad_axis_from_name(name);
-		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis) &&
-			vangers::settings::gamepad_trigger_pressed(axis_value(*axis, false))) {
-			return true;
+		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis)) {
+			if (check_suppression && trigger_suppressed_for_gameplay(*axis, world_inventory_cursor))
+				continue;
+			if (vangers::settings::gamepad_trigger_pressed(axis_value(*axis, false)))
+				return true;
 		}
 	}
 	return false;
@@ -509,6 +573,13 @@ float XGamepadAxisValue(std::string_view logical_axis) {
 	const auto axis = vangers::settings::gamepad_axis_from_name(binding->second.axis);
 	if (!axis)
 		return 0.0f;
+	if (vangers::settings::gamepad_axis_is_trigger(*axis) && logical_axis != "cursor_x" &&
+		logical_axis != "cursor_y") {
+		const bool world_inventory_cursor =
+			current_ui_context().world_inventory_active && XGR_MouseVisible();
+		if (trigger_suppressed_for_gameplay(*axis, world_inventory_cursor))
+			return 0.0f;
+	}
 	return axis_value(*axis, binding->second.inverted);
 }
 

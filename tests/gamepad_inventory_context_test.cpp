@@ -6,9 +6,10 @@ namespace {
 
 using vangers::gamepad::evaluate_ui_context;
 using vangers::gamepad::is_world_inventory_passthrough_action;
+using vangers::gamepad::PhysicalInputOwner;
+using vangers::gamepad::PhysicalInputOwnership;
 using vangers::gamepad::UiContextInput;
 using vangers::gamepad::UiContextState;
-using vangers::gamepad::WorldInventoryActionLatch;
 
 int failures = 0;
 
@@ -72,36 +73,99 @@ void test_menu_escave_and_pause_precedence() {
 	check(!escave_pause.inventory_secondary_allowed, "escave pause disables inventory RMB");
 }
 
-void test_world_inventory_button_latch_and_passthrough() {
-	WorldInventoryActionLatch latch;
+void test_opening_inventory_while_charging_kid_preserves_gameplay_hold() {
+	constexpr std::size_t WEST = 0;
+	PhysicalInputOwnership<4> ownership;
 
-	// While world inventory is open, all three UI actions are suppressed from gameplay.
-	check(latch.suppresses_confirm(true), "open world inventory suppresses confirm binding");
-	check(latch.suppresses_secondary(true), "open world inventory suppresses secondary binding");
-	check(latch.suppresses_cancel(true), "open world inventory suppresses cancel binding");
-
-	// Press B (cancel) and X (secondary) inside world inventory, then inventory closes while held.
-	latch.update(true, false, true, true);
-	latch.update(false, false, true, true);
-	check(!latch.suppresses_confirm(false), "unheld confirm is unsuppressed after close");
+	// Player holds West (activate_kid) while driving before opening inventory.
+	ownership.update_slot(WEST, false, true, true);
 	check(
-		latch.suppresses_secondary(false),
-		"held secondary stays suppressed after world inventory closes"
-	);
-	check(
-		latch.suppresses_cancel(false), "held cancel stays suppressed after world inventory closes"
+		ownership.slots[WEST] == PhysicalInputOwner::Gameplay,
+		"button pressed while driving is owned by gameplay"
 	);
 
-	// Releasing the buttons clears the latch immediately.
-	latch.update(false, false, false, false);
-	check(!latch.suppresses_secondary(false), "releasing secondary restores gameplay binding");
-	check(!latch.suppresses_cancel(false), "releasing cancel restores gameplay binding");
+	// World inventory opens while West is still held: must NOT synthesize release (no premature
+	// jump) and must NOT trigger an inventory RMB click.
+	ownership.update_slot(WEST, true, true, true);
+	check(
+		!ownership.suppresses_gameplay(WEST, true, true),
+		"pre-held KiD button is not suppressed when inventory opens"
+	);
+	check(
+		!ownership.allows_inventory_ui(WEST),
+		"pre-held KiD button does not trigger inventory UI while still held"
+	);
 
-	// Pressing outside world inventory never latches.
-	latch.update(false, true, true, true);
-	check(!latch.suppresses_confirm(false), "confirm pressed outside inventory is not latched");
-	check(!latch.suppresses_secondary(false), "secondary pressed outside inventory is not latched");
-	check(!latch.suppresses_cancel(false), "cancel pressed outside inventory is not latched");
+	// Releasing West returns it to Idle, after which pressing West inside inventory claims it for
+	// UI.
+	ownership.update_slot(WEST, true, false, true);
+	check(ownership.slots[WEST] == PhysicalInputOwner::Idle, "release returns slot to idle");
+	check(
+		ownership.suppresses_gameplay(WEST, true, true),
+		"idle UI-bound button inside inventory is suppressed before press"
+	);
+	ownership.update_slot(WEST, true, true, true);
+	check(
+		ownership.slots[WEST] == PhysicalInputOwner::Inventory,
+		"fresh press inside inventory is owned by inventory"
+	);
+	check(
+		ownership.suppresses_gameplay(WEST, true, true), "inventory-owned press suppresses gameplay"
+	);
+	check(ownership.allows_inventory_ui(WEST), "inventory-owned press drives inventory UI");
+}
+
+void test_multi_binding_rollover_and_trigger_axis_suppression() {
+	constexpr std::size_t WEST = 0;
+	constexpr std::size_t NORTH = 1;
+	constexpr std::size_t RIGHT_TRIGGER = 2;
+	PhysicalInputOwnership<4> ownership;
+
+	// Configure menu_secondary = [west, north] and hold West inside inventory.
+	ownership.update_slot(WEST, true, true, true);
+	ownership.update_slot(NORTH, true, false, true);
+
+	// Close inventory while holding West, then press North (fire_all) as a fresh gameplay press.
+	ownership.update_slot(WEST, false, true, true);
+	ownership.update_slot(NORTH, false, true, true);
+	check(
+		ownership.suppresses_gameplay(WEST, false, true),
+		"West stays suppressed after inventory closes while still held"
+	);
+	check(
+		!ownership.suppresses_gameplay(NORTH, false, true),
+		"fresh North press is NOT suppressed by West being held across close"
+	);
+
+	// Releasing West while North stays held clears West independently.
+	ownership.update_slot(WEST, false, false, true);
+	ownership.update_slot(NORTH, false, true, true);
+	check(
+		!ownership.suppresses_gameplay(WEST, false, true),
+		"releasing West clears West suppression even while North remains held"
+	);
+	check(
+		ownership.slots[NORTH] == PhysicalInputOwner::Gameplay,
+		"North remains gameplay-owned independently"
+	);
+
+	// Trigger bound to menu_secondary pulled inside world inventory suppresses throttle axis
+	// from initial deflection all the way until full release after close.
+	check(
+		ownership.suppresses_gameplay(RIGHT_TRIGGER, true, true),
+		"UI-bound trigger is suppressed in world inventory even during analog ramp"
+	);
+	ownership.update_slot(RIGHT_TRIGGER, true, true, true);
+	ownership.update_slot(RIGHT_TRIGGER, false, true, true);
+	check(
+		ownership.suppresses_gameplay(RIGHT_TRIGGER, false, true),
+		"trigger held across close keeps suppressing throttle axis until released"
+	);
+	ownership.update_slot(RIGHT_TRIGGER, false, false, true);
+	check(
+		!ownership.suppresses_gameplay(RIGHT_TRIGGER, false, true),
+		"releasing trigger restores throttle axis"
+	);
 
 	// Verify passthrough vs suppressed gameplay actions.
 	check(is_world_inventory_passthrough_action("inventory"), "inventory toggle passes through");
@@ -123,6 +187,7 @@ void test_world_inventory_button_latch_and_passthrough() {
 int main() {
 	test_driving_and_world_inventory_contexts();
 	test_menu_escave_and_pause_precedence();
-	test_world_inventory_button_latch_and_passthrough();
+	test_opening_inventory_while_charging_kid_preserves_gameplay_hold();
+	test_multi_binding_rollover_and_trigger_axis_suppression();
 	return failures == 0 ? 0 : 1;
 }
