@@ -73,7 +73,7 @@ item_prm	$ITM12_ID	$ACI_AMMO_IN_PACK	"5"
 
 // Boltoon pack
 item_prm	$ITM13_ID	$ACI_AMMO_DAMAGE	"200"
-item_prm	$ITM13_ID	$ACI_AMMO_IN_PACK	"1"                                                                                                         /* -------------------------------- DEVICES --------------------------------- */
+item_prm	$ITM13_ID	$ACI_AMMO_IN_PACK	"5"                                                                                                         /* -------------------------------- DEVICES --------------------------------- */
 
 // CopteRig
 item_prm	$ITM14_ID	$ACI_DEVICE_WORKING_TIME	 "1000"
