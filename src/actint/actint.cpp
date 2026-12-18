@@ -9765,3 +9765,17 @@ void invItem::set_template(char *p) {
 	pTemplate = new char[sz];
 	strcpy(pTemplate, p);
 }
+
+bool aciGamepadWorldInventoryActive() {
+	return aScrDisp && !(aScrDisp->flags & (AS_ISCREEN | AS_FULLSCR)) &&
+		   aScrDisp->curMode == AS_INV_MODE;
+}
+
+bool aciGamepadEscaveInventoryActive() {
+	return aScrDisp && (aScrDisp->flags & AS_ISCREEN) && (aScrDisp->flags & AS_ISCREEN_INV_MODE);
+}
+
+void aciGamepadCloseWorldInventory() {
+	if (aciGamepadWorldInventoryActive())
+		aScrDisp->send_event(EV_SET_MODE, AS_INFO_MODE);
+}

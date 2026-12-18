@@ -104,6 +104,7 @@ GameSettings default_settings() {
 		{"chat", {"touchpad"}},
 		{"pause", {"start"}},
 		{"menu_confirm", {"south"}},
+		{"menu_secondary", {"west"}},
 		{"menu_cancel", {"east"}},
 	};
 	return settings;

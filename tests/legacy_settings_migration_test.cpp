@@ -368,6 +368,9 @@ void test_gamepad_mapping_and_deadzone_scaling() {
 	CHECK((defaults.input.sdl_gamepad.bindings.at("fire_weapon_2") == BindingList{"dpad_right"}));
 	CHECK((defaults.input.sdl_gamepad.bindings.at("fire_weapon_3") == BindingList{"dpad_down"}));
 	CHECK((defaults.input.sdl_gamepad.bindings.at("fire_weapon_4") == BindingList{"dpad_left"}));
+	CHECK((defaults.input.sdl_gamepad.bindings.at("menu_confirm") == BindingList{"south"}));
+	CHECK((defaults.input.sdl_gamepad.bindings.at("menu_secondary") == BindingList{"west"}));
+	CHECK((defaults.input.sdl_gamepad.bindings.at("menu_cancel") == BindingList{"east"}));
 	for (const auto &[action, bindings] : defaults.input.sdl_gamepad.bindings) {
 		(void)action;
 		for (const std::string &binding : bindings) {
