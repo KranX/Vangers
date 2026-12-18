@@ -12,6 +12,9 @@ Controller / GameMode / GameState / PlayerState / Subsystem; Unity: композ
 
 - [schema.md](schema.md) — краткую схему слоёв;
 - [classes.md](classes.md) — реестр классов, интерфейсов и типов к созданию;
+- [incremental-cleanup-plan.md](incremental-cleanup-plan.md) — отдельный
+  практический план постепенной чистки существующего кода от глобалов и
+  нарушений границ без полного переписывания;
 - [mod-api](../mod-api/README.md) — контракт Lua-модов и мультиплеера
   (ревизия 6);
 - [`network-mod-architecture-plan.md`](../../network-mod-architecture-plan.md) —
