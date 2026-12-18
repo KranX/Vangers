@@ -37,8 +37,8 @@ SDL_JoystickID active_gamepad_id = 0;
 bool gamepad_initialized = false;
 bool message_handler_registered = false;
 bool quant_registered = false;
-bool confirm_pressed = false;
-bool secondary_pressed = false;
+vangers::gamepad::MouseButtonHoldState confirm_mouse_hold;
+vangers::gamepad::MouseButtonHoldState secondary_mouse_hold;
 bool focus_navigation_active = false;
 vangers::gamepad::PhysicalInputOwnership<PHYSICAL_INPUT_SLOT_COUNT> physical_input_ownership;
 Uint64 previous_cursor_time = 0;
@@ -73,21 +73,21 @@ bool gamepad_cursor_context_active() {
 }
 
 void release_confirm() {
-	if (!confirm_pressed)
+	if (!confirm_mouse_hold.pressed)
 		return;
 	if (XGR_MouseObj.flags & XGM_INIT) {
 		XGR_MouseUnPress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
-	confirm_pressed = false;
+	confirm_mouse_hold.pressed = false;
 }
 
 void release_secondary() {
-	if (!secondary_pressed)
+	if (!secondary_mouse_hold.pressed)
 		return;
 	if (XGR_MouseObj.flags & XGM_INIT) {
 		XGR_MouseUnPress(XGM_RIGHT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
-	secondary_pressed = false;
+	secondary_mouse_hold.pressed = false;
 }
 
 void reset_ui_actions() {
@@ -318,28 +318,28 @@ void update_ui_actions(
 	const bool world_inventory_cursor = cursor_visible && context.world_inventory_active;
 	const bool confirm = ui_action_state("menu_confirm", world_inventory_cursor, false);
 	const bool confirm_just_pressed = ui_action_state("menu_confirm", world_inventory_cursor, true);
-	if (actions_enabled && cursor_visible && confirm_just_pressed) {
-		if (focus_navigation_active) {
-			push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN);
-		} else {
-			confirm_pressed = true;
-			XGR_MousePress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
-		}
+	if (actions_enabled && cursor_visible && confirm_just_pressed && focus_navigation_active) {
+		push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN);
 	}
-	if (confirm_pressed && (!actions_enabled || !confirm || !cursor_visible))
-		release_confirm();
+	const auto confirm_transition = confirm_mouse_hold.update(
+		actions_enabled && cursor_visible && !focus_navigation_active, confirm_just_pressed, confirm
+	);
+	if (confirm_transition.press)
+		XGR_MousePress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	if (confirm_transition.release && (XGR_MouseObj.flags & XGM_INIT))
+		XGR_MouseUnPress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 
 	const bool secondary = ui_action_state("menu_secondary", world_inventory_cursor, false);
 	const bool secondary_just_pressed =
 		ui_action_state("menu_secondary", world_inventory_cursor, true);
 	const bool secondary_allowed =
 		actions_enabled && cursor_visible && context.inventory_secondary_allowed;
-	if (secondary_allowed && secondary_just_pressed) {
-		secondary_pressed = true;
+	const auto secondary_transition =
+		secondary_mouse_hold.update(secondary_allowed, secondary_just_pressed, secondary);
+	if (secondary_transition.press)
 		XGR_MousePress(XGM_RIGHT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
-	}
-	if (secondary_pressed && (!secondary_allowed || !secondary))
-		release_secondary();
+	if (secondary_transition.release && (XGR_MouseObj.flags & XGM_INIT))
+		XGR_MouseUnPress(XGM_RIGHT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 
 	const bool cancel_just_pressed = ui_action_state("menu_cancel", world_inventory_cursor, true);
 	if (actions_enabled && world_inventory_cursor && cancel_just_pressed)

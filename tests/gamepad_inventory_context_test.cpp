@@ -6,6 +6,7 @@ namespace {
 
 using vangers::gamepad::evaluate_ui_context;
 using vangers::gamepad::is_world_inventory_passthrough_action;
+using vangers::gamepad::MouseButtonHoldState;
 using vangers::gamepad::PhysicalInputOwner;
 using vangers::gamepad::PhysicalInputOwnership;
 using vangers::gamepad::UiContextInput;
@@ -241,6 +242,43 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	);
 }
 
+void test_overlapping_bindings_emit_balanced_mouse_press_and_release() {
+	constexpr std::size_t WEST = 0;
+	constexpr std::size_t NORTH = 1;
+	PhysicalInputOwnership<4> ownership;
+	MouseButtonHoldState hold;
+
+	auto step = [&](bool allowed, bool west_down, bool north_down) {
+		ownership.update_slot(WEST, true, west_down, west_down, true);
+		ownership.update_slot(NORTH, true, north_down, north_down, true);
+		const bool just_pressed =
+			ownership.is_ui_just_pressed(WEST, true) || ownership.is_ui_just_pressed(NORTH, true);
+		const bool any_held =
+			ownership.is_ui_pressed(WEST, true) || ownership.is_ui_pressed(NORTH, true);
+		return hold.update(allowed, just_pressed, any_held);
+	};
+
+	const auto t1 = step(true, true, false);
+	check(t1.press && !t1.release, "first binding press emits single mouse press");
+
+	const auto t2 = step(true, true, true);
+	check(
+		!t2.press && !t2.release, "overlapping second binding press does not emit duplicate press"
+	);
+
+	const auto t3 = step(true, false, true);
+	check(!t3.press && !t3.release, "releasing first binding while second held keeps button down");
+
+	const auto t4 = step(true, false, false);
+	check(!t4.press && t4.release, "releasing last held binding emits single mouse release");
+
+	// Disabling context while pressed releases cleanly without re-pressing.
+	const auto t5 = step(true, true, false);
+	check(t5.press && !t5.release, "fresh press after full release emits mouse press");
+	const auto t6 = step(false, true, false);
+	check(!t6.press && t6.release, "context exit releases held mouse button");
+}
+
 } // namespace
 
 int main() {
@@ -249,5 +287,6 @@ int main() {
 	test_opening_inventory_while_charging_kid_preserves_gameplay_hold();
 	test_gameplay_hold_through_inventory_to_pause_emits_no_phantom_click();
 	test_multi_binding_rollover_and_trigger_axis_suppression();
+	test_overlapping_bindings_emit_balanced_mouse_press_and_release();
 	return failures == 0 ? 0 : 1;
 }

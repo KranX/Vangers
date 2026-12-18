@@ -128,6 +128,30 @@ template<std::size_t SlotCount> struct PhysicalInputOwnership {
 	}
 };
 
+struct MouseButtonTransition {
+	bool press = false;
+	bool release = false;
+};
+
+// Pairs every synthetic mouse press with a single release even when multiple
+// physical bindings for the same UI action overlap.
+struct MouseButtonHoldState {
+	bool pressed = false;
+
+	MouseButtonTransition update(bool allowed, bool just_pressed, bool any_held) {
+		MouseButtonTransition transition;
+		if (allowed && just_pressed && !pressed) {
+			pressed = true;
+			transition.press = true;
+		}
+		if (pressed && (!allowed || !any_held)) {
+			pressed = false;
+			transition.release = true;
+		}
+		return transition;
+	}
+};
+
 } // namespace vangers::gamepad
 
 #endif
