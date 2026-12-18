@@ -643,23 +643,18 @@ void aParseScript(const char *fname, const char *bname) {
 				} else
 					handle_error("Bad matrix ID");
 				break;
-			case INIT_ITEM_PRM: {
-				const int item_id = script->read_idata();
-				itm = aScrDisp->get_iitem(item_id);
+			case INIT_ITEM_PRM:
+				t_id = script->read_idata();
+				itm = aScrDisp->get_iitem(t_id);
 				if (itm) {
-					const int prm_id = script->read_idata();
+					t_id = script->read_idata();
 					if (!itm->pData)
 						itm->alloc_prm();
-					ptr = itm->pData + prm_id * ACI_MAX_PRM_LEN;
+					ptr = itm->pData + t_id * ACI_MAX_PRM_LEN;
 					script->read_pdata(&ptr);
-					if (item_id == ACI_CRUSTEST_CANNON_AMMO && prm_id == ACI_AMMO_IN_PACK &&
-						!strcmp(ptr, "1")) {
-						strcpy(ptr, "5");
-					}
 				} else
 					handle_error("Bad item ID");
 				break;
-			}
 			case SET_PROMPT_TEXT:
 				if (curMode == AS_INIT_BUTTON) {
 					script->read_pdata(&aBt->promptData, 1);
