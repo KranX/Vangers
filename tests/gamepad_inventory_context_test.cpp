@@ -78,41 +78,80 @@ void test_opening_inventory_while_charging_kid_preserves_gameplay_hold() {
 	PhysicalInputOwnership<4> ownership;
 
 	// Player holds West (activate_kid) while driving before opening inventory.
-	ownership.update_slot(WEST, false, true, true);
+	ownership.update_slot(WEST, false, true, true, true);
 	check(
-		ownership.slots[WEST] == PhysicalInputOwner::Gameplay,
+		ownership.slots[WEST].owner == PhysicalInputOwner::Gameplay,
 		"button pressed while driving is owned by gameplay"
 	);
 
 	// World inventory opens while West is still held: must NOT synthesize release (no premature
 	// jump) and must NOT trigger an inventory RMB click.
-	ownership.update_slot(WEST, true, true, true);
+	ownership.update_slot(WEST, true, true, true, true);
 	check(
 		!ownership.suppresses_gameplay(WEST, true, true),
 		"pre-held KiD button is not suppressed when inventory opens"
 	);
 	check(
-		!ownership.allows_inventory_ui(WEST),
-		"pre-held KiD button does not trigger inventory UI while still held"
+		!ownership.is_ui_just_pressed(WEST, true),
+		"pre-held KiD button does not trigger inventory UI edge"
+	);
+	check(
+		!ownership.is_ui_pressed(WEST, true),
+		"pre-held KiD button does not hold inventory UI while still gameplay-owned"
 	);
 
 	// Releasing West returns it to Idle, after which pressing West inside inventory claims it for
 	// UI.
-	ownership.update_slot(WEST, true, false, true);
-	check(ownership.slots[WEST] == PhysicalInputOwner::Idle, "release returns slot to idle");
+	ownership.update_slot(WEST, true, false, false, true);
+	check(ownership.slots[WEST].owner == PhysicalInputOwner::Idle, "release returns slot to idle");
 	check(
 		ownership.suppresses_gameplay(WEST, true, true),
 		"idle UI-bound button inside inventory is suppressed before press"
 	);
-	ownership.update_slot(WEST, true, true, true);
+	ownership.update_slot(WEST, true, true, true, true);
 	check(
-		ownership.slots[WEST] == PhysicalInputOwner::Inventory,
+		ownership.slots[WEST].owner == PhysicalInputOwner::Inventory,
 		"fresh press inside inventory is owned by inventory"
 	);
 	check(
 		ownership.suppresses_gameplay(WEST, true, true), "inventory-owned press suppresses gameplay"
 	);
-	check(ownership.allows_inventory_ui(WEST), "inventory-owned press drives inventory UI");
+	check(ownership.is_ui_just_pressed(WEST, true), "fresh press inside inventory emits UI edge");
+}
+
+void test_gameplay_hold_through_inventory_to_pause_emits_no_phantom_click() {
+	constexpr std::size_t SOUTH = 0;
+	PhysicalInputOwnership<4> ownership;
+
+	// 1. Hold South (open) during gameplay.
+	ownership.update_slot(SOUTH, false, true, true, true);
+	check(
+		ownership.slots[SOUTH].owner == PhysicalInputOwner::Gameplay,
+		"South pressed in gameplay is gameplay-owned"
+	);
+
+	// 2. Open world inventory without releasing South.
+	ownership.update_slot(SOUTH, true, true, true, true);
+	check(!ownership.is_ui_just_pressed(SOUTH, true), "no confirm edge in world inventory");
+	check(
+		!ownership.is_ui_pressed(SOUTH, true), "gameplay-owned South filtered in world inventory"
+	);
+
+	// 3. Enter Pause while still holding South (world_inventory_active becomes false).
+	ownership.update_slot(SOUTH, false, true, true, true);
+	check(
+		!ownership.is_ui_just_pressed(SOUTH, false),
+		"entering pause while still holding South must not emit a phantom click"
+	);
+
+	// 4. Release South on pause screen, then press it fresh to click a pause button.
+	ownership.update_slot(SOUTH, false, false, false, true);
+	check(!ownership.is_ui_pressed(SOUTH, false), "releasing South clears pressed state");
+	ownership.update_slot(SOUTH, false, true, true, true);
+	check(
+		ownership.is_ui_just_pressed(SOUTH, false),
+		"fresh press of South on pause screen triggers click"
+	);
 }
 
 void test_multi_binding_rollover_and_trigger_axis_suppression() {
@@ -122,12 +161,12 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	PhysicalInputOwnership<4> ownership;
 
 	// Configure menu_secondary = [west, north] and hold West inside inventory.
-	ownership.update_slot(WEST, true, true, true);
-	ownership.update_slot(NORTH, true, false, true);
+	ownership.update_slot(WEST, true, true, true, true);
+	ownership.update_slot(NORTH, true, false, false, true);
 
 	// Close inventory while holding West, then press North (fire_all) as a fresh gameplay press.
-	ownership.update_slot(WEST, false, true, true);
-	ownership.update_slot(NORTH, false, true, true);
+	ownership.update_slot(WEST, false, true, true, true);
+	ownership.update_slot(NORTH, false, true, true, true);
 	check(
 		ownership.suppresses_gameplay(WEST, false, true),
 		"West stays suppressed after inventory closes while still held"
@@ -138,30 +177,50 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	);
 
 	// Releasing West while North stays held clears West independently.
-	ownership.update_slot(WEST, false, false, true);
-	ownership.update_slot(NORTH, false, true, true);
+	ownership.update_slot(WEST, false, false, false, true);
+	ownership.update_slot(NORTH, false, true, true, true);
 	check(
 		!ownership.suppresses_gameplay(WEST, false, true),
 		"releasing West clears West suppression even while North remains held"
 	);
 	check(
-		ownership.slots[NORTH] == PhysicalInputOwner::Gameplay,
+		ownership.slots[NORTH].owner == PhysicalInputOwner::Gameplay,
 		"North remains gameplay-owned independently"
 	);
 
 	// Trigger bound to menu_secondary pulled inside world inventory suppresses throttle axis
-	// from initial deflection all the way until full release after close.
+	// during the analog ramp, emits a single digital edge when crossing threshold, and stays
+	// suppressed across close until fully released.
 	check(
 		ownership.suppresses_gameplay(RIGHT_TRIGGER, true, true),
 		"UI-bound trigger is suppressed in world inventory even during analog ramp"
 	);
-	ownership.update_slot(RIGHT_TRIGGER, true, true, true);
-	ownership.update_slot(RIGHT_TRIGGER, false, true, true);
+	// Analog ramp (0.2 < 0.5): physical_active=true, digital_active=false.
+	ownership.update_slot(RIGHT_TRIGGER, true, true, false, true);
+	check(
+		ownership.suppresses_gameplay(RIGHT_TRIGGER, true, true),
+		"trigger suppresses throttle during analog ramp"
+	);
+	check(
+		!ownership.is_ui_just_pressed(RIGHT_TRIGGER, true),
+		"analog ramp below threshold does not fire UI click"
+	);
+	// Crosses threshold (0.6 >= 0.5): fires digital click once while keeping throttle suppressed.
+	ownership.update_slot(RIGHT_TRIGGER, true, true, true, true);
+	check(
+		ownership.is_ui_just_pressed(RIGHT_TRIGGER, true),
+		"crossing trigger threshold fires UI click edge"
+	);
+	ownership.update_slot(RIGHT_TRIGGER, false, true, true, true);
+	check(
+		!ownership.is_ui_just_pressed(RIGHT_TRIGGER, false),
+		"holding trigger across close does not re-fire UI click"
+	);
 	check(
 		ownership.suppresses_gameplay(RIGHT_TRIGGER, false, true),
 		"trigger held across close keeps suppressing throttle axis until released"
 	);
-	ownership.update_slot(RIGHT_TRIGGER, false, false, true);
+	ownership.update_slot(RIGHT_TRIGGER, false, false, false, true);
 	check(
 		!ownership.suppresses_gameplay(RIGHT_TRIGGER, false, true),
 		"releasing trigger restores throttle axis"
@@ -188,6 +247,7 @@ int main() {
 	test_driving_and_world_inventory_contexts();
 	test_menu_escave_and_pause_precedence();
 	test_opening_inventory_while_charging_kid_preserves_gameplay_hold();
+	test_gameplay_hold_through_inventory_to_pause_emits_no_phantom_click();
 	test_multi_binding_rollover_and_trigger_axis_suppression();
 	return failures == 0 ? 0 : 1;
 }
