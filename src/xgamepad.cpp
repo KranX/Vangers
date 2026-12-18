@@ -404,6 +404,12 @@ bool XGamepadGeneratedKeyEvent(const SDL_Event &event) {
 		   event.key.which == XGAMEPAD_VIRTUAL_KEYBOARD_ID;
 }
 
+bool XGamepadGeneratedButtonEvent(const SDL_Event &event) {
+	return (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+			   event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+		   event.gbutton.which == XGAMEPAD_VIRTUAL_JOYSTICK_ID;
+}
+
 float XGamepadAxisValue(std::string_view logical_axis) {
 	if (!active_gamepad || !controller_enabled())
 		return 0.0f;

@@ -76,34 +76,44 @@ void test_no_spurious_perpendicular_direction_on_release() {
 	check(!nav.held_direction.has_value(), "releasing held axis clears direction");
 }
 
-void test_diagonal_dominance_and_tie_stability() {
+void test_diagonal_dominance_and_jitter_hysteresis() {
 	MenuStickNavigator nav;
 
 	check(
-		nav.update(0.8f, 0.6f, 2000, true) == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+		nav.update(0.71f, 0.70f, 2000, true) == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
 		"dominant X selects horizontal direction"
 	);
-	// Exact tie while holding RIGHT keeps RIGHT without flipping.
+	// Noisy stationary diagonal oscillating around 45 degrees must not bypass repeat throttling.
 	check(
-		!nav.update(0.7f, 0.7f, 2050, true).has_value(),
-		"exact tie preserves already held direction without re-firing"
+		!nav.update(0.70f, 0.71f, 2016, true).has_value(),
+		"small perpendicular overshoot does not switch axis"
+	);
+	check(!nav.update(0.71f, 0.70f, 2032, true).has_value(), "oscillating back does not re-fire");
+	check(
+		!nav.update(0.70f, 0.70f, 2048, true).has_value(),
+		"exact tie preserves held direction without re-firing"
 	);
 	check(
 		nav.held_direction == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
-		"exact tie keeps previously held horizontal direction"
+		"noisy diagonal keeps initial horizontal direction"
+	);
+	check(
+		nav.update(0.70f, 0.71f, 2000 + MENU_STICK_REPEAT_DELAY_MS, true) ==
+			SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+		"noisy diagonal still repeats held direction at normal delay"
 	);
 
-	// Crossing to stronger Y immediately switches direction and restarts repeat delay.
+	// Decisive perpendicular movement exceeding switch margin switches immediately.
 	check(
-		nav.update(0.6f, 0.85f, 2100, true) == SDL_GAMEPAD_BUTTON_DPAD_DOWN,
-		"switching dominant axis fires new direction immediately"
+		nav.update(0.60f, 0.85f, 2500, true) == SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+		"crossing switch margin fires new direction immediately"
 	);
 	check(
-		!nav.update(0.6f, 0.85f, 2100 + MENU_STICK_REPEAT_DELAY_MS - 1, true).has_value(),
+		!nav.update(0.60f, 0.85f, 2500 + MENU_STICK_REPEAT_DELAY_MS - 1, true).has_value(),
 		"direction switch resets initial repeat delay"
 	);
 	check(
-		nav.update(0.6f, 0.85f, 2100 + MENU_STICK_REPEAT_DELAY_MS, true) ==
+		nav.update(0.60f, 0.85f, 2500 + MENU_STICK_REPEAT_DELAY_MS, true) ==
 			SDL_GAMEPAD_BUTTON_DPAD_DOWN,
 		"repeat fires after initial delay on new direction"
 	);
@@ -161,7 +171,7 @@ void test_disable_and_non_finite_reset() {
 int main() {
 	test_cardinal_activation_and_hysteresis();
 	test_no_spurious_perpendicular_direction_on_release();
-	test_diagonal_dominance_and_tie_stability();
+	test_diagonal_dominance_and_jitter_hysteresis();
 	test_auto_repeat_cadence();
 	test_disable_and_non_finite_reset();
 	return failures == 0 ? 0 : 1;
