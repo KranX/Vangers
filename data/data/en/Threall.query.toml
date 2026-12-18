@@ -1,0 +1,5 @@
+[dialogue]
+"prefix" = "What is"
+"postfix" = "counselor?"
+"topic.mechos.title" = "mechos"
+"topic.mechos.0" = "Answer"

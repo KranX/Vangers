@@ -2,13 +2,21 @@
 
 #include "../common.h"
 #include "../global.h"
+#include "../localization/catalog.h"
+#include "../localization/description.h"
+#include "../settings/settings.h"
 #include "../settings/text_encoding.h"
 
 #include "ikeys.h"
 
+#include "../actint/mouse_prompt.h"
+#include "../text/utf8.h"
 #include "hfont.h"
 #include "i_mem.h"
+#include "ime.h"
 #include "iscreen.h"
+#include "ivmap.h"
+#include "text.h"
 
 #include "../actint/a_consts.h"
 #include "../actint/aci_scr.h"
@@ -60,8 +68,8 @@ void put_buf(
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode
 );
@@ -70,8 +78,8 @@ void put_tbuf(
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode,
 	int terr
@@ -100,7 +108,7 @@ void put2fon(int x, int y, int sx, int sy, unsigned char *buf, int lev = 0);
 void change_terrain(int x, int y, int sx, int sy, int terr1, int terr2);
 void put_map(int x, int y, int sx, int sy);
 void get_buf(int x, int y, int sx, int sy, unsigned char *buf);
-void scale_buf(int sx, int sy, int sc, unsigned char *p, unsigned char *p1);
+void scale_buf(int sx, int sy, int sc, const unsigned char *p, unsigned char *p1);
 void dscale_buf(
 	int sx,
 	int sy,
@@ -128,8 +136,6 @@ void smooth_shape(int sx, int sy, unsigned char *buf);
 
 void init_hfonts(void);
 void free_hfonts(void);
-
-void iregRender(int x0, int y0, int x1, int y1);
 
 int iStrLen(unsigned char *p, int f, int space);
 void iPutStr(
@@ -297,7 +303,7 @@ iScreenDispatcher::iScreenDispatcher(void) {
 	ActiveEv = NULL;
 	flags = 0;
 
-	BackupStr = new char[256];
+	BackupStr = new char[iS_STR_BYTES];
 
 	curPal = new unsigned char[768];
 	trgPal = new unsigned char[768];
@@ -396,16 +402,16 @@ iScreenObject::~iScreenObject(void) {
 
 	if (flags & OBJ_TRIGGER) {
 		lst = ((iTriggerObject *)this)->StateElem;
-		delete lst;
+		delete[] lst;
 	}
 	if (flags & OBJ_FON_DATA) {
 		flags ^= OBJ_FON_DATA;
-		delete fonData;
+		delete[] fonData;
 		if (flags & OBJ_STORE_TERRAIN)
-			delete terr_fonData;
+			delete[] terr_fonData;
 	}
 	if (promptData)
-		delete promptData;
+		delete[] promptData;
 }
 
 iScreenElement::iScreenElement(void) {
@@ -559,8 +565,7 @@ void iScreenElement::copy(iScreenElement *dest) {
 	case I_STRING_ELEM:
 		((iStringElement *)dest)->font = ((iStringElement *)this)->font;
 		((iStringElement *)dest)->space = ((iStringElement *)this)->space;
-		sz = strlen(((iStringElement *)this)->string);
-		strcpy(((iStringElement *)dest)->string, ((iStringElement *)this)->string);
+		((iStringElement *)dest)->init_text_line(((iStringElement *)this)->string);
 		break;
 	case I_BITMAP_ELEM:
 	case I_SCROLLER_ELEM:
@@ -614,11 +619,10 @@ void iScreenElement::copy(iScreenElement *dest) {
 	case I_S_STRING_ELEM:
 		((iS_StringElement *)dest)->font = ((iS_StringElement *)this)->font;
 		((iS_StringElement *)dest)->space = ((iS_StringElement *)this)->space;
-		//			  sz = strlen(((iS_StringElement*)this) -> string);
-		//			  ((iS_StringElement*)dest) -> string = new char[sz + 1];
-		strcpy(((iS_StringElement *)dest)->string, ((iS_StringElement *)this)->string);
+		((iS_StringElement *)dest)->init_text_line(((iS_StringElement *)this)->string);
 		break;
 	case I_AVI_ELEM:
+		dest->flags &= ~(EL_DATA_LOADED | EL_BORDER_INIT);
 		((iAVIElement *)dest)->border_type = ((iAVIElement *)this)->border_type;
 		((iAVIElement *)dest)->border_level = ((iAVIElement *)this)->border_level;
 		((iAVIElement *)dest)->border_null_level = ((iAVIElement *)this)->border_null_level;
@@ -643,6 +647,7 @@ void iScreenElement::copy(iScreenElement *dest) {
 		}
 
 		strcpy(((iAVIElement *)dest)->avi_name, ((iAVIElement *)this)->avi_name);
+		((iAVIElement *)dest)->description_key = ((iAVIElement *)this)->description_key;
 		break;
 	case I_AVI_BORDER_ELEM:
 		((iAVIBorderElement *)dest)->border_type = ((iAVIBorderElement *)this)->border_type;
@@ -668,16 +673,16 @@ iStringElement::iStringElement(void) {
 	font = 0;
 	space = I_DEFAULT_SPACE;
 	type = I_STRING_ELEM;
-	string = new char[iSTR_LEN];
-	memset(string, '\0', iSTR_LEN);
+	string = new char[iSTR_BYTES];
+	memset(string, '\0', iSTR_BYTES);
 }
 
 iS_StringElement::iS_StringElement(void) {
 	font = 0;
 	space = I_DEFAULT_SPACE;
 	type = I_S_STRING_ELEM;
-	string = new char[iS_STR_LEN];
-	memset(string, '\0', iS_STR_LEN);
+	string = new char[iS_STR_BYTES];
+	memset(string, '\0', iS_STR_BYTES);
 }
 
 iBitmapElement::iBitmapElement(void) {
@@ -707,6 +712,7 @@ iScrollerElement::iScrollerElement(void) {
 }
 
 iAVIElement::iAVIElement(void) {
+	data = nullptr;
 	border_type = AVI_FLAT_BORDER;
 	border_size = AVI_DEF_BORDER_SIZE;
 	border_level = 0;
@@ -786,8 +792,13 @@ void iAVIBorderElement::free_mem(void) {
 
 void iAVIElement::free(void) {
 	if (flags & EL_DATA_LOADED) {
-		AVIstop(data);
-		AVIclose(data);
+		if (data) {
+			AVIstop(data);
+			AVIclose(data);
+			data = nullptr;
+		}
+		delete description;
+		description = nullptr;
 
 		flags ^= EL_DATA_LOADED;
 	}
@@ -796,6 +807,20 @@ void iAVIElement::free(void) {
 void iAVIElement::load(void) {
 	if (!(flags & EL_DATA_LOADED)) {
 		flags &= ~AVI_STOPPED;
+		if (description_key) {
+			try {
+				description = new vangers::localization::Description(
+					vangers::localization::catalog().text(description_key),
+					vangers::localization::catalog().description_style(description_key)
+				);
+			} catch (const std::exception &error) {
+				const auto message =
+					std::string("Invalid description ") + description_key + ": " + error.what();
+				ErrH.Abort(message.c_str());
+			}
+			flags |= EL_DATA_LOADED;
+			return;
+		}
 
 		iResBuf->init();
 		*iResBuf < iVideoPathDefault < avi_name;
@@ -878,16 +903,23 @@ void iBitmapElement::load_shape(void) {
 
 void iAVIElement::init_size(void) {
 	if (flags & EL_DATA_LOADED) {
-		SizeX = AVIwidth(data);
-		SizeY = AVIheight(data);
+		SizeX = description ? description->width : AVIwidth(data);
+		SizeY = description ? description->height : AVIheight(data);
 	}
 }
 
 void iAVIElement::change_avi(char *fname) {
 	free();
+	description_key = nullptr;
 	if (avi_name != fname) {
 		strcpy(avi_name, fname);
 	}
+	load();
+}
+
+void iAVIElement::change_description(const char *key) {
+	free();
+	description_key = key;
 	load();
 }
 
@@ -1376,8 +1408,33 @@ void iBitmapElement::free(void) {
 	if ((flags & EL_DATA_LOADED)) {
 		flags ^= EL_DATA_LOADED;
 		delete[] fdata;
+		fdata = NULL; // A later free must not unregister another buffer reusing this address.
 	}
 }
+
+namespace {
+bool editing_field(const iScreenElement *element) {
+	return iScrDisp && (iScrDisp->flags & SD_INPUT_STRING) && iScrDisp->ActiveEl == element &&
+		   !(element->flags & EL_KEY_NAME);
+}
+
+vangers::ime::Line input_line(iScreenElement *element) {
+	const auto *obj = static_cast<iScreenObject *>(element->owner);
+	const int width = obj->flags & OBJ_AUTO_SIZE
+						  ? I_RES_X - 2 * (obj->ShadowSize + std::abs(obj->align_x_offs) + 1)
+						  : obj->SizeX;
+	if (element->type == I_STRING_ELEM) {
+		auto *e = static_cast<iStringElement *>(element);
+		return vangers::ime::field_line(e->string, width, [&](const char *text) {
+			return iStrLen((unsigned char *)text, e->font, e->space);
+		});
+	}
+	auto *e = static_cast<iS_StringElement *>(element);
+	return vangers::ime::field_line(e->string, width, [&](const char *text) {
+		return aStrLen32Utf8(text, e->font, e->space);
+	});
+}
+} // namespace
 
 #define iS_STR_COL_START 144
 #define iS_STR_COL_SIZE 1
@@ -1462,6 +1519,13 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 		break;
 	}
 
+	vangers::ime::Line input;
+	if (editing_field(this)) {
+		input = input_line(this);
+		data = (unsigned char *)input.text.data();
+		input.place(x + lX - iScreenOffs, y + lY, SizeY);
+	}
+
 	if (scale != 256)
 		sc = (sc * scale) >> 8;
 
@@ -1514,8 +1578,7 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 			//				  iPutS_Str(dx1,dy1,((iS_StringElement*)this) ->
 			// font,col,data,bsx,bsy,p,((iStringElement*)this) -> space);
 			//				  s_smooth_buf(bsx,bsy,p,0,iS_STR_SEG_START_COL);
-
-			aPutStr32(
+			aPutStr32Utf8(
 				dx1,
 				dy1,
 				((iS_StringElement *)this)->font,
@@ -1523,6 +1586,7 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 				col_sz,
 				data,
 				bsx,
+				bsy,
 				p,
 				((iStringElement *)this)->space
 			);
@@ -1877,15 +1941,22 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 			lev = (null_lev * abs(sc)) >> 8;
 
 			if (((iAVIElement *)this)->check_visible() && !(menu && menu->flags & FM_ACTIVE)) {
-				AVIPrepareFrame(((iAVIElement *)this)->data);
-				AVIDrawFrame(
-					((iAVIElement *)this)->data,
-					offsetX,
-					offsetY,
-					xgrScreenSizeX,
-					screenRgba,
-					lev / 82.0f
-				);
+				auto *avi = static_cast<iAVIElement *>(this);
+				if (avi->description) {
+					avi->description->draw(
+						screenRgba, xgrScreenSizeX, XGR_MAXY, offsetX, offsetY, lev / 82.0f
+					);
+				} else {
+					AVIPrepareFrame(avi->data);
+					AVIDrawFrame(
+						((iAVIElement *)this)->data,
+						offsetX,
+						offsetY,
+						xgrScreenSizeX,
+						screenRgba,
+						lev / 82.0f
+					);
+				}
 
 				if (((iAVIElement *)this)->ibs)
 					((iAVIElement *)this)->ibs->show(screen);
@@ -1971,6 +2042,9 @@ void iScreenObject::init(void) {
 			((iBitmapElement *)p)->bSizeY = p->SizeY;
 		}
 
+		// Auto-sized fields must center and restore the same run they draw.
+		if (!p->SizeX && editing_field(p))
+			p->SizeX = input_line(p).advance;
 		if (!p->SizeX) {
 			if (p->type == I_BITMAP_ELEM || p->type == I_SCROLLER_ELEM) {
 				((iBitmapElement *)p)->init_size();
@@ -1997,7 +2071,7 @@ void iScreenObject::init(void) {
 					}
 				} else {
 					if (p->type == I_S_STRING_ELEM) {
-						p->SizeX = aStrLen32(
+						p->SizeX = aStrLen32Utf8(
 							((iS_StringElement *)p)->string,
 							((iS_StringElement *)p)->font,
 							((iS_StringElement *)p)->space
@@ -2035,16 +2109,12 @@ void iScreenObject::init(void) {
 			}
 		}
 		if (p->type == I_AVI_ELEM) {
-			iResBuf->init();
-			*iResBuf < iVideoPathDefault < ((iAVIElement *)p)->avi_name;
-			if (!AVIopen(
-					iResBuf->address(),
-					AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
-					0,
-					&(((iAVIElement *)p)->data)
-				)) {
+			if (static_cast<iAVIElement *>(p)->description_key) {
+				p->SizeX = vangers::localization::Description::width;
+				p->SizeY = vangers::localization::Description::height;
+			} else {
 				iResBuf->init();
-				*iResBuf < iVideoPath < ((iAVIElement *)p)->avi_name;
+				*iResBuf < iVideoPathDefault < ((iAVIElement *)p)->avi_name;
 				if (!AVIopen(
 						iResBuf->address(),
 						AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
@@ -2052,21 +2122,31 @@ void iScreenObject::init(void) {
 						&(((iAVIElement *)p)->data)
 					)) {
 					iResBuf->init();
-					*iResBuf < iVideoPath < iEMPTY_AVI;
+					*iResBuf < iVideoPath < ((iAVIElement *)p)->avi_name;
 					if (!AVIopen(
 							iResBuf->address(),
 							AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
 							0,
 							&(((iAVIElement *)p)->data)
-						))
-						ErrH.Abort(AVInotFound);
+						)) {
+						iResBuf->init();
+						*iResBuf < iVideoPath < iEMPTY_AVI;
+						if (!AVIopen(
+								iResBuf->address(),
+								AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
+								0,
+								&(((iAVIElement *)p)->data)
+							))
+							ErrH.Abort(AVInotFound);
+					}
 				}
+				if (!p->SizeX)
+					p->SizeX = AVIwidth(((iAVIElement *)p)->data);
+				if (!p->SizeY)
+					p->SizeY = AVIheight(((iAVIElement *)p)->data);
+				AVIclose(((iAVIElement *)p)->data);
+				((iAVIElement *)p)->data = nullptr;
 			}
-			if (!p->SizeX)
-				p->SizeX = AVIwidth(((iAVIElement *)p)->data);
-			if (!p->SizeY)
-				p->SizeY = AVIheight(((iAVIElement *)p)->data);
-			AVIclose(((iAVIElement *)p)->data);
 
 			flags |= OBJ_AVI_PRESENT;
 		}
@@ -2192,14 +2272,18 @@ void iScreenObject::init(void) {
 }
 
 void iScreenObject::redraw(int mode) {
+	// Preserve the bitmap fallback; procedural TTF relief can cast longer shadows.
+	const auto render = vangers::settings::settings_manager().get().video.ttf_text
+							? iregRenderToScreen
+							: iregRender;
 	int hide_mode = flags & OBJ_HIDE;
 	iScreenElement *p = (iScreenElement *)ElementList->last;
 
 	if (flags & OBJ_PIC_PRESENT && flags & OBJ_CLEAR_FON) {
 		if (FlushX == -1) {
-			iregRender(PosX, PosY, PosX + SizeX, PosY + SizeY);
+			render(PosX, PosY, PosX + SizeX, PosY + SizeY);
 		} else {
-			iregRender(FlushX, FlushY, FlushX + FlushSX, FlushY + FlushSY);
+			render(FlushX, FlushY, FlushX + FlushSX, FlushY + FlushSY);
 		}
 		flags ^= OBJ_CLEAR_FON;
 	}
@@ -2250,9 +2334,9 @@ void iScreenObject::redraw(int mode) {
 	}
 	if (!(flags & OBJ_AVI_PRESENT) && !(flags & OBJ_AVI_BORDER) && !(flags & OBJ_PIC_PRESENT)) {
 		if (FlushX == -1) {
-			iregRender(PosX, PosY, PosX + SizeX, PosY + SizeY);
+			render(PosX, PosY, PosX + SizeX, PosY + SizeY);
 		} else {
-			iregRender(FlushX, FlushY, FlushX + FlushSX, FlushY + FlushSY);
+			render(FlushX, FlushY, FlushX + FlushSX, FlushY + FlushSY);
 		}
 	}
 
@@ -3344,6 +3428,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 }
 
 void iScreenDispatcher::free_mem(void) {
+	if (flags & SD_INPUT_STRING)
+		vangers::ime::stop();
 	iScreenObject *obj;
 
 	if (!actIntLog) {
@@ -3581,7 +3667,7 @@ void iScreen::init_prompt(void) {
 	while (obj) {
 		if (obj->promptData) {
 			pr = new XGR_MousePromptData(obj->PosX, obj->PosY, obj->SizeX, obj->SizeY, 0);
-			pr->set_text(obj->promptData);
+			vangers::actint::set_mouse_prompt(pr, obj->promptData);
 			if (obj->promptID)
 				pr->ID = obj->promptID;
 			promptData->AddElement((XListElement *)pr);
@@ -3838,11 +3924,28 @@ void iAVIElement::prev_avi(void) {
 }
 
 void iStringElement::init_string(const char *ptr) {
-	strcpy(string, ptr);
+	vangers::iscreen::copy_text(string, ptr, iSTR_LEN - 1);
 }
 
-void iS_StringElement::init_string(char *ptr) {
-	strcpy(string, ptr);
+void iS_StringElement::init_string(const char *ptr) {
+	vangers::iscreen::copy_text(string, ptr, iS_STR_LEN - 1);
+}
+
+namespace {
+void replace_text_line(char *&buffer, const std::string &text, size_t minimum) {
+	// These are display elements, not editable fields; their old scalar input caps
+	// must not truncate a measured line consisting of many narrow glyphs.
+	auto *replacement = new char[std::max(minimum, text.size() + 1)]{};
+	std::memcpy(replacement, text.c_str(), text.size() + 1);
+	delete[] buffer;
+	buffer = replacement;
+}
+} // namespace
+void iStringElement::init_text_line(const std::string &text) {
+	replace_text_line(string, text, iSTR_BYTES);
+}
+void iS_StringElement::init_text_line(const std::string &text) {
+	replace_text_line(string, text, iS_STR_BYTES);
 }
 
 void iScreenDispatcher::init_input_string(iScreenElement *p) {
@@ -3879,23 +3982,22 @@ void iScreenDispatcher::init_input_string(iScreenElement *p) {
 	}
 	ActiveEl = p;
 	flags |= SD_INPUT_STRING;
+	// Keep SDL text focus during key binding too: gamepad UI shortcuts
+	// are suspended while the editor captures the next button.
+	vangers::ime::start();
 }
 
 void iScreenDispatcher::input_string_quant(void) {
-	if (!SDL_StartTextInput(XGR_Obj.get_window()))
-		ErrH.Abort(SDL_GetError(), XERR_USER, 0);
 	int sz, init_flag = 0, redraw_flag = 0;
 	iListElementPtr *tmp;
 	iScreenObject *obj;
 	unsigned char *ptr = NULL;
 	const char *key_name = NULL;
-	unsigned char code;
-	HFont *hfnt = NULL;
 
 	switch (ActiveEl->type) {
 	case I_STRING_ELEM:
 		ptr = (unsigned char *)(((iStringElement *)ActiveEl)->string);
-		hfnt = HFntTable[(((iStringElement *)ActiveEl)->font)];
+
 		break;
 	case I_S_STRING_ELEM:
 		ptr = (unsigned char *)(((iS_StringElement *)ActiveEl)->string);
@@ -3908,16 +4010,15 @@ void iScreenDispatcher::input_string_quant(void) {
 	while (KeyBuf->size) {
 		SDL_Event *event = KeyBuf->get();
 		if (event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-			event->type != SDL_EVENT_TEXT_INPUT)
+			event->type != SDL_EVENT_TEXT_INPUT && event->type != SDL_EVENT_TEXT_EDITING)
 			continue;
 
 		if (!(ActiveEl->flags & EL_KEY_NAME)) {
+			if (vangers::ime::consume(*event)) {
+				init_flag = redraw_flag = 1;
+				continue;
+			}
 			if (event->type == SDL_EVENT_KEY_DOWN) {
-				if (event->key.key > 0 && event->key.key < 127) {
-					code = event->key.key;
-				} else {
-					continue;
-				}
 				switch (event->key.key) {
 				case SDLK_RETURN:
 					sz = strlen((char *)ptr);
@@ -3926,7 +4027,6 @@ void iScreenDispatcher::input_string_quant(void) {
 					flags |= SD_FINISH_INPUT;
 					init_flag = 1;
 					redraw_flag = 1;
-					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				case SDLK_ESCAPE:
 					strcpy((char *)ptr, BackupStr);
@@ -3934,54 +4034,38 @@ void iScreenDispatcher::input_string_quant(void) {
 					flags |= SD_FINISH_INPUT;
 					init_flag = 1;
 					redraw_flag = 1;
-					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				case SDLK_LEFT:
 				case SDLK_BACKSPACE:
 					sz = strlen((char *)ptr);
 					if (sz > 1) {
-						ptr[sz - 1] = 0;
-						ptr[sz - 2] = '_';
+						std::string value((char *)ptr, sz - 1);
+						vangers::text::pop_back(value);
+						value += '_';
+						strcpy((char *)ptr, value.c_str());
 						init_flag = 1;
 						redraw_flag = 1;
 					}
 					break;
 				}
 			} else if (event->type == SDL_EVENT_TEXT_INPUT) {
-				if (!(ActiveEl->flags & EL_NUMBER)) {
-					const std::string encoded = vangers::settings::utf8_to_cp866(event->text.text);
-					code = encoded.empty() ? ' ' : static_cast<unsigned char>(encoded.front());
-					if ((hfnt->data[code]->Flags & NULL_HCHAR) && code != ' ') {
-						break;
-					}
-					sz = strlen((char *)ptr);
-					if (sz < cur_max_input) {
-						ptr[sz - 1] = code;
-						ptr[sz] = '_';
-						ptr[sz + 1] = 0;
-
-						init_flag = 1;
-						redraw_flag = 1;
-					}
-				} else {
-					if ((unsigned char)event->text.text[0] >= '0' &&
-						(unsigned char)event->text.text[0] <= '9') {
-						code = event->text.text[0];
-						if (hfnt && (hfnt->data[code]->Flags & NULL_HCHAR) && code != ' ')
-							break;
-						sz = strlen((char *)ptr);
-						if (sz < cur_max_input) {
-							ptr[sz - 1] = code;
-							ptr[sz] = '_';
-							ptr[sz + 1] = 0;
-
-							init_flag = 1;
-							redraw_flag = 1;
-						}
-					}
+				// Even a filtered or over-limit commit removes the preview.
+				init_flag = redraw_flag = 1;
+				sz = strlen((char *)ptr);
+				std::string value((char *)ptr, sz ? sz - 1 : 0);
+				const auto maximum = std::min(
+					cur_max_input - 1,
+					ActiveEl->type == I_STRING_ELEM ? iSTR_LEN - 1 : iS_STR_LEN - 1
+				);
+				if (maximum > 0 && vangers::iscreen::append_input(
+									   value, event->text.text, maximum, ActiveEl->flags & EL_NUMBER
+								   )) {
+					value += '_';
+					strcpy((char *)ptr, value.c_str());
 				}
 			}
-		} else {
+		} else if (event->type == SDL_EVENT_KEY_DOWN ||
+				   event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
 			int k = sdlEventToCode(event);
 			if (!(k & 0x1000)) {
 				switch (k) {
@@ -3992,24 +4076,30 @@ void iScreenDispatcher::input_string_quant(void) {
 					init_flag = 1;
 					redraw_flag = 1;
 					iScreenLastInput = k;
-					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				default:
 					key_name = iGetKeyNameText(k, lang());
 					if (flags & SD_INPUT_STRING && key_name) {
 						if (!(ActiveEl->flags & EL_JOYSTICK_KEY) || (k & iJOYSTICK_MASK)) {
-							strcpy((char *)ptr, key_name);
+							vangers::iscreen::copy_text(
+								(char *)ptr,
+								key_name,
+								ActiveEl->type == I_STRING_ELEM ? iSTR_LEN - 1 : iS_STR_LEN - 1
+							);
 							flags ^= SD_INPUT_STRING;
 							flags |= SD_FINISH_INPUT;
 							init_flag = 1;
 							redraw_flag = 1;
 							iScreenLastInput = k;
-							SDL_StopTextInput(XGR_Obj.get_window());
 						}
 					}
 					break;
 				}
 			}
+		}
+		if (!(flags & SD_INPUT_STRING)) {
+			vangers::ime::stop();
+			break;
 		}
 	}
 	if (init_flag) {
@@ -4349,142 +4439,123 @@ void iStringElement::init_size(void) {
 void iS_StringElement::init_size(void) {
 	//	  SizeX = iS_StrLen((unsigned char*)string,font,space);
 	//	  SizeY = iScrFontTable[font] -> SizeY;
-	SizeX = aStrLen32(string, font, space);
+	SizeX = aStrLen32Utf8(string, font, space);
 	SizeY = aStrHeight32(font);
 }
 
-iTextData::iTextData(void) {
-	ID = 0;
-	flags = 0;
-
-	numLines = curLine = 0;
-
-	fname = NULL;
-	data = NULL;
-	mem_heap = NULL;
-	objName = NULL;
-}
-
-iTextData::~iTextData(void) {
-	if (fname)
-		delete[] fname;
-	if (mem_heap)
-		delete mem_heap;
-	if (data)
-		delete data;
-	if (objName)
-		delete objName;
+std::string
+iTextData::read(const std::filesystem::path &path, vangers::settings::TextEncoding encoding) {
+	XStream fh(path, XS_IN);
+	std::string bytes(fh.size(), '\0');
+	if (!bytes.empty())
+		fh.read(bytes.data(), bytes.size());
+	return vangers::settings::decode_text(bytes, encoding);
 }
 
 void iTextData::load(void) {
-	XStream fh;
-	int i, l = 0, num_len = 0;
-
-	fh.open(fname, XS_IN);
-	// mem_heap = aciLoadPackedFile(fh,heap_size);
-
-	heap_size = fh.size();
-	mem_heap = new char[heap_size];
-	fh.read(mem_heap, heap_size);
-
-	fh.close();
-
-	for (i = 0; i < heap_size; i++) {
-		if (mem_heap[i] == '\n')
-			num_len++;
-	}
-
-	data = new char *[num_len];
-	for (i = 0; i < num_len; i++)
-		data[i] = NULL;
-
-	data[0] = mem_heap;
-
-	numLines = num_len;
-
-	for (i = 0; i < heap_size; i++) {
-		if (mem_heap[i] == '\n') {
-			l++;
-			mem_heap[i] = 0;
-			if (l <= num_len - 1)
-				data[l] = mem_heap + i + 1;
-		}
-	}
-
-	for (i = 0; i < heap_size; i++) {
-		if (mem_heap[i] == '\r')
-			mem_heap[i] = 0;
-	}
+	free();
+	source_text = read(fname, encoding);
+	lines = vangers::iscreen::text_lines(source_text);
 	reset();
-
 	flags |= iTEXT_DATA_LOADED;
 }
 
+void iTextData::layout_for(iScreenObject *object) {
+	if (layout_ready)
+		return;
+	if (!object->ElementList->Size)
+		ErrH.Abort("Text page box must fit at least one row");
+	auto *element = (iScreenElement *)object->ElementList->first;
+	const auto measure = [&](std::string_view line) {
+		const std::string value(line);
+		if (element->type == I_STRING_ELEM) {
+			auto *e = (iStringElement *)element;
+			return iStrLen((unsigned char *)value.c_str(), e->font, e->space);
+		}
+		auto *e = (iS_StringElement *)element;
+		return aStrLen32Utf8(value.c_str(), e->font, e->space);
+	};
+	// The existing row template defines the vertical rhythm. Only rows inside
+	// its logical box can consume source lines; hidden overflow is not a page.
+	layout_rows = 0;
+	for (auto *row = element; layout_rows < object->ElementList->Size;
+		row = (iScreenElement *)row->next) {
+		if (row->type != I_STRING_ELEM && row->type != I_S_STRING_ELEM)
+			ErrH.Abort("Text page requires a text row template");
+		const int height = row->type == I_STRING_ELEM
+							   ? HFntTable[((iStringElement *)row)->font]->SizeY
+							   : aStrHeight32(((iS_StringElement *)row)->font);
+		if (row->lY + height > object->SizeY)
+			break;
+		++layout_rows;
+	}
+	if (!layout_rows)
+		ErrH.Abort("Text page box must fit at least one row");
+	const auto pages = vangers::text::paginate(
+		vangers::text::layout_lines(
+			source_text,
+			flow_width ? std::min(flow_width, std::max(1, object->SizeX))
+					   : std::max(1, object->SizeX),
+			measure,
+			flow_width ? vangers::text::LineMode::Paragraphs : vangers::text::LineMode::Preserve
+		),
+		layout_rows,
+		/*skip_page_separator=*/true
+	);
+	lines.clear();
+	for (size_t i = 0; i < pages.size(); ++i) {
+		lines.insert(lines.end(), pages[i].begin(), pages[i].end());
+		if (i + 1 < pages.size())
+			while (lines.size() % layout_rows)
+				lines.emplace_back();
+	}
+	layout_ready = true;
+	reset();
+}
+
+int iTextData::page_size(iScreenObject *object) {
+	layout_for(object);
+	return layout_rows;
+}
+
 void iTextData::free(void) {
-	numLines = curLine = 0;
-
-	if (mem_heap) {
-		delete[] mem_heap;
-	}
-	if (data) {
-		delete[] data;
-	}
-
-	data = NULL;
-	mem_heap = NULL;
-
+	layout_ready = false;
+	source_text.clear();
+	lines.clear();
+	curLine = 0;
 	flags &= ~iTEXT_DATA_LOADED;
 }
 
 void iTextData::copy(iScreenObject *p) {
-	int i;
-	iScreenElement *el;
-
-	char *ptr;
-
-	el = (iScreenElement *)p->ElementList->first;
-	for (i = 0; i < p->ElementList->Size; i++) {
-		ptr = NULL;
-		switch (el->type) {
-		case I_STRING_ELEM:
-			ptr = ((iStringElement *)el)->string;
-			break;
-		case I_S_STRING_ELEM:
-			ptr = ((iS_StringElement *)el)->string;
-			break;
+	layout_for(p);
+	auto *el = static_cast<iScreenElement *>(p->ElementList->first);
+	const std::string blank = " ";
+	for (int i = 0; i < p->ElementList->Size; ++i, el = static_cast<iScreenElement *>(el->next)) {
+		if (el->type != I_STRING_ELEM && el->type != I_S_STRING_ELEM)
+			continue;
+		const auto &value =
+			i < layout_rows && !eof() && curLine < int(lines.size()) ? lines[curLine++] : blank;
+		if (el->type == I_STRING_ELEM) {
+			auto *row = static_cast<iStringElement *>(el);
+			row->init_text_line(value);
+			row->init_size();
+		} else {
+			auto *row = static_cast<iS_StringElement *>(el);
+			row->init_text_line(value);
+			row->init_size();
 		}
-		if (ptr) {
-			if (!(flags & iTEXT_EOF))
-				read_str(ptr);
-			else
-				strcpy(ptr, " ");
-
-			switch (el->type) {
-			case I_STRING_ELEM:
-				((iStringElement *)el)->init_size();
-				break;
-			case I_S_STRING_ELEM:
-				((iS_StringElement *)el)->init_size();
-				break;
-			}
-			el->init_align();
-		}
-		el = (iScreenElement *)el->next;
+		if (curLine >= int(lines.size()))
+			flags |= iTEXT_EOF;
+		el->init_align();
 	}
-}
-
-void iTextData::read_str(char *p) {
-	if (flags & iTEXT_EOF)
-		return;
-	strcpy(p, data[curLine]);
-	curLine++;
-	if (curLine >= numLines)
-		flags |= iTEXT_EOF;
 }
 
 void iTextData::reset(void) {
 	curLine = 0;
-	flags &= ~iTEXT_EOF;
+	if (!lines.empty())
+		flags &= ~iTEXT_EOF;
+	else
+		flags |= iTEXT_EOF;
 }
 
 void iScreenDispatcher::init_texts(void) {
@@ -4504,54 +4575,38 @@ void iScreenDispatcher::finit_texts(void) {
 	}
 }
 
-void iScreenDispatcher::next_text(void) {
-	int id = 0;
-
-	if (curText)
-		id = curText->ID + 1;
-	if (lang() != RUSSIAN) {
-		if (!id || id > iTEXT_ENG_MAX)
-			id = iTEXT_ENG1_ID;
-	} else {
-		if (!id || id > iTEXT_RUS_MAX)
-			id = iTEXT_RUS1_ID;
+// The loaded resource defines the document sequence; a locale may borrow either
+// legacy layout, and English fallback must not depend on the Language adapter.
+static iTextData *adjacent_text(iList *texts, const iTextData *current, bool forward) {
+	iTextData *best = nullptr;
+	for (auto *p = static_cast<iTextData *>(texts->last); p;
+		p = static_cast<iTextData *>(p->prev)) {
+		if (current && (forward ? p->ID <= current->ID : p->ID >= current->ID))
+			continue;
+		if (!best || (forward ? p->ID < best->ID : p->ID > best->ID))
+			best = p;
 	}
-	curText = get_text(id);
-	if (!curText)
-		return;
-	curText->reset();
+	return best;
+}
+
+void iScreenDispatcher::next_text(void) {
+	auto *next = adjacent_text(texts, curText, true);
+	curText = next ? next : adjacent_text(texts, nullptr, true);
+	if (curText)
+		curText->reset();
 }
 
 void iScreenDispatcher::prev_text(void) {
-	int id = 0;
-
-	if (curText)
-		id = curText->ID - 1;
-	if (lang() != RUSSIAN) {
-		if (id <= 0)
-			return;
-	} else {
-		if (id <= iTEXT_RUS1_ID - 1)
-			return;
-	}
-	curText = get_text(id);
 	if (!curText)
 		return;
-	curText->reset();
-}
-
-iTextData *iScreenDispatcher::get_text(int id) {
-	iTextData *p = (iTextData *)texts->last;
-	while (p) {
-		if (p->ID == id)
-			return p;
-		p = (iTextData *)p->prev;
+	if (auto *previous = adjacent_text(texts, curText, false)) {
+		curText = previous;
+		curText->reset();
 	}
-	return NULL;
 }
 
 int iScreenDispatcher::copy_text_next(iScreen *scr, int mode) {
-	int id, end_code, next_code;
+	int end_code, next_code;
 	iScreenObject *obj = (iScreenObject *)scr->get_object("Text00");
 	iStringElement *title_obj = (iStringElement *)scr->get_object("TextTitle00");
 	if (obj) {
@@ -4559,36 +4614,21 @@ int iScreenDispatcher::copy_text_next(iScreen *scr, int mode) {
 			next_text();
 		} else {
 			if (curText->eof()) {
-				id = curText->ID + 1;
 				ActiveEv->flags &= ~EV_ACTIVE;
 				ActiveEv = NULL;
 
 				end_code = (mode) ? iTEXT_END_EVENT_CODE1 : iTEXT_END_EVENT_CODE0;
 				next_code = (mode) ? iTEXT_NEXT_EVENT_CODE1 : iTEXT_NEXT_EVENT_CODE0;
-				if (lang() != RUSSIAN) {
-					if (id > iTEXT_ENG_MAX) {
-						key_trap(end_code);
-					} else {
-						next_text();
-						if (title_obj) {
-							strcpy(title_obj->string, curText->objName);
-							title_obj->init_size();
-							title_obj->init_align();
-						}
-						key_trap(next_code);
-					}
+				if (!adjacent_text(texts, curText, true)) {
+					key_trap(end_code);
 				} else {
-					if (id > iTEXT_RUS_MAX) {
-						key_trap(end_code);
-					} else {
-						next_text();
-						if (title_obj) {
-							strcpy(title_obj->string, curText->objName);
-							title_obj->init_size();
-							title_obj->init_align();
-						}
-						key_trap(next_code);
+					next_text();
+					if (title_obj) {
+						title_obj->init_string(curText->objName);
+						title_obj->init_size();
+						title_obj->init_align();
 					}
+					key_trap(next_code);
 				}
 				return 1;
 			}
@@ -4598,7 +4638,7 @@ int iScreenDispatcher::copy_text_next(iScreen *scr, int mode) {
 			return 0;
 
 		if (title_obj) {
-			strcpy(title_obj->string, curText->objName);
+			title_obj->init_string(curText->objName);
 			title_obj->init_size();
 			title_obj->init_align();
 		}
@@ -4608,44 +4648,35 @@ int iScreenDispatcher::copy_text_next(iScreen *scr, int mode) {
 }
 
 int iScreenDispatcher::copy_text_prev(iScreen *scr, int mode) {
-	int id, prev_code;
+	int prev_code;
 	iScreenObject *obj = (iScreenObject *)scr->get_object("Text00");
 	iStringElement *title_obj = (iStringElement *)scr->get_object("TextTitle00");
 	if (obj) {
 		if (!curText) {
 			next_text();
 		} else {
-			if (curText->curLine <= obj->ElementList->Size) {
-				id = curText->ID - 1;
+			const int capacity = curText->page_size(obj);
+			if (curText->curLine <= capacity) {
 				ActiveEv->flags &= ~EV_ACTIVE;
 				ActiveEv = NULL;
 
 				prev_code = (mode) ? iTEXT_PREV_EVENT_CODE1 : iTEXT_PREV_EVENT_CODE0;
-				if ((lang() != RUSSIAN && id > 0) || id > iTEXT_RUS1_ID - 1) {
+				if (adjacent_text(texts, curText, false)) {
 					prev_text();
 					if (title_obj) {
-						strcpy(title_obj->string, curText->objName);
+						title_obj->init_string(curText->objName);
 						title_obj->init_size();
 						title_obj->init_align();
 					}
-					curText->curLine = curText->numLines -
-									   (curText->numLines % obj->ElementList->Size) +
-									   obj->ElementList->Size * 2;
+					const int previous_capacity = curText->page_size(obj);
+					curText->curLine =
+						((std::max(1, int(curText->lines.size())) - 1) / previous_capacity + 2) *
+						previous_capacity;
 					key_trap(prev_code);
 				}
 				return 1;
 			} else {
-				if (curText->curLine >= obj->ElementList->Size * 2) {
-					if (curText->curLine != curText->numLines)
-						curText->curLine -= obj->ElementList->Size * 2;
-					else
-						curText->curLine -=
-							obj->ElementList->Size + (curText->numLines % obj->ElementList->Size);
-				} else {
-					ActiveEv->flags &= ~EV_ACTIVE;
-					ActiveEv = NULL;
-					return 1;
-				}
+				curText->curLine = std::max(0, ((curText->curLine - 1) / capacity - 1) * capacity);
 			}
 		}
 
@@ -4653,7 +4684,7 @@ int iScreenDispatcher::copy_text_prev(iScreen *scr, int mode) {
 			return 0;
 
 		if (title_obj) {
-			strcpy(title_obj->string, curText->objName);
+			title_obj->init_string(curText->objName);
 			title_obj->init_size();
 			title_obj->init_align();
 		}

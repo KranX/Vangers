@@ -1,7 +1,12 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
+#include "../saves/text.h"
 #include "lang.h"
+#include <algorithm>
+#include <iostream>
+#include <stdexcept>
+#include <utility>
 #include <zlib.h>
 
 #if defined(__APPLE__) || (defined(__GNUC__) && __GNUC__ < 9)
@@ -21,7 +26,6 @@
 #include "../iscreen/iscreen.h"
 #include "../iscreen/iscript.h"
 
-#include "../units/magnum.h"
 #include "../units/uvsapi.h"
 #include "item_api.h"
 
@@ -30,8 +34,77 @@
 
 #include "a_consts.h"
 
-#include "aci_str.h"
+#include "../settings/settings.h"
+#include "../text/layout.h"
+#include "../text/utf8.h"
 #include "actint.h"
+#include "localization/catalog.h"
+#include "localization/description.h"
+#include "text.h"
+#include "ttf_font.h"
+
+namespace {
+std::unique_ptr<vangers::actint::TtfFont> ttf_font;
+
+void init_ttf_font() {
+	if (ttf_font || !vangers::settings::settings_manager().get().video.ttf_text)
+		return;
+	try {
+		ttf_font = std::make_unique<vangers::actint::TtfFont>();
+	} catch (const std::exception &error) {
+		ErrH.Abort(error.what());
+	}
+}
+
+vangers::actint::TextLayout
+native_layout(const char *text, const vangers::actint::FontStyle &style) {
+	try {
+		return ttf_font->layout(text, style);
+	} catch (const std::exception &error) {
+		ErrH.Abort(error.what());
+		return {};
+	}
+}
+
+vangers::actint::TextLayout native_layout(
+	const void *text,
+	aciFont *font,
+	int colour,
+	int colour_size,
+	int spacing,
+	int line_spacing = 1,
+	bool highlight = true
+) {
+	vangers::actint::FontStyle style;
+	style.cell_width = font->SizeX;
+	style.cell_height = font->SizeY;
+	style.spacing = spacing;
+	style.line_spacing = line_spacing;
+	style.colour = colour;
+	style.colour_size = colour_size;
+	style.range = font->flags & ACI_RANGE_FONT;
+	if (style.range && font->Size > ' ' && font->LeftOffs && font->RightOffs)
+		style.space_width = font->SizeX - font->LeftOffs[' '] - font->RightOffs[' '];
+	style.highlight_numbers = highlight;
+	const std::string_view value(static_cast<const char *>(text));
+	if (std::any_of(value.begin(), value.end(), [](unsigned char c) {
+			return c < 32 && c != '\r' && c != '\n';
+		})) {
+		auto icons = std::make_shared<std::vector<vangers::actint::FontIcon>>(32);
+		for (int i = 0; i < std::min(32, font->Size); ++i) {
+			auto &icon = (*icons)[i];
+			icon.left = font->LeftOffs[i];
+			icon.right = font->RightOffs[i];
+			const auto *begin = font->data + size_t(i) * font->SizeX * font->SizeY;
+			icon.pixels.assign(begin, begin + font->SizeX * font->SizeY);
+		}
+		style.icons = std::move(icons);
+	}
+	return native_layout(value.data(), style);
+}
+
+} // namespace
+
 #include "credits.h"
 
 #include "mlconsts.h"
@@ -54,6 +127,8 @@
 namespace fs = std::filesystem;
 #endif
 
+using vangers::settings::cp866_to_utf8;
+
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
@@ -73,7 +148,6 @@ extern const char *iVideoPath;
 extern int aciCurDominance;
 extern int aciPrevDominance;
 
-extern char *acsBackupStr;
 extern unsigned char *palbuf;
 
 extern int RAM16;
@@ -186,6 +260,7 @@ void uvsTabuCreate(uvsActInt *pa, int num);
 void aciReadItmText(void);
 
 char *uvsGetNameByID(int type, int &ID);
+
 char *aciGetItemEscave(int p2);
 
 void acsChangeStrState(int id);
@@ -202,17 +277,7 @@ void iSoundQuant(int value = 0);
 void i_slake_pal(unsigned char *p, int delta);
 void i_evince_pal(unsigned char *p, int delta);
 
-void aWriteHelpString(
-	int count,
-	int *x,
-	int *y,
-	int font,
-	unsigned char **pstr,
-	int timer,
-	int color,
-	int space,
-	unsigned int *pcolor
-);
+bool aWriteHelpLine(int x, int y, int font, int color, int space, const char *line, int &remaining);
 
 void EffectsOff(void);
 
@@ -287,7 +352,7 @@ void aciChangeWorld(int w_id);
 void aciInitWorldIDs(void);
 void aciPrepareWorldsMenu(void);
 
-void aciInitPanel(InfoPanel *p, unsigned char *str);
+void aciInitPanel(InfoPanel *p, const char *text);
 void aciClearQuestMenu(void);
 
 void aciInitShopButtons(void);
@@ -354,7 +419,7 @@ void aciOpenGate(void);
 void aciCloseGate(void);
 
 void SelectCompasTarget(const char *n);
-char *GetCompasTarget(void);
+const char *GetCompasTarget(void);
 
 int aciCheckCredits(void);
 
@@ -427,8 +492,6 @@ void aOutText32(int x, int y, int color, void *text, int font, int hspace, int v
 void aOutText32clip(int x, int y, int color, void *text, int font, int hspace, int vspace);
 int aTextWidth32(void *text, int font, int hspace);
 int aTextHeight32(void *text, int font, int vspace);
-
-void aciInitStrings(void);
 
 void aciInitItmTextQueue(void);
 
@@ -525,44 +588,6 @@ int aci_dgMoodNext = -1;
 
 int aciAutoSaveFlag = 0;
 
-const char *aciSTR_ON = aciSTR_ON1;
-const char *aciSTR_OFF = aciSTR_OFF1;
-const char *aciSTR_DAY = aciSTR_DAY1;
-const char *aciSTR_UNDEFINED_PRICE = aciSTR_UNDEFINED_PRICE1;
-const char *aciSTR_PRICE = aciSTR_PRICE1;
-const char *aciSTR_EMPTY_SLOT = aciSTR_EMPTY_SLOT1;
-const char *aciSTR_UNNAMED_SAVE = aciSTR_UNNAMED_SAVE1;
-const char *aciSTR_AUTOSAVE = aciSTR_AUTOSAVE1;
-const char *aciSTR_WINS = aciSTR_WINS1;
-const char *aciSTR_LOSSES = aciSTR_LOSSES1;
-const char *aciSTR_LUCK = aciSTR_LUCK1;
-const char *aciSTR_DOMINANCE = aciSTR_DOMINANCE1;
-const char *aciSTR_BROKEN = aciSTR_BROKEN1;
-const char *aciSTR_ENERGY_SHIELD = aciSTR_ENERGY_SHIELD1;
-const char *aciSTR_RESTORING_SPEED = aciSTR_RESTORING_SPEED1;
-const char *aciSTR_MECHANIC_ARMOR = aciSTR_MECHANIC_ARMOR1;
-const char *aciSTR_VELOCITY = aciSTR_VELOCITY1;
-const char *aciSTR_SPIRAL_CAPACITY = aciSTR_SPIRAL_CAPACITY1;
-const char *aciSTR_AIR_RESERVE = aciSTR_AIR_RESERVE1;
-const char *aciSTR_DAMAGE = aciSTR_DAMAGE1;
-const char *aciSTR_LOAD = aciSTR_LOAD1;
-const char *aciSTR_SHOTS = aciSTR_SHOTS1;
-const char *aciSTR_BURST = aciSTR_BURST1;
-const char *aciSTR_WORKING_TIME = aciSTR_WORKING_TIME1;
-const char *aciSTR_SECONDS = aciSTR_SECONDS1;
-const char *aciSTR_IN_PACK = aciSTR_IN_PACK1;
-const char *aciSTR_NO_CASH = aciSTR_NO_CASH1;
-const char *aciSTR_PICKUP_ITEMS_OFF = aciSTR_PICKUP_ITEMS_OFF1;
-const char *aciSTR_PICKUP_WEAPONS_OFF = aciSTR_PICKUP_WEAPONS_OFF1;
-const char *aciSTR_PutThis = aciSTR_PutThis1;
-const char *aciSTR_Ware1 = aciSTR_Ware11;
-const char *aciSTR_Ware2 = aciSTR_Ware21;
-const char *aciSTR_Checkpoints = aciSTR_Checkpoints1;
-
-const char *aciSTR_RESTRICTIONS = aciSTR_RESTRICTIONS1;
-const char *aciSTR_STATISTICS = aciSTR_STATISTICS1;
-const char *aciSTR_MINUTES = aciSTR_MINUTES1;
-
 int aciItmTextQueueSize = 0;
 int aciItmTextQueueCur = 0;
 invItem **aciItmTextQueue = NULL;
@@ -576,7 +601,6 @@ extern iScreenOption **iScrOpt;
 
 void aInit(void) {
 	GameOverID = 0;
-	aciInitStrings();
 
 	if (!aIndArrowBML) {
 		aIndArrowBML = new bmlObject;
@@ -618,42 +642,14 @@ void aInit(void) {
 		aciTreeData->load("resource/iscreen/ldata/l7/border.xbm");
 	}
 
+	using vangers::localization::resource;
+	const std::string variant = actintLowResFlag ? "actint.low" : "actint.high";
 #ifdef _BINARY_SCRIPT_
-	if (actintLowResFlag) {
-		if (lang() == RUSSIAN) {
-			aParseScript("resource/actint/aci_low2.scb");
-			acsParseScript("resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("resource/actint/aci_low.scb");
-			acsParseScript("resource/actint/acs_low.scb");
-		}
-	} else {
-		if (lang() == RUSSIAN) {
-			aParseScript("resource/actint/aci_hi2.scb");
-			acsParseScript("resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("resource/actint/aci_hi.scb");
-			acsParseScript("resource/actint/acs_low.scb");
-		}
-	}
+	aParseScript(resource(variant + ".binary"));
+	acsParseScript(resource("acs.binary"));
 #else
-	if (actintLowResFlag) {
-		if (lang() == RUSSIAN) {
-			aParseScript("actint/aci_low2.scr", "resource/actint/aci_low2.scb");
-			acsParseScript("actint/acs_low2.scr", "resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("actint/aci_low.scr", "resource/actint/aci_low.scb");
-			acsParseScript("actint/acs_low.scr", "resource/actint/acs_low.scb");
-		}
-	} else {
-		if (lang() == RUSSIAN) {
-			aParseScript("actint/aci_hi2.scr", "resource/actint/aci_hi2.scb");
-			acsParseScript("actint/acs_low2.scr", "resource/actint/acs_low2.scb");
-		} else {
-			aParseScript("actint/aci_hi.scr", "resource/actint/aci_hi.scb");
-			acsParseScript("actint/acs_low.scr", "resource/actint/acs_low.scb");
-		}
-	}
+	aParseScript(resource(variant + ".source"), resource(variant + ".binary"));
+	acsParseScript(resource("acs.source"), resource("acs.binary"));
 #endif
 	a_calc_tables();
 
@@ -782,6 +778,7 @@ void aLoadFonts(void) {
 }
 
 void aLoadFonts32(void) {
+	init_ttf_font();
 	int i;
 	XBuffer XBuf;
 	XStream fh;
@@ -812,7 +809,7 @@ void aFreeFonts(void) {
 	for (i = 0; i < AS_NUM_FONTS; i++) {
 		delete aScrFonts[i];
 	}
-	delete aScrFonts;
+	delete[] aScrFonts;
 	aScrFonts = NULL;
 	/*
 		for(i = 0; i < AS_NUM_FONTS_32; i ++){
@@ -832,28 +829,6 @@ void aPutNum(int x, int y, int font, int color, int str, int bsx, unsigned char 
 	p = XBuf.GetBuf();
 
 	aPutStr(x, y, font, color, (unsigned char *)p, bsx, buf, space);
-}
-
-int aStrLen(unsigned char *str, int font, int space) {
-	int s, sz = strlen((char *)str), len = 0;
-	for (s = 0; s < sz; s++)
-		len += aScrFonts[font]->SizeX -
-			   (aScrFonts[font]->LeftOffs[str[s]] + aScrFonts[font]->RightOffs[str[s]]) + space;
-	return len;
-}
-
-int aStrLen32(void *str, int font, int space) {
-	int s, sz, len = 0;
-
-	unsigned char *str_buf = (unsigned char *)str;
-	sz = strlen((char *)str_buf);
-	for (s = 0; s < sz; s++)
-		len +=
-			aScrFonts32[font]->SizeX -
-			(aScrFonts32[font]->LeftOffs[str_buf[s]] + aScrFonts32[font]->RightOffs[str_buf[s]]) +
-			space;
-	// printf("aStrLen32: %s %d %d %d -> %d\n", str_buf, sz, font, space, len);
-	return len;
 }
 
 int aStrHeight(int font) {
@@ -2197,9 +2172,9 @@ void aciSetMechName(void) {
 		return;
 
 	if (aScrDisp->secondMatrix->mech_name)
-		strcpy(str->string, aScrDisp->secondMatrix->mech_name);
+		str->init_string(aScrDisp->secondMatrix->mech_name);
 	else
-		strcpy(str->string, " ");
+		str->init_string(" ");
 
 	str->SizeX = str->SizeY = 0;
 	str->lX = str->lY = 0;
@@ -2543,7 +2518,7 @@ void aciSetTimePanel(void) {
 	p = ConTimer.sTime.GetBuf();
 
 	iPl->free_list();
-	iPl->add_item(aciSTR_DAY);
+	iPl->add_item(vangers::localization::text("actint.aciSTR_DAY"));
 	iPl->add_item(
 		p, -1, (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL]
 	);
@@ -2601,7 +2576,7 @@ void aciInitWorldIDs(void) {
 
 	for (i = 0; i < WORLD_MAX; i++) {
 		wrld = WorldTable[i];
-		a_wrld = aScrDisp->wMap->get_world_p(wrld->name);
+		a_wrld = aScrDisp->wMap->get_world_p(cp866_to_utf8(wrld->name).data());
 		if (a_wrld) {
 			ids[i] = a_wrld->ID;
 			a_wrld->uvsID = i;
@@ -2714,6 +2689,8 @@ int aciWorldLinkExist(int w1, int w2, int sp_flag) {
 }
 
 void aciInitAviID(void) {
+	using vangers::localization::description_key;
+	using vangers::localization::DescriptionKind;
 	invItem *p;
 	invMatrix *m;
 	iAVIElement *avi;
@@ -2724,6 +2701,7 @@ void aciInitAviID(void) {
 	if (!avi)
 		return;
 
+	avi->description_key = nullptr;
 	if (ip) {
 		ip->free_list();
 		ip->set_redraw();
@@ -2741,15 +2719,12 @@ void aciInitAviID(void) {
 		iEvLineID == CHANGE_2_MECHOS_MODE) {
 		m = (invMatrix *)iShopItem;
 		aci_SecondMatrixID = m->type;
-		if (!aciCurAviIndex) {
-			if (m->avi_ids && m->avi_ids[aciCurAviIndex + aciCurAviIndexDelta]) {
-				strcpy(avi->avi_name, m->avi_ids[aciCurAviIndex + aciCurAviIndexDelta]);
-			}
-		} else {
-			if (m->avi_ids && m->avi_ids[aciCurAviIndex]) {
-				strcpy(avi->avi_name, m->avi_ids[aciCurAviIndex]);
-			}
-		}
+		if (aciCurAviIndex == ACI_TEXT_AVI_ENG || aciCurAviIndex == ACI_TEXT_AVI_RUS)
+			avi->description_key = description_key(DescriptionKind::Mechos, m->type).data();
+		const int index = aciCurAviIndex ? aciCurAviIndex : aciCurAviIndexDelta;
+		if (!avi->description_key && m->avi_ids && index >= 0 && index < m->numAviIDs &&
+			m->avi_ids[index])
+			strcpy(avi->avi_name, m->avi_ids[index]);
 		if (ip && m->mech_name) {
 			aciInitPricePanel(ip, (iListElement *)m, MECHOS_MODE, 0);
 
@@ -2759,7 +2734,10 @@ void aciInitAviID(void) {
 		}
 	} else {
 		p = (invItem *)iShopItem;
-		if (p->avi_ids && p->avi_ids[aciCurAviIndex]) {
+		if (aciCurAviIndex == ACI_TEXT_AVI_ENG || aciCurAviIndex == ACI_TEXT_AVI_RUS)
+			avi->description_key = description_key(DescriptionKind::Item, p->ID).data();
+		if (!avi->description_key && p->avi_ids && aciCurAviIndex >= 0 &&
+			aciCurAviIndex < p->numAviIDs && p->avi_ids[aciCurAviIndex]) {
 			strcpy(avi->avi_name, p->avi_ids[aciCurAviIndex]);
 		}
 		if (ip) {
@@ -2775,7 +2753,10 @@ void aciInitShopAvi(void) {
 	if (!avi)
 		return;
 
-	avi->change_avi(avi->avi_name);
+	if (!avi->description_key)
+		avi->change_avi(avi->avi_name);
+	else
+		avi->change_description(avi->description_key);
 	avi->init_size();
 	avi->init_align();
 }
@@ -3802,56 +3783,29 @@ void aciChooseShopItem(void) {
 int aciBadPhraseFlag = 0;
 #endif
 
-// TODO need fast malloc and need rewrite!
-void aciInitPanel(InfoPanel *p, unsigned char *str) {
-	int i = 0, quit_log = 0, sz = strlen((char *)str), str_len, len, col;
-	unsigned char *dest_str, *ptr, *tmp_ptr;
-
-	dest_str = new unsigned char[sz + 1];
-	ptr = new unsigned char[sz + 1];
-	tmp_ptr = ptr;
-
-	str_len = sz;
-	strcpy((char *)ptr, (char *)str);
-	col = (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_BORDER_COL];
-
-	while (!quit_log) {
-		strcpy((char *)dest_str, (char *)tmp_ptr);
-
-		if (p->flags & IP_RANGE_FONT)
-			len = aStrLen32(dest_str, ACI_PHRASE_FONT, p->hSpace);
-		else
-			len = aStrLen(dest_str, ACI_PHRASE_FONT, p->hSpace);
-		if (len < p->SizeX) {
-			if (p->items->Size >= p->MaxStr) {
-				std::cout << "Dialog phrase too long..." << std::endl;
-				quit_log = 1;
-			} else {
-				p->add_item((char *)dest_str, -1, col);
-				sz -= strlen((char *)dest_str);
-				strcpy((char *)ptr, (char *)str);
-				if (sz <= 0) {
-					quit_log = 1;
-				} else {
-					tmp_ptr = ptr + (str_len - sz);
-				}
-			}
-		} else {
-			i = sz;
-			while (dest_str[i] != ' ') {
-				i--;
-				if (i <= 0) {
-					quit_log = 1;
-					break;
-				}
-			}
-			if (!quit_log)
-				tmp_ptr[i] = 0;
-		}
-	}
-
-	delete[] dest_str;
-	delete[] ptr;
+// Diagen has already been decoded at the caller boundary.
+void aciInitPanel(InfoPanel *p, const char *text) {
+	const auto measure = [&](std::string_view line) {
+		const std::string value(line);
+		return p->flags & IP_RANGE_FONT ? aStrLen32Utf8(value.c_str(), p->font, p->hSpace)
+										: aStrLenUtf8(value.c_str(), p->font, p->hSpace);
+	};
+	const int color =
+		(aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_BORDER_COL];
+	const int step =
+		(p->flags & IP_RANGE_FONT ? aScrFonts32[p->font]->SizeY : aScrFonts[p->font]->SizeY) +
+		p->vSpace;
+	const int rows =
+		std::max(1, std::min(p->MaxStr, (p->SizeY - 2 * std::abs(p->OffsY)) / std::max(1, step)));
+	p->set_text_pages(
+		vangers::text::paginate(
+			vangers::text::layout_lines(
+				text, std::max(1, p->SizeX - 1), measure, vangers::text::LineMode::Preserve, true
+			),
+			rows
+		),
+		color
+	);
 }
 
 void aciStartSpeech(void) {
@@ -3925,7 +3879,10 @@ void aciStartSpeech(void) {
 		aciSpeechSeq->dropLevel[dropLev] = seq->dropLevel[0];
 		dropLev++;
 	}
-	if (aciSpeechEndLocked) {
+	// Keep the original closing sequence, but do not lock its continue button
+	// while the current phrase still has unread visual pages.
+	const bool end_locked = aciSpeechEndLocked && !p->has_next_text_page();
+	if (end_locked) {
 		seq = aciML_D->getEventSeq(lock_id);
 		if (seq) {
 			aciSpeechSeq->mergeSeq(seq);
@@ -3937,7 +3894,7 @@ void aciStartSpeech(void) {
 	aciSpeechSeq->ChannelID = aciML_D->curDataSet->SpeechChannel;
 	aciML_D->SeqList[0]->putSeq(aciSpeechSeq);
 
-	aciSpeechBegLocked = aciSpeechEndLocked;
+	aciSpeechBegLocked = end_locked;
 }
 
 void aciNextPhrase(void) {
@@ -3947,6 +3904,13 @@ void aciNextPhrase(void) {
 	if (!p || !p->iScreenOwner)
 		return;
 
+	// Continue the current visual phrase before asking Diagen for another atom.
+	if (p->next_text_page()) {
+		if (!aciEscaveEmpty)
+			aciStartSpeech();
+		return;
+	}
+
 	if (aciEscaveDead) {
 		aciClearQuestMenu();
 		obj = (iScreenObject *)p->iScreenOwner->owner;
@@ -3954,7 +3918,7 @@ void aciNextPhrase(void) {
 
 		str = (unsigned char *)dgD->getQdead();
 		if (str)
-			aciInitPanel(p, str);
+			aciInitPanel(p, (char *)str);
 		p->set_redraw();
 		return;
 	}
@@ -3979,7 +3943,7 @@ void aciNextPhrase(void) {
 	}
 
 	if (str)
-		aciInitPanel(p, str);
+		aciInitPanel(p, (char *)str);
 
 	aciSpeechEndLocked = dgD->isEnd();
 
@@ -4055,11 +4019,11 @@ char *aciGetPrice(iListElement *p, int mode, int sell_mode) {
 	aciXConv->init();
 
 	if (!u) {
-		*aciXConv < aciSTR_UNDEFINED_PRICE;
+		*aciXConv < vangers::localization::text("actint.aciSTR_UNDEFINED_PRICE");
 		return aciXConv->address();
 	}
 
-	*aciXConv < aciSTR_PRICE;
+	*aciXConv < vangers::localization::text("actint.aciSTR_PRICE");
 
 	if (sell_mode)
 		*aciXConv <= u->sell_price < " $";
@@ -4142,6 +4106,7 @@ void aciBuildQuestList(void) {
 			itm = aScrDisp->alloc_menu_item();
 			itm->init_name(p);
 			itm->fnc_code = cd;
+			itm->dialogue_id = dgD->currentQuestionId();
 
 			itm->font = ACI_PHRASE_FONT;
 			itm->space = 1;
@@ -4187,13 +4152,13 @@ void aciShowBlockPhrase(void) {
 
 	if (str) {
 		p->free_list();
-		aciInitPanel(p, (unsigned char *)str);
+		aciInitPanel(p, str);
 		p->set_redraw();
 	}
 }
 
 void aciAskQuestion(void) {
-	char *str, *subj;
+	char *str;
 	fncMenuSet *m = aScrDisp->qMenu;
 	InfoPanel *p = aScrDisp->get_info_panel(ACI_ANSWER_PANEL);
 	if (!p || !m)
@@ -4205,13 +4170,14 @@ void aciAskQuestion(void) {
 	if (!(m->flags & FMC_DATA_INIT)) {
 		str = dgD->getQempty();
 	} else {
-		subj = m->get();
-		str = dgD->getAnswer(subj);
+		str = m->qMenu && m->qMenu->curItem
+				  ? dgD->getAnswerById(m->qMenu->curItem->dialogue_id.c_str())
+				  : nullptr;
 	}
 
 	if (str) {
 		p->free_list();
-		aciInitPanel(p, (unsigned char *)str);
+		aciInitPanel(p, str);
 		p->set_redraw();
 	}
 	aciStartSpeech();
@@ -4227,7 +4193,7 @@ void aciEscaveKickOut(void) {
 
 	if (str) {
 		p->free_list();
-		aciInitPanel(p, (unsigned char *)str);
+		aciInitPanel(p, str);
 		p->set_redraw();
 	}
 	aciStartSpeech();
@@ -4312,71 +4278,42 @@ void aciGetEleech(void) {
 }
 
 char *aciGetItemLoad(invItem *p, int mode) {
-	char *ptr;
-	aciXConv->init();
-
-	if (p->pTemplate) {
-		switch (mode) {
-		case 0:
-			if (p->flags & INV_ITEM_SHOW_ESCAVE) {
-				if (p->item_ptr)
-					sprintf(
-						aciXConv->address(), p->pTemplate, aciGetItemEscave(p->item_ptr->data1)
-					);
-			} else {
-				if (p->item_ptr)
-					sprintf(aciXConv->address(), p->pTemplate, p->item_ptr->data1);
-			}
-			break;
-		case 1:
-			if (p->flags & INV_ITEM_SHOW_ESCAVE) {
-				if (p->uvsDataPtr)
-					sprintf(
-						aciXConv->address(),
-						p->pTemplate,
-						aciGetItemEscave(((uvsActInt *)p->uvsDataPtr)->param2)
-					);
-			} else {
-				if (p->uvsDataPtr)
-					sprintf(
-						aciXConv->address(), p->pTemplate, ((uvsActInt *)p->uvsDataPtr)->param2
-					);
-			}
-			break;
-		}
+	// Borrowed until the next call, as with the former shared conversion buffer.
+	static std::string formatted;
+	formatted.clear();
+	if (!p->pTemplate)
+		return formatted.data();
+	int value;
+	if (mode == 0 && p->item_ptr)
+		value = p->item_ptr->data1;
+	else if (mode == 1 && p->uvsDataPtr)
+		value = ((uvsActInt *)p->uvsDataPtr)->param2;
+	else
+		return formatted.data();
+	try {
+		if (p->flags & INV_ITEM_SHOW_ESCAVE) {
+			const char *name = aciGetItemEscave(value);
+			formatted = vangers::localization::format_text(p->pTemplate, name ? name : "");
+		} else
+			formatted = vangers::localization::format_integer(p->pTemplate, value);
+	} catch (const std::exception &error) {
+		ErrH.Abort(error.what());
 	}
-	ptr = aciXConv->address();
-
-	return ptr;
+	return formatted.data();
 }
 
 void aciAddTeleportMenuItem(int id, int fnc_id) {
-	const char *ptr;
 	fncMenu *mn;
 	fncMenuItem *itm;
-	invMatrix *m;
 
 	mn = aScrDisp->get_menu(FMENU_TELEPORT_MENU);
 	if (!mn)
 		return;
 
-	if (id == -1) {
-		if (lang() == RUSSIAN) {
-			if (strcmp(aci_curLocationName, (char *)eCmpPodish) == 0)
-				ptr = rCmpPodish;
-			else if (strcmp(aci_curLocationName, (char *)eCmpVigBoo) == 0)
-				ptr = rCmpVigBoo;
-			else if (strcmp(aci_curLocationName, (char *)eCmpZeePa) == 0)
-				ptr = rCmpZeePa;
-		} else
-			ptr = aci_curLocationName;
-	} else {
-		m = aScrDisp->get_matrix(id);
-		ptr = m->mech_name;
-	}
-
+	const std::string caption = id == -1 ? aciGetLocationNameUtf8(aci_curLocationName)
+										 : std::string(aScrDisp->get_matrix(id)->mech_name);
 	itm = aScrDisp->alloc_menu_item();
-	itm->init_name(ptr);
+	itm->init_name(caption.c_str());
 	itm->font = FMENU_TARGETS_FONT;
 	itm->space = FMENU_TARGETS_SPACE;
 	itm->fnc_code = fnc_id;
@@ -4400,9 +4337,7 @@ void aciDeleteTeleportMenuItem(int fnc_id) {
 		m->set_redraw();
 }
 
-void aciAdd2Targets(char *p) {
-	char *ptr;
-
+void aciAdd2Targets(const char *key, const char *caption) {
 	fncMenu *mn;
 	fncMenuItem *itm;
 
@@ -4411,7 +4346,8 @@ void aciAdd2Targets(char *p) {
 		return;
 
 	itm = aScrDisp->alloc_menu_item();
-	itm->init_name(p);
+	itm->init_name(caption);
+	itm->compass_id = key;
 	itm->font = FMENU_TARGETS_FONT;
 	itm->space = FMENU_TARGETS_SPACE;
 	itm->fnc_code = FMENU_OFF;
@@ -4419,34 +4355,26 @@ void aciAdd2Targets(char *p) {
 	mn->add_item(itm);
 
 	// rebuild...
-	ptr = GetCompasTarget();
-
-	if (ptr)
-		mn->curItem = mn->get_obj(ptr);
-	else
-		mn->curItem = mn->get_obj(aciSTR_OFF);
+	mn->curItem = mn->get_compass_item(GetCompasTarget());
 
 	mn->firstItem = mn->curItem;
 	mn->init_objects();
+	if (itm->SizeX > mn->SizeX)
+		std::cerr << "Compass caption exceeds fixed menu width [" << key << "]: " << itm->SizeX
+				  << " > " << mn->SizeX << '\n';
 
 	if (mn->flags & FM_ACTIVE && aScrDisp->curMode == AS_INFO_MODE)
 		mn->set_redraw();
 }
 
 void aciRefreshTargetsMenu(void) {
-	char *ptr;
 	fncMenu *mn;
 
 	mn = aScrDisp->get_menu(FMENU_TARGETS_MENU);
 	if (!mn)
 		return;
 
-	ptr = GetCompasTarget();
-
-	if (ptr)
-		mn->curItem = mn->get_obj(ptr);
-	else
-		mn->curItem = mn->get_obj(aciSTR_OFF);
+	mn->curItem = mn->get_compass_item(GetCompasTarget());
 
 	mn->init_objects();
 
@@ -4454,8 +4382,7 @@ void aciRefreshTargetsMenu(void) {
 		mn->set_redraw();
 }
 
-void aciDeleteFromTargets(char *p) {
-	char *ptr;
+void aciDeleteFromTargets(const char *key) {
 	fncMenu *mn;
 	fncMenuItem *itm;
 
@@ -4463,10 +4390,7 @@ void aciDeleteFromTargets(char *p) {
 	if (!mn)
 		return;
 
-	itm = mn->get_obj(p);
-
-	if (itm == mn->curItem)
-		SelectCompasTarget(NULL);
+	itm = mn->get_compass_item(key);
 
 	if (itm) {
 		mn->delete_obj(itm);
@@ -4474,12 +4398,7 @@ void aciDeleteFromTargets(char *p) {
 	}
 
 	// rebuild...
-	ptr = GetCompasTarget();
-
-	if (ptr)
-		mn->curItem = mn->get_obj(ptr);
-	else
-		mn->curItem = mn->get_obj(aciSTR_OFF);
+	mn->curItem = mn->get_compass_item(GetCompasTarget());
 
 	mn->firstItem = mn->curItem;
 	mn->init_objects();
@@ -4603,11 +4522,7 @@ void aciHandleSubmenuEvent(int id, fncMenuItem *p) {
 	}
 	switch (id) {
 	case FMENU_TARGETS_MENU:
-		if (strcmp(p->name, aciSTR_OFF)) {
-			SelectCompasTarget(p->name);
-		} else {
-			SelectCompasTarget(NULL);
-		}
+		SelectCompasTarget(p->compass_id.empty() ? nullptr : p->compass_id.c_str());
 		break;
 	case FMENU_TELEPORT_MENU:
 		aciTeleportEvent = p->fnc_code;
@@ -4787,7 +4702,6 @@ void ibsout(int x, int y, void *ptr, uint8_t *renderBuffer) {
 		pbuf += 4;
 		_y = *((int *)pbuf);
 		pbuf += 4;
-
 		memcpy(vbuf + offs_table[_y + y] + _x + x, pbuf, cnt);
 		pbuf += cnt;
 
@@ -5040,93 +4954,14 @@ void aciNewMechos(int newID) {
 		aScrDisp->curMatrix = NULL;
 }
 
-void aciPromptData::free_mem(void) {
-	int i;
-	if (StrBuf) {
-		for (i = 0; i < NumStr; i++) {
-			if (StrBuf[i])
-				delete[] StrBuf[i];
-		}
-		delete[] StrBuf;
-	}
-	if (TimeBuf) {
-		delete[] TimeBuf;
-	}
-	if (PosX) {
-		delete[] PosX;
-	}
-	if (PosY) {
-		delete[] PosY;
-	}
-	if (ColBuf) {
-		delete[] ColBuf;
-	}
-
-	StrBuf = NULL;
-	TimeBuf = NULL;
-
-	PosX = NULL;
-	PosY = NULL;
-
-	ColBuf = NULL;
-
-	NumStr = 0;
+void aciPromptData::clear() {
+	lines_.clear();
 	fontID = -1;
-}
-
-aciPromptData::~aciPromptData(void) {
-	free_mem();
-}
-
-aciPromptData::aciPromptData(int size) {
-	NumStr = 0;
-	StrBuf = NULL;
-	TimeBuf = NULL;
-	PosX = NULL;
-	PosY = NULL;
-	ColBuf = NULL;
-	align_type = ACI_PROMPT_UP;
 	CurTimer = 0;
-	fontID = -1;
-
-	alloc_mem(size);
-}
-
-void aciPromptData::alloc_mem(int size) {
-	int i;
-	NumStr = size;
-	StrBuf = new unsigned char *[size];
-	TimeBuf = new int[size];
-	PosX = new int[size];
-	PosY = new int[size];
-	ColBuf = new unsigned int[size];
-	for (i = 0; i < size; i++) {
-		StrBuf[i] = NULL;
-		TimeBuf[i] = 0;
-		ColBuf[i] = 0;
-	}
-	fontID = -1;
-}
-
-void aciPromptData::copy_data(aciPromptData *src) {
-	int i, sz;
-	free_mem();
-	alloc_mem(src->NumStr);
-
-	align_type = src->align_type;
-
-	if (src->StrBuf) {
-		for (i = 0; i < NumStr; i++) {
-			if (src->StrBuf[i]) {
-				sz = strlen((char *)src->StrBuf[i]) + 1;
-				StrBuf[i] = new unsigned char[sz];
-				strcpy((char *)StrBuf[i], (char *)src->StrBuf[i]);
-				TimeBuf[i] = src->TimeBuf[i];
-				ColBuf[i] = src->ColBuf[i];
-			}
-		}
-	}
-	CurTimer = 0;
+	notification_key.clear();
+	notification_fallback.clear();
+	notification_reported = false;
+	layout = {};
 }
 
 #define ACI_PROMPT_OFFSET 50
@@ -5136,88 +4971,187 @@ void aciPromptData::copy_data(aciPromptData *src) {
 
 #define ACI_PROMPT_DELTA_X 1
 #define ACI_PROMPT_DELTA_Y 1
+
+void aciPromptData::layout_notification(int font, int width, int max_rows, std::size_t budget) {
+	using namespace vangers::text;
+	if (layout.font == font && layout.width == width && layout.max_rows == max_rows &&
+		layout.budget == budget && layout.native == bool(ttf_font) &&
+		layout.fallback == notification_fallback)
+		return;
+
+	layout = {font, width, max_rows, budget, bool(ttf_font), notification_fallback, {}};
+	const auto measure = [font](std::string_view line) {
+		return aStrLenUtf8(std::string(line).c_str(), font, ACI_PROMPT_DELTA_X);
+	};
+	const auto fit = [&](std::string_view text) {
+		layout.rows.clear();
+		// Hard breaks are not revealed, so leave room for their UTF-8 bytes.
+		if (text.size() > 4 * budget + 3 * static_cast<std::size_t>(max_rows) ||
+			text.find('\f') != text.npos)
+			return false;
+		try {
+			std::size_t length = 0;
+			do {
+				const auto end = text.find('\n');
+				const auto line = text.substr(0, end);
+				auto wrapped = layout_lines(
+					line, width, measure, LineMode::Preserve, true, BreakPolicy::Emergency
+				);
+				for (auto &row : wrapped) {
+					length += text_length(row);
+					const int pixels = aStrLenUtf8(row.c_str(), font, ACI_PROMPT_DELTA_X);
+					if (layout.rows.size() >= static_cast<std::size_t>(max_rows) ||
+						length > budget || pixels > width)
+						return false;
+					layout.rows.push_back({std::move(row), pixels});
+				}
+				if (end == text.npos)
+					break;
+				text.remove_prefix(end + 1);
+			} while (true);
+		} catch (const std::runtime_error &) {
+			return false; // An over-wide combining sequence cannot be split safely.
+		}
+		return true;
+	};
+
+	std::string source;
+	for (std::size_t i = 0; i < lines_.size(); ++i) {
+		if (i)
+			source += '\n';
+		source += lines_[i].text;
+	}
+	if (fit(source))
+		return;
+	const bool fallback = !notification_fallback.empty() && fit(notification_fallback);
+	if (!fallback)
+		layout.rows.clear(); // Never show just the part of a notification that fitted.
+	if (!notification_reported) {
+		std::cerr << "Notification " << notification_key
+				  << " does not fit its HUD bounds or reveal budget"
+				  << (fallback ? "; using English\n" : "; skipped\n");
+		notification_reported = true;
+	}
+}
+
 void aciPromptData::redraw(int scr_x, int scr_y, int scr_sx, int scr_sy) {
-	int i, x, y, sy = 0, sx, sz;
-	if (!StrBuf)
+	if (lines_.empty() || GAME_TIME_COEFF <= 0)
 		return;
+	int font = fontID;
+	if (font == -1)
+		font = aScrDisp->flags & AS_FULLSCR ? ACI_PROMPT_FONT : aScrDisp->curIbs->fontID;
 
-	int font = ACI_PROMPT_FONT;
-
-	if (!(aScrDisp->flags & AS_FULLSCR)) {
-		font = aScrDisp->curIbs->fontID;
-	}
-	if (fontID != -1)
-		font = fontID;
-
+	const int step = aScrFonts[font]->SizeY + ACI_PROMPT_DELTA_Y;
+	int y = scr_y + ACI_PROMPT_OFFSET;
 	if (align_type == ACI_PROMPT_CENTER) {
-		for (i = 0; i < NumStr; i++) {
-			if (StrBuf[i]) {
-				sy += aScrFonts[font]->SizeY + ACI_PROMPT_DELTA_Y;
-			}
-		}
-		y = scr_y + (scr_sy - sy) / 2;
-	} else
-		y = scr_y + ACI_PROMPT_OFFSET;
-
-	for (i = 0; i < NumStr; i++) {
-		if (StrBuf[i]) {
-			sx = aStrLen(StrBuf[i], font, ACI_PROMPT_DELTA_X);
-			x = scr_x + (scr_sx - sx) / 2;
-			PosX[i] = x;
-			PosY[i] = y;
-
-			//			  if(x < 0) ErrH.Abort("Prompt string out of screen...");
-			while (x < 0) {
-				sz = strlen((char *)StrBuf[i]) - 1;
-				StrBuf[i][sz] = 0;
-				sx = aStrLen(StrBuf[i], font, ACI_PROMPT_DELTA_X);
-				x = scr_x + (scr_sx - sx) / 2;
-				PosX[i] = x;
-				PosY[i] = y;
-			}
-
-			y += aScrFonts[font]->SizeY + ACI_PROMPT_DELTA_Y;
-		}
+		const int rows = static_cast<int>(lines_.size());
+		y = scr_y + (scr_sy - rows * step) / 2;
 	}
-	aWriteHelpString(NumStr, PosX, PosY, font, StrBuf, CurTimer, ACI_PROMPT_COLOR, 1, ColBuf);
-}
+	int remaining = (ACI_PROMPT_REVEAL_SPEED * CurTimer) / GAME_TIME_COEFF;
+	int colour = ACI_PROMPT_COLOR;
 
-void aciPromptData::add_str(int num, unsigned char *p) {
-	int sz;
-	if (StrBuf[num])
-		delete[] StrBuf[num];
-	sz = strlen((char *)p) + 1;
-	StrBuf[num] = new unsigned char[sz];
-	strcpy((char *)StrBuf[num], (char *)p);
-}
-
-void aciPromptData::quant(void) {
-	int i, sz = 0;
-
-	if (!NumStr)
+	if (!notification_key.empty()) {
+		// The decorative overlay can cover the edge of the map rectangle.
+		const int inset = std::min(80, scr_sx / 6);
+		scr_x += inset;
+		scr_sx -= 2 * inset;
+		const int max_rows = (std::min(scr_y + scr_sy, XGR_MAXY) - y) / step;
+		if (max_rows < 1 || scr_sx < 1)
+			return;
+		const int tick = NetworkON ? 2 : 1;
+		const int expiry = static_cast<int>(lines_.front().duration * GAME_TIME_COEFF);
+		const auto budget = static_cast<std::size_t>(
+			ACI_PROMPT_REVEAL_SPEED * (expiry - expiry % tick) / GAME_TIME_COEFF
+		);
+		layout_notification(font, scr_sx, max_rows, budget);
+		if (lines_.front().color)
+			colour = lines_.front().color;
+		for (const auto &row : layout.rows) {
+			const int x = scr_x + (scr_sx - row.width) / 2;
+			if (!aWriteHelpLine(
+					x, y, font, colour, ACI_PROMPT_DELTA_X, row.text.c_str(), remaining
+				))
+				break;
+			y += step;
+		}
 		return;
+	}
 
-	if (NetworkON) {
-		CurTimer += 2;
-	} else {
-		CurTimer++;
-	}
-	for (i = 0; i < NumStr; i++) {
-		if (StrBuf[i]) {
-			if (CurTimer > (int)(TimeBuf[i] * GAME_TIME_COEFF)) {
-				delete[] StrBuf[i];
-				StrBuf[i] = NULL;
-			} else
-				sz++;
+	// Legacy messages have independent line lifetimes and colours. Clip a
+	// presentation copy so a later wider layout can recover the full text.
+	for (auto &row : lines_) {
+		const char *line = row.text.c_str();
+		const auto center = [&] {
+			return scr_x + (scr_sx - aStrLenUtf8(line, font, ACI_PROMPT_DELTA_X)) / 2;
+		};
+		int x = center();
+		std::string clipped;
+		if (x < 0) {
+			clipped = line;
+			while (x < 0 && !clipped.empty()) {
+				vangers::text::pop_back(clipped);
+				line = clipped.c_str();
+				x = center();
+			}
 		}
+		row.x = x;
+		if (row.color)
+			colour = row.color;
+		if (!aWriteHelpLine(x, y, font, colour, ACI_PROMPT_DELTA_X, line, remaining))
+			break;
+		y += step;
 	}
-	if (!sz)
-		free_mem();
 }
 
-void aciSendPrompt(aciPromptData *p) {
-	aScrDisp->curPrompt->copy_data(p);
-	aScrDisp->curPrompt->CurTimer = 0;
+void aciPromptData::add_str(const char *text, int duration, unsigned color) {
+	add_utf8_str(cp866_to_utf8(text), duration, color);
+}
+
+void aciPromptData::add_utf8_str(std::string text, int duration, unsigned color) {
+	if (!vangers::settings::is_valid_utf8(text) || text.find('\0') != text.npos) {
+		ErrH.Abort("Invalid actint UTF-8 text", XERR_USER, -1, "aciPromptData::add_utf8_str");
+		return;
+	}
+	lines_.push_back({std::move(text), duration, color});
+	layout.width = 0;
+}
+
+void aciPromptData::quant() {
+	CurTimer += NetworkON ? 2 : 1;
+	const auto expired = [this](const Line &row) {
+		return CurTimer > static_cast<int>(row.duration * GAME_TIME_COEFF);
+	};
+	const auto end = std::remove_if(lines_.begin(), lines_.end(), expired);
+	if (end != lines_.end()) {
+		lines_.erase(end, lines_.end());
+		layout.width = 0;
+		if (lines_.empty())
+			clear();
+	}
+}
+
+void aciSendPrompt(aciPromptData &&prompt) {
+	*aScrDisp->curPrompt = std::move(prompt);
+}
+
+void aciSendGameNotification(const char *key, std::string_view value) {
+	using namespace vangers::localization;
+	const auto &locale = catalog();
+	const auto source = format_text(locale.text(key), value);
+	std::string_view text = source;
+	aciPromptData prompt;
+	prompt.notification_key = key;
+	const auto &english = locale.english_notification(key);
+	if (english != locale.text(key))
+		prompt.notification_fallback = format_text(english, value);
+	for (;;) {
+		const auto end = text.find('\n');
+		prompt.add_utf8_str(std::string(text.substr(0, end)), 200, 143);
+		if (end == text.npos)
+			break;
+		text.remove_prefix(end + 1);
+	}
+	aciSendPrompt(std::move(prompt));
 }
 
 void aciActivateItemFunction(int itemID, int fncID) {
@@ -5245,7 +5179,7 @@ void aciDeactivateItemFunction(int itemID, int fncID) {
 }
 
 int acsQuant(void) {
-	int ret, k, firstQuant = 0;
+	int ret, firstQuant = 0;
 	if (!acsAllocFlag) {
 		acsAllocFlag = 1;
 		if (NetworkON)
@@ -5271,12 +5205,11 @@ int acsQuant(void) {
 	}
 	while (KeyBuf->size) {
 		SDL_Event *e = KeyBuf->get();
-		if (e->type == SDL_EVENT_KEY_DOWN) {
-			k = sdlEventToCode(e);
-		}
-		if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT) {
+		if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT ||
+			e->type == SDL_EVENT_TEXT_EDITING) {
 			acsScrD->KeyTrap(0, e);
-			if (e->key.scancode == SDL_SCANCODE_ESCAPE && !acsScrD->QuantCode) {
+			if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_ESCAPE &&
+				!acsScrD->activeInput && !acsScrD->QuantCode) {
 				acsScrD->QuantCode = 1;
 			}
 		}
@@ -5452,11 +5385,9 @@ void aciFreeAll(void) {
 }
 
 void acsPrepareSlotName(int id, int slot_num) {
-	int len, time_len;
 	XBuffer XBuf;
-	XStream fh(0);
 
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
+	auto *p = acsScrD->GetInputField(id);
 	if (!p)
 		return;
 
@@ -5466,33 +5397,24 @@ void acsPrepareSlotName(int id, int slot_num) {
 		XBuf < "0";
 	XBuf <= slot_num < ".dat";
 
-	if (fh.open(XBuf.address(), XS_IN)) {
-		fh > len;
-
-		time_len = (len >> 16) & 0xFF;
-		len &= 0xFF;
-
-		memset(p->string, 0, p->MaxStrLen + 2);
-		fh.read(p->string, len);
-		fh.close();
-	} else
-		strcpy(p->string, aciSTR_EMPTY_SLOT);
+	const auto text = vangers::saves::read_text(XBuf.address());
+	p->placeholder = !text || text->name.empty();
+	if (p->placeholder)
+		p->set_string(
+			vangers::localization::text(
+				text ? "actint.aciSTR_UNNAMED_SAVE" : "actint.aciSTR_EMPTY_SLOT"
+			)
+		);
+	else
+		p->set_string(text->name.c_str());
 }
 
 void acsPrepareSlotNameInput(int id, int slot_num) {
-	int sz;
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (!p)
+	if (!acsScrD->GetInputField(id))
 		return;
 	if (acsScrD->activeInput) {
 		acsScrD->activeInput->StopEvents();
 		acsScrD->CancelInput();
-	}
-	if (!strcmp(p->string, aciSTR_EMPTY_SLOT) || !strcmp(p->string, aciSTR_UNNAMED_SAVE)) {
-		sz = strlen(p->string) + 1;
-		acsBackupStr = new char[sz];
-		strcpy(acsBackupStr, p->string);
-		memset(p->string, 0, p->MaxStrLen + 2);
 	}
 	acsCurrentSlotID = id;
 	acsCurrentSlotNum = slot_num;
@@ -5525,22 +5447,22 @@ void createDirIfNotExist(const fs::path &dirName) {
 #endif
 
 void acsSaveData(void) {
-	int i, null_flag = 1;
-	int slot = acsCurrentSlotNum, len, time_len;
+	int slot = acsCurrentSlotNum, time_len;
 	XBuffer XBuf;
 	XStream fh;
 
 	const char *ptr = NULL;
-	aciScreenInputField *p;
-
 	if (aciAutoSaveFlag) {
-		ptr = aciSTR_AUTOSAVE;
+		ptr = vangers::localization::text("actint.aciSTR_AUTOSAVE");
 		slot = ACS_NUM_SLOTS;
 	} else {
 		if (acsScrD->activeInput)
 			acsScrD->DoneInput();
-		p = (aciScreenInputField *)acsScrD->GetObject(acsCurrentSlotID);
-		ptr = p->string;
+		const auto *p = acsScrD->GetInputField(acsCurrentSlotID);
+		if (!p)
+			return;
+		// Store an unnamed save as a zero-length title, never as a translated label.
+		ptr = p->placeholder || p->is_blank() ? "" : p->string;
 	}
 	createDirIfNotExist("savegame");
 	if (slot != -1 && ptr) {
@@ -5548,22 +5470,10 @@ void acsSaveData(void) {
 		if (slot < 10)
 			XBuf < "0";
 		XBuf <= slot < ".dat";
-		len = strlen(ptr);
-		for (i = 0; i < len; i++) {
-			if (ptr[i] && ptr[i] != ' ')
-				null_flag = 0;
-		}
-		if (null_flag) {
-			ptr = aciSTR_UNNAMED_SAVE;
-			len = strlen(ptr);
-		}
-
 		if (aScrDisp->flags & AS_INV_MOVE_ITEM && aScrDisp->curItem->uvsDataPtr) {
 			((uvsActInt *)aScrDisp->curItem->uvsDataPtr)->pos_x = aScrDisp->curItem->MatrixX = -1;
 			((uvsActInt *)aScrDisp->curItem->uvsDataPtr)->pos_y = aScrDisp->curItem->MatrixY = -1;
 		}
-
-		fh.open(XBuf.address(), XS_OUT);
 
 		aciXConv->init();
 		*aciXConv < aScrDisp->curLocData->nameID2 < ", ";
@@ -5578,12 +5488,17 @@ void acsSaveData(void) {
 		if (ConTimer.sec < 10)
 			*aciXConv < "0";
 		*aciXConv <= ConTimer.sec;
+		int header;
+		try {
+			header = vangers::saves::text_header(ptr, aciXConv->address());
+		} catch (const std::exception &error) {
+			ErrH.Abort(error.what());
+			return;
+		}
 		time_len = aciXConv->tell();
-
-		fh < (len | (time_len << 16));
-
-		fh.write(ptr, len);
-
+		fh.open(XBuf.address(), XS_OUT);
+		fh < header;
+		fh.write(ptr, strlen(ptr));
 		fh.write(aciXConv->address(), time_len);
 
 		CurrentWorld = prevWorld;
@@ -5876,8 +5791,8 @@ void aciChange2Raffa(void) {
 	aScrDisp->curMatrix->uvsDataPtr = u;
 }
 
-char *aciGetPlayerName(void) {
-	return iGetOptionValueCHR(iPLAYER_NAME2);
+const char *aciGetPlayerName(void) {
+	return iGetOptionText(iPLAYER_NAME2);
 }
 
 char *aciGetPlayerPassword(void) {
@@ -5963,122 +5878,84 @@ void aciLoadUVSList(XStream &fh, uvsActInt **p, int list_type) {
 	*p = (uvsActInt *)el;
 }
 
-#define ACI_FRAG_ADDITIONAL_LINES 4
-#define ACI_FRAG_TIMER 300
-#define ACI_FRAG_FONT 0
-
-const unsigned ACI_FRAG_COL0 = (252 | (246 << 8));
-const unsigned ACI_FRAG_COL1 = (143 | (135 << 8));
-const unsigned ACI_FRAG_COL2 = (156 | (151 << 8));
-const unsigned ACI_FRAG_COL3 = (173 | (166 << 8));
-const unsigned ACI_FRAG_COL4 = (200 | (195 << 8));
-const unsigned ACI_FRAG_COL5 = (238 | (233 << 8));
-const unsigned ACI_FRAG_COL6 = (238 | (233 << 8));
-const unsigned ACI_FRAG_COL7 = (238 | (233 << 8));
-const unsigned ACI_FRAG_COL8 = (252 | (246 << 8));
-const unsigned ACI_FRAG_COL9 = (156 | (151 << 8));
-
 void aciShowFrags(void) {
-	int i, num;
-	XBuffer XBuf;
-	PlayerData *p;
-	char *world_name;
-
-	static int fragColors[10] = {ACI_FRAG_COL0,
-		ACI_FRAG_COL1,
-		ACI_FRAG_COL2,
-		ACI_FRAG_COL3,
-		ACI_FRAG_COL4,
-		ACI_FRAG_COL5,
-		ACI_FRAG_COL6,
-		ACI_FRAG_COL7,
-		ACI_FRAG_COL8,
-		ACI_FRAG_COL9};
-
 	if (!NetworkON || !players_list.size())
 		return;
-	if (aScrDisp->curPrompt->NumStr) {
-		aScrDisp->curPrompt->free_mem();
+	auto *prompt = aScrDisp->curPrompt;
+	if (!prompt->lines().empty()) {
+		prompt->clear();
 		return;
 	}
+	if (iCurMultiGame != VAN_WAR && iCurMultiGame != MECHOSOMA && iCurMultiGame != PASSEMBLOSS)
+		return;
 
 	iSortPlayers(1);
+	if (iCurMultiGame != VAN_WAR && !iNumPlayers)
+		return;
+	prompt->fontID = 0;
 
-	num = iNumPlayers;
-	if (iCurMultiGame == 0)
-		num += ACI_FRAG_ADDITIONAL_LINES; // Van-War
+	static constexpr unsigned colors[] = {252 | (246 << 8),
+		143 | (135 << 8),
+		156 | (151 << 8),
+		173 | (166 << 8),
+		200 | (195 << 8),
+		238 | (233 << 8),
+		238 | (233 << 8),
+		238 | (233 << 8),
+		252 | (246 << 8),
+		156 | (151 << 8)};
+	const auto add = [&](std::string text, unsigned color = 5) {
+		prompt->add_utf8_str(std::move(text), 300, colors[color < std::size(colors) ? color : 5]);
+	};
 
-	aScrDisp->curPrompt->alloc_mem(num);
-	aScrDisp->curPrompt->CurTimer = 0;
+	if (iCurMultiGame == VAN_WAR) {
+		const auto &limits = my_server_data.Van_War;
+		add(vangers::localization::text("actint.aciSTR_RESTRICTIONS"));
+		add(std::string(vangers::localization::text("actint.aciSTR_WINS")) + " " +
+			std::to_string(limits.MaxKills) + ", " +
+			vangers::localization::text("actint.aciSTR_MINUTES") + " " +
+			std::to_string(limits.MaxTime));
+		add("");
+		add(vangers::localization::text("actint.aciSTR_STATISTICS"));
+	}
 
-	aScrDisp->curPrompt->fontID = ACI_FRAG_FONT;
-
-	switch (iCurMultiGame) {
-	case 0: // VAN-WAR...
-
-		for (i = 0; i < ACI_FRAG_ADDITIONAL_LINES; i++) {
-			XBuf.init();
-			switch (i) {
-			case 0:
-				XBuf < aciSTR_RESTRICTIONS;
-				break;
-			case 1:
-				XBuf < aciSTR_WINS < " " <= my_server_data.Van_War.MaxKills < ", " <
-					aciSTR_MINUTES < " " <= my_server_data.Van_War.MaxTime;
-				break;
-			case 2:
-				XBuf < "";
-				break;
-			case 3:
-				XBuf < aciSTR_STATISTICS;
-				break;
-			}
-
-			aScrDisp->curPrompt->add_str(i, (unsigned char *)XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i] = fragColors[5];
+	const auto *map = aScrDisp->wMap;
+	for (int i = 0; i < iNumPlayers; ++i) {
+		const auto &player = *iPlayers[i];
+		const auto &body = player.body;
+		const int id = map && body.world < AS_MAX_WORLD ? map->world_ids[body.world] : -1;
+		const auto *world = id >= 0 && id < AS_MAX_WORLD ? map->world_ptr[id] : nullptr;
+		std::string line = player.name;
+		if (world && world->name) {
+			const auto *label =
+				vangers::localization::catalog().find_text(std::string("world.") + world->name);
+			line += " (";
+			line += label ? label->c_str() : world->name;
+			line += ')';
 		}
-
-		for (i = 0; i < num - ACI_FRAG_ADDITIONAL_LINES; i++) {
-			p = iPlayers[i];
-			XBuf.init();
-			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
-			XBuf < p->name < " (" < world_name < ") : " < aciSTR_WINS < " " <= p->body.kills <
-				", " < aciSTR_LOSSES < " " <= p->body.deaths;
-			aScrDisp->curPrompt->add_str(
-				i + ACI_FRAG_ADDITIONAL_LINES, (unsigned char *)XBuf.address()
-			);
-			aScrDisp->curPrompt->TimeBuf[i + ACI_FRAG_ADDITIONAL_LINES] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i + ACI_FRAG_ADDITIONAL_LINES] = fragColors[p->body.color];
+		line += " : ";
+		switch (iCurMultiGame) {
+		case VAN_WAR:
+			line += vangers::localization::text("actint.aciSTR_WINS");
+			line += " " + std::to_string(body.kills) + ", " +
+					vangers::localization::text("actint.aciSTR_LOSSES") + " " +
+					std::to_string(body.deaths);
+			break;
+		case MECHOSOMA:
+			line += vangers::localization::text("actint.aciSTR_Ware1");
+			line += " " + std::to_string(body.MechosomaStat.ItemCount1) + "/" +
+					std::to_string(my_server_data.Mechosoma.ProductQuantity1) + " " +
+					vangers::localization::text("actint.aciSTR_Ware2") + " " +
+					std::to_string(body.MechosomaStat.ItemCount2) + "/" +
+					std::to_string(my_server_data.Mechosoma.ProductQuantity2);
+			break;
+		case PASSEMBLOSS:
+			line += vangers::localization::text("actint.aciSTR_Checkpoints");
+			line += " " + std::to_string(body.PassemblossStat.CheckpointLighting) + "/" +
+					std::to_string(my_server_data.Passembloss.CheckpointsNumber);
+			break;
 		}
-		break;
-	case 1: // MECHOSOMA...
-		for (i = 0; i < num; i++) {
-			p = iPlayers[i];
-			XBuf.init();
-			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
-			XBuf < p->name < " (" < world_name < ") : " < aciSTR_Ware1 < " " <=
-				p->body.MechosomaStat.ItemCount1 < "/" <= my_server_data.Mechosoma.ProductQuantity1;
-			XBuf < " " < aciSTR_Ware2 < " " <= p->body.MechosomaStat.ItemCount2 < "/" <=
-				my_server_data.Mechosoma.ProductQuantity2;
-			aScrDisp->curPrompt->add_str(i, (unsigned char *)XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i] = fragColors[p->body.color];
-		}
-		break;
-	case 2: // PASSEMBLOSS...
-		for (i = 0; i < num; i++) {
-			p = iPlayers[i];
-			XBuf.init();
-			world_name = aScrDisp->wMap->world_ptr[aScrDisp->wMap->world_ids[p->body.world]]->name;
-			XBuf < p->name < " (" < world_name < ") : " < aciSTR_Checkpoints < " " <=
-				p->body.PassemblossStat.CheckpointLighting < "/" <=
-				my_server_data.Passembloss.CheckpointsNumber;
-			aScrDisp->curPrompt->add_str(i, (unsigned char *)XBuf.address());
-			aScrDisp->curPrompt->TimeBuf[i] = ACI_FRAG_TIMER;
-			aScrDisp->curPrompt->ColBuf[i] = fragColors[p->body.color];
-		}
-		break;
+		add(std::move(line), body.color);
 	}
 }
 
@@ -6194,7 +6071,7 @@ void aciRedrawParamsPanel(int x, int y, int sx, int sy) {
 	if (aciCurLuck != aciPrevLuck || aciCurDominance != aciPrevDominance) {
 		pl->free_list();
 
-		pl->add_item(aciSTR_LUCK);
+		pl->add_item(vangers::localization::text("actint.aciSTR_LUCK"));
 		aciXConv->init();
 		*aciXConv <= aciCurLuck;
 		if (aciCurLuck < 100)
@@ -6204,7 +6081,7 @@ void aciRedrawParamsPanel(int x, int y, int sx, int sy) {
 
 		pl->add_item(" ");
 
-		pl->add_item(aciSTR_DOMINANCE);
+		pl->add_item(vangers::localization::text("actint.aciSTR_DOMINANCE"));
 		aciXConv->init();
 		*aciXConv <= aciCurDominance;
 		if (aciCurDominance < 100)
@@ -6290,7 +6167,7 @@ void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) 
 			ip->add_item(m->mech_name, -1, aciCurColorScheme[FM_SELECT_COL]);
 
 		if (m->flags & IM_NOT_COMPLETE)
-			ip->add_item(aciSTR_BROKEN);
+			ip->add_item(vangers::localization::text("actint.aciSTR_BROKEN"));
 	} else {
 		it = (invItem *)p;
 		u = (uvsActInt *)it->uvsDataPtr;
@@ -6306,9 +6183,10 @@ void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) 
 	if (!uvsCurrentWorldUnable) {
 		if (mode != MECHOS_MODE || !(m->flags & IM_NOT_COMPLETE)) {
 			if (sell_mode)
-				*aciXConv < aciSTR_PRICE <= u->sell_price < " $";
+				*aciXConv < vangers::localization::text("actint.aciSTR_PRICE") <= u->sell_price <
+					" $";
 			else
-				*aciXConv < aciSTR_PRICE <= u->price < " $";
+				*aciXConv < vangers::localization::text("actint.aciSTR_PRICE") <= u->price < " $";
 
 			ip->add_item(aciXConv->address(), -1, col);
 		}
@@ -6318,28 +6196,29 @@ void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) 
 		m = (invMatrix *)p;
 		if (!sell_mode && m->pData) {
 			aciXConv->init();
-			*aciXConv < aciSTR_ENERGY_SHIELD < " " <
+			*aciXConv < vangers::localization::text("actint.aciSTR_ENERGY_SHIELD") < " " <
 				(m->pData + ACI_MECHOS_ENERGY_SHIELD * ACI_MAX_PRM_LEN);
 			ip->add_item(aciXConv->address(), -1, col);
 
 			aciXConv->init();
-			*aciXConv < aciSTR_RESTORING_SPEED < " " <
+			*aciXConv < vangers::localization::text("actint.aciSTR_RESTORING_SPEED") < " " <
 				(m->pData + ACI_MECHOS_RESTORING_SPEED * ACI_MAX_PRM_LEN);
 			ip->add_item(aciXConv->address(), -1, col);
 
 			aciXConv->init();
-			*aciXConv < aciSTR_MECHANIC_ARMOR < " " <
-				(m->pData + ACI_MECHOS_MECHANIC_ARMOR * ACI_MAX_PRM_LEN) < " " < aciSTR_VELOCITY <
-				" " < (m->pData + ACI_MECHOS_VELOCITY * ACI_MAX_PRM_LEN);
+			*aciXConv < vangers::localization::text("actint.aciSTR_MECHANIC_ARMOR") < " " <
+				(m->pData + ACI_MECHOS_MECHANIC_ARMOR * ACI_MAX_PRM_LEN) < " " <
+				vangers::localization::text("actint.aciSTR_VELOCITY") < " " <
+				(m->pData + ACI_MECHOS_VELOCITY * ACI_MAX_PRM_LEN);
 			ip->add_item(aciXConv->address(), -1, col);
 
 			aciXConv->init();
-			*aciXConv < aciSTR_SPIRAL_CAPACITY < " " <
+			*aciXConv < vangers::localization::text("actint.aciSTR_SPIRAL_CAPACITY") < " " <
 				(m->pData + ACI_MECHOS_SPIRAL_CAPACITY * ACI_MAX_PRM_LEN);
 			ip->add_item(aciXConv->address(), -1, col);
 
 			aciXConv->init();
-			*aciXConv < aciSTR_AIR_RESERVE < " " <
+			*aciXConv < vangers::localization::text("actint.aciSTR_AIR_RESERVE") < " " <
 				(m->pData + ACI_MECHOS_AIR_RESERVE * ACI_MAX_PRM_LEN);
 			ip->add_item(aciXConv->address(), -1, col);
 		}
@@ -6348,40 +6227,43 @@ void aciInitPricePanel(InfoPanel *ip, iListElement *p, int mode, int sell_mode) 
 		if (it->pData && !sell_mode) {
 			if (it->slotType == AS_WEAPON_SLOT || it->slotType == AS_TWEAPON_SLOT) {
 				aciXConv->init();
-				*aciXConv < aciSTR_DAMAGE < " " < (it->pData + ACI_WEAPON_DAMAGE * ACI_MAX_PRM_LEN);
+				*aciXConv < vangers::localization::text("actint.aciSTR_DAMAGE") < " " <
+					(it->pData + ACI_WEAPON_DAMAGE * ACI_MAX_PRM_LEN);
 				ip->add_item(aciXConv->address(), -1, col);
 
 				if (!uvsCurrentWorldUnable) {
 					aciXConv->init();
-					*aciXConv < aciSTR_LOAD < " " < (it->pData + ACI_WEAPON_LOAD * ACI_MAX_PRM_LEN);
+					*aciXConv < vangers::localization::text("actint.aciSTR_LOAD") < " " <
+						(it->pData + ACI_WEAPON_LOAD * ACI_MAX_PRM_LEN);
 					ip->add_item(aciXConv->address(), -1, col);
 				}
 
 				aciXConv->init();
-				*aciXConv < aciSTR_SHOTS < " " <
+				*aciXConv < vangers::localization::text("actint.aciSTR_SHOTS") < " " <
 					(it->pData + ACI_WEAPON_SHOTS_SEC * ACI_MAX_PRM_LEN);
 				ip->add_item(aciXConv->address(), -1, col);
 
 				aciXConv->init();
-				*aciXConv < aciSTR_BURST < " " < (it->pData + ACI_WEAPON_RANGE * ACI_MAX_PRM_LEN);
+				*aciXConv < vangers::localization::text("actint.aciSTR_BURST") < " " <
+					(it->pData + ACI_WEAPON_RANGE * ACI_MAX_PRM_LEN);
 				ip->add_item(aciXConv->address(), -1, col);
 			} else {
 				if (it->slotType == AS_DEVICE_SLOT) {
 					if (!uvsCurrentWorldUnable) {
 						aciXConv->init();
-						*aciXConv < aciSTR_WORKING_TIME < " " <
-							(it->pData + ACI_DEVICE_WORKING_TIME * ACI_MAX_PRM_LEN) <
-							aciSTR_SECONDS;
+						*aciXConv < vangers::localization::text("actint.aciSTR_WORKING_TIME") <
+							" " < (it->pData + ACI_DEVICE_WORKING_TIME * ACI_MAX_PRM_LEN) <
+							vangers::localization::text("actint.aciSTR_SECONDS");
 						ip->add_item(aciXConv->address(), -1, col);
 					}
 				} else {
 					aciXConv->init();
-					*aciXConv < aciSTR_DAMAGE < " " <
+					*aciXConv < vangers::localization::text("actint.aciSTR_DAMAGE") < " " <
 						(it->pData + ACI_AMMO_DAMAGE * ACI_MAX_PRM_LEN);
 					ip->add_item(aciXConv->address(), -1, col);
 
 					aciXConv->init();
-					*aciXConv < aciSTR_IN_PACK < " " <
+					*aciXConv < vangers::localization::text("actint.aciSTR_IN_PACK") < " " <
 						(it->pData + ACI_AMMO_IN_PACK * ACI_MAX_PRM_LEN);
 					ip->add_item(aciXConv->address(), -1, col);
 				}
@@ -6433,12 +6315,19 @@ void aciShowRacingPlace(void) {
 		y = XGR_MAXY - y;
 	}
 
-	aOutStr(x, y, ACI_RACING_FONT, ACI_RACING_COL, (unsigned char *)aciXConv->address(), 1);
+	aOutStrUtf8(x, y, ACI_RACING_FONT, ACI_RACING_COL, (unsigned char *)aciXConv->address(), 1);
 
-	dx = aStrLen((unsigned char *)aciXConv->address(), ACI_RACING_FONT, 1);
+	dx = aStrLenUtf8((unsigned char *)aciXConv->address(), ACI_RACING_FONT, 1);
 	aciXConv->init();
 	*aciXConv < aciCurRaceInfo;
-	aOutStr(x + dx, y, ACI_RACING_FONT, ACI_RACING_COL2, (unsigned char *)aciXConv->address(), 1);
+	aOutStrUtf8(
+		x + dx, y, ACI_RACING_FONT, ACI_RACING_COL2, (unsigned char *)aciXConv->address(), 1
+	);
+}
+
+void aciPrepareTextUtf8(const char *ptr) {
+	aScrDisp->ScrTextData->alloc_utf8(ptr);
+	aScrDisp->send_event(ACI_SHOW_TEXT);
 }
 
 void aciPrepareText(char *ptr) {
@@ -6882,29 +6771,16 @@ int aTextWidth32(void *text, int font, int hspace) {
 	return max_len;
 }
 
+// Both renderers advance one fixed cell per LF, including a final empty row.
+// CR and multibyte UTF-8 sequences do not change height.
+static int text_height32(std::string_view text, const aciFont *font, int vspace) {
+	return (1 + int(std::count(text.begin(), text.end(), '\n'))) * (font->SizeY + vspace);
+}
+
 int aTextHeight32(void *text, int font, int vspace) {
-	int s, xs, ys, sz = strlen((char *)text), chr;
-	int len = 0;
-
-	unsigned char *str_buf;
-
-	if (aScrFonts32[font] == NULL)
+	if (!aScrFonts32[font])
 		ErrH.Abort("MISSING FONT...");
-
-	xs = aScrFonts32[font]->SizeX;
-	ys = aScrFonts32[font]->SizeY;
-
-	str_buf = (unsigned char *)text;
-
-	len = ys + vspace;
-
-	for (s = 0; s < sz; s++) {
-		chr = str_buf[s];
-		if (chr == '\n') {
-			len += ys + vspace;
-		}
-	}
-	return len;
+	return text_height32(static_cast<const char *>(text), aScrFonts32[font], vspace);
 }
 
 void aciPutSpr32(int x, int y, int sx, int sy, void *buf, int col, int col_sz) {
@@ -6996,7 +6872,8 @@ void acsCompressData(char *p) {
 	/* ZLIB realization (stalkerg)*/
 	dest_buf[0] = (char)(8 & 0xFF); // 8 it is DEFLATE method
 	dest_buf[1] = (char)((8 >> 8) & 0xFF);
-	*(unsigned int *)(dest_buf + 2) = (unsigned int)src_sz;
+	const unsigned int unpacked_size = src_sz;
+	memcpy(dest_buf + 2, &unpacked_size, sizeof(unpacked_size));
 	dest_sz -= 2 + 4;
 	int stat =
 		compress((Bytef *)(dest_buf + 2 + 4), (uLongf *)&(dest_sz), (Bytef *)src_buf, src_sz);
@@ -7054,7 +6931,9 @@ void acsDecompressData(char *p) {
 	fh.close();
 
 	// dest_sz = ZIP_GetExpandedSize(src_buf);
-	dest_sz = *(unsigned int *)(src_buf + 2) + 12; //+12 for size need for zlib
+	unsigned int unpacked_size;
+	memcpy(&unpacked_size, src_buf + 2, sizeof(unpacked_size));
+	dest_sz = unpacked_size + 12; //+12 for size need for zlib
 	dest_buf = new char[dest_sz];
 
 	// ZIP_expand(dest_buf,dest_sz,src_buf,src_sz);
@@ -7100,84 +6979,26 @@ void aciSetRedraw(void) {
 	aciPrevJumpCount = -1;
 }
 
-void aciInitStrings(void) {
-	if (lang() != RUSSIAN) {
-		aciSTR_ON = aciSTR_ON1;
-		aciSTR_OFF = aciSTR_OFF1;
-		aciSTR_DAY = aciSTR_DAY1;
-		aciSTR_UNDEFINED_PRICE = aciSTR_UNDEFINED_PRICE1;
-		aciSTR_PRICE = aciSTR_PRICE1;
-		aciSTR_EMPTY_SLOT = aciSTR_EMPTY_SLOT1;
-		aciSTR_UNNAMED_SAVE = aciSTR_UNNAMED_SAVE1;
-		aciSTR_AUTOSAVE = aciSTR_AUTOSAVE1;
-		aciSTR_WINS = aciSTR_WINS1;
-		aciSTR_LOSSES = aciSTR_LOSSES1;
-		aciSTR_LUCK = aciSTR_LUCK1;
-		aciSTR_DOMINANCE = aciSTR_DOMINANCE1;
-		aciSTR_BROKEN = aciSTR_BROKEN1;
-		aciSTR_ENERGY_SHIELD = aciSTR_ENERGY_SHIELD1;
-		aciSTR_RESTORING_SPEED = aciSTR_RESTORING_SPEED1;
-		aciSTR_MECHANIC_ARMOR = aciSTR_MECHANIC_ARMOR1;
-		aciSTR_VELOCITY = aciSTR_VELOCITY1;
-		aciSTR_SPIRAL_CAPACITY = aciSTR_SPIRAL_CAPACITY1;
-		aciSTR_AIR_RESERVE = aciSTR_AIR_RESERVE1;
-		aciSTR_DAMAGE = aciSTR_DAMAGE1;
-		aciSTR_LOAD = aciSTR_LOAD1;
-		aciSTR_SHOTS = aciSTR_SHOTS1;
-		aciSTR_BURST = aciSTR_BURST1;
-		aciSTR_WORKING_TIME = aciSTR_WORKING_TIME1;
-		aciSTR_SECONDS = aciSTR_SECONDS1;
-		aciSTR_IN_PACK = aciSTR_IN_PACK1;
-		aciSTR_NO_CASH = aciSTR_NO_CASH1;
-		aciSTR_PICKUP_ITEMS_OFF = aciSTR_PICKUP_ITEMS_OFF1;
-		aciSTR_PICKUP_WEAPONS_OFF = aciSTR_PICKUP_WEAPONS_OFF1;
-		aciSTR_PutThis = aciSTR_PutThis1;
-		aciSTR_Ware1 = aciSTR_Ware11;
-		aciSTR_Ware2 = aciSTR_Ware21;
-		aciSTR_Checkpoints = aciSTR_Checkpoints1;
-
-		aciSTR_RESTRICTIONS = aciSTR_RESTRICTIONS1;
-		aciSTR_STATISTICS = aciSTR_STATISTICS1;
-		aciSTR_MINUTES = aciSTR_MINUTES1;
-	} else {
-		aciSTR_ON = aciSTR_ON2;
-		aciSTR_OFF = aciSTR_OFF2;
-		aciSTR_DAY = aciSTR_DAY2;
-		aciSTR_UNDEFINED_PRICE = aciSTR_UNDEFINED_PRICE2;
-		aciSTR_PRICE = aciSTR_PRICE2;
-		aciSTR_EMPTY_SLOT = aciSTR_EMPTY_SLOT2;
-		aciSTR_UNNAMED_SAVE = aciSTR_UNNAMED_SAVE2;
-		aciSTR_AUTOSAVE = aciSTR_AUTOSAVE2;
-		aciSTR_WINS = aciSTR_WINS2;
-		aciSTR_LOSSES = aciSTR_LOSSES2;
-		aciSTR_LUCK = aciSTR_LUCK2;
-		aciSTR_DOMINANCE = aciSTR_DOMINANCE2;
-		aciSTR_BROKEN = aciSTR_BROKEN2;
-		aciSTR_ENERGY_SHIELD = aciSTR_ENERGY_SHIELD2;
-		aciSTR_RESTORING_SPEED = aciSTR_RESTORING_SPEED2;
-		aciSTR_MECHANIC_ARMOR = aciSTR_MECHANIC_ARMOR2;
-		aciSTR_VELOCITY = aciSTR_VELOCITY2;
-		aciSTR_SPIRAL_CAPACITY = aciSTR_SPIRAL_CAPACITY2;
-		aciSTR_AIR_RESERVE = aciSTR_AIR_RESERVE2;
-		aciSTR_DAMAGE = aciSTR_DAMAGE2;
-		aciSTR_LOAD = aciSTR_LOAD2;
-		aciSTR_SHOTS = aciSTR_SHOTS2;
-		aciSTR_BURST = aciSTR_BURST2;
-		aciSTR_WORKING_TIME = aciSTR_WORKING_TIME2;
-		aciSTR_SECONDS = aciSTR_SECONDS2;
-		aciSTR_IN_PACK = aciSTR_IN_PACK2;
-		aciSTR_NO_CASH = aciSTR_NO_CASH2;
-		aciSTR_PICKUP_ITEMS_OFF = aciSTR_PICKUP_ITEMS_OFF2;
-		aciSTR_PICKUP_WEAPONS_OFF = aciSTR_PICKUP_WEAPONS_OFF2;
-		aciSTR_PutThis = aciSTR_PutThis2;
-		aciSTR_Ware1 = aciSTR_Ware12;
-		aciSTR_Ware2 = aciSTR_Ware22;
-		aciSTR_Checkpoints = aciSTR_Checkpoints2;
-
-		aciSTR_RESTRICTIONS = aciSTR_RESTRICTIONS2;
-		aciSTR_STATISTICS = aciSTR_STATISTICS2;
-		aciSTR_MINUTES = aciSTR_MINUTES2;
+std::string aciGetLocationNameUtf8(const char *lookup) {
+	if (!lookup)
+		return {};
+	if (aScrDisp) {
+		for (auto *location = static_cast<aciLocationInfo *>(aScrDisp->locationList->last);
+			location;
+			location = static_cast<aciLocationInfo *>(location->prev))
+			if (location->nameID && !strcmp(location->nameID, lookup) && location->nameID2)
+				return location->nameID2;
 	}
+	// Unknown legacy/mod lookup: preserve the previous display, never guess encoding.
+	return cp866_to_utf8(lookup);
+}
+
+std::string aciFormatTaskCompleteUtf8(int task_type, int reward) {
+	int id;
+	const auto location = aciGetLocationNameUtf8(uvsGetNameByID(task_type, id));
+	return vangers::localization::format_task_complete(
+		vangers::localization::text("uvs.task_complete"), location, reward
+	);
 }
 
 char *aciGetItemEscave(int p2) {
@@ -7327,7 +7148,6 @@ void aciInitEndGame(int id) {
 
 	if (!aciImgText) {
 		aciImgText = new aciScreenText;
-		aciImgText->MaxStrLen = 55;
 		aciImgText->MaxPageStr = 19;
 		aciImgText->color = 239 | (1 << 16);
 		aciImgText->DeltaY = -2;
@@ -7335,10 +7155,7 @@ void aciInitEndGame(int id) {
 	}
 	switch (GameOverID) {
 	case GAME_OVER_EXPLOSION:
-		if (lang() == RUSSIAN)
-			p->SetName("img/img7.bmp");
-		else
-			p->SetName("img/img0.bmp");
+		p->SetName(vangers::localization::resource("image.explosion"));
 
 		p->SetFlag(0, IMG_RTO_CDTRACK_TIME);
 		break;
@@ -7346,7 +7163,7 @@ void aciInitEndGame(int id) {
 		p->SetName("img/img1.bmp");
 		ptr = dgD->getInvText(DG_FINAL, 3);
 		if (ptr) {
-			aciImgText->alloc(ptr, strlen(ptr));
+			aciImgText->alloc_utf8(ptr);
 			p->SetFlag(0, IMG_RTO_SHOW_TEXT | IMG_RTO_KEEP_IMAGE);
 		}
 		p->SetFlag(0, IMG_RTO_CDTRACK_TIME);
@@ -7355,7 +7172,7 @@ void aciInitEndGame(int id) {
 		p->SetName("img/img2.bmp");
 		ptr = dgD->getInvText(DG_FINAL, 4);
 		if (ptr) {
-			aciImgText->alloc(ptr, strlen(ptr));
+			aciImgText->alloc_utf8(ptr);
 			p->SetFlag(0, IMG_RTO_SHOW_TEXT | IMG_RTO_KEEP_IMAGE);
 		}
 		p->SetFlag(0, IMG_RTO_CDTRACK_TIME);
@@ -7364,7 +7181,7 @@ void aciInitEndGame(int id) {
 		p->SetName("img/img3.bmp");
 		ptr = dgD->getInvText(DG_FINAL, 5);
 		if (ptr) {
-			aciImgText->alloc(ptr, strlen(ptr));
+			aciImgText->alloc_utf8(ptr);
 			p->SetFlag(0, IMG_RTO_SHOW_TEXT | IMG_RTO_KEEP_IMAGE);
 		}
 		p->SetFlag(0, IMG_RTO_CDTRACK_TIME);
@@ -7373,7 +7190,7 @@ void aciInitEndGame(int id) {
 		p->SetName("img/img4.bmp");
 		ptr = dgD->getInvText(DG_FINAL, 2);
 		if (ptr) {
-			aciImgText->alloc(ptr, strlen(ptr));
+			aciImgText->alloc_utf8(ptr);
 			p->SetFlag(0, IMG_RTO_SHOW_TEXT | IMG_RTO_KEEP_IMAGE);
 		}
 		p->SetFlag(0, IMG_RTO_CDTRACK_TIME);
@@ -7382,7 +7199,7 @@ void aciInitEndGame(int id) {
 		p->SetName("img/img5.bmp");
 		ptr = dgD->getInvText(DG_FINAL, 1);
 		if (ptr) {
-			aciImgText->alloc(ptr, strlen(ptr));
+			aciImgText->alloc_utf8(ptr);
 			p->SetFlag(0, IMG_RTO_SHOW_TEXT | IMG_RTO_KEEP_IMAGE);
 		}
 		p->SetFlag(0, IMG_RTO_CDTRACK_TIME);
@@ -7442,62 +7259,13 @@ int aciTextQuant(void) {
 	return ret;
 }
 
-void aciPrepareScreenText(char *ptr, int sz, int max_len) {
-	int i, offs_start, offs_end, offs;
-
-	//	  XStream fh("text0.dat",XS_OUT);
-	//	  fh.write(ptr,sz);
-	//	  fh.close();
-
-	offs_start = offs_end = 0;
-	while (offs_start < sz - 1) {
-		while (ptr[offs_end] != '\n') {
-			offs_end++;
-			if (offs_end >= sz) {
-				offs_end = sz - 1;
-				break;
-			}
-		}
-		if (offs_end - offs_start > max_len) {
-			offs = offs_start + max_len;
-			for (i = 0; i < max_len; i++) {
-				if (ptr[offs] == ' ' || ptr[offs] == '\t') {
-					break;
-				}
-				offs--;
-				if (offs <= offs_start) {
-					break;
-				}
-			}
-			ptr[offs] = '\n';
-			if (offs > offs_start) {
-				offs_start = offs;
-				offs_end = offs + 1;
-			} else {
-				offs_start = offs_end;
-				offs_end++;
-			}
-		} else {
-			offs_start = offs_end;
-			offs_end++;
-		}
-	}
-
-	//	  fh.open("text1.dat",XS_OUT);
-	//	  fh.write(ptr,sz);
-	//	  fh.close();
-}
-
 void aciPrepareEndImage(void) {
 	StopCDTRACK();
 	ShowImageRTO *p;
 
 	p = (ShowImageRTO *)xtGetRuntimeObject(RTO_SHOW_IMAGE_ID);
 	p->SetNumFiles(1);
-	if (lang() == RUSSIAN)
-		p->SetName("img/img8.bmp", 0);
-	else
-		p->SetName("img/img6.bmp", 0);
+	p->SetName(vangers::localization::resource("image.ending"), 0);
 	p->SetFlag(0, IMG_RTO_CD_IMAGE);
 	p->SetNext(XT_TERMINATE_ID);
 }
@@ -7578,4 +7346,183 @@ int sdlEventToCode(SDL_Event *event) {
 			return iMOUSE_MOVE_CODE;
 	}
 	return -1;
+}
+
+// The model stays UTF-8. Native width/draw share one layout; only the optional
+// bitmap view is lossy for glyphs outside CP866. Legacy APIs remain unchanged.
+bool aUsingTtf() {
+	return bool(ttf_font);
+}
+
+void aPaintScreenText(
+	int x,
+	int y,
+	const vangers::actint::TextLayout &layout,
+	vangers::text::Underlay *background
+) {
+	const SDL_Rect clip{XGR_Obj.clipLeft,
+		XGR_Obj.clipTop,
+		XGR_Obj.clipRight - XGR_Obj.clipLeft,
+		XGR_Obj.clipBottom - XGR_Obj.clipTop};
+	layout.paint(
+		XGR_Obj.get_active_render_buffer(),
+		XGR_MAXX,
+		XGR_MAXY,
+		x,
+		y,
+		XGR_Obj.ClipMode == XGR_CLIP_ALL ? &clip : nullptr,
+		background
+	);
+}
+
+int aOutSystemTextUtf8(int x, int y, sqFont &font, const char *text, int color) {
+	init_ttf_font();
+	if (!ttf_font) {
+		auto bytes = vangers::settings::utf8_to_cp866(text);
+		font.draw(x, y, bytes.data(), color, -1);
+		return int(bytes.size()) * font.sx;
+	}
+	vangers::actint::FontStyle style;
+	style.cell_width = font.sx;
+	style.cell_height = font.sy;
+	style.colour = color;
+	style.highlight_numbers = false;
+	const auto layout = native_layout(text, style);
+	aPaintScreenText(x, y, layout);
+	return layout.width;
+}
+
+// Single-line labels use the same bearings in both bitmap font tables.
+// Paragraphs use aTextWidth32Utf8 instead (CR/LF have layout semantics there).
+static int label_width(const void *text, aciFont *face, int space) {
+	if (ttf_font)
+		return native_layout(text, face, 0, 0, space).width;
+	int width = 0;
+	for (unsigned char glyph :
+		vangers::actint::raster_text(static_cast<const char *>(text), face->Size))
+		width += face->SizeX - face->LeftOffs[glyph] - face->RightOffs[glyph] + space;
+	return width;
+}
+
+int aStrLenUtf8(const void *text, int font, int space) {
+	return label_width(text, aScrFonts[font], space);
+}
+
+int aStrLen32Utf8(const void *text, int font, int space) {
+	return label_width(text, aScrFonts32[font], space);
+}
+
+void aPutStrUtf8(
+	int x,
+	int y,
+	int font,
+	int color,
+	const void *text,
+	int bsx,
+	int bsy,
+	unsigned char *buf,
+	int space
+) {
+	if (ttf_font) {
+		native_layout(text, aScrFonts[font], color, 0, space).paint(buf, bsx, bsy, x, y);
+		return;
+	}
+
+	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts[font]->Size);
+	aPutStr(x, y, font, color, (unsigned char *)raster.data(), bsx, buf, space);
+}
+
+void aPutStr32Utf8(
+	int x,
+	int y,
+	int font,
+	int color,
+	int color_size,
+	const void *text,
+	int bsx,
+	int bsy,
+	void *buf,
+	int space
+) {
+	if (ttf_font) {
+		native_layout(text, aScrFonts32[font], color, color_size, space)
+			.paint(static_cast<uint8_t *>(buf), bsx, bsy, x, y);
+		return;
+	}
+
+	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts32[font]->Size);
+	aPutStr32(x, y, font, color, color_size, raster.data(), bsx, buf, space);
+}
+
+void aOutStrUtf8(
+	int x,
+	int y,
+	int font,
+	int color,
+	const void *text,
+	int space,
+	vangers::text::Underlay *background
+) {
+	if (ttf_font)
+		return aPaintScreenText(
+			x, y, native_layout(text, aScrFonts[font], color, 0, space, 1, false), background
+		);
+
+	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts[font]->Size);
+	aOutStr(x, y, font, color, (unsigned char *)raster.data(), space);
+}
+
+void aOutText32Utf8(int x, int y, int color, const void *text, int font, int hspace, int vspace) {
+	if (ttf_font) {
+		aPaintScreenText(
+			x,
+			y,
+			native_layout(
+				text, aScrFonts32[font], color & 0xffff, (color >> 16) & 255, hspace, vspace, false
+			)
+		);
+		return;
+	}
+
+	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts32[font]->Size);
+	aOutText32(x, y, color, raster.data(), font, hspace, vspace);
+}
+
+void aOutText32ClipUtf8(
+	int x,
+	int y,
+	int color,
+	const void *text,
+	int font,
+	int hspace,
+	int vspace
+) {
+	if (ttf_font) {
+		aOutText32Utf8(x, y, color, text, font, hspace, vspace);
+		return;
+	}
+	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts32[font]->Size);
+	aOutText32clip(x, y, color, raster.data(), font, hspace, vspace);
+}
+
+int aTextWidth32Utf8(const void *text, int font, int hspace) {
+	if (ttf_font)
+		return native_layout(text, aScrFonts32[font], 0, 0, hspace).width;
+	auto raster = vangers::actint::raster_text((const char *)text, aScrFonts32[font]->Size);
+	return aTextWidth32(raster.data(), font, hspace);
+}
+
+int aTextHeight32Utf8(const void *text, int font, int vspace) {
+	const auto *face = aScrFonts32[font];
+	if (!face)
+		ErrH.Abort("MISSING FONT...");
+	const std::string_view value(static_cast<const char *>(text));
+	if (ttf_font) {
+		if (!vangers::settings::is_valid_utf8(value))
+			ErrH.Abort("actint TTF: invalid UTF-8 or embedded NUL");
+		if (face->SizeX <= 0 || face->SizeY <= 0 || vspace < 0)
+			ErrH.Abort("actint TTF: invalid font dimensions");
+	} else if (face->Size <= ' ')
+		return face->SizeY + vspace; // raster_text returns an empty string for this font.
+	return text_height32(value, face, vspace);
 }

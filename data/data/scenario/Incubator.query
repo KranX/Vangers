@@ -1,0 +1,105 @@
+utf8_text
+@l10n:prefix @l10n:postfix
+[#topic.mechos] [@l10n:topic.mechos.title] @l10n:topic.mechos.0 @l10n:topic.mechos.1
+[#topic.fostral] [@l10n:topic.fostral.title] @l10n:topic.fostral.0 {#topic.mechos} {#topic.chain}
+    @l10n:topic.fostral.1 {#topic.eleepods} {#topic.escave} {#topic.passage} {#topic.podish} {#topic.incubator}
+[#topic.eleepods] [@l10n:topic.eleepods.title] @l10n:topic.eleepods.0 {#topic.feenger}
+    @l10n:topic.eleepods.1 {#topic.bios} {#topic.fostral} {#topic.podish} {#topic.escave}
+[#topic.leepky] [@l10n:topic.leepky.title] @l10n:topic.leepky.0 @l10n:topic.leepky.1 {#topic.pod}
+[#topic.podish] [@l10n:topic.podish.title] @l10n:topic.podish.0 {#topic.escave} {#topic.eleepods} {#topic.fostral}
+    @l10n:topic.podish.1 {#topic.mechos}
+[#topic.escave] [@l10n:topic.escave.title] @l10n:topic.escave.0 {#topic.bunch} {#topic.fostral} {#topic.podish}
+    @l10n:topic.escave.1 {#topic.bunch} {#topic.chain} {#topic.mechos}
+[#topic.pod] [@l10n:topic.pod.title] @l10n:topic.pod.0 @l10n:topic.pod.1 {#topic.eleepods}
+[#topic.bunch] [@l10n:topic.bunch.title] @l10n:topic.bunch.0 {#topic.beebs} @l10n:topic.bunch.1 {#topic.bios}
+[#topic.chain] [@l10n:topic.chain.title] @l10n:topic.chain.0 @l10n:topic.chain.1 {#topic.fostral} {#topic.passage}
+    {#topic.glorx}
+[#topic.larvae] [@l10n:topic.larvae.title] @l10n:topic.larvae.0 @l10n:topic.larvae.1 {#topic.chain} {#topic.cirt}
+[#topic.beeboorats] [@l10n:topic.beeboorats.title] @l10n:topic.beeboorats.0 {#topic.zeexen} {#topic.glorx}
+    {#topic.eleepods} {#topic.eleech} {#topic.nymbos} @l10n:topic.beeboorats.1 {#topic.glorx}
+[#topic.glorx] [@l10n:topic.glorx.title] @l10n:topic.glorx.0 @l10n:topic.glorx.1 {#topic.passage} {#topic.fostral}
+    {#topic.chain} {#topic.beeboorats}
+[#topic.raffa] [@l10n:topic.raffa.title] @l10n:topic.raffa.0 @l10n:topic.raffa.1 {#topic.eleepods}
+[#topic.incubator] [@l10n:topic.incubator.title] @l10n:topic.incubator.0 {#topic.fostral} {#topic.feenger}
+    @l10n:topic.incubator.1 {#topic.eleepods} {#topic.eleech}
+[#topic.bios] [@l10n:topic.bios.title] @l10n:topic.bios.0 @l10n:topic.bios.1 {#topic.chain} {#topic.eleepods}
+    {#topic.zeexen} {#topic.beeboorats}
+[#topic.cirt] [@l10n:topic.cirt.title] @l10n:topic.cirt.0 @l10n:topic.cirt.1 {#topic.larvae}
+[#topic.feenger] [@l10n:topic.feenger.title] @l10n:topic.feenger.0
+[#topic.passage] [@l10n:topic.passage.title] @l10n:topic.passage.0 @l10n:topic.passage.1 {#topic.fostral}
+    {#topic.glorx}
+[#topic.zeexen] [@l10n:topic.zeexen.title] @l10n:topic.zeexen.0 @l10n:topic.zeexen.1
+[#topic.eleech] [@l10n:topic.eleech.title] @l10n:topic.eleech.0 @l10n:topic.eleech.1 {#topic.vangers}
+    {#topic.incubator} {#topic.eleection}
+[#topic.nymbos] [@l10n:topic.nymbos.title] @l10n:topic.nymbos.0 @l10n:topic.nymbos.1 {#topic.podish}
+    {#topic.incubator} {#topic.eleepods}
+[#topic.eleection] [@l10n:topic.eleection.title] @l10n:topic.eleection.0 @l10n:topic.eleection.1 {#topic.eleech}
+[#topic.vangers] [@l10n:topic.vangers.title] @l10n:topic.vangers.0 @l10n:topic.vangers.1
+[#topic.phlegma] [@l10n:topic.phlegma.title] @l10n:topic.phlegma.0 {#topic.incubator} @l10n:topic.phlegma.1
+    {#topic.eleepods}
+[#topic.softie] [@l10n:topic.softie.title] @l10n:topic.softie.0 {#topic.zeexen}
+[#topic.cryspo] [@l10n:topic.cryspo.title] @l10n:topic.cryspo.0 {#topic.vangers}
+[#topic.necross] [@l10n:topic.necross.title] @l10n:topic.necross.0 {#topic.vangers}
+[#topic.p_beam] [@l10n:topic.p_beam.title] @l10n:topic.p_beam.0
+[#topic.xplo] [@l10n:topic.xplo.title] @l10n:topic.xplo.0
+[#topic.departed_bios] [@l10n:topic.departed_bios.title] @l10n:topic.departed_bios.0 {#topic.chain}
+[#topic.plump_up] [@l10n:topic.plump_up.title] @l10n:topic.plump_up.0 {#topic.eleepods} {#topic.pod} {#topic.nymbos}
+[#topic.gulp_down] [@l10n:topic.gulp_down.title] @l10n:topic.gulp_down.0 {#topic.eleepods} {#topic.eleech}
+    {#topic.podish} {#topic.pod}
+[#topic.beebs] [@l10n:topic.beebs.title] @l10n:topic.beebs.0 {#topic.vangers}
+[#topic.creature_soup] [@l10n:topic.creature_soup.title] @l10n:topic.creature_soup.0
+[#topic.clash] [@l10n:topic.clash.title] @l10n:topic.clash.0 {#topic.zeexen}
+[#topic.spiral] [@l10n:topic.spiral.title] @l10n:topic.spiral.0 {#topic.mechos} {#topic.passage}
+[#topic.rubeecation] [@l10n:topic.rubeecation.title] @l10n:topic.rubeecation.0
+[#topic.rubbox] [@l10n:topic.rubbox.title] @l10n:topic.rubbox.0
+[#topic.vigboo] [@l10n:topic.vigboo.title] @l10n:topic.vigboo.0
+[#topic.lampasso] [@l10n:topic.lampasso.title] @l10n:topic.lampasso.0 {#topic.glorx}
+[#topic.ogorod] [@l10n:topic.ogorod.title] @l10n:topic.ogorod.0
+[#topic.valorin] [@l10n:topic.valorin.title] @l10n:topic.valorin.0
+[#topic.shrub] [@l10n:topic.shrub.title] @l10n:topic.shrub.0
+[#topic.peeperette] [@l10n:topic.peeperette.title] @l10n:topic.peeperette.0 {#topic.glorx}
+[#topic.nucleoboom] [@l10n:topic.nucleoboom.title] @l10n:topic.nucleoboom.0
+[#topic.jablees] [@l10n:topic.jablees.title] @l10n:topic.jablees.0 {#topic.glorx}
+[#topic.progress] [@l10n:topic.progress.title] @l10n:topic.progress.0
+[#topic.heroism] [@l10n:topic.heroism.title] @l10n:topic.heroism.0 {#topic.glorx}
+[#topic.election_of_the_castaways] [@l10n:topic.election_of_the_castaways.title]
+    @l10n:topic.election_of_the_castaways.0
+[#topic.castaway] [@l10n:topic.castaway.title] @l10n:topic.castaway.0 {#topic.ogorod}
+[#topic.peepshow] [@l10n:topic.peepshow.title] @l10n:topic.peepshow.0
+[#topic.nuclear_war] [@l10n:topic.nuclear_war.title] @l10n:topic.nuclear_war.0 {#topic.glorx} {#topic.jablees}
+[#topic.geer_ah] [@l10n:topic.geer_ah.title] @l10n:topic.geer_ah.0 {#topic.lampasso}
+[#topic.boorawchick] [@l10n:topic.boorawchick.title] @l10n:topic.boorawchick.0
+[#topic.oboorez] [@l10n:topic.oboorez.title] @l10n:topic.oboorez.0 {#topic.ogorod}
+[#topic.buro] [@l10n:topic.buro.title] @l10n:topic.buro.0
+[#topic.slave] [@l10n:topic.slave.title] @l10n:topic.slave.0 {#topic.glorx}
+[#topic.commissar] [@l10n:topic.commissar.title] @l10n:topic.commissar.0 {#topic.vigboo}
+[#topic.agent] [@l10n:topic.agent.title] @l10n:topic.agent.0 {#topic.rubbox}
+[#topic.manual] [@l10n:topic.manual.title] @l10n:topic.manual.0 {#topic.glorx}
+[#topic.zeepa] [@l10n:topic.zeepa.title] @l10n:topic.zeepa.0 {#topic.necross}
+[#topic.b_zone] [@l10n:topic.b_zone.title] @l10n:topic.b_zone.0
+[#topic.zeephra] [@l10n:topic.zeephra.title] @l10n:topic.zeephra.0
+[#topic.zeekatrix] [@l10n:topic.zeekatrix.title] @l10n:topic.zeekatrix.0
+[#topic.toxick] [@l10n:topic.toxick.title] @l10n:topic.toxick.0
+[#topic.popon] [@l10n:topic.popon.title] @l10n:topic.popon.0 {#topic.zeephra} {#topic.b_zone}
+[#topic.protozeek] [@l10n:topic.protozeek.title] @l10n:topic.protozeek.0
+[#topic.spring] [@l10n:topic.spring.title] @l10n:topic.spring.0
+[#topic.december] [@l10n:topic.december.title] @l10n:topic.december.0
+[#topic.saturday] [@l10n:topic.saturday.title] @l10n:topic.saturday.0
+[#topic.zeeklope] [@l10n:topic.zeeklope.title] @l10n:topic.zeeklope.0
+[#topic.weexow] [@l10n:topic.weexow.title] @l10n:topic.weexow.0
+[#topic.boozeena] [@l10n:topic.boozeena.title] @l10n:topic.boozeena.0
+[#topic.threall] [@l10n:topic.threall.title] @l10n:topic.threall.0
+[#topic.hmok] [@l10n:topic.hmok.title] @l10n:topic.hmok.0
+[#topic.khox] [@l10n:topic.khox.title] @l10n:topic.khox.0
+[#topic.ark_a_noi] [@l10n:topic.ark_a_noi.title] @l10n:topic.ark_a_noi.0
+[#topic.protractor] [@l10n:topic.protractor.title] @l10n:topic.protractor.0 {#topic.xplo} {#topic.spobs}
+[#topic.mechanical_messiah] [@l10n:topic.mechanical_messiah.title] @l10n:topic.mechanical_messiah.0
+[#topic.function_83_plus] [@l10n:topic.function_83_plus.title] @l10n:topic.function_83_plus.0
+[#topic.chomper] [@l10n:topic.chomper.title] @l10n:topic.chomper.0
+[#topic.boot_sector] [@l10n:topic.boot_sector.title] @l10n:topic.boot_sector.0 {#topic.threall}
+[#topic.flymatic] [@l10n:topic.flymatic.title] @l10n:topic.flymatic.0
+[#topic.spectators] [@l10n:topic.spectators.title] @l10n:topic.spectators.0 {#topic.threall}
+[#topic.infernals] [@l10n:topic.infernals.title] @l10n:topic.infernals.0 {#topic.threall}
+[#topic.spobs] [@l10n:topic.spobs.title] @l10n:topic.spobs.0 {#topic.xplo}
+[#topic.parapheen] [@l10n:topic.parapheen.title] @l10n:topic.parapheen.0 {#topic.protractor}
+[#topic.carmane] [@l10n:topic.carmane.title] @l10n:topic.carmane.0

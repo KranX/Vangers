@@ -13,6 +13,9 @@
 
 #include "xglobal.h"
 
+#include <memory>
+#include <string>
+
 // Some defines for 64K modes...
 #define XGR_RGB64K(r, g, b) (((r) << XGR_SHIFT_R) + ((g) << XGR_SHIFT_G) + ((b) << XGR_SHIFT_B))
 #define XGR_64KR(c) (((c) >> XGR_SHIFT_R) & XGR_COLOR_MASK_R)
@@ -46,6 +49,12 @@ typedef void (*XGR_OutTextHandler)(
 );
 typedef int (*XGR_TextWidthHandler)(void *text, int font, int hspace);
 typedef int (*XGR_TextHeightHandler)(void *text, int font, int vspace);
+
+struct XGR_TextCallbacks {
+	XGR_OutTextHandler draw;
+	XGR_TextWidthHandler width;
+	XGR_TextHeightHandler height;
+};
 
 typedef unsigned char uchar;
 
@@ -100,6 +109,14 @@ struct XGR_Pal64K {
 	}
 };
 
+// In the same coordinates as the indexed frame. A zero-width span is an
+// ordinary insertion point; otherwise it is the uncommitted IME text.
+struct XGR_TextCursor {
+	SDL_Rect span{};
+	int caret = 0;
+	int selection = 0;
+};
+
 struct XGR_Screen {
 	// Preserve SDL2 logical-size behavior; the fullscreen backdrop is separate.
 	static constexpr SDL_RendererLogicalPresentation ScenePresentation =
@@ -146,6 +163,7 @@ struct XGR_Screen {
 
 	void flush(int x, int y, int sx, int sy);
 	void flip();
+	XGR_TextCursor textCursor;
 
 	void fill(int col, void *buffer = NULL);
 	void erase(int x, int y, int sx, int sy, int col);
@@ -205,6 +223,7 @@ struct XGR_Screen {
 	XGR_Screen(void);
 
   private:
+	void present_text_cursor(float offset, float scale_x, float scale_y);
 	void create_surfaces(int width, int height);
 	void destroy_surfaces();
 	bool is_scaled_renderer;
@@ -325,9 +344,12 @@ struct XGR_MousePromptData: XListElement {
 	int textSizeX;
 	int textSizeY;
 	char *textData;
+	const XGR_TextCallbacks *textCallbacks = nullptr;
 
 	void init(void);
+	// Own a copy, replacing any previous owned text. Input may alias textData.
 	void init_text(const char *p);
+	// Borrow external storage; it must outlive this prompt and not alias an owned substring.
 	void set_text(const char *p);
 
 	int check_xy(int x, int y);
@@ -342,7 +364,9 @@ struct XGR_MousePromptScreen: XList {
 	int ActivateTimer;
 
 	int curFont;
-	char *curText;
+	// Snapshot the displayed text: its source may be updated while the mouse is stationary.
+	std::string curText;
+	const XGR_TextCallbacks *curTextCallbacks = nullptr;
 
 	XGR_MousePromptData *check_xy(int x, int y);
 	XGR_MousePromptData *getData(int id);
@@ -505,7 +529,13 @@ struct XGR_Mouse {
 	}
 
 	void SetPromptData(XGR_MousePromptScreen *p) {
+		// The old list may already have been destroyed; never dereference it here.
+		flags &= ~XGM_PROMPT_ACTIVE;
 		promptData = p;
+		if (p) {
+			p->curText.clear();
+			p->Timer = 0;
+		}
 	}
 
 	void AdjustPos(void);

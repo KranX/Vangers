@@ -2,7 +2,13 @@
 #define _ACI_PACK_SAVES_
 
 #include "../iscreen/iscreen.h"
+#include "../text/layout.h"
 #include "item_api.h"
+#include "raster_text.h"
+
+// Display strings (item labels/comments/templates, menu names, world/location
+// labels and prompt text) are UTF-8. Resource paths and logic IDs stay opaque.
+// The original a* bitmap primitives below deliberately remain CP866.
 
 /* ----------------------------- Debug options ------------------------------ */
 
@@ -291,7 +297,7 @@ struct aciLocationShutterInfo {
 struct aciLocationInfo: public iListElement {
 	int ID;
 	char *nameID;
-	char *nameID2;
+	char *nameID2; // UTF-8 display label; nameID above is the unchanged lookup key.
 
 	int numColorScheme;
 	char *mapName;
@@ -423,7 +429,7 @@ struct invItem: public iListElement {
 	aciMechosPartInfo *partData;
 
 	void init_fname(char *p);
-	void init_name(char *p);
+	void init_name(const char *p);
 	void init_avi_id(char *p, int num);
 
 	void clone(invItem *p);
@@ -436,7 +442,7 @@ struct invItem: public iListElement {
 	void get_coords(int px, int py, int &x, int &y, int &sx, int &sy);
 
 	void alloc_prm(void);
-	void set_template(char *p);
+	void set_template(const char *p);
 	void calc_shape_center(void);
 
 	void redraw(int x, int y, int drop_mode = 0, int flush_mode = 0);
@@ -724,6 +730,8 @@ const int FM_NO_DELETE = 0x10;
 const int FM_CLONE = 0x20;
 
 struct fncMenuItem: public iListElement {
+	std::string dialogue_id; // Diagen selection identity, never the localized name.
+	std::string compass_id;	 // Empty identifies the compass off entry.
 	int PosX;
 	int PosY;
 
@@ -869,6 +877,7 @@ struct fncMenu: public iListElement {
 	void add_obj(fncMenuItem *p);
 	void delete_obj(fncMenuItem *p);
 	fncMenuItem *get_obj(const char *ptr);
+	fncMenuItem *get_compass_item(const char *key);
 
 	void init_curItem(void);
 	void init_redraw(void);
@@ -1038,6 +1047,18 @@ struct InfoPanel: public iListElement {
 	iList *items;
 	iList *item_pool;
 
+	// Display pages are local to this panel, never new Diagen atoms.
+	vangers::text::Pages textPages;
+	std::size_t textPage = 0;
+	int textColor = -1;
+	void set_text_pages(vangers::text::Pages pages, int color);
+	bool has_next_text_page() const {
+		return textPage + 1 < textPages.size();
+	}
+	bool next_text_page();
+	void show_text_page();
+	void clear_items();
+
 	void move(int delta);
 
 	void add_item(const char *ptr, int fnt = -1, int col = -1);
@@ -1182,11 +1203,14 @@ struct aciScreenTextPage: iListElement {
 #define ACI_TEXT_REDRAW 0x04
 
 struct aciScreenText {
+	std::string source_text;
+	vangers::text::LineMode flow_mode = vangers::text::LineMode::Preserve;
+	int layout_width = 0, layout_height = 0, layout_font = -1, layout_delta = 0;
+	bool ensure_layout();
 	int flags;
 
 	int font;
 	int color;
-	int MaxStrLen;
 	int MaxPageStr;
 
 	int DeltaY;
@@ -1212,10 +1236,16 @@ struct aciScreenText {
 	int NextPage(void);
 
 	void prepare(void);
+	// Legacy game callers supply CP866; Diagen uses alloc_utf8.
 	void alloc(char *ptr, int sz);
+	void alloc_utf8(
+		std::string_view text,
+		vangers::text::LineMode mode = vangers::text::LineMode::Preserve
+	);
 	void free(void);
 	void clear(void) {
 		CurPage = CurStr = 0;
+		CurPageData = (aciScreenTextPage *)PageTable->first;
 	}
 
 	aciScreenText(void);
@@ -1485,8 +1515,6 @@ void aPutNum(
 	unsigned char *buf,
 	int space = I_STR_SPACE
 );
-int aStrLen(unsigned char *str, int font, int space = I_STR_SPACE);
-int aStrLen32(void *str, int font, int space = I_STR_SPACE);
 int aStrHeight(int font);
 int aStrHeight32(int font);
 

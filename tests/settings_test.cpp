@@ -148,11 +148,14 @@ bool test_defaults_and_round_trip() {
 			first.get().video.resolution == ResolutionMode::Desktop,
 			"fresh installs no longer use the pre-settings desktop resolution"
 		) ||
+		!check(first.get().video.ttf_text, "TTF text must be the default") ||
 		!check(first.get().video.fps == 60, "fresh installs must default to 60 FPS"))
 		return false;
 
 	GameSettings &changed = first.get_mutable();
+	changed.locale = "zz-test";
 	changed.video.fullscreen = true;
+	changed.video.ttf_text = false;
 	changed.video.resolution = ResolutionMode::Desktop;
 	changed.video.fps = 20;
 	changed.audio.sound_volume = 17;
@@ -170,7 +173,9 @@ bool test_defaults_and_round_trip() {
 	const SettingsLoadResult second_result = second.load();
 	const GameSettings &loaded = second.get();
 	return check(second_result.source == SettingsLoadSource::Toml, "TOML source was not used") &&
+		   check(loaded.locale == "zz-test", "locale ID was not restored") &&
 		   check(loaded.video.fullscreen, "fullscreen was not restored") &&
+		   check(!loaded.video.ttf_text, "bitmap fallback selection was not restored") &&
 		   check(
 			   loaded.video.resolution == ResolutionMode::Desktop, "resolution was not restored"
 		   ) &&
@@ -539,10 +544,15 @@ bool test_partial_legacy_sources_use_defaults_for_missing_half() {
 	TemporaryDirectory directory;
 	SettingsPaths paths = paths_for(directory.path());
 	write_bytes(paths.legacy_options_file, legacy_options());
+	const auto options_before = read_file(paths.legacy_options_file);
 	SettingsManager options_only(paths);
 	if (!check(
 			options_only.load().source == SettingsLoadSource::Legacy,
 			"options-only migration was not used"
+		) ||
+		!check(options_only.get().network.player_name == "Legacy player", "name not imported") ||
+		!check(
+			read_file(paths.legacy_options_file) == options_before, "options.dat was modified"
 		) ||
 		!check(
 			options_only.get().input.keyboard.bindings.at("turn_left") == BindingList{"left"},
@@ -553,10 +563,14 @@ bool test_partial_legacy_sources_use_defaults_for_missing_half() {
 	TemporaryDirectory controls_directory;
 	paths = paths_for(controls_directory.path());
 	write_bytes(paths.legacy_controls_file, legacy_controls());
+	const auto controls_before = read_file(paths.legacy_controls_file);
 	SettingsManager controls_only(paths);
 	return check(
 			   controls_only.load().source == SettingsLoadSource::Legacy,
 			   "controls-only migration was not used"
+		   ) &&
+		   check(
+			   read_file(paths.legacy_controls_file) == controls_before, "controls.dat was modified"
 		   ) &&
 		   check(
 			   controls_only.get().network.server == "v5.vangers.net",
@@ -626,6 +640,7 @@ bool test_filesystem_errors_are_nonfatal_and_retryable() {
 		const SettingsLoadResult result = first.load();
 		std::string save_diagnostic;
 		if (!check(result.read_only, "settings status error was not made read-only") ||
+			!check(result.source != SettingsLoadSource::Toml, "directory accepted as TOML") ||
 			!check(!first.can_save(), "settings status error still permits saving") ||
 			!check(!result.settings_file_written, "status error incorrectly completed migration") ||
 			!check(
@@ -636,6 +651,9 @@ bool test_filesystem_errors_are_nonfatal_and_retryable() {
 			) ||
 			!check(!save_diagnostic.empty(), "read-only save has no diagnostic") ||
 			!check(std::filesystem::is_directory(blocked), "settings directory was replaced") ||
+			!check(
+				!has_temporary_settings_file(paths.settings_file), "temporary file left behind"
+			) ||
 			!check(
 				blocked == paths.settings_file || !std::filesystem::exists(paths.settings_file),
 				"legacy status error created settings.toml"
@@ -649,10 +667,33 @@ bool test_filesystem_errors_are_nonfatal_and_retryable() {
 		const SettingsLoadResult retried = retry.load();
 		if (!check(retried.source == SettingsLoadSource::Legacy, "migration was not retried") ||
 			!check(retried.settings_file_written, "retry did not write settings.toml") ||
-			!check(retry.can_save(), "retry left settings read-only"))
+			!check(!retried.read_only && retry.can_save(), "retry left settings read-only"))
 			return false;
 	}
 	return true;
+}
+
+bool test_nonempty_settings_directory_is_preserved() {
+	TemporaryDirectory directory;
+	const auto paths = paths_for(directory.path());
+	std::filesystem::create_directory(paths.settings_file);
+	const auto sentinel = paths.settings_file / "keep.txt";
+	write_file(sentinel, "keep this data");
+
+	SettingsManager first(paths);
+	const auto result = first.load();
+	if (!check(result.read_only && !first.save(), "nonempty directory allowed a save") ||
+		!check(read_file(sentinel) == "keep this data", "directory data changed") ||
+		!check(!has_temporary_settings_file(paths.settings_file), "temporary file left behind"))
+		return false;
+
+	std::filesystem::rename(paths.settings_file, directory.path() / "saved");
+	write_file(paths.settings_file, "format_version = 1\n[video]\nttf_text = false\n");
+	SettingsManager retry(paths);
+	const auto retried = retry.load();
+	return check(retried.source == SettingsLoadSource::Toml, "repaired settings not loaded") &&
+		   check(!retry.get().video.ttf_text, "repaired settings lost their value") &&
+		   check(!retried.read_only && retry.save(), "repaired settings cannot be saved");
 }
 
 bool test_non_finite_camera_zoom_resets_to_default() {
@@ -690,7 +731,8 @@ int main() {
 				   test_failed_migration_write_retries_without_touching_legacy() &&
 				   test_partial_legacy_sources_use_defaults_for_missing_half() &&
 				   test_concurrent_saves_use_independent_temporary_files() &&
-				   test_filesystem_errors_are_nonfatal_and_retryable()
+				   test_filesystem_errors_are_nonfatal_and_retryable() &&
+				   test_nonempty_settings_directory_is_preserved()
 			   ? 0
 			   : 1;
 }

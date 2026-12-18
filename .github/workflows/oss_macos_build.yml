@@ -51,12 +51,14 @@ jobs:
           install_if_missing \
             dylibbundler \
             ffmpeg \
+            harfbuzz \
             libogg \
             libvorbis \
             ninja \
             pkgconf \
             sdl3 \
-            sdl3_net
+            sdl3_net \
+            sdl3_ttf
           echo "CMAKE_PREFIX_PATH=$(brew --prefix)" >> "$GITHUB_ENV"
 
       - name: Install latest CMake 4
@@ -146,6 +148,7 @@ jobs:
           cp Vangers.app/Contents/MacOS/start "$APP/Contents/MacOS/start"
           cp build/src/vangers "$APP/Contents/MacOS/Vangers"
           cp build/surmap/surmap artifacts/bin/
+          cp -a build/src/locales "$APP/Contents/Resources/"
 
           chmod +x "$APP/Contents/MacOS/start" "$APP/Contents/MacOS/Vangers" artifacts/bin/surmap
 

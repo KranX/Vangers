@@ -3,6 +3,7 @@
 
 #include "global.h"
 #include "lang.h"
+#include "localization/catalog.h"
 
 #define SCREENSHOT
 
@@ -32,6 +33,7 @@
 #endif
 #include "network.h"
 #include "settings/settings.h"
+#include "settings/text_encoding.h"
 #include "xgamepad.h"
 
 #include "3d/3d_math.h"
@@ -40,6 +42,7 @@
 #include "3d/parser.h"
 
 #include "actint/item_api.h"
+#include "actint/raster_text.h"
 #include "units/uvsapi.h"
 
 void reconfigure_runtime_fps_scaled_state(double old_coeff, double new_coeff);
@@ -127,6 +130,7 @@ extern int BackgroundSound;
 
 extern int aciGroundPressingEnabled;
 extern int aciKeyboardLocked;
+extern int iChatON;
 extern int SoundVolumePanning;
 
 #ifdef ACTINT
@@ -189,8 +193,6 @@ int acsQuant(void);
 void aciFreeAll(void);
 void aciFreeUVS(void);
 void aLoadFonts32(void);
-char *Convert(const char *s, int back = 0);
-char *ConvertUTF8(const char *s, int back = 0);
 #	ifndef ISCREEN
 void aKeyInit(void);
 #	endif
@@ -400,12 +402,16 @@ int xtInitApplication(void) {
 #ifdef ISCREEN_SCRIPT_COMPILER
 	extern int __internal_argc;
 	extern char **__internal_argv;
-	if (__internal_argc != 4 || strcmp(__internal_argv[1], "--compile-iscreen"))
+	if (__internal_argc != 4 || (strcmp(__internal_argv[1], "--compile-iscreen") &&
+									strcmp(__internal_argv[1], "--compile-actint") &&
+									strcmp(__internal_argv[1], "--compile-acs")))
 		ErrH.Abort(
-			"Usage: vangers_iscreen_compiler --compile-iscreen <source.scr> <output.scb>", XERR_USER
+			"Usage: vangers_iscreen_compiler --compile-{iscreen|actint|acs} <source.scr> "
+			"<output.scb>",
+			XERR_USER
 		);
 
-	CompileIScreenScript(__internal_argv[2], __internal_argv[3]);
+	CompileInterfaceScript(__internal_argv[1] + 10, __internal_argv[2], __internal_argv[3]);
 	return XT_TERMINATE_ID;
 #endif
 
@@ -498,6 +504,11 @@ int xtInitApplication(void) {
 	if (!user_settings.is_loaded()) {
 		const vangers::settings::SettingsLoadResult settings_result = user_settings.load();
 		vangers::settings::report_settings_diagnostic(settings_result.diagnostic);
+	}
+	try {
+		setLocale(vangers::localization::startup_locale(user_settings.get().locale));
+	} catch (const std::exception &error) {
+		ErrH.Abort(error.what());
 	}
 	const vangers::settings::VideoSettings &startup_video = user_settings.get().video;
 
@@ -1591,6 +1602,14 @@ void KeyCenter(SDL_Event *key) {
 	extern int entry_scan_code;
 	SDL_Keymod mod;
 
+	// Focused editors own keyboard input, including keys used by the IME.
+	if (iChatON || SDL_TextInputActive(XGR_Obj.get_window()) ||
+		(!aciKeyboardLocked && NetworkON &&
+			(key->type == SDL_EVENT_KEY_DOWN || key->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) &&
+			iCheckKeyID(iKEY_CHAT, sdlEventToCode(key)))) {
+		aKeyTrap(key);
+		return;
+	}
 	if (aciKeyboardLocked) {
 #ifdef ACTINT
 		aKeyTrap(key);
@@ -2021,7 +2040,6 @@ void iGameMap::draw(int self) {
 		if (!FirstDraw) {
 			// zmod chat onscreen
 			if (message_dispatcher.ListSize > 0 && message_dispatcher.new_messages) {
-				XBuffer zChat;
 				int zColor = zCOLOR_WHITE;
 				int zCount = 0;
 				MessageElement *msg = message_dispatcher.last();
@@ -2065,17 +2083,24 @@ void iGameMap::draw(int self) {
 					if (msg->message[0] == '$' && msg->message[1] == ':')
 						zColor = zCOLOR_RED;
 
-					zChat.init();
-					zChat < msg->message;
 					if (!iChatMUTE) {
-						zchatfont.draw(
-							xc - xside + 80,
-							yc - yside + 20 + (zCHAT_ROWLIMIT * zCHAT_ROWHEIGHT) -
-								(zCount * zCHAT_ROWHEIGHT),
-							(unsigned char *)(zChat.GetBuf()),
-							zColor,
-							zCOLOR_TRANSPARENT
-						);
+						const int chat_x = xc - xside + 80;
+						const int chat_y =
+							yc - yside + 20 + (zCHAT_ROWLIMIT - zCount) * zCHAT_ROWHEIGHT;
+						if (vangers::settings::settings_manager().get().video.ttf_text) {
+							aOutText32Utf8(
+								chat_x, chat_y, zColor | (1 << 16), msg->message.c_str(), 0, 0, 0
+							);
+						} else {
+							auto raster = vangers::settings::utf8_to_cp866(msg->message);
+							zchatfont.draw(
+								chat_x,
+								chat_y,
+								reinterpret_cast<unsigned char *>(raster.data()),
+								zColor,
+								zCOLOR_TRANSPARENT
+							);
+						}
 					}
 
 					if (msg == message_dispatcher.first())
@@ -2602,27 +2627,13 @@ void LoadingMessage(int flush) {
 		XGR_SetPal(col0, 0, 1);
 		XGR_Fill(0);
 	}
-	char *str = getRC();
-	sysfont.draw(8, XGR_MAXY - 35, (unsigned char *)str, 255, -1);
-	XBuffer buf;
-	if (lang() == RUSSIAN) {
-		buf < Convert(zSTR_LOADING_800_RU);
-	} else if (lang() == GERMAN) {
-		if (XGR_MAXX == 800)
-			buf < "(C)1997-2014. Alle Rechte vorbehalten. Release Version 1.3. Gleich geht's "
-				  "weiter...";
-		else
-			buf < "Spiel wird geladen. Gleich geht's weiter...";
-	} else {
-		buf < "(C)1997-2014 All Rights Reserved. Release Version 1.3 Loading. Please wait...";
-	}
-	int len = MAX(strlen(str), strlen(buf.GetBuf()));
-	sysfont.draw(8, XGR_MAXY - 20, (unsigned char *)(buf.GetBuf()), 255, -1);
-	XGR_LineTo(8, XGR_MAXY - 45, len * 8 + 5 + 16, 2, 255);
-	XGR_LineTo(8 + len * 8 + 11, XGR_MAXY - 45 - 7, 2 * 7, 3, 255);
-	// if(flush){
-	//	XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
-	// }
+	const int title = aOutSystemTextUtf8(8, XGR_MAXY - 35, sysfont, getRC(), 255);
+	const int message = aOutSystemTextUtf8(
+		8, XGR_MAXY - 20, sysfont, vangers::localization::text("service.loading"), 255
+	);
+	const int width = std::min(std::max(title, message), XGR_MAXX - 29);
+	XGR_LineTo(8, XGR_MAXY - 45, width + 21, XGR_RIGHT, 255);
+	XGR_LineTo(8 + width + 11, XGR_MAXY - 52, 14, XGR_BOTTOM, 255);
 }
 
 void theEND(void) {
@@ -2756,8 +2767,8 @@ char *getRC(void) {
 		"Exodus to Otherworld...",
 		"One for the Road..."};
 	if (lang() == RUSSIAN) {
-		b < ConvertUTF8("Vangers: ");
-		b < ConvertUTF8(sub[realRND(5)]);
+		b < "Vangers: ";
+		b < sub[realRND(5)];
 	} else {
 		b < "VANGERS: ";
 		b < sub[realRND(6)];

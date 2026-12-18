@@ -1,12 +1,17 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
+#include "localization/catalog.h"
 
 #include "hfont.h"
 #include "iscreen.h"
 #include "s_mem.h"
 
 #include "iscript.h"
+#include "text.h"
+
+#include <memory>
+#include <stdexcept>
 
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 
@@ -52,11 +57,9 @@ void init_command(int code);
 void build_links(bool initialize_objects);
 void init_objects(void);
 
-void load_text(char *fname);
-void load_s_text(char *fname);
+using vangers::settings::TextEncoding;
+template<typename Element> static void load_text_elements(const char *fname, TextEncoding encoding);
 
-int aStrLen32(void *p, int f, int space);
-int aStrHeight32(void *p, int f);
 void init_hfonts(void);
 void free_hfonts(void);
 
@@ -209,6 +212,8 @@ enum Options {
 	SD_SET_DEFAULT_SCR,
 
 	SD_NEW_TEXT,
+	SD_UTF8_TEXT, // Append only: preserve existing SCB option numbers.
+	SD_TEXT_FLOW,
 
 	MAX_OPTION
 };
@@ -349,7 +354,9 @@ static const char *OptIDs[MAX_OPTION] = {"}",
 
 	"default_scr",
 
-	"text_object"};
+	"text_object",
+	"utf8_text",
+	"text_flow"};
 
 iStack *iStk;
 
@@ -368,8 +375,6 @@ iScreen *iScr;
 
 iListElement **ObjTable;
 int ObjIDSize = 0;
-
-iTextData *text_obj;
 
 iList *curID_List;
 
@@ -412,8 +417,41 @@ iStackElement *iStack::get(void) {
 	return heap[curSize];
 }
 
+static std::filesystem::path text_resource_path(std::string_view filename, TextEncoding &encoding) {
+	constexpr std::string_view prefix = "@resource:";
+	if (filename.substr(0, prefix.size()) != prefix)
+		return std::filesystem::path(filename);
+	const std::string key(filename.substr(prefix.size()));
+	const auto &catalog = vangers::localization::catalog();
+	const auto &path = catalog.resource(key);
+	encoding = catalog.resource_is_utf8(key) ? TextEncoding::Utf8 : TextEncoding::Cp866;
+	return path;
+}
+
 void ParseScript(const char *fname, const char *bname, bool initialize_objects) {
 	int id, t_id = 0, st = 0;
+	auto encoding = TextEncoding::Cp866;
+	int text_flow_width = 0;
+	const auto text_error = [&](const char *prefix, const std::exception &error) {
+		const auto context = std::string(fname) + ": option " + OptIDs[id] + ": " + error.what();
+		handle_error(prefix, context.c_str());
+	};
+	const auto decode_text = [&](const char *value) {
+		try {
+			return vangers::localization::resolve(vangers::settings::decode_text(value, encoding));
+		} catch (const std::exception &error) {
+			text_error("Invalid iscreen display text", error);
+			return std::string{};
+		}
+	};
+	const auto read_text = [&](char *&destination) {
+		char *raw = nullptr;
+		script->read_pdata(&raw, 1);
+		const std::unique_ptr<char[]> owned(raw);
+		const auto decoded = decode_text(raw);
+		destination = new char[decoded.size() + 1];
+		std::memcpy(destination, decoded.c_str(), decoded.size() + 1);
+	};
 
 	iScanCode *cd;
 	iScrDisp = new iScreenDispatcher;
@@ -454,6 +492,14 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 #endif
 
 			switch (id) {
+			case SD_TEXT_FLOW:
+				text_flow_width = script->read_idata();
+				if (text_flow_width < 0 || text_flow_width > I_RES_X)
+					handle_error("Invalid text_flow width");
+				break;
+			case SD_UTF8_TEXT:
+				encoding = TextEncoding::Utf8;
+				break;
 			case EL_SET_SCALE_NULL:
 				if (iCurObjType == I_ELEMENT) {
 					iElem->flags |= EL_SCALE_NULL;
@@ -484,13 +530,23 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 				} else
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
-			case SD_NEW_TEXT:
-				text_obj = new iTextData;
+			case SD_NEW_TEXT: {
+				auto *text_obj = new iTextData;
 				text_obj->ID = script->read_idata();
-				script->read_pdata(&text_obj->objName, 1);
-				script->read_pdata(&text_obj->fname, 1);
+				read_text(text_obj->objName);
+				text_obj->encoding = encoding;
+				text_obj->flow_width = text_flow_width;
+				char *data = nullptr;
+				script->read_pdata(&data, 1);
+				const std::unique_ptr<char[]> filename(data);
+				try {
+					text_obj->fname = text_resource_path(filename.get(), text_obj->encoding);
+				} catch (const std::exception &error) {
+					text_error("Invalid iscreen text resource", error);
+				}
 				iScrDisp->texts->connect((iListElement *)text_obj);
 				break;
+			}
 			case EL_SET_HIDDEN_FON:
 				if (iCurObjType == I_ELEMENT) {
 					iElem->flags |= EL_HIDDEN_FON;
@@ -604,7 +660,7 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 				break;
 			case OBJ_SET_PROMPT_TEXT:
 				if (iCurObjType == I_OBJECT) {
-					script->read_pdata(&iScrObj->promptData, 1);
+					read_text(iScrObj->promptData);
 				} else
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
@@ -800,10 +856,10 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 				if (iCurObjType == I_ELEMENT) {
 					script->prepare_pdata();
 					if (iElem->type == I_STRING_ELEM) {
-						iElStr->init_string(script->get_conv_ptr());
+						iElStr->init_string(decode_text(script->get_conv_ptr()).c_str());
 					} else {
 						if (iElem->type == I_S_STRING_ELEM) {
-							iElS_Str->init_string(script->get_conv_ptr());
+							iElS_Str->init_string(decode_text(script->get_conv_ptr()).c_str());
 						} else {
 							handle_error("Misplaced option", OptIDs[id]);
 						}
@@ -833,16 +889,17 @@ void ParseScript(const char *fname, const char *bname, bool initialize_objects) 
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
 			case EL_INIT_TEXT:
-				if (iCurObjType == I_OBJECT) {
-					script->prepare_pdata();
-					load_text(script->get_conv_ptr());
-				} else
-					handle_error("Misplaced option", OptIDs[id]);
-				break;
 			case EL_INIT_S_TEXT:
 				if (iCurObjType == I_OBJECT) {
 					script->prepare_pdata();
-					load_s_text(script->get_conv_ptr());
+					try {
+						if (id == EL_INIT_TEXT)
+							load_text_elements<iStringElement>(script->get_conv_ptr(), encoding);
+						else
+							load_text_elements<iS_StringElement>(script->get_conv_ptr(), encoding);
+					} catch (const std::exception &error) {
+						text_error("Invalid iscreen text resource", error);
+					}
 				} else
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
@@ -1448,104 +1505,24 @@ void init_objects(void) {
 	}
 }
 
-void load_text(char *fname) {
-	XStream fh;
-	int i, sz, y = 0, t_sz;
-	char *buf;
-	iStringElement *p;
-	if (iCurObjType == I_OBJECT) {
-		fh.open(fname, XS_IN);
-		// buf = aciLoadPackedFile(fh,sz);
-		sz = fh.size();
-		buf = new char[sz];
-		fh.read(buf, sz);
-		fh.close();
-
-		for (i = 0; i < sz; i++) {
-			if (buf[i] == '\r' || buf[i] == '\n')
-				buf[i] = 0;
-		}
-		i = 0;
-		while (i < sz) {
-			while (!buf[i]) {
-				i++;
-				if (i >= sz)
-					break;
-			}
-			if (i < sz) {
-				p = new iStringElement;
-				t_sz = strlen(buf + i) + 1;
-				if (t_sz) {
-					strcpy(p->string, buf + i);
-					p->flags |= EL_TEXT_STRING;
-
-					p->font = DefFont;
-					p->null_level = DefLevel;
-					p->space = DefSpace;
-
-					p->lY = y;
-					y += HFntTable[p->font]->SizeY + p->space;
-					iScrObj->add_element((iListElement *)p);
-				}
-				while (buf[i]) {
-					i++;
-					if (i >= sz)
-						break;
-				}
-			}
-		}
-	}
-}
-
-void load_s_text(char *fname) {
-	XStream fh;
-	int i, sz, y = 0, t_sz;
-	char *buf;
-	iS_StringElement *p;
-	if (iCurObjType == I_OBJECT) {
-		fh.open(fname, XS_IN);
-		// buf = aciLoadPackedFile(fh,sz);
-		sz = fh.size();
-		buf = new char[sz + 1];
-		memset(buf, 0, sz + 1);
-		fh.read(buf, sz);
-		fh.close();
-
-		for (i = 0; i < sz; i++) {
-			if (buf[i] == '\r' || buf[i] == '\n')
-				buf[i] = 0;
-		}
-		i = 0;
-		while (i < sz) {
-			while (!buf[i]) {
-				i++;
-				if (i >= sz)
-					break;
-			}
-			if (i < sz) {
-				t_sz = strlen(buf + i) + 1;
-				if (t_sz) {
-					p = new iS_StringElement;
-					strcpy(p->string, buf + i);
-					p->flags |= EL_TEXT_STRING;
-
-					p->font = DefFont;
-					p->null_level = DefLevel;
-					p->space = DefSpace;
-
-					p->lY = y;
-					y += iScrFontTable[p->font]->SizeY + p->space;
-					iScrObj->add_element((iListElement *)p);
-				}
-				while (buf[i]) {
-					i++;
-					if (i >= sz)
-						break;
-				}
-			}
-		}
-
-		delete[] buf;
+template<typename Element>
+static void load_text_elements(const char *fname, TextEncoding encoding) {
+	const auto path = text_resource_path(fname, encoding);
+	int y = 0;
+	for (const auto &line : vangers::iscreen::text_lines(iTextData::read(path, encoding))) {
+		if (line.empty())
+			continue;
+		auto *p = new Element;
+		p->init_string(line.c_str());
+		p->flags |= EL_TEXT_STRING;
+		p->font = DefFont;
+		p->null_level = DefLevel;
+		p->space = DefSpace;
+		p->lY = y;
+		const int height =
+			p->type == I_S_STRING_ELEM ? iScrFontTable[p->font]->SizeY : HFntTable[p->font]->SizeY;
+		y += height + p->space;
+		iScrObj->add_element(p);
 	}
 }
 

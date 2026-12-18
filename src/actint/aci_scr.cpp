@@ -1,3 +1,4 @@
+
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
@@ -5,12 +6,24 @@
 #include "../runtime.h"
 #include "../settings/text_encoding.h"
 #include "lang.h"
+#include "localization/catalog.h"
 
 #include "aci_evnt.h"
 #include "aci_scr.h"
 
+#include "../iscreen/ime.h"
+#include "../iscreen/text.h"
+#include "../settings/settings.h"
+#include "../text/utf8.h"
 #include "a_consts.h"
 #include "acsconst.h"
+#include "raster_text.h"
+#include "text.h"
+#include "ttf_font.h"
+
+#include <algorithm>
+#include <limits>
+#include <string_view>
 
 #include "../iscreen/iscreen.h"
 #include "../network.h"
@@ -26,9 +39,6 @@ extern int iMouseX;
 extern int iMouseY;
 
 extern int NetworkON;
-
-extern const char *aciSTR_ON;
-extern const char *aciSTR_OFF;
 
 extern iScreenOption **iScrOpt;
 int acs_is_legacy_caller(void);
@@ -48,11 +58,19 @@ void acsGetResourceSize(aciScreenResource *p, int &x, int &y, int &sx, int &sy);
 int acsGetMaxFrame(int res_id);
 
 void aOutStr(int x, int y, int font, int color, unsigned char *str, int space = 1);
-int aStrLen(unsigned char *str, int font, int space = 1);
 
-void acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space);
+void acsOutStr(
+	int x,
+	int y,
+	int fnt,
+	int col,
+	unsigned char *str,
+	int space,
+	vangers::text::Underlay *background
+);
 void aciPutSpr32(int x, int y, int sx, int sy, void *buf, int col, int col_sz);
 int acsStrLen(int fnt, unsigned char *str, int space);
+int aStrHeight(int font);
 
 void acsChangeStrState(int id);
 
@@ -83,10 +101,29 @@ int acsInputFlag = 0;
 
 int acsFirstRedraw = 0;
 
-char *acsBackupStr = NULL;
 aciScreenDispatcher *acsScrD;
 
 HFont **acsFntTable = NULL;
+namespace {
+std::unique_ptr<vangers::actint::TtfFont> acsTtf;
+std::vector<std::shared_ptr<const std::vector<vangers::actint::FontIcon>>> acsIcons;
+
+vangers::actint::TextLayout acsLayout(const char *text, int font, int colour, int space) {
+	vangers::actint::FontStyle style;
+	style.cell_width = acsFntTable[font]->SizeX;
+	style.cell_height = acsFntTable[font]->SizeY;
+	style.spacing = style.line_spacing = space;
+	style.range = true;
+	style.embossed = true;
+	style.fixed_pitch = true;
+	style.zero_range_transparent = true;
+	style.highlight_numbers = false;
+	style.colour = colour & 255;
+	style.colour_size = (colour >> 8) & 255;
+	style.icons = acsIcons[font];
+	return acsTtf->layout(text, style);
+}
+} // namespace
 
 int aciCurCredits00 = 0;
 int acsSequenceCounter = 0;
@@ -280,19 +317,6 @@ aciScreenDispatcher::~aciScreenDispatcher(void) {
 }
 
 aciScreenEventLine::aciScreenEventLine(void) {
-	int i;
-	table = new aciScreenEventCommand *[ACS_EVENT_LINE_SIZE];
-	mem_heap = new char[ACS_EVENT_LINE_SIZE * sizeof(aciScreenEventCommand)];
-	for (i = 0; i < ACS_EVENT_LINE_SIZE; i++) {
-		table[i] = (aciScreenEventCommand *)(mem_heap + i * sizeof(aciScreenEventCommand));
-		table[i]->init();
-	}
-	clear();
-}
-
-aciScreenEventLine::~aciScreenEventLine(void) {
-	delete[] mem_heap;
-	delete[] table;
 	clear();
 }
 
@@ -650,11 +674,12 @@ void aciScreenEventCommand::init(void) {
 
 void aciScreenEventLine::put(int cd, int dt0, int dt1, int dt2, int dt3) {
 	if (size < ACS_EVENT_LINE_SIZE) {
-		table[last_index]->code = cd;
-		table[last_index]->data[0] = dt0;
-		table[last_index]->data[1] = dt1;
-		table[last_index]->data[2] = dt2;
-		table[last_index]->data[3] = dt3;
+		auto &command = table[last_index];
+		command.code = cd;
+		command.data[0] = dt0;
+		command.data[1] = dt1;
+		command.data[2] = dt2;
+		command.data[3] = dt3;
 
 		last_index++;
 		if (last_index >= ACS_EVENT_LINE_SIZE)
@@ -667,7 +692,7 @@ void aciScreenEventLine::put(int cd, int dt0, int dt1, int dt2, int dt3) {
 aciScreenEventCommand *aciScreenEventLine::get(void) {
 	aciScreenEventCommand *p;
 	if (size) {
-		p = table[first_index];
+		p = &table[first_index];
 
 		first_index++;
 		if (first_index >= ACS_EVENT_LINE_SIZE)
@@ -751,6 +776,12 @@ aciScreenObject *aciScreenDispatcher::GetObject(int id) {
 	return curScr->GetObject(id);
 }
 
+aciScreenInputField *aciScreenDispatcher::GetInputField(int id) {
+	auto *obj = GetObject(id);
+	return obj && obj->type == ACS_INPUT_FIELD_OBJ ? static_cast<aciScreenInputField *>(obj)
+												   : nullptr;
+}
+
 aciScreenObject *aciScreen::GetObject(int id) {
 	aciScreenObject *p = (aciScreenObject *)objList->fPtr;
 	while (p) {
@@ -825,9 +856,9 @@ void aciScreenDispatcher::KeyTrap(int code, SDL_Event *event) {
 	if (activeInput) {
 		InputQuant(event);
 	}
-	if (event == nullptr || event->type != SDL_EVENT_TEXT_INPUT) {
-		curScr->KeyTrap(code);
-	}
+	if (event && (event->type != SDL_EVENT_KEY_DOWN || (activeInput && vangers::ime::composing())))
+		return;
+	curScr->KeyTrap(code);
 }
 
 void aciScreen::KeyTrap(int code) {
@@ -1433,22 +1464,26 @@ void aciScreenScroller::Change(int x) {
 }
 
 void aciScreenInputField::redraw(void) {
-	int sz;
+	textBackground.restore(XGR_Obj.get_active_render_buffer(), XGR_MAXX, XGR_MAXY);
 	aciScreenObject::redraw();
-	if (!(flags & ACS_ALIGN_CENTER)) {
-		if (flags & ACS_ISCREEN_FONT)
-			acsOutStr(PosX, PosY, font, Color, (unsigned char *)string, Space);
-		else
-			aOutStr(PosX, PosY, font, Color, (unsigned char *)string, Space);
-	} else {
-		if (flags & ACS_ISCREEN_FONT) {
-			sz = acsStrLen(font, (unsigned char *)string, Space);
-			acsOutStr(PosX + (SizeX - sz) / 2, PosY, font, Color, (unsigned char *)string, Space);
-		} else {
-			sz = aStrLen((unsigned char *)string, font, Space);
-			aOutStr(PosX + (SizeX - sz) / 2, PosY, font, Color, (unsigned char *)string, Space);
-		}
-	}
+	const auto measure = [&](const char *text) {
+		return flags & ACS_ISCREEN_FONT ? acsStrLen(font, (unsigned char *)text, Space)
+										: aStrLenUtf8(text, font, Space);
+	};
+	const bool editing = flags & ACS_ACTIVE_STRING;
+	vangers::ime::Line line;
+	if (editing)
+		line = vangers::ime::field_line(string, SizeX, measure);
+	char *shown = editing ? line.text.data() : string;
+	int x = PosX;
+	if (flags & ACS_ALIGN_CENTER)
+		x += (SizeX - (editing ? line.advance : measure(shown))) / 2;
+	if (editing)
+		line.place(x, PosY, flags & ACS_ISCREEN_FONT ? acsFntTable[font]->SizeY : aStrHeight(font));
+	if (flags & ACS_ISCREEN_FONT)
+		acsOutStr(x, PosY, font, Color, (unsigned char *)shown, Space, &textBackground);
+	else
+		aOutStrUtf8(x, PosY, font, Color, shown, Space, &textBackground);
 }
 
 void aciScreenDispatcher::ChangeScroller(int obj_id, int x) {
@@ -1477,91 +1512,71 @@ void aciScreenScroller::init(void) {
 }
 
 void aciScreenDispatcher::InputQuant(SDL_Event *event) {
-	int sz;
-	unsigned char *ptr = NULL;
-	unsigned char chr;
-	HFont *hfnt = NULL;
-
-	if (!activeInput) {
+	if (!activeInput || !event)
+		return;
+	if (vangers::ime::consume(*event)) {
+		activeInput->flags |= ACS_REDRAW_OBJECT;
 		return;
 	}
-
-	if (!(event != nullptr &&
-			(event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_TEXT_INPUT)))
-		return;
-
-	ptr = (unsigned char *)activeInput->string;
-	if (activeInput->flags & ACS_ISCREEN_FONT) {
-		hfnt = acsFntTable[activeInput->font];
-	}
-
-	if (event != nullptr && event->type == SDL_EVENT_KEY_DOWN) {
-		if (event->key.key > 0 && event->key.key < 127) {
-			chr = event->key.key;
-		} else {
-			return;
-		}
-
-		switch (event->key.key) {
-		case SDLK_RETURN:
+	if (event->type == SDL_EVENT_KEY_DOWN) {
+		if (event->key.key == SDLK_RETURN) {
 			DoneInput();
-			break;
-		case SDLK_ESCAPE:
+			return;
+		}
+		if (event->key.key == SDLK_ESCAPE) {
 			CancelInput();
-			break;
-		case SDLK_LEFT:
-		case SDLK_BACKSPACE:
-			sz = strlen((char *)ptr);
-			if (sz > 1) {
-				ptr[sz - 1] = 0;
-				ptr[sz - 2] = '_';
-				activeInput->flags |= ACS_REDRAW_OBJECT;
-			}
-			break;
-		}
-	} else if (event != nullptr && event->type == SDL_EVENT_TEXT_INPUT) {
-		const std::string encoded = vangers::settings::utf8_to_cp866(event->text.text);
-		if (encoded.empty())
 			return;
-		chr = static_cast<unsigned char>(encoded.front());
-		if (hfnt && chr < (hfnt->StartChar - hfnt->EndChar + 1) &&
-			(hfnt->data[chr]->Flags & NULL_HCHAR) && chr != ' ')
-			return;
-		sz = strlen((char *)ptr);
-		if (sz <= activeInput->MaxStrLen) {
-			ptr[sz - 1] = chr;
-			ptr[sz] = '_';
-			ptr[sz + 1] = 0;
-			activeInput->flags |= ACS_REDRAW_OBJECT;
 		}
+		if (event->key.key != SDLK_LEFT && event->key.key != SDLK_BACKSPACE)
+			return;
+	} else if (event->type != SDL_EVENT_TEXT_INPUT) {
+		return;
 	}
+	// Cursor is always the final ASCII byte, even while blinking as a space.
+	std::string value(activeInput->string);
+	value.pop_back();
+	if (event->type == SDL_EVENT_KEY_DOWN)
+		vangers::text::pop_back(value);
+	else
+		vangers::iscreen::append_input(value, event->text.text, activeInput->MaxStrLen, false);
+	activeInput->set_string(value.c_str());
+	const auto end = std::strlen(activeInput->string);
+	activeInput->string[end] = '_';
+	activeInput->string[end + 1] = 0;
+	activeInput->flags |= ACS_REDRAW_OBJECT;
 }
 
 void aciScreenDispatcher::PrepareInput(int obj_id) {
-	int sz;
-	aciScreenInputField *p = (aciScreenInputField *)GetObject(obj_id);
-	if (p) {
+	if (auto *p = GetInputField(obj_id)) {
 		if (activeInput) {
 			activeInput->StopEvents();
 			CancelInput();
 		}
-		sz = strlen(p->string) + 1;
-		if (!acsBackupStr) {
-			acsBackupStr = new char[sz];
-			strcpy(acsBackupStr, p->string);
-		}
-		p->string[sz - 1] = '_';
-		p->string[sz] = 0;
-		p->flags |= ACS_ACTIVE_STRING;
+		inputBackup = p->string;
+		const auto end = p->placeholder ? 0 : inputBackup.size();
+		p->string[end] = '_';
+		p->string[end + 1] = 0;
+		p->flags |= ACS_ACTIVE_STRING | ACS_REDRAW_OBJECT;
 		activeInput = p;
-		if (!SDL_StartTextInput(XGR_Obj.get_window()))
-			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+		vangers::ime::start();
 	}
 }
 
 void aciScreenInputField::alloc_str(void) {
-	string = new char[MaxStrLen + 2];
-	memset(string, 0, MaxStrLen + 2);
+	if (MaxStrLen < 0 || MaxStrLen > (std::numeric_limits<int>::max() - 2) / 4)
+		ErrH.Abort("Invalid ACS string length");
+	delete[] string;
+	string = new char[size_t(MaxStrLen) * 4 + 2]{};
+}
+
+void aciScreenInputField::set_string(const char *p) {
+	if (!string)
+		ErrH.Abort("ACS string requires string_len before string");
+	try {
+		vangers::iscreen::copy_text(string, p, MaxStrLen);
+	} catch (const std::exception &error) {
+		ErrH.Abort(error.what());
+	}
 }
 
 void acsLoadFonts(void) {
@@ -1583,9 +1598,25 @@ void acsLoadFonts(void) {
 		acsFntTable[i]->data[32]->LeftOffs = acsFntTable[i]->data[95]->LeftOffs;
 		acsFntTable[i]->data[32]->RightOffs = acsFntTable[i]->data[95]->RightOffs;
 	}
+	if (vangers::settings::settings_manager().get().video.ttf_text) {
+		acsTtf = std::make_unique<vangers::actint::TtfFont>(vangers::actint::FontFamily::Display);
+		for (int f = 0; f < ACS_MAX_FONT; ++f) {
+			auto icons = std::make_shared<std::vector<vangers::actint::FontIcon>>(32);
+			for (int c = 0; c < 32; ++c) {
+				const auto &glyph = *acsFntTable[f]->data[c];
+				auto &icon = (*icons)[c];
+				icon.left = glyph.LeftOffs;
+				icon.right = glyph.RightOffs;
+				icon.pixels.assign(glyph.HeightMap, glyph.HeightMap + glyph.SizeX * glyph.SizeY);
+			}
+			acsIcons.push_back(icons);
+		}
+	}
 }
 
 void acsFreeFonts(void) {
+	acsTtf.reset();
+	acsIcons.clear();
 	int i;
 	if (!acsFntTable)
 		return;
@@ -1595,7 +1626,19 @@ void acsFreeFonts(void) {
 	acsFntTable = NULL;
 }
 
-void acsOutStr(int x, int y, int fnt, int col, unsigned char *str, int space) {
+void acsOutStr(
+	int x,
+	int y,
+	int fnt,
+	int col,
+	unsigned char *str,
+	int space,
+	vangers::text::Underlay *background
+) {
+	if (acsTtf)
+		return aPaintScreenText(x, y, acsLayout((const char *)str, fnt, col, space), background);
+	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
+	str = (unsigned char *)legacy.data();
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str), col_sz;
 	HFont *p = acsFntTable[fnt];
 	HChar *ch;
@@ -1645,6 +1688,10 @@ int aciScreenDispatcher::GetObjectValue(int obj_id, int flag) {
 }
 
 int acsStrLen(int fnt, unsigned char *str, int space) {
+	if (acsTtf)
+		return acsLayout((const char *)str, fnt, 0, space).width;
+	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
+	str = (unsigned char *)legacy.data();
 	int i, sx, sz = strlen((char *)str), len = 0;
 	HFont *p = acsFntTable[fnt];
 	HChar *ch;
@@ -1660,26 +1707,33 @@ int acsStrLen(int fnt, unsigned char *str, int space) {
 	return len;
 }
 
+bool aciScreenInputField::is_blank() const {
+	return std::string_view(string).find_first_not_of(' ') == std::string_view::npos;
+}
+
 void aciScreenDispatcher::CancelInput(void) {
-	strcpy(activeInput->string, acsBackupStr);
+	activeInput->set_string(inputBackup.c_str());
 	activeInput->flags |= ACS_REDRAW_OBJECT;
 	activeInput->flags &= ~ACS_ACTIVE_STRING;
 	activeInput = NULL;
-	delete[] acsBackupStr;
-	acsBackupStr = NULL;
-	SDL_StopTextInput(XGR_Obj.get_window());
+	inputBackup.clear();
+	vangers::ime::stop();
 }
 
 void aciScreenDispatcher::DoneInput(void) {
-	int sz;
-	sz = strlen(activeInput->string);
-	activeInput->string[sz - 1] = 0;
+	// The cursor is a single trailing ASCII byte, even while blinking.
+	auto *value = activeInput->string;
+	value[std::strlen(value) - 1] = 0;
+	if (activeInput->placeholder && activeInput->is_blank()) {
+		CancelInput();
+		return;
+	}
+	activeInput->placeholder = false;
 	activeInput->flags |= ACS_REDRAW_OBJECT;
 	activeInput->flags &= ~ACS_ACTIVE_STRING;
 	activeInput = NULL;
-	delete[] acsBackupStr;
-	acsBackupStr = NULL;
-	SDL_StopTextInput(XGR_Obj.get_window());
+	inputBackup.clear();
+	vangers::ime::stop();
 }
 
 void aciScreenInputField::Quant(void) {
@@ -1701,49 +1755,32 @@ void aciScreenInputField::Quant(void) {
 }
 
 void aciScreenInputField::init(void) {
+	textBackground.changes.clear();
 	Color = Color0;
 	flags &= ~ACS_ACTIVE_STRING;
 }
 
 void aciScreenInputField::change_state(void) {
-	if (!strcmp(string, aciSTR_OFF)) {
-		strcpy(string, aciSTR_ON);
-	} else {
-		strcpy(string, aciSTR_OFF);
-	}
-	flags |= ACS_REDRAW_OBJECT;
+	set_state(!toggleOn);
 }
 
 void aciScreenInputField::set_state(int v) {
-	if (v) {
-		strcpy(string, aciSTR_ON);
-	} else {
-		strcpy(string, aciSTR_OFF);
-	}
+	toggleOn = v != 0;
+	set_string(vangers::localization::text(toggleOn ? "actint.aciSTR_ON" : "actint.aciSTR_OFF"));
 	flags |= ACS_REDRAW_OBJECT;
 }
 
-int aciScreenInputField::get_state(void) {
-	if (!strcmp(string, aciSTR_OFF))
-		return 0;
-	return 1;
-}
-
 void acsChangeStrState(int id) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (p)
+	if (auto *p = acsScrD->GetInputField(id))
 		p->change_state();
 }
 
 void acsSetStrState(int id, int state) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (p)
+	if (auto *p = acsScrD->GetInputField(id))
 		p->set_state(state);
 }
 
 int acsGetStrState(int id) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
-	if (p)
-		return p->get_state();
-	return 0;
+	const auto *p = acsScrD->GetInputField(id);
+	return p && p->get_state();
 }

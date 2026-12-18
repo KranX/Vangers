@@ -1,22 +1,26 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
+#include "../saves/text.h"
 #include "../settings/settings.h"
 #include "../sound/hsound.h"
 
 #include "../network.h"
 #include "../xgamepad.h"
 
-#include "i_str.h"
 #include "ivmap.h"
 #include "iworld.h"
+#include "localization/catalog.h"
 
 #include "../settings/text_encoding.h"
 #include "hfont.h"
 #include "i_mem.h"
 #include "ikeys.h"
+#include "ime.h"
 #include "iscreen.h"
 #include "iscript.h"
+#include "relief_font.h"
+#include "settings/text_encoding.h"
 #include "settings_adapter.h"
 
 #include "controls.h"
@@ -126,7 +130,6 @@ void shotFlush(void);
 
 void iGetIP(void);
 
-void iInitStrings(void);
 void iInitKeepOptions(void);
 void iKeepCleanUp(void);
 int GetKeepSpace(void);
@@ -215,14 +218,14 @@ void get_fon(int x, int y, int sx, int sy, unsigned char *buf);
 
 void loadMouseFrames(void);
 
-void scale_buf(int sx, int sy, int sc, unsigned char *p, unsigned char *p1);
+void scale_buf(int sx, int sy, int sc, const unsigned char *p, unsigned char *p1);
 void put_buf(
 	int x,
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode
 );
@@ -324,7 +327,6 @@ int iNumFonts = 1;
 uchar *iscrPal;
 
 const char *CurServerName = "Server";
-const char *CurPlayerName = "Vanger";
 
 int iMouseX = 0;
 int iMouseY = 0;
@@ -396,69 +398,6 @@ XBuffer *iResBuf;
 const char *iVideoPath = "resource/video/";
 const char *iVideoPathDefault = "resource/video/";
 
-const char *iSTR_WORLD_NONE_CHAR = iSTR_WORLD_NONE_CHAR1;
-const char *iSTR_WORLD_FOSTRAL_CHAR = iSTR_WORLD_FOSTRAL_CHAR1;
-const char *iSTR_WORLD_GLORX_CHAR = iSTR_WORLD_GLORX_CHAR1;
-const char *iSTR_WORLD_NECROSS_CHAR = iSTR_WORLD_NECROSS_CHAR1;
-const char *iSTR_WORLD_XPLO_CHAR = iSTR_WORLD_XPLO_CHAR1;
-const char *iSTR_WORLD_KHOX_CHAR = iSTR_WORLD_KHOX_CHAR1;
-const char *iSTR_WORLD_BOOZEENA_CHAR = iSTR_WORLD_BOOZEENA_CHAR1;
-const char *iSTR_WORLD_WEEXOW_CHAR = iSTR_WORLD_WEEXOW_CHAR1;
-const char *iSTR_WORLD_HMOK_CHAR = iSTR_WORLD_HMOK_CHAR1;
-const char *iSTR_WORLD_THREALL_CHAR = iSTR_WORLD_THREALL_CHAR1;
-const char *iSTR_WORLD_ARK_A_ZNOY_CHAR = iSTR_WORLD_ARK_A_ZNOY_CHAR1;
-const char *iSTR_COLOR_GREEN_CHAR = iSTR_COLOR_GREEN_CHAR1;
-const char *iSTR_COLOR_ORANGE_CHAR = iSTR_COLOR_ORANGE_CHAR1;
-const char *iSTR_COLOR_BLUE_CHAR = iSTR_COLOR_BLUE_CHAR1;
-const char *iSTR_COLOR_YELLOW_CHAR = iSTR_COLOR_YELLOW_CHAR1;
-const char *iSTR_COLOR_RED_CHAR = iSTR_COLOR_RED_CHAR1;
-const char *iSTR_COLOR_WHITE_CHAR = iSTR_COLOR_WHITE_CHAR1;
-const char *iSTR_COLOR_GRAY_CHAR = iSTR_COLOR_GRAY_CHAR1;
-const char *iSTR_COLOR_BLACK_CHAR = iSTR_COLOR_BLACK_CHAR1;
-const char *iSTR_COLOR_CAMOUFLAGE_CHAR = iSTR_COLOR_CAMOUFLAGE_CHAR1;
-const char *iSTR_COLOR_PATROL_CHAR = iSTR_COLOR_PATROL_CHAR1;
-const char *iSTR_MUTE_ALL = iSTR_MUTE_ALL1;
-const char *iSTR_CLEAR_LOG = iSTR_CLEAR_LOG1;
-const char *iSTR_BACKGROUND = iSTR_BACKGROUND1;
-const char *iSTR_LEAVE_CHAT = iSTR_LEAVE_CHAT1;
-const char *iSTR_All = iSTR_All1;
-const char *iSTR_Yellow = iSTR_Yellow1;
-const char *iSTR_Orange = iSTR_Orange1;
-const char *iSTR_Blue = iSTR_Blue1;
-const char *iSTR_Green = iSTR_Green1;
-const char *iSTR_Red = iSTR_Red1;
-const char *iSTR_White = iSTR_White1;
-const char *iSTR_Gray = iSTR_Gray1;
-const char *iSTR_Black = iSTR_Black1;
-const char *iSTR_Camouflage = iSTR_Camouflage1;
-const char *iSTR_Patrol = iSTR_Patrol1;
-const char *iSTR_CleanUp = iSTR_CleanUp1;
-const char *iSTR_SpaceInUse = iSTR_SpaceInUse1;
-const char *iSTR_MBytes = iSTR_MBytes1;
-const char *iSTR_MP_Kills = iSTR_MP_Kills1;
-const char *iSTR_MP_Deaths = iSTR_MP_Deaths1;
-const char *iSTR_MP_DeathTimeMin = iSTR_MP_DeathTimeMin1;
-const char *iSTR_MP_DeathTimeMax = iSTR_MP_DeathTimeMax1;
-const char *iSTR_MP_Kills_rate = iSTR_MP_Kills_rate1;
-const char *iSTR_MP_Deaths_rate = iSTR_MP_Deaths_rate1;
-const char *iSTR_MP_Ware01_Delivery = iSTR_MP_Ware01_Delivery1;
-const char *iSTR_MP_Ware02_Delivery = iSTR_MP_Ware02_Delivery1;
-const char *iSTR_MP_Min_delivery_time = iSTR_MP_Min_delivery_time1;
-const char *iSTR_MP_Max_delivery_time = iSTR_MP_Max_delivery_time1;
-const char *iSTR_MP_StolenWares = iSTR_MP_StolenWares1;
-const char *iSTR_MP_Wares_lost = iSTR_MP_Wares_lost1;
-const char *iSTR_MP_Total_time = iSTR_MP_Total_time1;
-const char *iSTR_MP_Min_checkpoint_time = iSTR_MP_Min_checkpoint_time1;
-const char *iSTR_MP_Max_checkpoint_time = iSTR_MP_Max_checkpoint_time1;
-const char *iSTR_MP_1st_part_delivery = iSTR_MP_1st_part_delivery1;
-const char *iSTR_MP_2nd_part_delivery = iSTR_MP_2nd_part_delivery1;
-const char *iSTR_MP_Mechos_frame = iSTR_MP_Mechos_frame1;
-const char *iSTR_MP_Mechos_assembled_in = iSTR_MP_Mechos_assembled_in1;
-const char *iSTR_NONE = iSTR_NONE1;
-const char *iSTR_EMPTY_SLOT = iSTR_EMPTY_SLOT1;
-const char *iSTR_Checkpoints_Number = iSTR_Checkpoints_Number1;
-const char *iSTR_DefaultPassword = iSTR_DefaultPassword1;
-
 #ifdef iMOVE_MOUSE_OBJECTS
 iScreenObject *iMovedObj = NULL;
 #endif
@@ -492,6 +431,7 @@ void init_hfonts(void) {
 }
 
 void free_hfonts(void) {
+	vangers::iscreen::free_relief_fonts();
 	int i;
 	for (i = 0; i < iNumFonts; i++)
 		delete HFntTable[i];
@@ -508,24 +448,15 @@ void iInit(void) {
 		iResBuf = new XBuffer(2048);
 		aLoadFonts32();
 
-		iInitStrings();
-	}
-
 #ifdef _BINARY_SCRIPT_
-	if (!iFirstInit) {
-		if (lang() == RUSSIAN)
-			ParseScript("resource/iscreen/oftr2.scb");
-		else
-			ParseScript("resource/iscreen/oftr.scb");
-	}
+		ParseScript(vangers::localization::resource("iscreen.binary"));
 #else
-	if (!iFirstInit) {
-		if (lang() == RUSSIAN)
-			ParseScript("iscreen/oftr2.scr", "resource/iscreen/oftr2.scb");
-		else
-			ParseScript("iscreen/oftr.scr", "resource/iscreen/oftr.scb");
-	}
+		ParseScript(
+			vangers::localization::resource("iscreen.source"),
+			vangers::localization::resource("iscreen.binary")
+		);
 #endif
+	}
 
 	if (iFirstInit) {
 		iScrDisp->flags &= ~SD_EXIT;
@@ -636,10 +567,12 @@ void iQuantFirst(void) {
 		iPrepareOptions();
 
 #ifndef _ACI_SKIP_MAINMENU_
-		iSetOptionValueCHR(iPLAYER_NAME2, (lang() == RUSSIAN ? "‚ ­ЈҐа" : "Vanger"));
-		iSetOptionValueCHR(iPLAYER_PASSWORD, iSTR_DefaultPassword);
+		iSetOptionText(iPLAYER_NAME2, vangers::localization::text("service.player_default"));
+		iSetOptionText(
+			iPLAYER_PASSWORD, vangers::localization::text("iscreen.iSTR_DefaultPassword")
+		);
 		iSetOptionValueCHR(iHOST_NAME, "v5.vangers.net");
-		iSetOptionValueCHR(iSERVER_NAME, iSTR_NONE);
+		iSetOptionText(iSERVER_NAME, vangers::localization::text("iscreen.iSTR_NONE"));
 		iSetOptionValueCHR(iPROXY_SERVER, "192.1.1.1");
 		iSetOptionValueCHR(iPROXY_PORT, "1080");
 		iSetOptionValueCHR(iSERVER_PORT, "2197");
@@ -648,7 +581,6 @@ void iQuantFirst(void) {
 		iInitMultiGames();
 
 		CurServerName = iGetOptionValueCHR(iSERVER_NAME);
-		CurPlayerName = iGetOptionValueCHR(iPLAYER_NAME2);
 	}
 
 	iScreen *p;
@@ -817,7 +749,7 @@ int iQuantSecond(void) {
 			}
 		}
 		if (!(iScrDisp->flags & SD_EXIT)) {
-			if (iKeyPressed(iKEY_EXIT)) {
+			if (!vangers::ime::composing() && iKeyPressed(iKEY_EXIT)) {
 				i_slake_pal(iscrPal, 32);
 				if (!actIntLog) {
 					iSaveControls();
@@ -833,8 +765,11 @@ int iQuantSecond(void) {
 			if (!(iScrDisp->flags & SD_INPUT_STRING)) {
 				while (KeyBuf->size) {
 					k = KeyBuf->get();
-					if (iChatON)
+					if (iChatON) {
 						iChatKeyQuant(k);
+						if (k->type == SDL_EVENT_KEY_DOWN && vangers::ime::composing())
+							continue;
+					}
 					if ((k->type == SDL_EVENT_KEY_DOWN && k->key.scancode == SDL_SCANCODE_ESCAPE) &&
 						actIntLog) {
 						if (!iPause)
@@ -1257,91 +1192,6 @@ iScreenEventCommand *iCreateEventCommand(iScreenEventCommand *tpl) {
 	if (tpl)
 		tpl->copy(p);
 	return p;
-}
-
-void iInitText(iScreenObject *obj, char *text, int text_len, int font, int space, int null_level) {
-	int i, y = 0, t_sz;
-	char *buf;
-	iStringElement *p;
-	buf = new char[text_len];
-	memcpy(buf, text, text_len);
-
-	for (i = 0; i < text_len; i++) {
-		if (buf[i] == '\r' || buf[i] == '\n') {
-			buf[i] = 0;
-		}
-	}
-	i = 0;
-	while (i < text_len) {
-		while (!buf[i]) {
-			i++;
-		}
-		if (i < text_len) {
-			p = new iStringElement;
-			t_sz = strlen(buf + i) + 1;
-			if (t_sz) {
-				p->string = new char[t_sz];
-				strcpy(p->string, buf + i);
-				p->flags |= EL_TEXT_STRING;
-
-				p->font = font;
-				p->null_level = null_level;
-				p->space = space;
-
-				p->lY = y;
-				y += HFntTable[p->font]->SizeY + p->space;
-				obj->add_element((iListElement *)p);
-			}
-			while (buf[i]) {
-				i++;
-			}
-		}
-	}
-	delete[] buf;
-}
-
-void iInitS_Text(
-	iScreenObject *obj,
-	char *text,
-	int text_len,
-	int font,
-	int space,
-	int null_level
-) {
-	int i, y = 0, t_sz;
-	char *buf;
-	iS_StringElement *p;
-	buf = new char[text_len];
-	memcpy(buf, text, text_len);
-
-	for (i = 0; i < text_len; i++) {
-		if (buf[i] == '\r' || buf[i] == '\n')
-			buf[i] = 0;
-	}
-	i = 0;
-	while (i < text_len) {
-		while (!buf[i])
-			i++;
-		if (i < text_len) {
-			t_sz = strlen(buf + i) + 1;
-			if (t_sz) {
-				p = new iS_StringElement;
-				p->string = new char[t_sz];
-				strcpy(p->string, buf + i);
-				p->flags |= EL_TEXT_STRING;
-
-				p->font = font;
-				p->null_level = null_level;
-				p->space = space;
-
-				p->lY = y;
-				y += iScrFontTable[p->font]->SizeY + p->space;
-				obj->add_element((iListElement *)p);
-			}
-			while (buf[i])
-				i++;
-		}
-	}
 }
 
 void i_change_res(void) {
@@ -2358,24 +2208,6 @@ static void iDisarmConnectCancel(void) {
 	XSocketResetCancel();
 }
 
-static void iSetCancelHint(iScreen *screen) {
-	if (!screen)
-		return;
-	iStringElement *el = (iStringElement *)screen->get_object("CancelHintStr");
-	if (!el)
-		return;
-	if (!HFntTable || el->font < 0 || el->font >= iNumFonts)
-		return;
-	const char *text = (lang() == RUSSIAN) ? "ESC - ОТМЕНА" : "ESC - CANCEL";
-	const std::string encoded = vangers::settings::utf8_to_cp866(text);
-	el->init_string(encoded.c_str());
-	el->init_size();
-	el->init_align();
-	iScreenObject *obj = (iScreenObject *)el->owner;
-	if (obj)
-		obj->flags |= OBJ_REINIT | OBJ_MUST_REDRAW;
-}
-
 static void iShowConnectError(void) {
 	if (network_last_connect_error.empty())
 		return;
@@ -2386,18 +2218,11 @@ static void iShowConnectError(void) {
 	network_last_connect_error.clear();
 }
 
-static void iInitCancelHints(void) {
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Identification screen"));
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Identification screen2"));
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Searching screen"));
-}
-
 void iHandleExtEvent(int code, int data) {
 	int mode;
 	switch (code) {
 	case iEXT_INIT_SOCKETS:
 		XSocketInit();
-		iInitCancelHints();
 		iGetIP();
 		break;
 	case iEXT_INIT_PORT:
@@ -2658,10 +2483,9 @@ void iHandleExtEvent(int code, int data) {
 }
 
 void iPrepareSaveNames(void) {
-	int i, len, time_len;
+	int i;
 	XBuffer XBuf;
 	XBuffer XBufStr;
-	XStream fh(0);
 
 	iScreen *scr = (iScreen *)iScrDisp->get_object("Loading screen");
 	iScreenObject *obj, *obj1;
@@ -2689,29 +2513,21 @@ void iPrepareSaveNames(void) {
 			if (el1) {
 				obj1 = (iScreenObject *)el1->owner;
 			}
-			if (fh.open(XBuf.address(), XS_IN)) {
-				fh > len;
-
-				time_len = (len >> 16) & 0xFF;
-				len &= 0xFF;
-
-				fh.read(el->string, len);
-				el->string[len] = 0;
-
+			if (const auto text = vangers::saves::read_text(XBuf.address())) {
+				el->init_string(
+					text->name.empty() ? vangers::localization::text("actint.aciSTR_UNNAMED_SAVE")
+									   : text->name.c_str()
+				);
 				if (el1) {
-					if (time_len) {
-						fh.read(el1->string, time_len);
-						el1->string[time_len] = 0;
-						obj1->flags &= ~OBJ_LOCKED;
-					} else {
-						el1->string[0] = 0;
+					el1->init_string(text->description.c_str());
+					if (text->description.empty())
 						obj1->flags |= OBJ_LOCKED;
-					}
+					else
+						obj1->flags &= ~OBJ_LOCKED;
 				}
-				fh.close();
 				obj->flags &= ~OBJ_LOCKED;
 			} else {
-				strcpy(el->string, iSTR_EMPTY_SLOT);
+				el->init_string(vangers::localization::text("iscreen.iSTR_EMPTY_SLOT"));
 				obj->flags |= OBJ_LOCKED;
 				if (el1) {
 					el1->string[0] = 0;
@@ -2771,11 +2587,8 @@ void iInitServersList() {
 			obj = (iScreenObject *)el->owner;
 			memset(el->string, 0, ACI_SERVER_NAME_LEN + 1);
 			if (p) {
-				sz = strlen(p->name);
-				if (sz > ACI_SERVER_NAME_LEN)
-					memcpy(el->string, p->name, ACI_SERVER_NAME_LEN);
-				else
-					strcpy(el->string, p->name);
+				const auto legacy = std::string_view(p->name).substr(0, ACI_SERVER_NAME_LEN);
+				el->init_string(vangers::settings::cp866_to_utf8(legacy).c_str());
 				p = p->next;
 				obj->flags &= ~OBJ_LOCKED;
 			} else
@@ -2957,7 +2770,7 @@ void iDeleteControlKey(int id, int num) {
 	index = id * iKEY_OBJECT_SIZE + num;
 
 	if (iControlsStr && iControlsStr[index]) {
-		strcpy(iControlsStr[index]->string, iSTR_NONE);
+		iControlsStr[index]->init_string(vangers::localization::text("iscreen.iSTR_NONE"));
 		obj = (iScreenObject *)iControlsStr[index]->owner;
 		obj->flags |= OBJ_REINIT;
 		obj->flags |= OBJ_MUST_REDRAW;
@@ -2973,10 +2786,11 @@ void iInitKeepOptions(void) {
 	iScreenObject *p;
 	if (iGetOptionValue(iKEEP_MODE)) {
 		sz = GetKeepSpace();
-		iResBuf->init();
-		*iResBuf < iSTR_SpaceInUse < " " <= sz < " " < iSTR_MBytes;
-		iSetOptionValueCHR(iKEEP_IN_USE, iResBuf->address());
-		iSetOptionValueCHR(iKEEP_CLEAN_UP, iSTR_CleanUp);
+		const auto label = std::string(vangers::localization::text("iscreen.iSTR_SpaceInUse")) +
+						   " " + std::to_string(sz) + " " +
+						   vangers::localization::text("iscreen.iSTR_MBytes");
+		iSetOptionText(iKEEP_IN_USE, label.c_str());
+		iSetOptionText(iKEEP_CLEAN_UP, vangers::localization::text("iscreen.iSTR_CleanUp"));
 		p = (iScreenObject *)iGetObject("Graphics screen", "CleanUpObj");
 		if (p)
 			p->flags &= ~OBJ_LOCKED;
@@ -3003,138 +2817,6 @@ void iCreateServer(void) {
 		iCurServer = 0;
 	} else {
 		iEvLineID = 1;
-	}
-}
-
-void iInitStrings(void) {
-	if (lang() == RUSSIAN) {
-		iSTR_WORLD_NONE_CHAR = iSTR_WORLD_NONE_CHAR2;
-		iSTR_WORLD_FOSTRAL_CHAR = iSTR_WORLD_FOSTRAL_CHAR2;
-		iSTR_WORLD_GLORX_CHAR = iSTR_WORLD_GLORX_CHAR2;
-		iSTR_WORLD_NECROSS_CHAR = iSTR_WORLD_NECROSS_CHAR2;
-		iSTR_WORLD_XPLO_CHAR = iSTR_WORLD_XPLO_CHAR2;
-		iSTR_WORLD_KHOX_CHAR = iSTR_WORLD_KHOX_CHAR2;
-		iSTR_WORLD_BOOZEENA_CHAR = iSTR_WORLD_BOOZEENA_CHAR2;
-		iSTR_WORLD_WEEXOW_CHAR = iSTR_WORLD_WEEXOW_CHAR2;
-		iSTR_WORLD_HMOK_CHAR = iSTR_WORLD_HMOK_CHAR2;
-		iSTR_WORLD_THREALL_CHAR = iSTR_WORLD_THREALL_CHAR2;
-		iSTR_WORLD_ARK_A_ZNOY_CHAR = iSTR_WORLD_ARK_A_ZNOY_CHAR2;
-		iSTR_COLOR_GREEN_CHAR = iSTR_COLOR_GREEN_CHAR2;
-		iSTR_COLOR_ORANGE_CHAR = iSTR_COLOR_ORANGE_CHAR2;
-		iSTR_COLOR_BLUE_CHAR = iSTR_COLOR_BLUE_CHAR2;
-		iSTR_COLOR_YELLOW_CHAR = iSTR_COLOR_YELLOW_CHAR2;
-		iSTR_COLOR_RED_CHAR = iSTR_COLOR_RED_CHAR2;
-		iSTR_COLOR_WHITE_CHAR = iSTR_COLOR_WHITE_CHAR2;
-		iSTR_COLOR_GRAY_CHAR = iSTR_COLOR_GRAY_CHAR2;
-		iSTR_COLOR_BLACK_CHAR = iSTR_COLOR_BLACK_CHAR2;
-		iSTR_COLOR_CAMOUFLAGE_CHAR = iSTR_COLOR_CAMOUFLAGE_CHAR2;
-		iSTR_COLOR_PATROL_CHAR = iSTR_COLOR_PATROL_CHAR2;
-		iSTR_MUTE_ALL = iSTR_MUTE_ALL2;
-		iSTR_CLEAR_LOG = iSTR_CLEAR_LOG2;
-		iSTR_BACKGROUND = iSTR_BACKGROUND2;
-		iSTR_LEAVE_CHAT = iSTR_LEAVE_CHAT2;
-		iSTR_All = iSTR_All2;
-		iSTR_Yellow = iSTR_Yellow2;
-		iSTR_Orange = iSTR_Orange2;
-		iSTR_Blue = iSTR_Blue2;
-		iSTR_Green = iSTR_Green2;
-		iSTR_Red = iSTR_Red2;
-		iSTR_White = iSTR_White2;
-		iSTR_Gray = iSTR_Gray2;
-		iSTR_Black = iSTR_Black2;
-		iSTR_Camouflage = iSTR_Camouflage2;
-		iSTR_Patrol = iSTR_Patrol2;
-		iSTR_CleanUp = iSTR_CleanUp2;
-		iSTR_SpaceInUse = iSTR_SpaceInUse2;
-		iSTR_MBytes = iSTR_MBytes2;
-
-		iSTR_MP_Kills = iSTR_MP_Kills2;
-		iSTR_MP_Deaths = iSTR_MP_Deaths2;
-		iSTR_MP_DeathTimeMin = iSTR_MP_DeathTimeMin2;
-		iSTR_MP_DeathTimeMax = iSTR_MP_DeathTimeMax2;
-		iSTR_MP_Kills_rate = iSTR_MP_Kills_rate2;
-		iSTR_MP_Deaths_rate = iSTR_MP_Deaths_rate2;
-		iSTR_MP_Ware01_Delivery = iSTR_MP_Ware01_Delivery2;
-		iSTR_MP_Ware02_Delivery = iSTR_MP_Ware02_Delivery2;
-		iSTR_MP_Min_delivery_time = iSTR_MP_Min_delivery_time2;
-		iSTR_MP_Max_delivery_time = iSTR_MP_Max_delivery_time2;
-		iSTR_MP_StolenWares = iSTR_MP_StolenWares2;
-		iSTR_MP_Wares_lost = iSTR_MP_Wares_lost2;
-		iSTR_MP_Total_time = iSTR_MP_Total_time2;
-		iSTR_MP_Min_checkpoint_time = iSTR_MP_Min_checkpoint_time2;
-		iSTR_MP_Max_checkpoint_time = iSTR_MP_Max_checkpoint_time2;
-		iSTR_MP_1st_part_delivery = iSTR_MP_1st_part_delivery2;
-		iSTR_MP_2nd_part_delivery = iSTR_MP_2nd_part_delivery2;
-		iSTR_MP_Mechos_frame = iSTR_MP_Mechos_frame2;
-		iSTR_MP_Mechos_assembled_in = iSTR_MP_Mechos_assembled_in2;
-		iSTR_NONE = iSTR_NONE2;
-		iSTR_EMPTY_SLOT = iSTR_EMPTY_SLOT2;
-		iSTR_Checkpoints_Number = iSTR_Checkpoints_Number2;
-		iSTR_DefaultPassword = iSTR_DefaultPassword2;
-	} else {
-		iSTR_WORLD_NONE_CHAR = iSTR_WORLD_NONE_CHAR1;
-		iSTR_WORLD_FOSTRAL_CHAR = iSTR_WORLD_FOSTRAL_CHAR1;
-		iSTR_WORLD_GLORX_CHAR = iSTR_WORLD_GLORX_CHAR1;
-		iSTR_WORLD_NECROSS_CHAR = iSTR_WORLD_NECROSS_CHAR1;
-		iSTR_WORLD_XPLO_CHAR = iSTR_WORLD_XPLO_CHAR1;
-		iSTR_WORLD_KHOX_CHAR = iSTR_WORLD_KHOX_CHAR1;
-		iSTR_WORLD_BOOZEENA_CHAR = iSTR_WORLD_BOOZEENA_CHAR1;
-		iSTR_WORLD_WEEXOW_CHAR = iSTR_WORLD_WEEXOW_CHAR1;
-		iSTR_WORLD_HMOK_CHAR = iSTR_WORLD_HMOK_CHAR1;
-		iSTR_WORLD_THREALL_CHAR = iSTR_WORLD_THREALL_CHAR1;
-		iSTR_WORLD_ARK_A_ZNOY_CHAR = iSTR_WORLD_ARK_A_ZNOY_CHAR1;
-		iSTR_COLOR_GREEN_CHAR = iSTR_COLOR_GREEN_CHAR1;
-		iSTR_COLOR_ORANGE_CHAR = iSTR_COLOR_ORANGE_CHAR1;
-		iSTR_COLOR_BLUE_CHAR = iSTR_COLOR_BLUE_CHAR1;
-		iSTR_COLOR_YELLOW_CHAR = iSTR_COLOR_YELLOW_CHAR1;
-		iSTR_COLOR_RED_CHAR = iSTR_COLOR_RED_CHAR1;
-		iSTR_COLOR_WHITE_CHAR = iSTR_COLOR_WHITE_CHAR1;
-		iSTR_COLOR_GRAY_CHAR = iSTR_COLOR_GRAY_CHAR1;
-		iSTR_COLOR_BLACK_CHAR = iSTR_COLOR_BLACK_CHAR1;
-		iSTR_COLOR_CAMOUFLAGE_CHAR = iSTR_COLOR_CAMOUFLAGE_CHAR1;
-		iSTR_COLOR_PATROL_CHAR = iSTR_COLOR_PATROL_CHAR1;
-		iSTR_MUTE_ALL = iSTR_MUTE_ALL1;
-		iSTR_CLEAR_LOG = iSTR_CLEAR_LOG1;
-		iSTR_BACKGROUND = iSTR_BACKGROUND1;
-		iSTR_LEAVE_CHAT = iSTR_LEAVE_CHAT1;
-		iSTR_All = iSTR_All1;
-		iSTR_Yellow = iSTR_Yellow1;
-		iSTR_Orange = iSTR_Orange1;
-		iSTR_Blue = iSTR_Blue1;
-		iSTR_Green = iSTR_Green1;
-		iSTR_Red = iSTR_Red1;
-		iSTR_White = iSTR_White1;
-		iSTR_Gray = iSTR_Gray1;
-		iSTR_Black = iSTR_Black1;
-		iSTR_Camouflage = iSTR_Camouflage1;
-		iSTR_Patrol = iSTR_Patrol1;
-		iSTR_CleanUp = iSTR_CleanUp1;
-		iSTR_SpaceInUse = iSTR_SpaceInUse1;
-		iSTR_MBytes = iSTR_MBytes1;
-
-		iSTR_MP_Kills = iSTR_MP_Kills1;
-		iSTR_MP_Deaths = iSTR_MP_Deaths1;
-		iSTR_MP_DeathTimeMin = iSTR_MP_DeathTimeMin1;
-		iSTR_MP_DeathTimeMax = iSTR_MP_DeathTimeMax1;
-		iSTR_MP_Kills_rate = iSTR_MP_Kills_rate1;
-		iSTR_MP_Deaths_rate = iSTR_MP_Deaths_rate1;
-		iSTR_MP_Ware01_Delivery = iSTR_MP_Ware01_Delivery1;
-		iSTR_MP_Ware02_Delivery = iSTR_MP_Ware02_Delivery1;
-		iSTR_MP_Min_delivery_time = iSTR_MP_Min_delivery_time1;
-		iSTR_MP_Max_delivery_time = iSTR_MP_Max_delivery_time1;
-		iSTR_MP_StolenWares = iSTR_MP_StolenWares1;
-		iSTR_MP_Wares_lost = iSTR_MP_Wares_lost1;
-		iSTR_MP_Total_time = iSTR_MP_Total_time1;
-		iSTR_MP_Min_checkpoint_time = iSTR_MP_Min_checkpoint_time1;
-		iSTR_MP_Max_checkpoint_time = iSTR_MP_Max_checkpoint_time1;
-		iSTR_MP_1st_part_delivery = iSTR_MP_1st_part_delivery1;
-		iSTR_MP_2nd_part_delivery = iSTR_MP_2nd_part_delivery1;
-		iSTR_MP_Mechos_frame = iSTR_MP_Mechos_frame1;
-		iSTR_MP_Mechos_assembled_in = iSTR_MP_Mechos_assembled_in1;
-		iSTR_NONE = iSTR_NONE1;
-		iSTR_EMPTY_SLOT = iSTR_EMPTY_SLOT1;
-		iSTR_Checkpoints_Number = iSTR_Checkpoints_Number1;
-		iSTR_DefaultPassword = iSTR_DefaultPassword1;
 	}
 }
 

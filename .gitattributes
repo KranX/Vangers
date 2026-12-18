@@ -21,3 +21,15 @@ CMakeLists.txt text eol=lf
 *.hh text eol=lf
 *.hpp text eol=lf
 *.hxx text eol=lf
+
+# Preserve the upstream OFL notice byte-for-byte, including its one trailing space.
+data/resource/actint/fonts/NotoSansJP-OFL.txt whitespace=-blank-at-eol
+
+# Legacy scenario inputs are byte-sensitive; TOML strings escape in-game line breaks.
+data/data/*.dil -text
+data/data/room.lst -text
+data/data/*/*.toml text eol=lf
+data/data/scenario/* text eol=lf
+data/locales/ja/diagen.text -text
+# These legacy authoring entry points intentionally retain CRLF.
+data/iscreen/oftr*.scr whitespace=cr-at-eol

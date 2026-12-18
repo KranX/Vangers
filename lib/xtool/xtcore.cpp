@@ -2,10 +2,9 @@
 
 #include "../xgraph/xgraph.h"
 #include "lang.h"
+#include "localization/catalog.h"
 #include "xglobal.h"
 #include "xt_list.h"
-
-#include <SDL3/SDL_main.h>
 
 #if defined(__unix__) || defined(__linux__) || defined(__APPLE__)
 #	include <locale.h>
@@ -121,7 +120,7 @@ void xtSetAudioPauseHandler(void (*handler)(bool)) {
 	xtAudioPauseHandler = handler;
 }
 
-int main(int argc, char *argv[]) {
+int xtRunApplication(int argc, char *argv[]) {
 	int id, prevID;
 	Uint64 clockDelta, clockCnt, clockNow, clockCntGlobal, clockNowGlobal;
 	__internal_argc = argc;
@@ -140,6 +139,16 @@ int main(int argc, char *argv[]) {
 			XGR_FULL_SCREEN = true;
 		} else if (cmd_key == "-skipintro") {
 			SkipIntro = 1;
+		} else if (cmd_key == "--locale") {
+			if (i + 1 >= argc)
+				ErrH.Abort("--locale requires a locale ID");
+			try {
+				vangers::localization::request_locale(argv[++i]);
+			} catch (const std::exception &error) {
+				ErrH.Abort(error.what());
+			}
+		} else if (cmd_key == "-english") {
+			setLang(ENGLISH);
 		} else if (cmd_key == "-russian") {
 			setLang(RUSSIAN);
 		} else if (cmd_key == "-server") {
@@ -172,7 +181,8 @@ int main(int argc, char *argv[]) {
 			} else {
 				std::cout << "Invalid parameter usage: '-game [id|new|any]' expected" << std::endl;
 			}
-		} else if (cmd_key == "--compile-iscreen") {
+		} else if (cmd_key == "--compile-iscreen" || cmd_key == "--compile-actint" ||
+				   cmd_key == "--compile-acs") {
 			if (i + 2 < argc) {
 				i += 2;
 			} else {
@@ -298,6 +308,8 @@ void xtRegisterRuntimeObject(XRuntimeObject *p) {
 int xtCallXKey(SDL_Event *m) {
 	switch (m->type) {
 	case SDL_EVENT_KEY_DOWN:
+	case SDL_EVENT_TEXT_EDITING:
+	case SDL_EVENT_TEXT_INPUT:
 		if (press_handler) {
 			(*press_handler)(m);
 		}
@@ -305,11 +317,6 @@ int xtCallXKey(SDL_Event *m) {
 	case SDL_EVENT_KEY_UP:
 		if (unpress_handler) {
 			(*unpress_handler)(m);
-		}
-		break;
-	case SDL_EVENT_TEXT_INPUT:
-		if (press_handler) {
-			(*press_handler)(m);
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -510,6 +517,10 @@ void xtClearMessageQueue(void) {
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
 		switch (event.type) {
+		// Deliver composition, commits and keys in SDL order. In particular
+		// Return may precede the commit that ends composition in the same pump.
+		case SDL_EVENT_TEXT_EDITING:
+		case SDL_EVENT_TEXT_INPUT:
 		case SDL_EVENT_KEY_DOWN:
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -518,6 +529,18 @@ void xtClearMessageQueue(void) {
 		case SDL_EVENT_KEY_UP:
 		case SDL_EVENT_GAMEPAD_BUTTON_UP:
 			XMsgBuf->put(&event);
+			break;
+		case SDL_EVENT_WINDOW_FOCUS_LOST:
+			// Not all IMEs send a final empty preedit when focus is lost.
+			if (auto *window = SDL_GetWindowFromID(event.window.windowID);
+				window && SDL_TextInputActive(window)) {
+				SDL_Event clear{};
+				clear.type = SDL_EVENT_TEXT_EDITING;
+				clear.edit.windowID = event.window.windowID;
+				clear.edit.text = "";
+				XMsgBuf->put(&clear);
+			}
+			xtDispatchMessage(&event);
 			break;
 		default:
 			xtDispatchMessage(&event);

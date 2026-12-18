@@ -45,6 +45,8 @@ jobs:
             git
             mingw-w64-ucrt-x86_64-sdl3
             mingw-w64-ucrt-x86_64-sdl3-net
+            mingw-w64-ucrt-x86_64-sdl3-ttf
+            mingw-w64-ucrt-x86_64-harfbuzz
           pacboy: |
             cmake:p
             ffmpeg:p
@@ -114,7 +116,7 @@ jobs:
             -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
 
       - name: Build Vangers
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel --target all vangers_iscreen_compiler
 
       - name: Test Vangers
         run: ctest --test-dir build --output-on-failure
@@ -123,6 +125,7 @@ jobs:
         run: |
           mkdir -p artifacts
           cp build/src/vangers.exe artifacts/
+          cp -a build/src/locales artifacts/
           cp build/surmap/surmap.exe artifacts/
 
           for exe in artifacts/*.exe; do

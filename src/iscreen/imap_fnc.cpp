@@ -9,6 +9,12 @@
 #include "i_mem.h"
 #include "ikeys.h"
 #include "iscreen.h"
+#include "relief_font.h"
+#include "settings/text_encoding.h"
+#include "text/utf8.h"
+
+#include <algorithm>
+#include <stdexcept>
 
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
@@ -17,7 +23,7 @@ extern char *iMouseBMP;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
-void scale_buf(int sx, int sy, int sc, unsigned char *p, unsigned char *p1);
+void scale_buf(int sx, int sy, int sc, const unsigned char *p, unsigned char *p1);
 void dscale_buf(
 	int sx,
 	int sy,
@@ -33,8 +39,8 @@ void put_buf(
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode
 );
@@ -43,8 +49,8 @@ void put_tbuf(
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode,
 	int terr
@@ -89,7 +95,7 @@ void map_init(void) {
 	//	ivMap -> render(0,I_RES_Y - 1);
 }
 
-void scale_buf(int sx, int sy, int sc, unsigned char *p, unsigned char *p1) {
+void scale_buf(int sx, int sy, int sc, const unsigned char *p, unsigned char *p1) {
 	int i, j, index = 0, t, t1;
 	if (sc == 256) {
 		for (i = 0; i < sy; i++) {
@@ -150,8 +156,8 @@ void put_buf(
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode
 ) {
@@ -239,8 +245,8 @@ void put_tbuf(
 	int y,
 	int sx,
 	int sy,
-	unsigned char *buf,
-	unsigned char *mask,
+	const unsigned char *buf,
+	const unsigned char *mask,
 	int lev,
 	int hide_mode,
 	int terr
@@ -585,7 +591,7 @@ void h_put_buf2buf(
 	int sy,
 	int bsx,
 	int bsy,
-	unsigned char *buf,
+	const unsigned char *buf,
 	unsigned char *buf_to
 ) {
 	int i, j, scr_index, index, start_x, start_y, end_x, end_y, size_x;
@@ -775,6 +781,61 @@ void get_col_buf(int x, int y, int sx, int sy, unsigned char *buf) {
 	}
 }
 
+namespace {
+template<class Paint>
+bool relief_string(int x, int y, int font, const char *text, int spacing, Paint paint) {
+	auto *face = vangers::iscreen::relief_font(font);
+	if (!face)
+		return false;
+	if (!vangers::settings::is_valid_utf8(text))
+		throw std::invalid_argument("iscreen relief expects UTF-8");
+	const auto composed = vangers::text::compose_pairs(text);
+	text = composed.c_str();
+	const int right_limit = x + face->width(text, spacing);
+	int cursor_x = x, cursor_y = y;
+	while (*text) {
+		const auto cp = SDL_StepUTF8(&text, nullptr);
+		if (cp == '\r')
+			continue;
+		if (cp == '\n') {
+			cursor_x = x;
+			cursor_y += HFntTable[font]->SizeY + spacing;
+			continue;
+		}
+		const auto &glyph = face->glyph(cp);
+		if (glyph.bounds.w > 0 && glyph.bounds.h > 0) {
+			const auto &heights = glyph.heights(glyph.bounds.w, glyph.bounds.h);
+			// Outline antialiasing can overshoot a cell by a fraction of a pixel.
+			// Both direct and smoothed height writes must stay inside the same
+			// restored region, or a click would leave a one-pixel relief trail.
+			const int left = std::max(0, x - cursor_x - glyph.bounds.x);
+			const int top = std::max(0, -glyph.bounds.y);
+			const int bottom =
+				std::min(glyph.bounds.h, int(HFntTable[font]->SizeY) - glyph.bounds.y);
+			const int right = std::min(glyph.bounds.w, right_limit - cursor_x - glyph.bounds.x);
+			const int w = right - left, h = bottom - top;
+			if (w > 0 && h > 0 && left == 0 && top == 0 && w == glyph.bounds.w &&
+				h == glyph.bounds.h) {
+				paint(cursor_x + glyph.bounds.x, cursor_y + glyph.bounds.y, w, h, heights);
+			} else if (w > 0 && h > 0) {
+				std::vector<uint8_t> clipped(size_t(w) * h);
+				for (int row = 0; row < h; ++row)
+					std::copy_n(
+						heights.data() + size_t(top + row) * glyph.bounds.w + left,
+						w,
+						clipped.data() + size_t(row) * w
+					);
+				paint(
+					cursor_x + glyph.bounds.x + left, cursor_y + glyph.bounds.y + top, w, h, clipped
+				);
+			}
+		}
+		cursor_x += glyph.advance + spacing;
+	}
+	return true;
+}
+} // namespace
+
 void iPutStr(
 	int x,
 	int y,
@@ -786,6 +847,21 @@ void iPutStr(
 	int level,
 	int hide_mode
 ) {
+	if (relief_string(
+			x,
+			y,
+			fnt,
+			(const char *)str,
+			space,
+			[&](int gx, int gy, int w, int h, const std::vector<uint8_t> &heights) {
+				std::vector<uint8_t> scaled(heights.size());
+				scale_buf(w, h, scale, heights.data(), scaled.data());
+				put_buf(gx, gy, w, h, scaled.data(), heights.data(), level, hide_mode);
+			}
+		))
+		return;
+	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
+	str = (unsigned char *)legacy.data();
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str);
 	HFont *p = HFntTable[fnt];
 	HChar *ch;
@@ -826,6 +902,21 @@ void i_terrPutStr(
 	int hide_mode,
 	int terr
 ) {
+	if (relief_string(
+			x,
+			y,
+			fnt,
+			(const char *)str,
+			space,
+			[&](int gx, int gy, int w, int h, const std::vector<uint8_t> &heights) {
+				std::vector<uint8_t> scaled(heights.size());
+				scale_buf(w, h, scale, heights.data(), scaled.data());
+				put_tbuf(gx, gy, w, h, scaled.data(), heights.data(), level, hide_mode, terr);
+			}
+		))
+		return;
+	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
+	str = (unsigned char *)legacy.data();
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str);
 	HFont *p = HFntTable[fnt];
 	HChar *ch;
@@ -866,6 +957,19 @@ void iPutStr2buf(
 	int scale,
 	int space
 ) {
+	if (relief_string(
+			x,
+			y,
+			fnt,
+			(const char *)str,
+			space,
+			[&](int gx, int gy, int w, int h, const std::vector<uint8_t> &heights) {
+				h_put_buf2buf(gx, gy, w, h, bsx, bsy, heights.data(), buf_to);
+			}
+		))
+		return;
+	auto legacy = vangers::settings::utf8_to_cp866((const char *)str);
+	str = (unsigned char *)legacy.data();
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str);
 	HFont *p = HFntTable[fnt];
 	HChar *ch;
@@ -892,6 +996,10 @@ void iPutStr2buf(
 }
 
 int iStrLen(unsigned char *p, int f, int space) {
+	if (auto *face = vangers::iscreen::relief_font(f))
+		return face->width((const char *)p, space);
+	auto legacy = vangers::settings::utf8_to_cp866((const char *)p);
+	p = (unsigned char *)legacy.data();
 	int i, len = 0, sz = strlen((char *)p);
 	unsigned char s;
 

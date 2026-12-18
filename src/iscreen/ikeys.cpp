@@ -28,7 +28,7 @@ void KBD_init(void) {
 void key(SDL_Event *key) {
 	if (KeyBuf->flag & KBD_ENABLE &&
 		(key->type == SDL_EVENT_KEY_DOWN || key->type == SDL_EVENT_TEXT_INPUT ||
-			key->type == SDL_EVENT_MOUSE_WHEEL ||
+			key->type == SDL_EVENT_TEXT_EDITING || key->type == SDL_EVENT_MOUSE_WHEEL ||
 			(key->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(*key)))) {
 		KeyBuf->put(key, CUR_KEY_PRESSED);
 	}
@@ -41,8 +41,7 @@ void unpress_key(SDL_Event *key) {
 }
 
 KeyBuffer::KeyBuffer(void) {
-	table = new SDL_Event[MAX_SIZE];
-	text_table = new std::string[MAX_SIZE];
+	table = new XBufferedEvent[MAX_SIZE];
 	state_table = new char[MAX_SIZE];
 
 	clear();
@@ -51,20 +50,12 @@ KeyBuffer::KeyBuffer(void) {
 
 KeyBuffer::~KeyBuffer(void) {
 	delete[] table;
-	delete[] text_table;
 	delete[] state_table;
 }
 
 void KeyBuffer::put(SDL_Event *key, int state) {
 	if (size < MAX_SIZE) {
-		table[last_index] = *key;
-		if (key->type == SDL_EVENT_TEXT_INPUT) {
-			text_table[last_index] = key->text.text ? key->text.text : "";
-			table[last_index].text.text = text_table[last_index].c_str();
-		} else {
-			text_table[last_index].clear();
-		}
-		//		std::cout<<"KeyBuffer::put key:"<<key<<" last_index:"<<last_index<<std::endl;
+		table[last_index].store(*key);
 		state_table[last_index] = state;
 		last_index++;
 		if (last_index >= MAX_SIZE)
@@ -78,7 +69,7 @@ void KeyBuffer::put(SDL_Event *key, int state) {
 SDL_Event *KeyBuffer::get(void) {
 	SDL_Event *key;
 	if (size) {
-		key = &table[first_index];
+		key = &table[first_index].event;
 		//		std::cout<<"KeyBuffer::get key:"<<key<<" first_index:"<<first_index<<std::endl;
 		cur_state = state_table[first_index];
 

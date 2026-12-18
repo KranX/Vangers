@@ -29,9 +29,6 @@ int FrameCount = 0;
 
 void LineQuake(int x1, int y1, int x0, int y0, int dx, int shiftparam);
 
-int aStrLen(unsigned char *str, int font, int space);
-void aOutStr(int x, int y, int font, int color, unsigned char *str, int space);
-
 uchar BRIGHTNESS[TERRAIN_MAX] = {255, 255, 255, 255, 255, 255, 255, 255};
 
 int light_table_pal_size = 256 * LIGHT_MAX_BRIGHTNESS;
@@ -576,46 +573,4 @@ void LightPoint::FourLightLine(int _dx, int _dy, int _E) {
 		else
 			ee -= de;
 	}
-}
-
-void aWriteHelpString(
-	int count,
-	int *x,
-	int *y,
-	int font,
-	unsigned char **pstr,
-	int timer,
-	int color,
-	int space,
-	unsigned int *pcolor
-) {
-	int i, total_len = 0;
-	int draw_len = (CHAR_SPEED * timer) / GAME_TIME_COEFF;
-	unsigned char tmp[256];
-	int _x;
-	int _color = color;
-
-	for (i = 0; i < count; i++) {
-		if (pstr[i]) {
-			if (pcolor[i])
-				_color = pcolor[i];
-
-			total_len += strlen((char *)pstr[i]);
-			if (total_len <= draw_len) {
-				aOutStr(x[i], y[i], font, _color, pstr[i], space);
-			} else {
-				int d = total_len - draw_len;
-				memcpy(tmp, pstr[i], strlen((char *)pstr[i]) - d);
-				tmp[strlen((char *)pstr[i]) - d] = 0;
-
-				aOutStr(x[i], y[i], font, _color, tmp, space);
-				_x = x[i] + aStrLen(tmp, font, space);
-
-				EffD.FireBallData[2].Show2(_x, y[i], FrameCount);
-				EffD.FireBallData[2].CheckOut(FrameCount);
-
-				return;
-			} //  end if
-		} //  end if pstr[i]
-	} //  end for
 }
