@@ -1,4 +1,5 @@
 #include "../global.h"
+#include "../legacy/legacy_state.h"
 #include "lang.h"
 
 #include "hmusic.h"
@@ -21,7 +22,6 @@
 extern int MuteLog;
 extern int ViewZ;
 extern int frame;
-extern int CurrentWorld;
 /* --------------------------- PROTOTYPE SECTION --------------------------- */
 int GetEscaveDist(void);
 int getWID(void);
@@ -446,7 +446,7 @@ void SoundQuant(void) {
 		return;
 
 	if (MusicON) {
-		int _world_ = CurrentWorld;
+		int _world_ = vangers::legacy::current_world();
 
 		int Distance = DISTANCE_TO_TOWN;
 
@@ -627,9 +627,9 @@ void StartWTRACK(void) {
 #ifndef _DEMO_
 	if (!MusicON)
 		return;
-	int w_id = CurrentWorld;
+	int w_id = vangers::legacy::current_world();
 
-	if (CurrentWorld == -1)
+	if (vangers::legacy::current_world() == -1)
 		w_id = getWID();
 
 	if (w_id >= 0 && w_id <= 3) {

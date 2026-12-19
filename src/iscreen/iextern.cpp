@@ -539,14 +539,14 @@ void iSetFullscreen(int state) {
 
 void iSetFPS(int state) {
 	if (state) {
-		RTO_GAME_QUANT_TIMER = 1000 / 60;
-		GAME_TIME_COEFF = 3;
+		vangers::legacy::rto_game_quant_timer() = 1000 / 60;
+		vangers::legacy::game_time_coeff() = 3;
 	} else {
-		RTO_GAME_QUANT_TIMER = 1000 / 20;
-		GAME_TIME_COEFF = 1;
+		vangers::legacy::rto_game_quant_timer() = 1000 / 20;
+		vangers::legacy::game_time_coeff() = 1;
 	}
 	GameQuantRTO *p = (GameQuantRTO *)xtGetRuntimeObject(RTO_GAME_QUANT_ID);
-	p->SetTimer(RTO_GAME_QUANT_TIMER);
+	p->SetTimer(vangers::legacy::rto_game_quant_timer());
 }
 
 void iSetResolution(int state) {

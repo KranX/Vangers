@@ -14,6 +14,7 @@
 #include "../actint/item_api.h"
 #include "../network.h"
 #include "../network_object_world.h"
+#include "../legacy/legacy_state.h"
 #include "../script/game_mode.h"
 #include "uvsapi.h"
 
@@ -49,8 +50,6 @@
 
 #include "compas.h"
 
-extern uvsVanger *Gamer;
-extern int GameQuantReturnValue;
 
 #include "../palette.h"
 #include "../sound/hsound.h"
@@ -78,9 +77,7 @@ uchar *TerrainAlphaTable[TERRAIN_MAX];
 
 extern uchar *palbufBlack;
 
-extern int DepthShow;
 extern int frame;
-extern int AdvancedView;
 
 int GameOverID;
 char *GameOverText;
@@ -96,16 +93,12 @@ int stuff_ID_offsets;
 
 // extern XStream ggg;
 
-int LocalNetEnvironment;
-int LocalStationID;
+
 int LocalStationCounter[MAX_NID_OBJECT];
 
-extern int NetworkON;
-extern NetRndType NetRnd;
 
 int zGameBirthTime = 0;
 
-int GlobalStationID;
 
 char WorldBorderEnable;
 
@@ -179,12 +172,12 @@ int PassageBmpPrev;
 PassageImageType *PassageImageData;
 
 static inline int ai_message_speed_tabu_ticks(void) {
-	int ticks = (int)round(10 * GAME_TIME_COEFF);
+	int ticks = (int)round(10 * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int ai_message_repeat_delta_ticks(void) {
-	int ticks = (int)round((AI_MESSAGE_DELTA + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((AI_MESSAGE_DELTA + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -192,15 +185,15 @@ void OpenCyclicPal(void) {
 	int i;
 	XStream fin;
 
-	if (CurrentWorld < MAIN_WORLD_MAX - 1) {
-		WorldPalNum = WorldTable[CurrentWorld]->escT[0]->Pbunch->cycleN;
-		WorldPalData = new uchar *[WorldPalNum];
-		WorldPalCurrent = WorldTable[CurrentWorld]->escT[0]->Pbunch->currentStage;
+	if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
+		vangers::legacy::world_pal_num() = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->cycleN;
+		vangers::legacy::world_pal_data() = new uchar *[vangers::legacy::world_pal_num()];
+		vangers::legacy::world_pal_current() = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
 
-		for (i = 0; i < WorldPalNum; i++) {
-			WorldPalData[i] = new uchar[768];
-			fin.open(WorldTable[CurrentWorld]->escT[0]->Pbunch->cycleTable[i].pal_name, XS_IN);
-			fin.read(WorldPalData[i], 768);
+		for (i = 0; i < vangers::legacy::world_pal_num(); i++) {
+			vangers::legacy::world_pal_data()[i] = new uchar[768];
+			fin.open(WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->cycleTable[i].pal_name, XS_IN);
+			fin.read(vangers::legacy::world_pal_data()[i], 768);
 			fin.close();
 		};
 	};
@@ -208,13 +201,13 @@ void OpenCyclicPal(void) {
 
 void CloseCyclicPal(void) {
 	int i;
-	if (CurrentWorld < MAIN_WORLD_MAX - 1) {
-		for (i = 0; i < WorldPalNum; i++) {
-			delete[] WorldPalData[i];
+	if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
+		for (i = 0; i < vangers::legacy::world_pal_num(); i++) {
+			delete[] vangers::legacy::world_pal_data()[i];
 		}
-		delete[] WorldPalData;
+		delete[] vangers::legacy::world_pal_data();
 	};
-	WorldPalData = NULL;
+	vangers::legacy::world_pal_data() = NULL;
 };
 
 const int NUM_UNIQUE_ITEM = 8;
@@ -475,7 +468,7 @@ void GeneralSystemInit(void) {
 			in.search_name("RealNumLocation");
 			RealNumLocation[i] = in.get_int();
 
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				RealNumLocation[i] = 0;
 
 			if (NumSkipLocation[i] > 0) {
@@ -571,15 +564,12 @@ void GeneralSystemInit(void) {
 
 		CompasObj.Init();
 
-		if (NetworkON) {
-			LocalNetEnvironment = LocalStationID | (CurrentWorld << 22);
+		if (vangers::legacy::network_on()) {
+			vangers::legacy::local_net_environment() = vangers::legacy::local_station() | (vangers::legacy::current_world() << 22);
 		};
 	};
 };
 
-uchar **WorldPalData;
-int WorldPalNum;
-int WorldPalCurrent;
 
 void aciPrepareMenus(void);
 
@@ -603,7 +593,7 @@ void GeneralSystemOpen(void) {
 
 		PalCD.Init();
 
-		if (CurrentWorld < MAIN_WORLD_MAX - 1)
+		if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1)
 			WorldBorderEnable = 1;
 		else
 			WorldBorderEnable = 0;
@@ -645,7 +635,7 @@ void GeneralSystemOpen(void) {
 		ResortEnter();
 
 		if (lang() == RUSSIAN) {
-			switch (CurrentWorld) {
+			switch (vangers::legacy::current_world()) {
 			case WORLD_FOSTRAL:
 				// zNfo - add target 2 compass
 				AddTarget2Compas(CMP_TARGET_SPOT, (void *)("Incubator"), rCmpIncubator);
@@ -710,7 +700,7 @@ void GeneralSystemOpen(void) {
 				break;
 			};
 		} else {
-			switch (CurrentWorld) {
+			switch (vangers::legacy::current_world()) {
 			case WORLD_FOSTRAL:
 				AddTarget2Compas(CMP_TARGET_SPOT, (void *)("Incubator"), eCmpIncubator);
 				AddTarget2Compas(CMP_TARGET_ESCAVE, (void *)("Podish"), eCmpPodish);
@@ -837,7 +827,7 @@ void GeneralSystemOpen(void) {
 		actCurrentViewDolly = NULL;
 		actCurrentViewStuff = NULL;
 
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetworkWorldOpen();
 	}
 };
@@ -847,7 +837,7 @@ extern double scale_general;
 void GeneralSystemFree(void) {
 	int i, j;
 	if (GeneralSystemSkip) {
-		if (CurrentWorld == WORLD_KHOX)
+		if (vangers::legacy::current_world() == WORLD_KHOX)
 			scale_general *= 2.;
 
 		CompasObj.Free();
@@ -889,15 +879,15 @@ void GeneralSystemFree(void) {
 		PassageImageData[i].Close();
 	delete[] PassageImageData;
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (GloryPlaceData) {
 			delete[] GloryPlaceData;
 			GloryPlaceData = NULL;
 		};
 
 		(void)total_players_data_list_query();
-		disconnect_from_server();
-		NetworkON = 0;
+		disconnect_from_server(vangers::legacy::runtime().network_session);
+		vangers::legacy::network_on() = 0;
 	};
 	//	for(i = 0;i < WORLD_MAX;i++)
 	//		delete SKIP_LOCATION_NAME[i];
@@ -916,7 +906,7 @@ void GeneralSystemClose(void) {
 
 		uvsKronActive = 0;
 
-		if (NetworkON && GloryPlaceData != nullptr) {
+		if (vangers::legacy::network_on() && GloryPlaceData != nullptr) {
 			for (i = 0; i < GloryPlaceNum; i++)
 				GloryPlaceData[i].CloseWorld();
 		};
@@ -990,7 +980,7 @@ void GeneralSystemClose(void) {
 		//		StorageLog < "\nNetworkClose";
 		//!!!!!!!!!!!
 
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetworkWorldClose();
 		//!!!!!!!!!!!
 		//		StorageLog < "\nEndClose";
@@ -1150,7 +1140,7 @@ void GameObjectDispatcher::Open(void) {
 	Num = 0;
 	Tail = NULL;
 	FirstQuant = 1;
-	cWorld = CurrentWorld;
+	cWorld = vangers::legacy::current_world();
 
 	//	if(Num != 0  || Tail) ErrH.Abort("Bad Game Dispatcher Open");
 };
@@ -1219,10 +1209,10 @@ void GameObjectDispatcher::Quant(void) {
 	VangerUnit *p;
 	int i;
 
-	if (TurnAngle == 0 && DepthShow == 0)
-		AdvancedView = 0;
+	if (TurnAngle == 0 && vangers::legacy::depth_show() == 0)
+		vangers::legacy::advanced_view() = 0;
 	else
-		AdvancedView = 1;
+		vangers::legacy::advanced_view() = 1;
 
 #ifdef _LEGACY_VS_DEBUG
 //	DBGCHECK;
@@ -1230,7 +1220,7 @@ void GameObjectDispatcher::Quant(void) {
 
 	NetGlobalTime = GLOBAL_CLOCK();
 
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		CheckPlayerList();
 
 	if (FirstQuant) {
@@ -1245,13 +1235,13 @@ void GameObjectDispatcher::Quant(void) {
 			p = (VangerUnit *)(p->NextTypeList);
 		};
 
-		if (CurrentWorld < MAIN_WORLD_MAX - 1 && (i - TELEPORT_ESCAVE_ID - 1) <= 5)
+		if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1 && (i - TELEPORT_ESCAVE_ID - 1) <= 5)
 			aciAddTeleportMenuItem(-1, TELEPORT_ESCAVE_ID);
 
 		GlobalTime = GLOBAL_CLOCK();
 		FirstQuant = 0;
 
-		if (NetworkON && NetworkGameModeActive()) {
+		if (vangers::legacy::network_on() && NetworkGameModeActive()) {
 			const char *mode_message = NetworkGameModeStartMessage();
 			if (mode_message != nullptr && *mode_message != '\0')
 				aiPromptWorldMessage(mode_message);
@@ -1285,7 +1275,7 @@ void GameObjectDispatcher::Quant(void) {
 	int order_index = 0;
 	int order_count = 0;
 	int target = -1;
-	if (NetworkON && NetworkGameModeActive())
+	if (vangers::legacy::network_on() && NetworkGameModeActive())
 	{
 		target = NetworkGameModeCompassTarget(
 			&target_x,
@@ -1296,8 +1286,8 @@ void GameObjectDispatcher::Quant(void) {
 		);
 	}
 
-	if (NetworkON && Gamer != nullptr &&
-		NetworkGameModeCheckPass(Gamer->pos_x, Gamer->pos_y))
+	if (vangers::legacy::network_on() && vangers::legacy::gamer() != nullptr &&
+		NetworkGameModeCheckPass(vangers::legacy::gamer()->pos_x, vangers::legacy::gamer()->pos_y))
 	{
 		// The relayed progress record is the source of truth. Update the
 		// legacy ranking counter from it before publishing the statistics so
@@ -1311,8 +1301,8 @@ void GameObjectDispatcher::Quant(void) {
 			UsedCheckNum,
 			NetworkGameModeCheckpointCount()
 		);
-		int effect_x = target == 1 ? target_x : Gamer->pos_x;
-		int effect_y = target == 1 ? target_y : Gamer->pos_y;
+		int effect_x = target == 1 ? target_x : vangers::legacy::gamer()->pos_x;
+		int effect_y = target == 1 ? target_y : vangers::legacy::gamer()->pos_y;
 		NetworkGameModeConsumePassPoint(&effect_x, &effect_y);
 		const vangers::script::GameModeView *presentation =
 			NetworkGameModeView();
@@ -1349,7 +1339,7 @@ void GameObjectDispatcher::Quant(void) {
 		}
 	}
 
-	if (NetworkON && NetworkGameModeActive())
+	if (vangers::legacy::network_on() && NetworkGameModeActive())
 	{
 		// The relayed progress entity is the source of truth for the passed
 		// count. Content modes no longer write into the legacy GloryPlaceData
@@ -1372,14 +1362,14 @@ void GameObjectDispatcher::Quant(void) {
 			if (presentation == nullptr || presentation->finish.action != "stay")
 			{
 				GameOverID = GAME_OVER_NETWORK;
-				GameQuantReturnValue = RTO_LOADING3_ID;
+				vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 				if (ActD.Active != nullptr)
 					ActD.Active->Status |= SOBJ_DISCONNECT;
 			}
 		}
 	}
 
-	if (NetworkON && !NetworkGameModeActive() && GloryPlaceData != nullptr &&
+	if (vangers::legacy::network_on() && !NetworkGameModeActive() && GloryPlaceData != nullptr &&
 		UsedCheckNum < GloryPlaceNum)
 		GloryPlaceData[UsedCheckNum].Quant();
 
@@ -1415,7 +1405,10 @@ void GameObjectDispatcher::Quant(void) {
 	// Project rendered scripted objects before the common visibility sort.
 	uvsLiveScriptedWorldQuant();
 #endif
-	vangers::network::NetworkObjectWorldQuant(CurrentWorld);
+	vangers::network::NetworkObjectWorldQuant(
+		vangers::legacy::current_world(),
+		vangers::legacy::runtime().network_session.objects
+	);
 
 	// znfo ai quant
 	aiMessageQueue.Quant();
@@ -1432,8 +1425,6 @@ void GameObjectDispatcher::Quant(void) {
 #endif
 };
 
-extern int XSIDE;
-extern int YSIDE;
 
 extern int TotalDrawFlag;
 
@@ -1454,7 +1445,7 @@ void GameObjectDispatcher::DrawQuant(void) {
 	ActD.DrawResource();
 
 	// znfo network
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		CreatePhantomTarget();
 	}
 	CreateTabutaskTarget();
@@ -1932,7 +1923,7 @@ void VangerUnit::DrawMechosParticle(int x, int y, int speed, int level, int n) {
 	if (ExternalMode != EXTERNAL_MODE_NORMAL || !ExternalDraw)
 		return;
 
-	if (Armor < MaxArmor && frame % (int)GAME_TIME_COEFF == 0 && (int)(RND(MaxArmor)) > Armor &&
+	if (Armor < MaxArmor && frame % (int)vangers::legacy::game_time_coeff() == 0 && (int)(RND(MaxArmor)) > Armor &&
 		(int)(RND(MaxArmor)) > Armor) {
 		MapD.CreateDust(Vector(x, y, level), (int)MAP_SMOKE_PROCESS);
 	}
@@ -1948,7 +1939,7 @@ void TrackUnit::DrawMechosParticle(int x, int y, int speed, int level, int n) {
 	int track_nx = -round(Cos(psi) * CosTetta);
 	int track_ny = round(Sin(psi) * CosTetta);
 
-	if (CurrentWorld == WORLD_KHOX)
+	if (vangers::legacy::current_world() == WORLD_KHOX)
 		return;
 
 	if (speed != 0) {
@@ -1963,7 +1954,7 @@ void TrackUnit::DrawMechosParticle(int x, int y, int speed, int level, int n) {
 				trn = GET_REAL_TERRAIN(TypeMap, x);
 				if (trn == 1) {
 					PrevWheelFlag[n] = 1;
-					if (frame % (int)GAME_TIME_COEFF == 0) {
+					if (frame % (int)vangers::legacy::game_time_coeff() == 0) {
 						if (PrevWheelY[n] != 0)
 							MapD.CreateTrace(
 								x, y, PrevWheelX[n], PrevWheelY[n], track_nx, track_ny, 1
@@ -1976,7 +1967,7 @@ void TrackUnit::DrawMechosParticle(int x, int y, int speed, int level, int n) {
 				trn = GET_REAL_DOWNTERRAIN(TypeMap, x);
 				if (trn == 1) {
 					PrevWheelFlag[n] = 1;
-					if (frame % (int)GAME_TIME_COEFF == 0) {
+					if (frame % (int)vangers::legacy::game_time_coeff() == 0) {
 						if (PrevWheelY[n] != 0)
 							MapD.CreateTrace(
 								x, y, PrevWheelX[n], PrevWheelY[n], track_nx, track_ny, 0
@@ -1990,7 +1981,7 @@ void TrackUnit::DrawMechosParticle(int x, int y, int speed, int level, int n) {
 			trn = GET_TERRAIN(*TypeMap);
 			if (trn == 1) {
 				PrevWheelFlag[n] = 1;
-				if (frame % (int)GAME_TIME_COEFF == 0) {
+				if (frame % (int)vangers::legacy::game_time_coeff() == 0) {
 					if (PrevWheelY[n] != 0)
 						MapD.CreateTrace(x, y, PrevWheelX[n], PrevWheelY[n], track_nx, track_ny, 1);
 					PrevWheelX[n] = x;
@@ -2000,7 +1991,7 @@ void TrackUnit::DrawMechosParticle(int x, int y, int speed, int level, int n) {
 		};
 
 		// 60PFS: Creating dust at 20FPS
-		if (frame % (int)GAME_TIME_COEFF > 0) {
+		if (frame % (int)vangers::legacy::game_time_coeff() > 0) {
 			return;
 		}
 
@@ -2360,7 +2351,7 @@ void GameObjectDispatcher::Sort(void) {
 	int dx, dy, dz;
 
 	int view_y, view_z;
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		view_y = ViewY - round(Sin(SlopeAngle) * ViewZ);
 		view_z = round(Cos(SlopeAngle) * ViewZ);
 	} else {
@@ -2597,29 +2588,29 @@ void CloseBunchPal(void) {
 	Vector vColor, vCheck;
 	int MaxVector, dc;
 
-	if (uvsCurrentWorldUnable && CurrentWorld < MAIN_WORLD_MAX - 1) {
+	if (uvsCurrentWorldUnable && vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 		vColor = Vector(63, 63, 63);
 		MaxVector = vColor.vabs();
 
-		for (k = 0; k < WorldPalNum; k++) {
+		for (k = 0; k < vangers::legacy::world_pal_num(); k++) {
 			for (i = 0; i < NUM_COLOR_PLACE; i++) {
-				for (j = FirstColorPlace[CurrentWorld][i]; j <= LastColorPlace[CurrentWorld][i];
+				for (j = FirstColorPlace[vangers::legacy::current_world()][i]; j <= LastColorPlace[vangers::legacy::current_world()][i];
 					j++) {
 					vCheck = Vector(
-						WorldPalData[k][j * 3],
-						WorldPalData[k][j * 3 + 1],
-						WorldPalData[k][j * 3 + 2]
+						vangers::legacy::world_pal_data()[k][j * 3],
+						vangers::legacy::world_pal_data()[k][j * 3 + 1],
+						vangers::legacy::world_pal_data()[k][j * 3 + 2]
 					);
 					dc = 63 * vCheck.vabs() / MaxVector;
-					WorldPalData[k][j * 3] =
-						WorldPalData[k][j * 3] +
-						GrayColorCycle[CurrentWorld][i] * (dc - WorldPalData[k][j * 3]) / 63;
-					WorldPalData[k][j * 3 + 1] =
-						WorldPalData[k][j * 3 + 1] +
-						GrayColorCycle[CurrentWorld][i] * (dc - WorldPalData[k][j * 3 + 1]) / 63;
-					WorldPalData[k][j * 3 + 2] =
-						WorldPalData[k][j * 3 + 2] +
-						GrayColorCycle[CurrentWorld][i] * (dc - WorldPalData[k][j * 3 + 2]) / 63;
+					vangers::legacy::world_pal_data()[k][j * 3] =
+						vangers::legacy::world_pal_data()[k][j * 3] +
+						GrayColorCycle[vangers::legacy::current_world()][i] * (dc - vangers::legacy::world_pal_data()[k][j * 3]) / 63;
+					vangers::legacy::world_pal_data()[k][j * 3 + 1] =
+						vangers::legacy::world_pal_data()[k][j * 3 + 1] +
+						GrayColorCycle[vangers::legacy::current_world()][i] * (dc - vangers::legacy::world_pal_data()[k][j * 3 + 1]) / 63;
+					vangers::legacy::world_pal_data()[k][j * 3 + 2] =
+						vangers::legacy::world_pal_data()[k][j * 3 + 2] +
+						GrayColorCycle[vangers::legacy::current_world()][i] * (dc - vangers::legacy::world_pal_data()[k][j * 3 + 2]) / 63;
 				};
 			};
 		};
@@ -2640,33 +2631,33 @@ void GeneralTableOpen(void) {
 
 	if (GeneralSystemSkip) {
 		for (i = 0; i < TERRAIN_MAX; i++) {
-			LastColorPlace[CurrentWorld][i] = ENDCOLOR[i];
-			FirstColorPlace[CurrentWorld][i] = BEGCOLOR[i];
+			LastColorPlace[vangers::legacy::current_world()][i] = ENDCOLOR[i];
+			FirstColorPlace[vangers::legacy::current_world()][i] = BEGCOLOR[i];
 		};
 
-		if (uvsCurrentWorldUnable && CurrentWorld < MAIN_WORLD_MAX - 1) {
+		if (uvsCurrentWorldUnable && vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 			vColor = Vector(63, 63, 63);
 			MaxVector = vColor.vabs();
 
-			for (k = 0; k < WorldPalNum; k++) {
+			for (k = 0; k < vangers::legacy::world_pal_num(); k++) {
 				for (i = 0; i < NUM_COLOR_PLACE; i++) {
-					for (j = FirstColorPlace[CurrentWorld][i]; j <= LastColorPlace[CurrentWorld][i];
+					for (j = FirstColorPlace[vangers::legacy::current_world()][i]; j <= LastColorPlace[vangers::legacy::current_world()][i];
 						j++) {
 						vCheck = Vector(
-							WorldPalData[k][j * 3],
-							WorldPalData[k][j * 3 + 1],
-							WorldPalData[k][j * 3 + 2]
+							vangers::legacy::world_pal_data()[k][j * 3],
+							vangers::legacy::world_pal_data()[k][j * 3 + 1],
+							vangers::legacy::world_pal_data()[k][j * 3 + 2]
 						);
 						dc = 63 * vCheck.vabs() / MaxVector;
-						WorldPalData[k][j * 3] =
-							WorldPalData[k][j * 3] +
-							GrayColorCycle[CurrentWorld][i] * (dc - WorldPalData[k][j * 3]) / 63;
-						WorldPalData[k][j * 3 + 1] =
-							WorldPalData[k][j * 3 + 1] + GrayColorCycle[CurrentWorld][i] *
-															 (dc - WorldPalData[k][j * 3 + 1]) / 63;
-						WorldPalData[k][j * 3 + 2] =
-							WorldPalData[k][j * 3 + 2] + GrayColorCycle[CurrentWorld][i] *
-															 (dc - WorldPalData[k][j * 3 + 2]) / 63;
+						vangers::legacy::world_pal_data()[k][j * 3] =
+							vangers::legacy::world_pal_data()[k][j * 3] +
+							GrayColorCycle[vangers::legacy::current_world()][i] * (dc - vangers::legacy::world_pal_data()[k][j * 3]) / 63;
+						vangers::legacy::world_pal_data()[k][j * 3 + 1] =
+							vangers::legacy::world_pal_data()[k][j * 3 + 1] + GrayColorCycle[vangers::legacy::current_world()][i] *
+															 (dc - vangers::legacy::world_pal_data()[k][j * 3 + 1]) / 63;
+						vangers::legacy::world_pal_data()[k][j * 3 + 2] =
+							vangers::legacy::world_pal_data()[k][j * 3 + 2] + GrayColorCycle[vangers::legacy::current_world()][i] *
+															 (dc - vangers::legacy::world_pal_data()[k][j * 3 + 2]) / 63;
 					};
 				};
 			};
@@ -2682,9 +2673,9 @@ void GeneralTableOpen(void) {
 				WaterColorTable[i] = i;
 		};
 
-		if (CurrentWorld < MAIN_WORLD_MAX - 1) {
-			for (k = 0; k < WorldPalNum; k++)
-				FirePaletteInit(WorldPalData[k]);
+		if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
+			for (k = 0; k < vangers::legacy::world_pal_num(); k++)
+				FirePaletteInit(vangers::legacy::world_pal_data()[k]);
 		};
 
 		FirePaletteInit(palbufOrg);
@@ -2727,8 +2718,8 @@ void GeneralTableOpen(void) {
 			ShadowColorTable[i] = 0;
 
 		for (k = 0; k < NUM_COLOR_PLACE; k++) {
-			dec = DecColorPlace[CurrentWorld][k];
-			for (i = FirstColorPlace[CurrentWorld][k]; i <= LastColorPlace[CurrentWorld][k]; i++) {
+			dec = DecColorPlace[vangers::legacy::current_world()][k];
+			for (i = FirstColorPlace[vangers::legacy::current_world()][k]; i <= LastColorPlace[vangers::legacy::current_world()][k]; i++) {
 				vColor = Vector(palbufOrg[i * 3], palbufOrg[i * 3 + 1], palbufOrg[i * 3 + 2]);
 				dc = vColor.vabs();
 				d1 = dc - dec;
@@ -2739,15 +2730,15 @@ void GeneralTableOpen(void) {
 
 				vColor = vColor * d1 / dc;
 				vCheck = Vector(
-							 palbufOrg[FirstColorPlace[CurrentWorld][k]],
-							 palbufOrg[FirstColorPlace[CurrentWorld][k] + 1],
-							 palbufOrg[FirstColorPlace[CurrentWorld][k] + 2]
+							 palbufOrg[FirstColorPlace[vangers::legacy::current_world()][k]],
+							 palbufOrg[FirstColorPlace[vangers::legacy::current_world()][k] + 1],
+							 palbufOrg[FirstColorPlace[vangers::legacy::current_world()][k] + 2]
 						 ) -
 						 vColor;
-				nmin = FirstColorPlace[CurrentWorld][k];
+				nmin = FirstColorPlace[vangers::legacy::current_world()][k];
 				cmin = vCheck.vabs();
 
-				for (j = FirstColorPlace[CurrentWorld][k] + 1; j <= LastColorPlace[CurrentWorld][k];
+				for (j = FirstColorPlace[vangers::legacy::current_world()][k] + 1; j <= LastColorPlace[vangers::legacy::current_world()][k];
 					j++) {
 					vCheck = Vector(palbufOrg[j * 3], palbufOrg[j * 3 + 1], palbufOrg[j * 3 + 2]) -
 							 vColor;
@@ -2819,8 +2810,8 @@ void GeneralTableOpen(void) {
 		for (i = 0; i < 8; i++)
 			register_color(
 				COLORS_IDS::MATERIAL_0 + i,
-				FirstColorPlace[CurrentWorld][i],
-				LastColorPlace[CurrentWorld][i]
+				FirstColorPlace[vangers::legacy::current_world()][i],
+				LastColorPlace[vangers::legacy::current_world()][i]
 			);
 	};
 };
@@ -2858,7 +2849,6 @@ void uvsSetWorldLightParam(int world, int first, int second, int third) {
 	WorldLightParam[world][2] = third;
 }
 
-extern int Redraw;
 
 int NewWorldX;
 int NewWorldY;
@@ -2873,9 +2863,9 @@ void ChangeVanger(void) // zNfo
 	GeneralMapReload = 1;
 	GeneralSystemOpen();
 
-	if (WorldTable[CurrentWorld]->escTmax) {
-		WorldPalCurrent = uvsCurrentCycle;
-		light_modulation = WorldLightParam[CurrentWorld][WorldPalCurrent];
+	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
+		vangers::legacy::world_pal_current() = uvsCurrentCycle;
+		light_modulation = WorldLightParam[vangers::legacy::current_world()][vangers::legacy::world_pal_current()];
 	};
 };
 
@@ -2884,7 +2874,7 @@ extern int camera_Y_prev;
 
 void ChangeWorld(int world, int flag) {
 	int t, i;
-	if (CurrentWorld == WORLD_KHOX)
+	if (vangers::legacy::current_world() == WORLD_KHOX)
 		scale_general *= 2.;
 
 	GeneralSystemClose();
@@ -2916,7 +2906,7 @@ void ChangeWorld(int world, int flag) {
 	if (PassageBmpPrev >= 0)
 		PassageImageData[PassageBmpPrev].Show();
 
-	CurrentWorld = world;
+	vangers::legacy::current_world() = world;
 
 	camera_X_prev = ViewX = NewWorldX;
 	camera_Y_prev = preViewY = ViewY = NewWorldY;
@@ -2924,14 +2914,14 @@ void ChangeWorld(int world, int flag) {
 	//	for(i = 0;i < MAX_NID_OBJECT;i++) LocalStationCounter[i] = 0;
 	LocalStationCounter[GET_COUNTER_INDEX(NID_TNT)] = 0;
 	LocalStationCounter[GET_COUNTER_INDEX(NID_SENSOR)] = 0;
-	LocalNetEnvironment = LocalStationID | (CurrentWorld << 22);
+	vangers::legacy::local_net_environment() = vangers::legacy::local_station() | (vangers::legacy::current_world() << 22);
 
 	vMap->release();
-	vMap->reload(CurrentWorld);
+	vMap->reload(vangers::legacy::current_world());
 	LoadResourceSOUND(GetTargetName("sound"));
 
 	MLreload();
-	Redraw = 1;
+	vangers::legacy::redraw() = 1;
 
 	OpenCyclicPal();
 	GeneralTableOpen();
@@ -2952,7 +2942,7 @@ void ChangeWorld(int world, int flag) {
 
 #ifdef ACTINT
 	void load_map_bmp(int n);
-	load_map_bmp(CurrentWorld);
+	load_map_bmp(vangers::legacy::current_world());
 #endif
 };
 
@@ -3052,7 +3042,7 @@ int G2LF(int x, int y, int &sx, int &sy) {
 void S2G(int xs, int ys, int &xg, int &yg) {
 	xs -= ScreenCX;
 	ys -= ScreenCY;
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		double al = Ha * xs + Va * ys;
 		double bl = Hb * xs + Vb * ys;
 		double cl = Oc + Hc * xs + Vc * ys;
@@ -3086,7 +3076,7 @@ void BaseObject::GetVisible(void) {
 
 	int xt = getDistX(R_curr.x, ViewX);
 	int yt = getDistY(R_curr.y, ViewY);
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		double xx = A_g2s.a[0] * xt + A_g2s.a[1] * yt;
 		double yy = A_g2s.a[3] * xt + A_g2s.a[4] * yt;
 		double zz = A_g2s.a[6] * xt + A_g2s.a[7] * yt + ViewZ;
@@ -3130,7 +3120,7 @@ char getObjectPosition(int &x, int &y) {
 		// #ifdef ZMOD_BETA
 		//			if (1) {
 		// #else
-		if (!NetworkON && aiCutDominance >= 50) {
+		if (!vangers::legacy::network_on() && aiCutDominance >= 50) {
 			// znfo - dolly visibility
 // #endif //ZMOD_BETA
 #endif
@@ -3151,12 +3141,12 @@ char getObjectPosition(int &x, int &y) {
 
 					actCurrentViewDolly = (uvsDolly *)(DollyTail);
 					if (actCurrentViewDolly &&
-						(actCurrentViewDolly->Pworld->gIndex != CurrentWorld ||
+						(actCurrentViewDolly->Pworld->gIndex != vangers::legacy::current_world() ||
 							actCurrentViewDolly->status)) {
 						do {
 							actCurrentViewDolly = (uvsDolly *)(actCurrentViewDolly->next);
 						} while (actCurrentViewDolly &&
-								 (actCurrentViewDolly->Pworld->gIndex != CurrentWorld ||
+								 (actCurrentViewDolly->Pworld->gIndex != vangers::legacy::current_world() ||
 									 actCurrentViewDolly->status));
 					};
 					return -1;
@@ -3177,12 +3167,12 @@ char getObjectPosition(int &x, int &y) {
 				};
 
 				actCurrentViewDolly = (uvsDolly *)(DollyTail);
-				if (actCurrentViewDolly && (actCurrentViewDolly->Pworld->gIndex != CurrentWorld ||
+				if (actCurrentViewDolly && (actCurrentViewDolly->Pworld->gIndex != vangers::legacy::current_world() ||
 											   actCurrentViewDolly->status)) {
 					do {
 						actCurrentViewDolly = (uvsDolly *)(actCurrentViewDolly->next);
 					} while (actCurrentViewDolly &&
-							 (actCurrentViewDolly->Pworld->gIndex != CurrentWorld ||
+							 (actCurrentViewDolly->Pworld->gIndex != vangers::legacy::current_world() ||
 								 actCurrentViewDolly->status));
 				};
 				return -1;
@@ -3204,7 +3194,7 @@ char getObjectPosition(int &x, int &y) {
 
 			do {
 				actCurrentViewDolly = (uvsDolly *)(actCurrentViewDolly->next);
-			} while (actCurrentViewDolly && (actCurrentViewDolly->Pworld->gIndex != CurrentWorld ||
+			} while (actCurrentViewDolly && (actCurrentViewDolly->Pworld->gIndex != vangers::legacy::current_world() ||
 												actCurrentViewDolly->status));
 
 			return c;
@@ -3333,7 +3323,7 @@ ScreenLineTraceImpl(Vector &v0, Vector &v1, uchar *ColorTable, uchar flag, int l
 	v0.x = XCYCL(v0.x);
 	v1.x = XCYCL(v1.x);
 
-	if (AdvancedView) {
+	if (vangers::legacy::advanced_view()) {
 		G2LQ(v0, x0, y0);
 		G2LQ(v1, x1, y1);
 	} else {
@@ -4108,23 +4098,27 @@ void GeneralObject::NetEvent(int type, int id, int creator, int time, int x, int
 int NetInit(ServerFindChain *p) {
 	std::cout << "NetInit - [start]" << std::endl;
 	int i;
-	const int connect_result = connect_to_server(p);
+	const int connect_result =
+		connect_to_server(p, vangers::legacy::runtime().network_session);
 	if (connect_result < 0)
 		return -1; // cancelled by the user
 	if (!connect_result)
 		return 0;
 
 	std::cout << "NetInit - [1]" << std::endl;
-	NetworkON = 1;
+	vangers::legacy::network_on() = 1;
 
-	LocalStationID = GlobalStationID << 26;
+	vangers::legacy::local_station() = vangers::legacy::global_station() << 26;
 	for (i = 0; i < MAX_NID_OBJECT; i++)
 		LocalStationCounter[i] = 0;
 
-	LocalNetEnvironment = 0;
+	vangers::legacy::local_net_environment() = 0;
 
 	if (!set_time_by_server(3)) {
-		network_rollback_cancelled_connection("netinit_time");
+		network_rollback_cancelled_connection(
+			"netinit_time",
+			vangers::legacy::runtime().network_session
+		);
 		return -1;
 	}
 	std::cout << "NetInit - [1.5]" << std::endl;
@@ -4142,7 +4136,10 @@ int NetInit(ServerFindChain *p) {
 	send_player_body(my_player_body);
 	std::cout << "NetInit - [4]" << std::endl;
 	if (!total_players_data_list_query()) {
-		network_rollback_cancelled_connection("netinit_players");
+		network_rollback_cancelled_connection(
+			"netinit_players",
+			vangers::legacy::runtime().network_session
+		);
 		return -1;
 	}
 	std::cout << "NetInit - [5]" << std::endl;
@@ -4168,7 +4165,6 @@ void NetworkWorldClose(void) {
 
 int NetworkLoadEnable = 0;
 
-extern uvsVanger *Gamer; // zMod fixed
 void aciPrepareWorldsMenu(void);
 void NetworkWorldOpen(void) {
 	int i;
@@ -4177,7 +4173,7 @@ void NetworkWorldOpen(void) {
 	listElem *p;
 	uvsItem *n;
 
-	NetworkLoadEnable = set_world(CurrentWorld, map_size_y);
+	NetworkLoadEnable = set_world(vangers::legacy::current_world(), map_size_y);
 	//	NETWORK_OUT_STREAM.set_position(ViewX,ViewY,round((fabs(curGMap -> xsize*sinTurnInvFlt) +
 	// fabs(curGMap -> ysize*cosTurnInvFlt))*0.5)); 	NETWORK_OUT_STREAM.send(1);
 
@@ -4283,18 +4279,18 @@ void NetworkWorldOpen(void) {
 				};*/
 
 		if (art_log) {
-			for (i = 0; i < ProtoCryptTableSize[CurrentWorld]; i++) {
-				if ((ProtoCryptTable[CurrentWorld][i].SensorType == 3 ||
-						ProtoCryptTable[CurrentWorld][i].SensorType == 5) &&
-					ProtoCryptTable[CurrentWorld][i].z0 != UVS_ITEM_TYPE::SECTOR &&
-					ProtoCryptTable[CurrentWorld][i].z0 != UVS_ITEM_TYPE::SPUMMY &&
-					ProtoCryptTable[CurrentWorld][i].z0 != UVS_ITEM_TYPE::PEELOT)
+			for (i = 0; i < ProtoCryptTableSize[vangers::legacy::current_world()]; i++) {
+				if ((ProtoCryptTable[vangers::legacy::current_world()][i].SensorType == 3 ||
+						ProtoCryptTable[vangers::legacy::current_world()][i].SensorType == 5) &&
+					ProtoCryptTable[vangers::legacy::current_world()][i].z0 != UVS_ITEM_TYPE::SECTOR &&
+					ProtoCryptTable[vangers::legacy::current_world()][i].z0 != UVS_ITEM_TYPE::SPUMMY &&
+					ProtoCryptTable[vangers::legacy::current_world()][i].z0 != UVS_ITEM_TYPE::PEELOT)
 					uvsCreateNewItem(
-						ProtoCryptTable[CurrentWorld][i].R_curr.x,
-						ProtoCryptTable[CurrentWorld][i].R_curr.y,
-						ProtoCryptTable[CurrentWorld][i].R_curr.z,
-						ProtoCryptTable[CurrentWorld][i].z0,
-						CurrentWorld
+						ProtoCryptTable[vangers::legacy::current_world()][i].R_curr.x,
+						ProtoCryptTable[vangers::legacy::current_world()][i].R_curr.y,
+						ProtoCryptTable[vangers::legacy::current_world()][i].R_curr.z,
+						ProtoCryptTable[vangers::legacy::current_world()][i].z0,
+						vangers::legacy::current_world()
 					);
 			};
 		};
@@ -4306,7 +4302,7 @@ void NetworkWorldOpen(void) {
 			p = p->next;
 		};
 	};
-	FreeList(WorldTable[CurrentWorld]->Pitem);
+	FreeList(WorldTable[vangers::legacy::current_world()]->Pitem);
 };
 
 void GeneralObject::GetUser(void) {};
@@ -4417,7 +4413,7 @@ void aiMessageTouch(int speed, int ind) {
 
 	if (ind > AI_MESSAGE_ZNOY) {
 		aiMessageQueue.Send(ind, speed);
-	} else if (aciWorldLinkExist(CurrentWorld, ind)) {
+	} else if (aciWorldLinkExist(vangers::legacy::current_world(), ind)) {
 		aiMessageQueue.Send(ind, speed, 1);
 	} else if (aciCurJumpCount > 0) {
 		aiMessageQueue.Send(ind, speed, 4 | 8);
@@ -4566,7 +4562,7 @@ void PalPoint::Set(int mode, int time, uchar *p1, uchar *p2) {
 		};
 		CurrentWorldLightParam = light_modulation << 8;
 		DeltaWorldLightParam =
-			((WorldLightParam[CurrentWorld][WorldPalCurrent] << 8) - CurrentWorldLightParam) / time;
+			((WorldLightParam[vangers::legacy::current_world()][vangers::legacy::world_pal_current()] << 8) - CurrentWorldLightParam) / time;
 		break;
 	case CPAL_SHOW_PASSAGE:
 		for (i = 0; i < 768; i++) {
@@ -4597,7 +4593,7 @@ void PalPoint::Set(int mode, int time, uchar *p1, uchar *p2) {
 		};
 		CurrentWorldLightParam = light_modulation << 8;
 		DeltaWorldLightParam =
-			((WorldLightParam[CurrentWorld][WorldPalCurrent] << 8) - CurrentWorldLightParam) / time;
+			((WorldLightParam[vangers::legacy::current_world()][vangers::legacy::world_pal_current()] << 8) - CurrentWorldLightParam) / time;
 		break;
 	case CPAL_PASSAGE_TO:
 		PalCD.PalEnable = 0;
@@ -4804,19 +4800,19 @@ void aiMessageList::Quant(void) {
 				switch (p->Index) {
 				case AI_MESSAGE_INDEX_LUCK:
 					aiPromptLuckMessage(p->Luck);
-					Time = 70 * GAME_TIME_COEFF;
+					Time = 70 * vangers::legacy::game_time_coeff();
 					break;
 				case AI_MESSAGE_INDEX_DOMINANCE:
 					aiPromptDominanceMessage(p->Dominance);
-					Time = 50 * GAME_TIME_COEFF;
+					Time = 50 * vangers::legacy::game_time_coeff();
 					break;
 				case AI_MESSAGE_INDEX_TABUTASK:
 					aiPromptTaskMessage(p->TabuTask);
-					Time = 50 * GAME_TIME_COEFF;
+					Time = 50 * vangers::legacy::game_time_coeff();
 					break;
 				default:
 					aiMessageData[p->Index].Send(p->Speed, p->Mask, 0);
-					Time = (aiMessageData[p->Index].GetTime(p->Mask) / 2 + 10) * GAME_TIME_COEFF;
+					Time = (aiMessageData[p->Index].GetTime(p->Mask) / 2 + 10) * vangers::legacy::game_time_coeff();
 					break;
 				};
 			};
@@ -4828,19 +4824,19 @@ void aiMessageList::Quant(void) {
 			switch (View->Index) {
 			case AI_MESSAGE_INDEX_LUCK:
 				aiPromptLuckMessage(View->Luck);
-				Time = 70 * GAME_TIME_COEFF;
+				Time = 70 * vangers::legacy::game_time_coeff();
 				break;
 			case AI_MESSAGE_INDEX_DOMINANCE:
 				aiPromptDominanceMessage(View->Dominance);
-				Time = 50 * GAME_TIME_COEFF;
+				Time = 50 * vangers::legacy::game_time_coeff();
 				break;
 			case AI_MESSAGE_INDEX_TABUTASK:
 				aiPromptTaskMessage(View->TabuTask);
-				Time = 50 * GAME_TIME_COEFF;
+				Time = 50 * vangers::legacy::game_time_coeff();
 				break;
 			default:
 				aiMessageData[View->Index].Send(View->Speed, View->Mask, 0);
-				Time = (aiMessageData[View->Index].GetTime(View->Mask) / 2 + 10) * GAME_TIME_COEFF;
+				Time = (aiMessageData[View->Index].GetTime(View->Mask) / 2 + 10) * vangers::legacy::game_time_coeff();
 				break;
 			};
 		};
@@ -4903,7 +4899,7 @@ void sBunchReceive(int id) {
 };
 
 void NetworkQuant(void) {
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		GameD.NetEvent();
 };
 

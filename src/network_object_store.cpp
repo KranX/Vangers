@@ -2,8 +2,6 @@
 
 namespace vangers::network {
 
-NetworkObjectStore network_object_store;
-
 void NetworkObjectStore::Reset() {
 	objects_.clear();
 	snapshot_received_ = false;

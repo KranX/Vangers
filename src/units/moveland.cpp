@@ -351,7 +351,7 @@ void LocalMapProcess::Quant(void) {
 			//				MLobjExp[0] -> put(p->R_curr.x,p->R_curr.y);
 			//				for(i = 0;i < TERRAIN_MAX;i++) SmoothTerrainMask[i] = 1;
 
-			if (CurrentWorld != WORLD_NECROSS)
+			if (vangers::legacy::current_world() != WORLD_NECROSS)
 				SmoothTerrainMask[0] = 1;
 			else
 				SmoothTerrainMask[0] = 0;
@@ -370,7 +370,7 @@ void LocalMapProcess::Quant(void) {
 			//				MLobjExp[1] -> put(p->R_curr.x,p->R_curr.y);
 			//				for(i = 0;i < TERRAIN_MAX;i++) SmoothTerrainMask[i] = 1;
 
-			if (CurrentWorld != WORLD_NECROSS)
+			if (vangers::legacy::current_world() != WORLD_NECROSS)
 				SmoothTerrainMask[0] = 1;
 			else
 				SmoothTerrainMask[0] = 0;
@@ -394,7 +394,7 @@ void LocalMapProcess::Quant(void) {
 		case MAP_POINT_CRATER05:
 			//				MLobjExp[3] -> put(p->R_curr.x,p->R_curr.y);
 			//				for(i = 0;i < TERRAIN_MAX;i++) SmoothTerrainMask[i] = 1;
-			if (CurrentWorld != WORLD_NECROSS)
+			if (vangers::legacy::current_world() != WORLD_NECROSS)
 				SmoothTerrainMask[0] = 1;
 			else
 				SmoothTerrainMask[0] = 0;
@@ -411,7 +411,7 @@ void LocalMapProcess::Quant(void) {
 			DestroySpot(p->R_curr.x, p->R_curr.y, 5, 83, -64, 4);
 			break;
 		case MAP_POINT_CRATER06:
-			if (CurrentWorld == WORLD_GLORX)
+			if (vangers::legacy::current_world() == WORLD_GLORX)
 				DestroyBarellSmooth(
 					p->R_curr.x,
 					p->R_curr.y,
@@ -438,7 +438,7 @@ void LocalMapProcess::Quant(void) {
 			break;
 		case MAP_POINT_CRATER07:
 			//				for(i = 0;i < TERRAIN_MAX;i++) SmoothTerrainMask[i] = 1;
-			if (CurrentWorld != WORLD_NECROSS)
+			if (vangers::legacy::current_world() != WORLD_NECROSS)
 				SmoothTerrainMask[0] = 1;
 			else
 				SmoothTerrainMask[0] = 0;
@@ -454,7 +454,7 @@ void LocalMapProcess::Quant(void) {
 			break;
 		case MAP_POINT_CRATER08:
 			//				for(i = 0;i < TERRAIN_MAX;i++) SmoothTerrainMask[i] = 1;
-			if (CurrentWorld != WORLD_NECROSS)
+			if (vangers::legacy::current_world() != WORLD_NECROSS)
 				SmoothTerrainMask[0] = 1;
 			else
 				SmoothTerrainMask[0] = 0;
@@ -477,7 +477,7 @@ void LocalMapProcess::Quant(void) {
 			break;
 		case MAP_POINT_CRATER11:
 			//				for(i = 0;i < TERRAIN_MAX;i++) SmoothTerrainMask[i] = 1;
-			if (CurrentWorld != WORLD_NECROSS)
+			if (vangers::legacy::current_world() != WORLD_NECROSS)
 				SmoothTerrainMask[0] = 1;
 			else
 				SmoothTerrainMask[0] = 0;
@@ -489,7 +489,7 @@ void LocalMapProcess::Quant(void) {
 			SmoothTerrainMask[4] = 0;
 			SmoothTerrainMask[5] = 0;
 			SmoothTerrainMask[7] = 0;
-			switch (CurrentWorld) {
+			switch (vangers::legacy::current_world()) {
 			case WORLD_KHOX:
 				DestroySpot(p->R_curr.x, p->R_curr.y, 20, 7, -64, 4);
 			case WORLD_THREALL:
@@ -547,7 +547,7 @@ void LocalMapProcess::Quant(void) {
 		Dust[i].quant1();
 		while ((p = (MapPointType *)(DustStorage[i].GetAll())) != NULL)
 			Dust[i].set_hot_spot(p->R_curr.x, p->R_curr.y, 100, p->R_curr.z);
-		if (frame % (int)GAME_TIME_COEFF == 0) {
+		if (frame % (int)vangers::legacy::game_time_coeff() == 0) {
 			Dust[i].quant2();
 		}
 	};
@@ -682,8 +682,8 @@ void MapLavaSpot::CreateSpot(
 
 	Phase = 0;
 
-	MaxPhase1 = phase1 * GAME_TIME_COEFF;
-	MaxPhase2 = phase2 * GAME_TIME_COEFF;
+	MaxPhase1 = phase1 * vangers::legacy::game_time_coeff();
+	MaxPhase2 = phase2 * vangers::legacy::game_time_coeff();
 
 	LastRadius = Radius = fRadius << 8;
 	LastDelta = Delta = fDelta << 8;
@@ -695,7 +695,7 @@ void MapLavaSpot::CreateSpot(
 	dDelta2 = ((delta2 - delta1) << 8) / MaxPhase2;
 
 	Delay = 0;
-	mDelay = md * GAME_TIME_COEFF;
+	mDelay = md * vangers::legacy::game_time_coeff();
 
 	Status = 0;
 	ID = ID_EXPLOSION;
@@ -783,9 +783,9 @@ extern int *NumLocationData[WORLD_MAX];
 
 #ifdef _ROAD_
 static int should_load_world_mobile_location(const char *fname) {
-	for (int j = 0; j < NumSkipLocation[CurrentWorld]; j++) {
-		if (!strcmp(fname, SkipLocationName[CurrentWorld][NumLocationData[CurrentWorld][j]]))
-			return j < RealNumLocation[CurrentWorld];
+	for (int j = 0; j < NumSkipLocation[vangers::legacy::current_world()]; j++) {
+		if (!strcmp(fname, SkipLocationName[vangers::legacy::current_world()][NumLocationData[vangers::legacy::current_world()][j]]))
+			return j < RealNumLocation[vangers::legacy::current_world()];
 	}
 	return 1;
 }
@@ -807,16 +807,16 @@ void MLload(void) {
 #ifdef _ROAD_
 	int k;
 
-	for (i = 0; i < NumSkipLocation[CurrentWorld]; i++)
-		NumLocationData[CurrentWorld][i] = i;
+	for (i = 0; i < NumSkipLocation[vangers::legacy::current_world()]; i++)
+		NumLocationData[vangers::legacy::current_world()][i] = i;
 
-	for (i = 0; i < NumSkipLocation[CurrentWorld]; i++) {
-		j = RND(NumSkipLocation[CurrentWorld]);
-		k = RND(NumSkipLocation[CurrentWorld]);
+	for (i = 0; i < NumSkipLocation[vangers::legacy::current_world()]; i++) {
+		j = RND(NumSkipLocation[vangers::legacy::current_world()]);
+		k = RND(NumSkipLocation[vangers::legacy::current_world()]);
 		if (j != k) {
-			t = NumLocationData[CurrentWorld][j];
-			NumLocationData[CurrentWorld][j] = NumLocationData[CurrentWorld][k];
-			NumLocationData[CurrentWorld][k] = t;
+			t = NumLocationData[vangers::legacy::current_world()][j];
+			NumLocationData[vangers::legacy::current_world()][j] = NumLocationData[vangers::legacy::current_world()][k];
+			NumLocationData[vangers::legacy::current_world()][k] = t;
 		};
 	};
 
@@ -832,8 +832,8 @@ void MLload(void) {
 	}
 	for (i = 0; i < 2; i++) {
 		buf.init();
-		if (strcmp(MLTntName[CurrentWorld][i], "None")) {
-			buf < "resource/mlvot/" < MLTntName[CurrentWorld][i] < ".vot";
+		if (strcmp(MLTntName[vangers::legacy::current_world()][i], "None")) {
+			buf < "resource/mlvot/" < MLTntName[vangers::legacy::current_world()][i] < ".vot";
 			(MLTnt[i] = new MobileLocation)->load(buf.GetBuf(), 1);
 		} else
 			MLTnt[i] = 0;
@@ -1925,7 +1925,7 @@ void VLload(void) {
 	}
 
 #ifdef _ROAD_
-	NumAddDanger = MaxAddDanger[CurrentWorld];
+	NumAddDanger = MaxAddDanger[vangers::legacy::current_world()];
 #endif
 	buf.init();
 	buf < "data.vot/" < VLfilenames[3] < ".vlc";
@@ -1954,7 +1954,7 @@ void VLload(void) {
 		}
 
 		NumAddDanger = DngTableSize;
-		DngTableSize += MaxAddDanger[CurrentWorld];
+		DngTableSize += MaxAddDanger[vangers::legacy::current_world()];
 #endif
 		ff.close();
 	}
@@ -2209,7 +2209,7 @@ int DestroyBarellSmoothWithCheck(
 	y1 = YCYCL(y0 + SmoothRadius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1);
@@ -2308,7 +2308,7 @@ void DestroyBarellSmooth(
 	y1 = YCYCL(y0 + SmoothRadius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1, 0);
@@ -2365,7 +2365,7 @@ void ClearBarell(int x0, int y0, int radius, uchar terrain, int z0) {
 	y1 = YCYCL(y0 + radius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1);
@@ -2424,7 +2424,7 @@ void DestroySmooth(
 	y1 = YCYCL(y0 + SmoothRadius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1);
@@ -2532,7 +2532,7 @@ void DestroySpot(int x0, int y0, int Radius, uchar terrain, int delta, uchar rfa
 	y1 = YCYCL(y0 + Radius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1);
@@ -2909,7 +2909,7 @@ void DestroySmoothCheck(int x0, int y0, int Radius) {
 	y1 = YCYCL(y0 + Radius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1);
@@ -3209,7 +3209,7 @@ void RadialRender(int x0, int y0, int radius) {
 	y1 = YCYCL(y0 + radius);
 
 #	ifdef _ROAD_
-	if (CurrentWorld != WORLD_NECROSS)
+	if (vangers::legacy::current_world() != WORLD_NECROSS)
 #	endif
 		regSet(rx, ry, x1, y1, 1, 0);
 	regRender(rx, ry, x1, y1);
@@ -3909,7 +3909,7 @@ void LandSlideType::CreateLandSlide(int *_xx, int *_yy, int _Time) {
 	};
 	z = GetLandAlt(x, y, Radius);
 	// Time = _Time;
-	Time = 80 * GAME_TIME_COEFF;
+	Time = 80 * vangers::legacy::game_time_coeff();
 	Status = 0;
 	ID = ID_MOBILE_LOCATION;
 	sZ = z << 16;
@@ -4821,7 +4821,7 @@ static char Mask_for_crash[] = {0,
 };
 
 static inline int landslide_noise_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -4830,8 +4830,8 @@ static inline bool landslide_noise_legacy_step(void) {
 }
 
 void LandSlideType::makeLittelNoise(void) {
-	int firtst_time = 68 * GAME_TIME_COEFF;
-	int end_time = 55 * GAME_TIME_COEFF;
+	int firtst_time = 68 * vangers::legacy::game_time_coeff();
+	int end_time = 55 * vangers::legacy::game_time_coeff();
 	// int for_one = 12;
 	int for_one = 30;
 	int size = 6;
@@ -4913,7 +4913,7 @@ void LandSlideType::makeLittelNoise(void) {
 						3 << 6,
 						0
 					); // 4 <<1
-				else if (Time < (77 * GAME_TIME_COEFF) && Time > firtst_time && !RND(8))
+				else if (Time < (77 * vangers::legacy::game_time_coeff()) && Time > firtst_time && !RND(8))
 					EffD.CreateFireBall(
 						Vector(XCYCL(xc + (size >> 1)), yc + (size >> 1), 200),
 						DT_FIRE_BALL05,
@@ -4948,7 +4948,7 @@ void LandSlideType::Quant(void) {
 
 // Necross road animated hole
 void MapLandHole::CreateLandHole(Vector v, int rMax, int l1, int l2, int l3) {
-	maxRadius = rMax * GAME_TIME_COEFF;
+	maxRadius = rMax * vangers::legacy::game_time_coeff();
 	Time = 0;
 	LifeTime = l1;
 	R_curr = v;
@@ -4964,8 +4964,8 @@ void MapLandHole::Quant(void) {
 		Status |= SOBJ_DISCONNECT;
 	switch (Mode) {
 	case 0:
-		MapCircleProcess(R_curr.x, R_curr.y, R_curr.z, (int)round(cRadius / GAME_TIME_COEFF), 1, 2);
-		RadialRender(R_curr.x, R_curr.y, (int)round(cRadius / GAME_TIME_COEFF) + 1);
+		MapCircleProcess(R_curr.x, R_curr.y, R_curr.z, (int)round(cRadius / vangers::legacy::game_time_coeff()), 1, 2);
+		RadialRender(R_curr.x, R_curr.y, (int)round(cRadius / vangers::legacy::game_time_coeff()) + 1);
 		if (cRadius >= maxRadius)
 			Mode = 1;
 		else
@@ -4974,16 +4974,16 @@ void MapLandHole::Quant(void) {
 			SOUND_TEAR(getDistX(ActD.Active->R_curr.x, R_curr.x))
 		break;
 	case 1:
-		if (Time > LifeTime * GAME_TIME_COEFF)
+		if (Time > LifeTime * vangers::legacy::game_time_coeff())
 			Mode = 2;
 		else
 			Time++;
 		break;
 	case 2:
-		MapCircleProcess(R_curr.x, R_curr.y, R_curr.z, (int)round(cRadius / GAME_TIME_COEFF), 0, 2);
+		MapCircleProcess(R_curr.x, R_curr.y, R_curr.z, (int)round(cRadius / vangers::legacy::game_time_coeff()), 0, 2);
 		if (cRadius == maxRadius && ActD.Active)
 			SOUND_TEAR(getDistX(ActD.Active->R_curr.x, R_curr.x))
-		RadialRender(R_curr.x, R_curr.y, (int)round(cRadius / GAME_TIME_COEFF) + 1);
+		RadialRender(R_curr.x, R_curr.y, (int)round(cRadius / vangers::legacy::game_time_coeff()) + 1);
 		if (cRadius <= 0)
 			Status |= SOBJ_DISCONNECT;
 		else
@@ -4993,7 +4993,7 @@ void MapLandHole::Quant(void) {
 };
 
 void MapAcidSpot::CreateAcid(Vector v, int fRad, int lRad, int fDelta, int lDelta, int lTime) {
-	int ticks = (int)round(lTime * GAME_TIME_COEFF);
+	int ticks = (int)round(lTime * vangers::legacy::game_time_coeff());
 	if (ticks <= 0)
 		ticks = 1;
 

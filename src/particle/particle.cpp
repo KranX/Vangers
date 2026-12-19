@@ -501,7 +501,7 @@ void Particle::express(ParticleProcess *proc) {
 	uchar *ParticlePaletteTable;
 
 	// lower noise for FPS=60
-	const int noise = GAME_TIME_COEFF > 0 ? 2 : 4;
+	const int noise = vangers::legacy::game_time_coeff() > 0 ? 2 : 4;
 
 	switch (proc->PaletteColor) {
 	case 0:

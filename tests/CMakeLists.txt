@@ -290,6 +290,24 @@ ADD_TEST(NAME ui_screen_ownership COMMAND ui_content_guard_test ownership)
 ADD_TEST(NAME ui_legacy_budget COMMAND ui_content_guard_test budget)
 ADD_TEST(NAME ui_no_duplicate_definitions COMMAND ui_content_guard_test duplicates)
 
+ADD_EXECUTABLE(architecture_guard_test
+	architecture_guard_test.cpp
+)
+
+TARGET_COMPILE_DEFINITIONS(architecture_guard_test PRIVATE
+	TEST_SRC_DIR="${PROJECT_SOURCE_DIR}/src"
+	TEST_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts"
+)
+
+TARGET_LINK_LIBRARIES(architecture_guard_test PRIVATE
+	toml11::toml11
+)
+
+ADD_TEST(NAME architecture_includes COMMAND architecture_guard_test includes)
+ADD_TEST(NAME architecture_externs COMMAND architecture_guard_test externs)
+ADD_TEST(NAME architecture_globals COMMAND architecture_guard_test globals)
+ADD_TEST(NAME architecture_clean_targets COMMAND architecture_guard_test clean-targets)
+
 ADD_EXECUTABLE(text_encoding_test
 	text_encoding_test.cpp
 )

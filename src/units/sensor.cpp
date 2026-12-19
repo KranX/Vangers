@@ -122,7 +122,6 @@ int TimeSecretType[2][MAX_TIME_SECRET] = {{UVS_ITEM_TYPE::PEELOT, UVS_ITEM_TYPE:
 	{UVS_ITEM_TYPE::WORMASTER_PART1, UVS_ITEM_TYPE::QUEEN_FROG_PART1}};
 
 int ThreallMessageProcess;
-extern uvsVanger *Gamer;
 int sensorStaticFrame =
 	0; // animation speed control frame, required to skip animation frames on high fps
 void StaticOpen(void) {
@@ -205,12 +204,12 @@ void StaticOpen(void) {
 	in.search_name("NumEngine");
 	NumLocation = in.get_int();
 
-	NumLocation -= NumSkipLocation[CurrentWorld] - RealNumLocation[CurrentWorld];
+	NumLocation -= NumSkipLocation[vangers::legacy::current_world()] - RealNumLocation[vangers::legacy::current_world()];
 
 	i = 0;
 	LocationData = new LocationEngine *[NumLocation];
 
-	for (l = 0; l < NumLocation + NumSkipLocation[CurrentWorld] - RealNumLocation[CurrentWorld];
+	for (l = 0; l < NumLocation + NumSkipLocation[vangers::legacy::current_world()] - RealNumLocation[vangers::legacy::current_world()];
 		l++) {
 		in.search_name("Part");
 		q = in.get_int();
@@ -218,9 +217,9 @@ void StaticOpen(void) {
 			ErrH.Abort("Bad Number of Part");
 		t = 1;
 
-		for (j = 0; j < NumSkipLocation[CurrentWorld]; j++) {
-			if (NumLocationID[CurrentWorld][NumLocationData[CurrentWorld][j]] == q) {
-				if (j >= RealNumLocation[CurrentWorld])
+		for (j = 0; j < NumSkipLocation[vangers::legacy::current_world()]; j++) {
+			if (NumLocationID[vangers::legacy::current_world()][NumLocationData[vangers::legacy::current_world()][j]] == q) {
+				if (j >= RealNumLocation[vangers::legacy::current_world()])
 					t = 0;
 				break;
 			};
@@ -428,13 +427,13 @@ void StaticQuant(void) // world animation quant
 	uchar **lt;
 
 	lt = vMap->lineT;
-	if (sensorStaticFrame >= GAME_TIME_COEFF) {
+	if (sensorStaticFrame >= vangers::legacy::game_time_coeff()) {
 		sensorStaticFrame = 1;
 	} else {
 		sensorStaticFrame++;
 	}
 	const bool legacy_static_tick = sensorStaticFrame == 1;
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		for (i = 0; i < TntTableSize; i++) {
 			if (lt[TntObjectData[i]->R_curr.y]) {
 				TntObjectData[i]->NetQuant(legacy_static_tick);
@@ -817,7 +816,7 @@ void LocationEngine::Open(Parser &in) {
 
 	HideFlag = 1;
 	UpdateFlag = 0;
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		NetID = CREATE_NET_ID(NID_SENSOR);
 	else
 		NetID = 0;
@@ -918,7 +917,7 @@ void CyclicEngine::Quant(void) {
 				)) > (TurnSideX + MLLink->table[MLLink->cFrame].sx))
 				return;
 			const vangers::core::CyclicTransition transition =
-				vangers::core::TickCyclic(Mode, Time, DeactiveTime, ActiveTime, GAME_TIME_COEFF);
+				vangers::core::TickCyclic(Mode, Time, DeactiveTime, ActiveTime, vangers::legacy::game_time_coeff());
 			Mode = transition.mode;
 			Time = transition.time;
 			if (transition.activate)
@@ -971,7 +970,7 @@ void DoorEngine::Open(Parser &in) {
 	in.search_name("Luck");
 	Luck = in.get_int();
 
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		Luck = 0;
 
 	TouchFlag = 0;
@@ -1014,7 +1013,7 @@ static bool is_remote_player_in_current_world(int client_id) {
 }
 
 static void finish_threall_dialogue_if_active(MobileLocation *ml) {
-	if (ThreallMessageProcess && ml && CurrentWorld == WORLD_THREALL && !strcmp(ml->name, "MMMM")) {
+	if (ThreallMessageProcess && ml && vangers::legacy::current_world() == WORLD_THREALL && !strcmp(ml->name, "MMMM")) {
 		aciSendEvent2actint(ACI_HIDE_TEXT, NULL);
 		dgOutThreall();
 		ThreallMessageProcess = 0;
@@ -1026,7 +1025,7 @@ void DoorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 		return;
 	if (!MLLink->frozen) {
 		const bool is_remote_vanger =
-			NetworkON && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
+			vangers::legacy::network_on() && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
 		if (is_remote_vanger && !is_live_remote_vanger(obj))
 			return;
 		TouchFlag++;
@@ -1042,13 +1041,13 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 	if (!MLLink->frozen) {
 		if (HideFlag) {
 			HideFlag = 0;
-			if (NetworkON && NetMode != Mode)
+			if (vangers::legacy::network_on() && NetMode != Mode)
 				UpdateFlag = 1;
 		}
 		NumTouchObject = TouchFlag;
 		if (MLLink->isGoFinish()) {
 			ProcessFlag = 0;
-			if (NetworkON) {
+			if (vangers::legacy::network_on()) {
 				if (LocalTouchFlag && Mode == EngineModeList::OPEN) {
 					RemoteOpen = 0;
 					RemoteOpenOwner = 0;
@@ -1091,13 +1090,13 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 				};
 			};
 
-			const bool hold_remote_open = NetworkON && RemoteOpen &&
+			const bool hold_remote_open = vangers::legacy::network_on() && RemoteOpen &&
 										  NetMode == EngineModeList::OPEN &&
 										  is_remote_player_in_current_world(RemoteOpenOwner);
 			const vangers::core::DoorTransition transition = vangers::core::TickDoor(
 				false, true, Mode, LockFlag, Time, ProcessFlag != 0, TouchFlag, hold_remote_open
 			);
-			const bool threall = CurrentWorld == WORLD_THREALL && !strcmp(MLLink->name, "MMMM");
+			const bool threall = vangers::legacy::current_world() == WORLD_THREALL && !strcmp(MLLink->name, "MMMM");
 			Mode = transition.mode;
 			Time = transition.time;
 			ProcessFlag = transition.process_flag ? 1 : 0;
@@ -1112,7 +1111,7 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 						aciPrepareText(ThreallText);
 					ThreallMessageProcess = 1;
 				};
-				RemoteOpen = (NetworkON && !LocalTouchFlag) ? 1 : 0;
+				RemoteOpen = (vangers::legacy::network_on() && !LocalTouchFlag) ? 1 : 0;
 				RemoteOpenOwner = (RemoteOpen && NetMode == EngineModeList::OPEN) ? NetCreator : 0;
 				MLLink->goKeyPhase(ActivePhase);
 			} else if (transition.deactivate) {
@@ -1132,7 +1131,7 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 			LocalTouchFlag = 0;
 		};
 	} else {
-		if (!HideFlag && NetworkON && !UpdateFlag && !RemoteOpen && Mode == EngineModeList::WAIT &&
+		if (!HideFlag && vangers::legacy::network_on() && !UpdateFlag && !RemoteOpen && Mode == EngineModeList::WAIT &&
 			NetMode == EngineModeList::OPEN) {
 			NetMode = EngineModeList::WAIT;
 			NetCreator = 0;
@@ -1158,9 +1157,9 @@ void DoorEngine::Quant(void) // Animation frame for threall connection point and
 
 static inline int door_explicit_delay_ticks(int legacy_delay) {
 	if (legacy_delay <= 0)
-		return (int)round(GAME_TIME_COEFF);
+		return (int)round(vangers::legacy::game_time_coeff());
 
-	return (int)round(legacy_delay * GAME_TIME_COEFF);
+	return (int)round(legacy_delay * vangers::legacy::game_time_coeff());
 }
 
 void DoorEngine::OpenDoor(void) {
@@ -1168,7 +1167,7 @@ void DoorEngine::OpenDoor(void) {
 		return;
 	Time = ActiveTime;
 	if (Time <= 0) {
-		Time = GAME_TIME_COEFF;
+		Time = vangers::legacy::game_time_coeff();
 	}
 	Mode = EngineModeList::OPEN;
 	RemoteOpen = 0;
@@ -1193,7 +1192,7 @@ void DoorEngine::CloseDoor(void) {
 	finish_threall_dialogue_if_active(MLLink);
 	Time = DeactiveTime;
 	if (Time <= 0) {
-		Time = GAME_TIME_COEFF;
+		Time = vangers::legacy::game_time_coeff();
 	}
 	Mode = EngineModeList::WAIT;
 	RemoteOpen = 0;
@@ -1281,7 +1280,7 @@ void TiristorEngine::Open(Parser &in) {
 	in.search_name("Luck");
 	Luck = in.get_int();
 
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		Luck = 0;
 
 	TouchFlag = 0;
@@ -1292,10 +1291,10 @@ void TiristorEngine::Open(Parser &in) {
 	MLLink->goKeyPhase(DeactivePhase);
 	NumTouchObject = 0;
 
-	if (CurrentWorld == WORLD_FOSTRAL || CurrentWorld == WORLD_GLORX) {
+	if (vangers::legacy::current_world() == WORLD_FOSTRAL || vangers::legacy::current_world() == WORLD_GLORX) {
 		for (i = 0; i < MAX_TIME_SECRET; i++) {
-			if (!strcmp(TimeSecretName[CurrentWorld][i], MLLink->name) &&
-				!TimeSecretEnable[CurrentWorld][i])
+			if (!strcmp(TimeSecretName[vangers::legacy::current_world()][i], MLLink->name) &&
+				!TimeSecretEnable[vangers::legacy::current_world()][i])
 				Enable = 0;
 		};
 	};
@@ -1310,7 +1309,7 @@ void TiristorEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 		return;
 	if (!MLLink->frozen) {
 		const bool is_remote_vanger =
-			NetworkON && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
+			vangers::legacy::network_on() && obj && obj->ID == ID_VANGER && !(obj->Status & SOBJ_ACTIVE);
 		if (is_remote_vanger && !is_live_remote_vanger(obj))
 			return;
 		TouchFlag++;
@@ -1323,12 +1322,12 @@ void TiristorEngine::Quant(void) {
 	if (!MLLink->frozen) {
 		if (HideFlag) {
 			HideFlag = 0;
-			if (NetworkON && NetMode != Mode)
+			if (vangers::legacy::network_on() && NetMode != Mode)
 				UpdateFlag = 1;
 		}
 		NumTouchObject = TouchFlag;
 		if (MLLink->isGoFinish()) {
-			if (NetworkON) {
+			if (vangers::legacy::network_on()) {
 				if (Mode == NetMode) {
 					UpdateFlag = 0;
 				} else {
@@ -1361,7 +1360,7 @@ void TiristorEngine::Quant(void) {
 			TouchFlag = 0;
 		};
 	} else {
-		if (!HideFlag && NetworkON && !UpdateFlag && Mode == EngineModeList::WAIT &&
+		if (!HideFlag && vangers::legacy::network_on() && !UpdateFlag && Mode == EngineModeList::WAIT &&
 			NetMode == EngineModeList::OPEN) {
 			NetMode = EngineModeList::WAIT;
 			NetCreator = 0;
@@ -1713,7 +1712,7 @@ static inline int train_delay_ticks(int legacy_delay) {
 	if (legacy_delay <= 0)
 		return 0;
 
-	return (int)round(legacy_delay * GAME_TIME_COEFF);
+	return (int)round(legacy_delay * vangers::legacy::game_time_coeff());
 }
 
 void TrainEngine::CreateTrain(SensorDataType *p1, SensorDataType *p2, int time) {
@@ -1807,7 +1806,7 @@ void DangerDataType::CreateDanger(Vector v, int r, int tp) {
 	case DangerTypeList::WHIRLPOOL:
 	case DangerTypeList::TRAIN:
 		Delay = 3;
-		if (CurrentWorld == WORLD_GLORX) {
+		if (vangers::legacy::current_world() == WORLD_GLORX) {
 			if (!RND(1000))
 				Enable = 0;
 		} else if (!RND(200))
@@ -1815,7 +1814,7 @@ void DangerDataType::CreateDanger(Vector v, int r, int tp) {
 		break;
 	case DangerTypeList::FASTSAND:
 	case DangerTypeList::SWAMP:
-		dActive = (int)round(3 / GAME_TIME_COEFF);
+		dActive = (int)round(3 / vangers::legacy::game_time_coeff());
 		break;
 	};
 	Time = 0;
@@ -1846,7 +1845,7 @@ void DangerDataType::CreateDanger(XStream &in) {
 	case DangerTypeList::WHIRLPOOL:
 	case DangerTypeList::TRAIN:
 		Delay = 3;
-		if (CurrentWorld == WORLD_GLORX) {
+		if (vangers::legacy::current_world() == WORLD_GLORX) {
 			if (!RND(1000))
 				Enable = 0;
 		} else if (!RND(200))
@@ -1854,15 +1853,15 @@ void DangerDataType::CreateDanger(XStream &in) {
 		break;
 	case DangerTypeList::FASTSAND:
 	case DangerTypeList::SWAMP:
-		dActive = (int)round(3 / GAME_TIME_COEFF);
+		dActive = (int)round(3 / vangers::legacy::game_time_coeff());
 		break;
 		// zmod fixed 1.14
 	case DangerTypeList::FIRE:
-		if (NetworkON) { //! RND(4) means remove 1/4 in random
+		if (vangers::legacy::network_on()) { //! RND(4) means remove 1/4 in random
 			// zmod 1.21
-			if (CurrentWorld == WORLD_ARKONOY && !RND(2) && !RND(2))
+			if (vangers::legacy::current_world() == WORLD_ARKONOY && !RND(2) && !RND(2))
 				Enable = 0;
-			if (CurrentWorld == WORLD_THREALL && !RND(2))
+			if (vangers::legacy::current_world() == WORLD_THREALL && !RND(2))
 				Enable = 0;
 		}
 		break;
@@ -1886,7 +1885,7 @@ void DangerDataType::Quant(void) {
 		// R_curr.z; #endif
 		if (Enable) {
 			if (radius <= 0) {
-				if (!RND(100 * GAME_TIME_COEFF))
+				if (!RND(100 * vangers::legacy::game_time_coeff()))
 					Enable = 0;
 				break;
 			};
@@ -1912,10 +1911,10 @@ void DangerDataType::Quant(void) {
 			MapD.CreateLavaSpot(vPos, 0, 0, r, h, r, 0, n, n * 2, 83, 0, 0, 0, 83);
 			//			};
 			RadialRender(R_curr.x, R_curr.y, radius + d1 * 2);
-			if (!RND(100 * GAME_TIME_COEFF))
+			if (!RND(100 * vangers::legacy::game_time_coeff()))
 				Enable = 0;
 		} else {
-			if (!RND(100 * GAME_TIME_COEFF))
+			if (!RND(100 * vangers::legacy::game_time_coeff()))
 				Enable = 1;
 		};
 		break;
@@ -1926,16 +1925,16 @@ void DangerDataType::Quant(void) {
 
 		if (Enable) {
 			if (Time <= 0) {
-				if (!RND(100 * GAME_TIME_COEFF))
+				if (!RND(100 * vangers::legacy::game_time_coeff()))
 					Enable = 0;
 				else {
 					EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, 0);
-					Time = (EffD.DeformData[1].NumFrame * GAME_TIME_COEFF) - 1;
+					Time = (EffD.DeformData[1].NumFrame * vangers::legacy::game_time_coeff()) - 1;
 					//						Time = 1 + RND(3);
 				};
 			} else {
 				Time--;
-				if (!(Time % (int)round(4 * GAME_TIME_COEFF))) {
+				if (!(Time % (int)round(4 * vangers::legacy::game_time_coeff()))) {
 					w = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE03));
 					if (w) {
 						w->CreateParticle(30, 5, 1 << 7, radius, 10, 31, 5, R_curr, 1);
@@ -1944,9 +1943,9 @@ void DangerDataType::Quant(void) {
 				};
 			};
 		} else {
-			if (!RND(100 * GAME_TIME_COEFF)) {
+			if (!RND(100 * vangers::legacy::game_time_coeff())) {
 				EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, 0);
-				Time = (EffD.DeformData[1].NumFrame * GAME_TIME_COEFF) - 1;
+				Time = (EffD.DeformData[1].NumFrame * vangers::legacy::game_time_coeff()) - 1;
 				//					Time = 1 + RND(3);
 				Enable = 1;
 			};
@@ -1959,7 +1958,7 @@ void DangerDataType::Quant(void) {
 		// R_curr.z; #endif
 		if (Enable) {
 			if (radius <= 0) {
-				if (!RND(100 * GAME_TIME_COEFF))
+				if (!RND(100 * vangers::legacy::game_time_coeff()))
 					Enable = 0;
 				break;
 			};
@@ -1985,27 +1984,27 @@ void DangerDataType::Quant(void) {
 			MapD.CreateLavaSpot(vPos, 0, 0, r, h, r, 0, n, n * 2, 83, 0, 0, 0, 83);
 			//			};
 			RadialRender(R_curr.x, R_curr.y, radius + d1 * 2);
-			if (!RND(100 * GAME_TIME_COEFF))
+			if (!RND(100 * vangers::legacy::game_time_coeff()))
 				Enable = 0;
 		} else {
-			if (!RND(100 * GAME_TIME_COEFF))
+			if (!RND(100 * vangers::legacy::game_time_coeff()))
 				Enable = 1;
 		};
 		break;
 	case DangerTypeList::FIRE:
-		switch (CurrentWorld) {
+		switch (vangers::legacy::current_world()) {
 		case WORLD_BOOZEENA:
-			FireWork(200 * GAME_TIME_COEFF, PI / 4);
+			FireWork(200 * vangers::legacy::game_time_coeff(), PI / 4);
 			break;
 		case WORLD_THREALL:
 			if (!ActD.ThreallDestroy)
-				FireWork(500 * GAME_TIME_COEFF, PI / 8);
+				FireWork(500 * vangers::legacy::game_time_coeff(), PI / 8);
 			break;
 		case WORLD_ARKONOY:
-			FireWork(1000 * GAME_TIME_COEFF, PI / 6);
+			FireWork(1000 * vangers::legacy::game_time_coeff(), PI / 6);
 			break;
 		case WORLD_XPLO:
-			FireWork(800 * GAME_TIME_COEFF, PI / 6);
+			FireWork(800 * vangers::legacy::game_time_coeff(), PI / 6);
 			break;
 		};
 		break;
@@ -2017,7 +2016,7 @@ void DangerDataType::Quant(void) {
 
 		if (Enable) {
 			// zmod fixed 1.15
-			if (!NetworkON) {
+			if (!vangers::legacy::network_on()) {
 				Delay = (int)round(70 + RND(30));
 				MapD.CreateMapHole(R_curr, radius, Delay, 0, 0);
 			} else {
@@ -2033,13 +2032,13 @@ void DangerDataType::Quant(void) {
 			Time = 0;
 			Delay += (int)round(radius * 2);
 		} else {
-			if (Time > Delay * GAME_TIME_COEFF)
+			if (Time > Delay * vangers::legacy::game_time_coeff())
 				Enable = 1;
 			Time++;
 		};
 		break;
 	case DangerTypeList::TRAIN:
-		if (!RND((int)round(3 * GAME_TIME_COEFF))) {
+		if (!RND((int)round(3 * vangers::legacy::game_time_coeff()))) {
 			a = rPI(RND(PI * 2));
 			r = RND(radius);
 			x = XCYCL(R_curr.x + (CO[a] * r >> 16));
@@ -2062,7 +2061,7 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 	//	FishWarrior* f;
 
 	if (ActD.Active && RND(rFactor) < 5) {
-		switch (CurrentWorld) {
+		switch (vangers::legacy::current_world()) {
 		case WORLD_THREALL:
 			p = BulletD.CreateBullet();
 			vCheck = Vector(
@@ -2074,7 +2073,7 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 
 			p->Owner = NULL;
 			// zmod 1.21
-			if (!NetworkON) {
+			if (!vangers::legacy::network_on()) {
 				if (RND(100) < 50)
 					p->CreateBullet(
 						Vector(R_curr.x, R_curr.y, radius + R_curr.z),
@@ -2140,7 +2139,7 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 			p->Owner = NULL;
 
 			// zmod fixed 1.15
-			if (!NetworkON) {
+			if (!vangers::legacy::network_on()) {
 				p->CreateBullet(
 					Vector(R_curr.x, R_curr.y, radius + R_curr.z),
 					Vector(
@@ -2428,7 +2427,7 @@ void TntCreature::Quant(void) {
 				} else
 					Time--;
 			} else {
-				switch (CurrentWorld) {
+				switch (vangers::legacy::current_world()) {
 				case 0:
 					if (RND(300) < 5) {
 						p = BulletD.CreateBullet();
@@ -2480,7 +2479,7 @@ void TntCreature::Destroy(void) {
 					TouchTime = 0;
 					Time = DestroyDelay;*/
 
-		switch (CurrentWorld) {
+		switch (vangers::legacy::current_world()) {
 		case WORLD_GLORX:
 			/*				if(ActD.Active){
 								g = BulletD.CreateBullet();
@@ -2673,13 +2672,13 @@ void TntCreature::Load(XStream &in) {
 	DestroyProcess = MAP_POINT_CRATER06;
 
 	//	DestroyDelay = 5;
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		DestroyDelay = 350;
 	else
 		DestroyDelay = 350 + RND(350);
 	//	DestroyDelay = 10 + RND(20);
 
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		DelayHeight = 1;
 	else
 		DelayHeight = 1 + RND(5);
@@ -2720,7 +2719,7 @@ void TntCreature::Load(XStream &in) {
 		TntLinkData[i] = NULL;
 	NetTime = 0;
 
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		NetID = CREATE_NET_ID(NID_TNT);
 	else
 		NetID = 0;
@@ -2728,7 +2727,7 @@ void TntCreature::Load(XStream &in) {
 
 void TntCreature::Touch(GeneralObject *obj) {
 	if (CurrentHeight) {
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetDestroy();
 		else
 			Destroy();
@@ -2749,7 +2748,7 @@ void TntCreature::NetQuant(bool legacy_static_tick) {
 		if (HideFlag) {
 			if (NetTime > NetGlobalTime) {
 				TntClone->setPhase(0, 1);
-				if (CurrentWorld == WORLD_GLORX)
+				if (vangers::legacy::current_world() == WORLD_GLORX)
 					ClearBarell(R_curr.x, R_curr.y, radius, 83, R_curr.z);
 				else
 					ClearBarell(R_curr.x, R_curr.y, radius, 7, R_curr.z);
@@ -2761,7 +2760,7 @@ void TntCreature::NetQuant(bool legacy_static_tick) {
 				Time = 0;
 				TouchTime = 0;
 				TntClone->setPhase(0, 1);
-				if (CurrentWorld == WORLD_GLORX)
+				if (vangers::legacy::current_world() == WORLD_GLORX)
 					ClearBarell(R_curr.x, R_curr.y, radius, 83, R_curr.z);
 				else
 					ClearBarell(R_curr.x, R_curr.y, radius, 7, R_curr.z);
@@ -2786,9 +2785,9 @@ void TntCreature::NetQuant(bool legacy_static_tick) {
 							Time--;
 					}
 				} else {
-					switch (CurrentWorld) {
+					switch (vangers::legacy::current_world()) {
 					case 0:
-						if (RND(300 * GAME_TIME_COEFF) < 5) {
+						if (RND(300 * vangers::legacy::game_time_coeff()) < 5) {
 							p = BulletD.CreateBullet();
 							vCheck = Vector(radius, 0, 0) * DBM((int)(RND(2 * PI)), Z_AXIS);
 							p->CreateBullet(
@@ -2803,8 +2802,8 @@ void TntCreature::NetQuant(bool legacy_static_tick) {
 						};
 						break;
 					case 1:
-						if (RND(1000 * GAME_TIME_COEFF) < 5)
-							TouchTime = TntLinkDelay * GAME_TIME_COEFF;
+						if (RND(1000 * vangers::legacy::game_time_coeff()) < 5)
+							TouchTime = TntLinkDelay * vangers::legacy::game_time_coeff();
 						break;
 					};
 				};
@@ -2839,7 +2838,7 @@ void TntCreature::NetDestroy(int fl) {
 			NETWORK_OUT_STREAM.end_body();
 		};
 
-		switch (CurrentWorld) { // znfo TNT power scheme
+		switch (vangers::legacy::current_world()) { // znfo TNT power scheme
 		case WORLD_GLORX:
 			for (i = 0; i < PI * 2; i += PI / 8) {
 				g = BulletD.CreateBullet();
@@ -2965,7 +2964,7 @@ void TntCreature::NetDestroy(int fl) {
 
 		for (i = 0; i < TntNumLink; i++) {
 			if (TntLinkData[i]->CurrentHeight > 0 && TouchTime == 0)
-				TntLinkData[i]->TouchTime = TntLinkDelay * GAME_TIME_COEFF;
+				TntLinkData[i]->TouchTime = TntLinkDelay * vangers::legacy::game_time_coeff();
 		};
 	};
 };
@@ -3209,7 +3208,7 @@ void LandSlideEngine::Open(Parser &in) {
 	SignalSensor->Owner = this;
 
 	in.search_name("LifeTime");
-	LifeTime = in.get_int() * GAME_TIME_COEFF;
+	LifeTime = in.get_int() * vangers::legacy::game_time_coeff();
 
 	Type = EngineTypeList::LAND_SLIDE;
 	Mode = EngineModeList::WAIT;
@@ -3223,7 +3222,7 @@ void LandSlideEngine::Touch(GeneralObject *obj, SensorDataType *p) {
 };
 
 static inline int sign_play_delay_ticks(int legacy_delay) {
-	int ticks = (int)round(legacy_delay * GAME_TIME_COEFF);
+	int ticks = (int)round(legacy_delay * vangers::legacy::game_time_coeff());
 	return ticks >= 0 ? ticks : 0;
 }
 
@@ -3323,13 +3322,13 @@ void ItemGenerator::Open(Parser &in) {
 	Type = EngineTypeList::ITEM_GENERATOR;
 	Mode = EngineModeList::WAIT;
 
-	if (CurrentWorld == WORLD_FOSTRAL || CurrentWorld == WORLD_GLORX) {
+	if (vangers::legacy::current_world() == WORLD_FOSTRAL || vangers::legacy::current_world() == WORLD_GLORX) {
 		for (i = 0; i < MAX_TIME_SECRET; i++) {
-			if (!strcmp(TimeSecretName[CurrentWorld][i], MLLink->name)) {
-				DeviceType = TimeSecretType[CurrentWorld][i];
-				DeviceP1 = TimeSecretData0[CurrentWorld][i];
-				DeviceP2 = TimeSecretData1[CurrentWorld][i];
-				if (!TimeSecretEnable[CurrentWorld][i])
+			if (!strcmp(TimeSecretName[vangers::legacy::current_world()][i], MLLink->name)) {
+				DeviceType = TimeSecretType[vangers::legacy::current_world()][i];
+				DeviceP1 = TimeSecretData0[vangers::legacy::current_world()][i];
+				DeviceP2 = TimeSecretData1[vangers::legacy::current_world()][i];
+				if (!TimeSecretEnable[vangers::legacy::current_world()][i])
 					Enable = 0;
 			};
 		};
@@ -3348,7 +3347,7 @@ void ItemGenerator::Quant(void) {
 	int i;
 	if (Mode == EngineModeList::WAIT) {
 		if (pLink->Mode != EngineModeList::WAIT) {
-			Time = (int)round(ActiveTime * GAME_TIME_COEFF);
+			Time = (int)round(ActiveTime * vangers::legacy::game_time_coeff());
 			Mode = EngineModeList::OPEN;
 		};
 	} else {
@@ -3364,11 +3363,11 @@ void ItemGenerator::Quant(void) {
 				NULL
 			);
 
-			if (CurrentWorld == WORLD_FOSTRAL || CurrentWorld == WORLD_GLORX) {
+			if (vangers::legacy::current_world() == WORLD_FOSTRAL || vangers::legacy::current_world() == WORLD_GLORX) {
 				for (i = 0; i < MAX_TIME_SECRET; i++) {
-					if (!strcmp(TimeSecretName[CurrentWorld][i], MLLink->name) &&
-						TimeSecretEnable[CurrentWorld][i]) {
-						TimeSecretEnable[CurrentWorld][i] = 0;
+					if (!strcmp(TimeSecretName[vangers::legacy::current_world()][i], MLLink->name) &&
+						TimeSecretEnable[vangers::legacy::current_world()][i]) {
+						TimeSecretEnable[vangers::legacy::current_world()][i] = 0;
 						break;
 					};
 				};
@@ -3384,7 +3383,7 @@ void ItemGenerator::Close(void) {
 
 void ResortEnter(void) {
 	int i;
-	if (!NetworkON) {
+	if (!vangers::legacy::network_on()) {
 		for (i = 0; i < NumEnterCenter; i++)
 			EnterCenterData[i].Resort();
 	};

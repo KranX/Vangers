@@ -49,8 +49,6 @@ class NetworkObjectStore {
 	bool snapshot_received_ = false;
 };
 
-extern NetworkObjectStore network_object_store;
-
 } // namespace vangers::network
 
 #endif // VANGERS_NETWORK_OBJECT_STORE_H

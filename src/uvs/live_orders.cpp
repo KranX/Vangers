@@ -25,8 +25,6 @@
 #include <unordered_set>
 #include <utility>
 
-extern uvsVanger *Gamer;
-extern int NetworkON;
 extern int NewWorldX;
 extern int NewWorldY;
 extern int ChangeArmor;
@@ -65,7 +63,7 @@ void SetLiveCompassTarget(int x, int y) {
 }
 
 bool MovementAllowed(const uvsVanger *vanger, std::string *error) {
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (error != nullptr) {
 			*error = "live scripting commands are disabled in network games";
 		}
@@ -77,7 +75,7 @@ bool MovementAllowed(const uvsVanger *vanger, std::string *error) {
 		}
 		return false;
 	}
-	if (vanger == Gamer && ShopSessionActive()) {
+	if (vanger == vangers::legacy::gamer() && ShopSessionActive()) {
 		if (error != nullptr) {
 			*error = "close the live shop before ordering movement";
 		}
@@ -192,7 +190,7 @@ bool UniverseOrderAllowed(const uvsVanger *vanger, std::string *error) {
 		}
 		return false;
 	}
-	if (vanger == Gamer) {
+	if (vanger == vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "universe orders are for off-screen NPCs";
 		}
@@ -516,7 +514,7 @@ bool LiveOrderController::Teleport(
 	if (!MovementAllowed(vanger, error)) {
 		return false;
 	}
-	if (vanger != Gamer) {
+	if (vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "teleport is only available for the player actor";
 		}
@@ -563,7 +561,7 @@ bool LiveOrderController::Teleport(
 	request.teleport_target = target.target;
 	request.teleport_spot = spot;
 
-	if (target.world->gIndex == CurrentWorld) {
+	if (target.world->gIndex == vangers::legacy::current_world()) {
 		vanger->Pworld = target.world;
 		vanger->pos_x = request.x;
 		vanger->pos_y = request.y;
@@ -749,7 +747,7 @@ bool LiveOrderController::AdvanceMove(uvsVanger *vanger) {
 }
 
 void LiveOrderController::Advance(const std::unordered_map<std::uint32_t, uvsVanger *> &actors) {
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		for (auto &entry : requests_) {
 			RestoreAutopilot(entry.second);
 		}

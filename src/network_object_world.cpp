@@ -81,14 +81,14 @@ void Clear() {
 
 } // namespace
 
-void NetworkObjectWorldQuant(int world) {
+void NetworkObjectWorldQuant(int world, const NetworkObjectStore &objects) {
 	if (rendered_world != world) {
 		Clear();
 		rendered_world = world;
 	}
 
 	const std::vector<NetworkObjectRecord> snapshot =
-		network_object_store.Snapshot(static_cast<std::uint16_t>(world));
+		objects.Snapshot(static_cast<std::uint16_t>(world));
 	std::map<std::uint64_t, bool> seen;
 	for (const NetworkObjectRecord &record : snapshot) {
 		const std::uint64_t id = record.id.ToU64();

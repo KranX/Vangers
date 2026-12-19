@@ -574,7 +574,7 @@ void smart_putspr_f(
 		return;
 	int XsizeS = ScaleXsize;
 	int YsizeS = ScaleXsize * YsizeB / XsizeB;
-	if (DepthShow)
+	if (vangers::legacy::depth_show())
 		YsizeS = round(YsizeS * Cos(SlopeAngle));
 	int bKx, bKy;
 	int X = Xcenter - XsizeS / 2;
@@ -623,7 +623,7 @@ void smart_putspr_f(
 	int x = X - ScreenCX;
 	int y = Y - ScreenCY;
 
-	if (!DepthShow) {
+	if (!vangers::legacy::depth_show()) {
 		draw_k_xscr_x = cosTurnInv;
 		draw_k_xscr_y = -sinTurnInv;
 		int k_yscr_x = sinTurnInv;

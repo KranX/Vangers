@@ -38,7 +38,7 @@ unsigned char *FirePaletteTable;
 #define random1(a) (rand() & 1 ? random(a) : -random(a))
 
 static inline int particle_map_legacy_step_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 

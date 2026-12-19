@@ -119,7 +119,7 @@ int LightPoint::quant(void) {
 	x = xn;
 	y = yn;
 	int pulseChangeCount =
-		(int)round(10 * GAME_TIME_COEFF); // get proper frame count for time pulsation
+		(int)round(10 * vangers::legacy::game_time_coeff()); // get proper frame count for time pulsation
 	if (pulseChangeCount % 2 != 0) {
 		pulseChangeCount++;
 	}
@@ -404,7 +404,7 @@ void LightPoint::CreateLight(int _r, int _e, int _t) {
 	else
 		energy = (_e) << 15;
 	d_energy =
-		(int)round(energy / 5 / GAME_TIME_COEFF); // recalculate dynamic energy for current FPS
+		(int)round(energy / 5 / vangers::legacy::game_time_coeff()); // recalculate dynamic energy for current FPS
 	c_time = 0;
 };
 
@@ -590,7 +590,7 @@ void aWriteHelpString(
 	unsigned int *pcolor
 ) {
 	int i, total_len = 0;
-	int draw_len = (CHAR_SPEED * timer) / GAME_TIME_COEFF;
+	int draw_len = (CHAR_SPEED * timer) / vangers::legacy::game_time_coeff();
 	unsigned char tmp[256];
 	int _x;
 	int _color = color;

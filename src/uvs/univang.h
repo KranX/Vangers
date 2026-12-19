@@ -8,6 +8,7 @@
 #define __UVS_UNIVANG_H__
 
 #include "../common.h"
+#include "../legacy/legacy_state.h"
 #include "xbuffer.h"
 
 #include <cstring>
@@ -107,7 +108,6 @@ struct SpotEngine;
 struct PassageEngine;
 
 // some important externs
-extern int CurrentWorld;
 extern uvsWorld *WorldTable[WORLD_MAX];
 extern uvsContimer ConTimer;
 
@@ -1364,7 +1364,7 @@ struct uvsVanger: uvsElement, uvsTarget {
 			status != UVS_VANGER_STATUS::MOVEMENT && status != UVS_VANGER_STATUS::FREE_MOVEMENT &&
 			status != UVS_VANGER_STATUS::GATHERING && status != UVS_VANGER_STATUS::WAIT_GAMER)
 			return 0;
-		return ((CurrentWorld == Pworld->gIndex) && uvsKronActive);
+		return ((vangers::legacy::current_world() == Pworld->gIndex) && uvsKronActive);
 	}
 #endif
 };

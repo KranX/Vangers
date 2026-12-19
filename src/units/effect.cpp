@@ -40,7 +40,6 @@
 extern iGameMap *curGMap;
 int SPViewX, SPViewY, SPScaleMap, SPTorXSize, SPTorYSize;
 
-extern int AdvancedView;
 extern int RAM16;
 
 unsigned effectRNDVAL = 8383;
@@ -56,7 +55,7 @@ inline unsigned effectRND(unsigned m) {
 }
 
 static inline int particle_generator_ticks(int legacy_ticks) {
-	int ticks = (int)round(legacy_ticks * GAME_TIME_COEFF);
+	int ticks = (int)round(legacy_ticks * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -160,7 +159,7 @@ void ExplosionObject::Free(void) {
 
 void ExplosionObject::DrawQuant(void) {
 	int tx, ty, s;
-	if (AdvancedView)
+	if (vangers::legacy::advanced_view())
 		s = G2LF(R_curr, tx, ty);
 	else
 		s = G2LS(R_curr, tx, ty);
@@ -657,7 +656,7 @@ void ParticleObject::Init(StorageType *s) {
 };
 
 void ParticleObject::Quant(void) {
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		int xt = getDistX(R_curr.x, ViewX);
 		int yy = getDistY(R_curr.y, ViewY);
 		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + ViewZ;
@@ -675,7 +674,7 @@ void ParticleObject::Quant(void) {
 		else
 			Visibility = UNVISIBLE;
 	}
-	if (Time++ >= LifeTime * GAME_TIME_COEFF)
+	if (Time++ >= LifeTime * vangers::legacy::game_time_coeff())
 		Status |= SOBJ_DISCONNECT;
 };
 
@@ -686,7 +685,7 @@ void SimpleParticleType::Quant(void) {
 
 	vR.x &= PTrack_mask_x;
 	vR.y &= PTrack_mask_y;
-	Color += dColor / GAME_TIME_COEFF;
+	Color += dColor / vangers::legacy::game_time_coeff();
 };
 
 const int PARTICLE_MAX_DELTA = 15 << 8;
@@ -726,7 +725,7 @@ void SimpleParticleType::QuantRingOfLord(Vector v, int s, int c) {
 
 	vR.x &= PTrack_mask_x;
 	vR.y &= PTrack_mask_y;
-	Color += dColor / GAME_TIME_COEFF;
+	Color += dColor / vangers::legacy::game_time_coeff();
 };
 
 // Angry horde animation quant
@@ -750,7 +749,7 @@ void SimpleParticleType::QuantP(Vector _c, Vector _n, int s, int c) {
 	else if (ty < -SPY_100)
 		ty += SPTorYSize;
 
-	legacy_stride = (int)round(GAME_TIME_COEFF);
+	legacy_stride = (int)round(vangers::legacy::game_time_coeff());
 	if (legacy_stride <= 1 || !RND(legacy_stride)) {
 		vD = Vector(0, 0, 0);
 		d = abs(tx) + abs(ty);
@@ -813,7 +812,7 @@ void SimpleParticleType::QuantT(int x, int y, int s) {
 	// vR += vTrack;
 	vR.x &= PTrack_mask_x;
 	vR.y &= PTrack_mask_y;
-	Color += dColor / GAME_TIME_COEFF;
+	Color += dColor / vangers::legacy::game_time_coeff();
 };
 
 void ParticleObject::DrawQuant(void) {
@@ -824,7 +823,7 @@ void ParticleObject::DrawQuant(void) {
 	double phi, dphi, spiralSpeed;
 
 	if (Mode) {
-		if (Time < LifeTime * GAME_TIME_COEFF) {
+		if (Time < LifeTime * vangers::legacy::game_time_coeff()) {
 			dphi = (Time * XTCORE_FRAME_NORMAL * M_PI) / (2 * NumParticle * LifeTime);
 			phi = 0;
 		} else {
@@ -832,7 +831,7 @@ void ParticleObject::DrawQuant(void) {
 			dphi = 0;
 		};
 
-		if (AdvancedView) {
+		if (vangers::legacy::advanced_view()) {
 			for (i = 0, p = Data; i < NumParticle; i++, p++) {
 				spiralSpeed = round(std::abs(sin(phi)) * 6400.0);
 				p->QuantRingOfLord(
@@ -850,7 +849,7 @@ void ParticleObject::DrawQuant(void) {
 				phi += dphi;
 			};
 		} else {
-			if (CurrentWorld < MAIN_WORLD_MAX - 1) {
+			if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 				for (i = 0, p = Data; i < NumParticle; i++, p++) {
 					spiralSpeed = round(std::abs(sin(phi)) * 6400.0);
 					p->QuantRingOfLord(
@@ -902,7 +901,7 @@ void ParticleObject::DrawQuant(void) {
 		// std::cout<<"Time:"<<Time*XTCORE_FRAME_NORMAL<<" dphi:"<<dphi<<"
 		// spiralSpeed:"<<spiralSpeed<<std::endl;
 	} else {
-		if (AdvancedView) {
+		if (vangers::legacy::advanced_view()) {
 			for (i = 0, p = Data; i < NumParticle; i++, p++) {
 				p->Quant();
 				vPos = p->vR;
@@ -916,7 +915,7 @@ void ParticleObject::DrawQuant(void) {
 				};
 			};
 		} else {
-			if (CurrentWorld < MAIN_WORLD_MAX - 1) {
+			if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 				for (i = 0, p = Data; i < NumParticle; i++, p++) {
 					p->Quant();
 					vPos = p->vR;
@@ -1385,7 +1384,7 @@ void TargetParticleObject::Init(StorageType *s) {
 const int TARGET_PARTICLE_FADE_TIME = 30;
 
 void TargetParticleObject::Quant(void) {
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		int xt = getDistX(R_curr.x, ViewX);
 		int yy = getDistY(R_curr.y, ViewY);
 		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + ViewZ;
@@ -1409,7 +1408,7 @@ void TargetParticleObject::Quant(void) {
 			FadeNum = CurrParticle / TARGET_PARTICLE_FADE_TIME;
 			FadeAccum = 0.0;
 		} else {
-			if (Time >= FadeTime * GAME_TIME_COEFF) {
+			if (Time >= FadeTime * vangers::legacy::game_time_coeff()) {
 				FadeAccum += FadeNum * XTCORE_FRAME_NORMAL;
 				int fade_step = (int)floor(FadeAccum);
 				if (fade_step) {
@@ -1419,7 +1418,7 @@ void TargetParticleObject::Quant(void) {
 			}
 		};
 	};
-	if (++Time > LifeTime * GAME_TIME_COEFF)
+	if (++Time > LifeTime * vangers::legacy::game_time_coeff())
 		Status |= SOBJ_DISCONNECT;
 };
 
@@ -1444,7 +1443,7 @@ void TargetParticleObject::DrawQuant(void)
 	int tx,ty;
 
 	if(TargetType){
-		if(AdvancedView){
+		if(vangers::legacy::advanced_view()){
 			for(i = 0,p = Data;i < CurrParticle;i++,p++){
 				p->Quant();
 				vPos = p->vR;
@@ -1470,7 +1469,7 @@ XGR_SetPixelFast(tx,ty,p->Color);
 			};
 		};
 	}else{
-		if(AdvancedView){
+		if(vangers::legacy::advanced_view()){
 			for(i = 0,p = Data;i < CurrParticle;i++,p++){
 				p->Quant2();
 				vPos = p->vR;
@@ -1545,7 +1544,7 @@ void TargetParticleType::aQuant(void) {
 		vR.x &= PTrack_mask_x;
 		//		vR.y &= PTrack_mask_y;
 		pDist = d;
-		if (AdvancedView) {
+		if (vangers::legacy::advanced_view()) {
 			G2LQ(Vector(vR.x >> 8, vR.y >> 8, vR.z >> 8), tx, ty);
 		} else {
 			tx = ((int)round(SPGetDistX(vR.x, SPViewX) * ScaleMapInvFlt) >> 8) + ScreenCX;
@@ -1652,7 +1651,7 @@ void TargetParticleType::aQuant2(void) {
 		vT = vD;
 	}
 
-	if (AdvancedView) {
+	if (vangers::legacy::advanced_view()) {
 		G2LQ(Vector(vR.x >> 8, vR.y >> 8, vR.z >> 8), tx, ty);
 	} else {
 		tx = ((int)round(SPGetDistX(vR.x, SPViewX) * ScaleMapInvFlt) >> 8) + ScreenCX;
@@ -1683,7 +1682,7 @@ void TargetParticleObject::AddVertex2(const Vector &_vR, const Vector &_vT, int 
 
 		p->Color = _Color;
 		p->type = _type;
-		p->LifeTime = LifeTime * GAME_TIME_COEFF;
+		p->LifeTime = LifeTime * vangers::legacy::game_time_coeff();
 
 		if (_type) {
 			p->vT.x = vCheck.x << 8;
@@ -1715,7 +1714,7 @@ void TargetParticleObject::AddVertex2(const Vector &_vR, const Vector &_vT, int 
 			p->vT.y = vCheck.y << 8;
 			p->vT.z = vCheck.z << 8;
 		}
-		p->pDist = LifeTime * GAME_TIME_COEFF;
+		p->pDist = LifeTime * vangers::legacy::game_time_coeff();
 		if (_type) {
 			p->pDist >>= 1;
 			p->LifeTime >>= 1;
@@ -1744,7 +1743,7 @@ void WaterParticleObject::Init(StorageType *s) {
 };
 
 void WaterParticleObject::Quant(void) {
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		int xt = getDistX(R_curr.x, ViewX);
 		int yy = getDistY(R_curr.y, ViewY);
 		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + ViewZ;
@@ -1766,7 +1765,7 @@ void WaterParticleObject::Quant(void) {
 		};
 	};
 	//	if(z >= (1 << TOUCH_SHIFT)) VsFlag = oUNVISIBLE;
-	if (Time > LifeTime * GAME_TIME_COEFF)
+	if (Time > LifeTime * vangers::legacy::game_time_coeff())
 		Status |= SOBJ_DISCONNECT;
 	Time++;
 };
@@ -1778,8 +1777,8 @@ void WaterParticleObject::DrawQuant(void) {
 	int tx, ty;
 
 	if (TargetType) {
-		if (Time == SetLifeTime * GAME_TIME_COEFF) {
-			if (AdvancedView) {
+		if (Time == SetLifeTime * vangers::legacy::game_time_coeff()) {
+			if (vangers::legacy::advanced_view()) {
 				for (i = 0, p = Data; i < NumParticle; i++, p++) {
 					p->QuantT(vCenter.x, vCenter.y, Velocity);
 					p->dColor = DeltaColor;
@@ -1809,7 +1808,7 @@ void WaterParticleObject::DrawQuant(void) {
 				};
 			};
 		} else {
-			if (AdvancedView) {
+			if (vangers::legacy::advanced_view()) {
 				for (i = 0, p = Data; i < NumParticle; i++, p++) {
 					p->QuantT(vCenter.x, vCenter.y, Velocity);
 					vPos = p->vR;
@@ -1839,8 +1838,8 @@ void WaterParticleObject::DrawQuant(void) {
 			};
 		};
 	} else {
-		if (Time == SetLifeTime * GAME_TIME_COEFF) {
-			if (AdvancedView) {
+		if (Time == SetLifeTime * vangers::legacy::game_time_coeff()) {
+			if (vangers::legacy::advanced_view()) {
 				for (i = 0, p = Data; i < NumParticle; i++, p++) {
 					p->Quant();
 					p->dColor = DeltaColor;
@@ -1871,7 +1870,7 @@ void WaterParticleObject::DrawQuant(void) {
 				};
 			};
 		} else {
-			if (AdvancedView) {
+			if (vangers::legacy::advanced_view()) {
 				for (i = 0, p = Data; i < NumParticle; i++, p++) {
 					p->Quant();
 					vPos = p->vR;
@@ -2022,7 +2021,7 @@ void FireBallObject::Quant(void) {
 
 void FireBallObject::DrawQuant(void) {
 	int tx, ty, s;
-	if (AdvancedView)
+	if (vangers::legacy::advanced_view())
 		s = G2LF(R_curr, tx, ty);
 	else
 		s = G2LS(R_curr, tx, ty);

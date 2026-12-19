@@ -25,18 +25,16 @@
 
 #include <iostream>
 
-extern uvsVanger *Gamer;
 extern int lastMechos;
 extern int MAX_MECHOS_MAIN;
 extern int MAX_MECHOS_RAFFA;
 extern int MAX_MECHOS_CONSTRACTOR;
-extern int NetworkON;
 
 namespace vangers::uvs {
 namespace {
 
 bool LiveMutationsAllowed(std::string *error) {
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (error != nullptr) {
 			*error = "live scripting commands are disabled in network games";
 		}
@@ -127,7 +125,7 @@ bool AddItems(uvsVanger *vanger, std::string_view item, int count, std::string *
 		}
 		return false;
 	}
-	if (vanger == Gamer && ShopSessionActive()) {
+	if (vanger == vangers::legacy::gamer() && ShopSessionActive()) {
 		if (error != nullptr) {
 			*error = "close the live shop before editing items";
 		}
@@ -196,7 +194,7 @@ bool RemoveItems(uvsVanger *vanger, std::string_view item, int count, std::strin
 		}
 		return false;
 	}
-	if (vanger == Gamer && ShopSessionActive()) {
+	if (vanger == vangers::legacy::gamer() && ShopSessionActive()) {
 		if (error != nullptr) {
 			*error = "close the live shop before editing items";
 		}
@@ -270,7 +268,7 @@ bool LifecycleAllowed(uvsVanger *vanger, std::string_view item, int type, std::s
 		}
 		return false;
 	}
-	if (vanger == Gamer && ShopSessionActive()) {
+	if (vanger == vangers::legacy::gamer() && ShopSessionActive()) {
 		if (error != nullptr) {
 			*error = "close the live shop before editing items";
 		}
@@ -462,7 +460,7 @@ GunSlot *ResolveGunSlot(uvsVanger *vanger, int slot, std::string *error) {
 		}
 		return nullptr;
 	}
-	if (vanger == Gamer && ShopSessionActive()) {
+	if (vanger == vangers::legacy::gamer() && ShopSessionActive()) {
 		if (error != nullptr) {
 			*error = "close the live shop before using weapons";
 		}
@@ -533,20 +531,20 @@ bool SetWeaponMode(uvsVanger *vanger, int slot, int mode, std::string *error) {
 }
 
 static uvsShop *ActiveShop() noexcept {
-	if (Gamer == nullptr) {
+	if (vangers::legacy::gamer() == nullptr) {
 		return nullptr;
 	}
-	if (Gamer->Pescave != nullptr) {
-		return Gamer->Pescave->Pshop;
+	if (vangers::legacy::gamer()->Pescave != nullptr) {
+		return vangers::legacy::gamer()->Pescave->Pshop;
 	}
-	if (Gamer->Pspot != nullptr) {
-		return Gamer->Pspot->Pshop;
+	if (vangers::legacy::gamer()->Pspot != nullptr) {
+		return vangers::legacy::gamer()->Pspot->Pshop;
 	}
 	return nullptr;
 }
 
 bool ShopSessionActive() noexcept {
-	if (Gamer == nullptr || Gamer->Pitem != nullptr || GGamerMechos == nullptr) {
+	if (vangers::legacy::gamer() == nullptr || vangers::legacy::gamer()->Pitem != nullptr || GGamerMechos == nullptr) {
 		return false;
 	}
 	const uvsShop *shop = ActiveShop();
@@ -627,7 +625,7 @@ bool BuyFromShop(uvsVanger *vanger, std::string_view item, int count, std::strin
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can trade";
 		}
@@ -666,7 +664,7 @@ bool SellToShop(uvsVanger *vanger, std::string_view item, int count, std::string
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can trade";
 		}
@@ -698,7 +696,7 @@ bool BuyMechFromShop(uvsVanger *vanger, std::string_view mech, std::string *erro
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can trade";
 		}
@@ -730,7 +728,7 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can trade";
 		}
@@ -777,7 +775,7 @@ bool RestockShopItem(uvsVanger *vanger, std::string_view item, int count, std::s
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can restock the shop";
 		}
@@ -806,7 +804,7 @@ bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::st
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can edit the shop assortment";
 		}
@@ -843,11 +841,11 @@ bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::st
 	}
 
 	const uvsItemType *item_type = uvsItemTable[type];
-	const bool dead_world = Gamer->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+	const bool dead_world = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
 	int cq = 1;
 	int mq = 1;
-	if (WorldTable[CurrentWorld]->escTmax) {
-		uvsBunch *bunch = WorldTable[CurrentWorld]->escT[0]->Pbunch;
+	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
+		uvsBunch *bunch = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch;
 		cq = bunch->cycleTable[bunch->currentStage].cirtQ;
 		mq = bunch->cycleTable[bunch->currentStage].cirtMAX;
 	}
@@ -897,7 +895,7 @@ bool RestockShopMech(uvsVanger *vanger, std::string_view mech, int count, std::s
 	if (!LiveMutationsAllowed(error)) {
 		return false;
 	}
-	if (vanger == nullptr || vanger != Gamer) {
+	if (vanger == nullptr || vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the player can restock the shop";
 		}
@@ -966,9 +964,9 @@ bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
 		return false;
 	}
 	bunch->currentStage = stage;
-	if (Gamer != nullptr && Gamer->Pworld != nullptr && Gamer->Pworld->escTmax > 0 &&
-		Gamer->Pworld->escT != nullptr && Gamer->Pworld->escT[0] != nullptr &&
-		Gamer->Pworld->escT[0]->Pbunch == bunch) {
+	if (vangers::legacy::gamer() != nullptr && vangers::legacy::gamer()->Pworld != nullptr && vangers::legacy::gamer()->Pworld->escTmax > 0 &&
+		vangers::legacy::gamer()->Pworld->escT != nullptr && vangers::legacy::gamer()->Pworld->escT[0] != nullptr &&
+		vangers::legacy::gamer()->Pworld->escT[0]->Pbunch == bunch) {
 		uvsCurrentCycle = stage;
 	}
 	return true;
@@ -1011,7 +1009,7 @@ bool DamageUnit(uvsVanger *vanger, int amount, std::string *error) {
 		}
 		return false;
 	}
-	if (NetworkON && vanger != Gamer) {
+	if (vangers::legacy::network_on() && vanger != vangers::legacy::gamer()) {
 		if (error != nullptr) {
 			*error = "only the local player can be damaged in a network game";
 		}

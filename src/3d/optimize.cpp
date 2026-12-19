@@ -274,7 +274,7 @@ void Object::draw() {
 			double dzd = (double)dz * ScaleMapInvFlt;
 			int vx = -round(A_g2s[0] * dzd);
 			int vy = round(A_g2s[1] * dzd);
-			if (!DepthShow)
+			if (!vangers::legacy::depth_show())
 				DrawLinear(
 					R_scr.x - draw_offset + vx,
 					R_scr.y - draw_offset + vy,
@@ -297,7 +297,7 @@ void Object::draw() {
 	}
 
 	// Put Image
-	if (!DepthShow)
+	if (!vangers::legacy::depth_show())
 		DrawLinear(
 			R_scr.x - draw_offset,
 			R_scr.y - draw_offset,
@@ -420,7 +420,7 @@ void Object::pixel_draw() {
 	model->pixel_draw();
 
 #ifdef _ROAD_
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		double dz = (double)trace_shadow(R_curr.x, R_curr.y, R_curr.z) * ScaleMapInvFlt;
 		int vx = -round(A_g2s[0] * dz);
 		int vy = round(A_g2s[1] * dz);
@@ -1402,7 +1402,7 @@ void smart_putspr(
 		return;
 	int XsizeS = ScaleXsize;
 	int YsizeS = ScaleXsize * YsizeB / XsizeB;
-	if (DepthShow)
+	if (vangers::legacy::depth_show())
 		YsizeS = round(YsizeS * Cos(SlopeAngle));
 	int bKx, bKy;
 	int X = Xcenter - XsizeS / 2;
@@ -1454,7 +1454,7 @@ void smart_putspr(
 	int x = X - ScreenCX;
 	int y = Y - ScreenCY;
 
-	if (!DepthShow) {
+	if (!vangers::legacy::depth_show()) {
 		draw_k_xscr_x = cosTurnInv;
 		draw_k_xscr_y = -sinTurnInv;
 		int k_yscr_x = sinTurnInv;

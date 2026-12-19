@@ -11,6 +11,7 @@
 #include <string>
 
 #include "../network.h"
+#include "../legacy/legacy_state.h"
 #include "../xgamepad.h"
 
 #include "i_str.h"
@@ -83,7 +84,6 @@ extern int aciML_ToolzerON;
 extern int aciLoadLog;
 extern int aciBreathFlag;
 
-extern int Dead;
 
 extern int ExclusiveLog, DIBLog;
 extern int actintLowResFlag;
@@ -107,7 +107,6 @@ extern int iScreenLastInput;
 extern int iScreenChat;
 extern int iChatON;
 
-extern int IsMainMenu;
 
 extern bool autoconnect;
 extern char *autoconnectHost;
@@ -610,7 +609,7 @@ void iPreInitFirst() {
 		if (!p)
 			ErrH.Abort("Bad aci_iScreenID...");
 		iScrDisp->curScr = p;
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			iEscaveTimer = -1;
 			iEndGameFlag = 0;
 		}
@@ -679,7 +678,7 @@ void iQuantFirst(void) {
 		if (!p)
 			ErrH.Abort("Bad aci_iScreenID...");
 		iScrDisp->curScr = p;
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			iEscaveTimer = -1;
 			iEndGameFlag = 0;
 		}
@@ -1656,7 +1655,7 @@ int iQuantSecond(void) {
 	}
 #endif
 	if (!iPause) {
-		if (actIntLog && NetworkON) {
+		if (actIntLog && vangers::legacy::network_on()) {
 			if (iEscaveTimer == -1)
 				iEscaveTimer = iGetEscaveTime();
 
@@ -1671,7 +1670,7 @@ int iQuantSecond(void) {
 			iScrDisp->flags |= SD_EXIT;
 			iForcedExitFlag = 0;
 			if (iTheEND) {
-				Dead = 1;
+				vangers::legacy::dead() = 1;
 				acsHandleExtEvent(ACS_GLOBAL_EXIT);
 			}
 		}
@@ -1801,7 +1800,7 @@ int iQuantSecond(void) {
 			if (!iPause && actIntLog)
 				uvsQuant();
 
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				void_network_quant();
 
 			if (!iPause) {
@@ -3367,9 +3366,9 @@ void iHandleExtEvent(int code, int data) {
 		mode = xsGetStatusMusic();
 		if (!iGetOptionValue(iMUSIC_ON)) {
 			MusicON = 1;
-			if (CurrentWorld != -1) {
+			if (vangers::legacy::current_world() != -1) {
 				if (mode != XCD_PLAYING) {
-					IsMainMenu ? StartCDTRACK() : StartWTRACK();
+					vangers::legacy::is_main_menu() ? StartCDTRACK() : StartWTRACK();
 				}
 			}
 		} else {
@@ -3434,7 +3433,7 @@ void iHandleExtEvent(int code, int data) {
 		iServersListDown();
 		break;
 	case iEXT_SAVE_GAME:
-		if (actIntLog && !iPause && !NetworkON) {
+		if (actIntLog && !iPause && !vangers::legacy::network_on()) {
 			if (!(aScrDisp->flags & AS_INV_MOVE_ITEM)) {
 				iPause = 1;
 				acsScreenID = aScrDisp->curLocData->SaveScreenID;
@@ -3449,7 +3448,10 @@ void iHandleExtEvent(int code, int data) {
 		// Escape cancellation active while it runs.
 		iArmConnectCancel();
 		const int configured = is_current_server_configured(
-			iGetOptionValueCHR(iSERVER_NAME), &my_server_data, &z_my_server_data
+			iGetOptionValueCHR(iSERVER_NAME),
+			&my_server_data,
+			&z_my_server_data,
+			vangers::legacy::runtime().network_session
 		);
 		iDisarmConnectCancel();
 		if (configured < 0) {
@@ -3466,7 +3468,7 @@ void iHandleExtEvent(int code, int data) {
 			iEvLineID = 4;
 		}
 		// #ifdef ZMOD_BETA
-		NetRnd.Init(my_server_data.InitialRND);
+		vangers::legacy::net_rnd().Init(my_server_data.InitialRND);
 		// #endif
 		break;
 	}
@@ -3507,8 +3509,12 @@ void iHandleExtEvent(int code, int data) {
 	case iEXT_SEND_CONFIG_DATA: {
 		iGetMultiGameParameters();
 		iArmConnectCancel();
-		const int sent =
-			send_server_data(iGetOptionValueCHR(iSERVER_NAME), &my_server_data, &z_my_server_data);
+		const int sent = send_server_data(
+			iGetOptionValueCHR(iSERVER_NAME),
+			&my_server_data,
+			&z_my_server_data,
+			vangers::legacy::runtime().network_session
+		);
 		iDisarmConnectCancel();
 		if (sent < 0) {
 			iEvLineID = 100; // cancelled: return to the connection screen
@@ -3525,7 +3531,7 @@ void iHandleExtEvent(int code, int data) {
 			iEvLineID = 4;
 		}
 		// #ifdef ZMOD_BETA
-		NetRnd.Init(my_server_data.InitialRND);
+		vangers::legacy::net_rnd().Init(my_server_data.InitialRND);
 		// #endif
 		break;
 	}
@@ -3552,8 +3558,8 @@ void iHandleExtEvent(int code, int data) {
 		iUnlockMultiGameParameters();
 		break;
 	case iEXT_DISCONNECT:
-		disconnect_from_server();
-		NetworkON = 0;
+		disconnect_from_server(vangers::legacy::runtime().network_session);
+		vangers::legacy::network_on() = 0;
 		break;
 	case iEXT_INIT_KEEP_OPTIONS:
 		iInitKeepOptions();

@@ -255,7 +255,7 @@ bool ScriptedWorldSpawn(const ScriptedWorldSpawnRequest &request, std::string *e
 	}
 	PendingSpawn spawn;
 	spawn.request = request;
-	spawn.world = CurrentWorld;
+	spawn.world = vangers::legacy::current_world();
 	pending.emplace(request.id, spawn);
 	if (spawn.world != current_world) {
 		return true;
@@ -277,9 +277,9 @@ bool ScriptedWorldDespawn(std::uint32_t id, std::string *error) {
 }
 
 void ScriptedWorldQuant() {
-	if (current_world != CurrentWorld) {
+	if (current_world != vangers::legacy::current_world()) {
 		ClearActive();
-		current_world = CurrentWorld;
+		current_world = vangers::legacy::current_world();
 		RestoreCurrentWorld();
 	}
 	for (ScriptedWorldObject *object : active) {
@@ -359,7 +359,7 @@ void ScriptedEngine::Quant(void) {
 			return;
 		}
 		const vangers::core::CyclicTransition transition =
-			vangers::core::TickCyclic(Mode, Time, DeactiveTime, ActiveTime, GAME_TIME_COEFF);
+			vangers::core::TickCyclic(Mode, Time, DeactiveTime, ActiveTime, vangers::legacy::game_time_coeff());
 		Mode = transition.mode;
 		Time = transition.time;
 		if (transition.activate) {
@@ -514,7 +514,7 @@ int ScriptedEngineTicks(int seconds) {
 	if (seconds <= 0) {
 		return 1;
 	}
-	const int ticks = static_cast<int>(std::round(seconds * 30.0 * GAME_TIME_COEFF));
+	const int ticks = static_cast<int>(std::round(seconds * 30.0 * vangers::legacy::game_time_coeff()));
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -800,7 +800,7 @@ bool SpawnScriptedElevator(const ScriptedVolumeSpawnRequest &request, std::strin
 		}
 		return false;
 	}
-	uvsWorld *current_world = WorldTable[CurrentWorld];
+	uvsWorld *current_world = WorldTable[vangers::legacy::current_world()];
 	if ((escave != nullptr && escave->Pworld != current_world) ||
 		(spot != nullptr && spot->Pworld != current_world)) {
 		if (error != nullptr) {
@@ -1396,7 +1396,7 @@ int ScriptedDeviceTicks(int seconds) {
 	if (seconds <= 0) {
 		return 0;
 	}
-	const int ticks = static_cast<int>(std::round(seconds * 30.0 * GAME_TIME_COEFF));
+	const int ticks = static_cast<int>(std::round(seconds * 30.0 * vangers::legacy::game_time_coeff()));
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -1705,7 +1705,7 @@ void ScriptedWorldDevicesReset() {
 void ScriptedWorldObjectsReset() {
 	ClearActive();
 	pending.clear();
-	current_world = CurrentWorld;
+	current_world = vangers::legacy::current_world();
 }
 
 } // namespace vangers::uvs

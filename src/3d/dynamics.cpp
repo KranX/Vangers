@@ -96,7 +96,7 @@ extern int frame;
 #endif
 
 static inline int device_transition_step_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -109,7 +109,7 @@ static inline bool device_transition_legacy_step(void) {
 }
 
 static inline int traction_control_step_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -130,17 +130,17 @@ static inline bool traction_control_decay_step(void) {
 }
 
 static inline int traction_reverse_delay_ticks(void) {
-	int ticks = (int)round((5 - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((5 - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int after_db_collision_ticks(void) {
-	int ticks = (int)round((2 - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((2 - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int ram_damage_collision_ticks(void) {
-	int ticks = (int)round((2 + 1) * GAME_TIME_COEFF) - 1;
+	int ticks = (int)round((2 + 1) * vangers::legacy::game_time_coeff()) - 1;
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -1006,9 +1006,9 @@ void Object::load_parameters(const char *name) {
 	COMMON_ENTRY(side_impulse_duration);
 
 	// 50 / RTO_GAME_QUANT_TIMER get correct timings independently of FPS
-	f_spring_impulse /= GAME_TIME_COEFF;
-	side_impulse_delay *= GAME_TIME_COEFF;
-	side_impulse_duration *= GAME_TIME_COEFF;
+	f_spring_impulse /= vangers::legacy::game_time_coeff();
+	side_impulse_delay *= vangers::legacy::game_time_coeff();
+	side_impulse_duration *= vangers::legacy::game_time_coeff();
 
 	// Insect's params
 	COMMON_ENTRY(k_elastic_insect);
@@ -2461,7 +2461,7 @@ void Object::update_coord(int camera_correction) {
 	xx = getDistX(xx, (double)ViewX);
 	yy = getDistY(yy, (double)ViewY);
 
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		double offset = zmin * scale_real;
 		double x1 = A_g2s.a[0] * xx + A_g2s.a[1] * yy - A_g2s.a[2] * offset;
 		double y1 = A_g2s.a[3] * xx + A_g2s.a[4] * yy - A_g2s.a[5] * offset;
@@ -3140,7 +3140,7 @@ void Object::mechous_analysis(double dt) {
 	dt *= XTCORE_FRAME_NORMAL;
 	if (Status & SOBJ_AUTOMAT) {
 		if (jump_power) {
-			jump_power += 1.0 / GAME_TIME_COEFF;
+			jump_power += 1.0 / vangers::legacy::game_time_coeff();
 			if (jump_power > max_jump_power)
 				jump();
 		}
@@ -3308,7 +3308,7 @@ void Object::mechous_analysis(double dt) {
 		else
 			rudder -= SIGN(rudder) * rudder_decay;
 	}
-	speed = round(V.vabs() * dt * num_calls_analysis * GAME_TIME_COEFF);
+	speed = round(V.vabs() * dt * num_calls_analysis * vangers::legacy::game_time_coeff());
 }
 
 // stalkerg: а ещё важнее физика тут
@@ -3857,7 +3857,7 @@ void Object::debris_analysis(double dt) {
 		//		R = R_old;
 	}
 	after_db_coll--;
-	speed = round(V.vabs() * dt * num_calls_analysis * GAME_TIME_COEFF);
+	speed = round(V.vabs() * dt * num_calls_analysis * vangers::legacy::game_time_coeff());
 }
 
 void Object::basic_debris_analysis(double dt) {

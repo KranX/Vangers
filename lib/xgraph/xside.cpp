@@ -13,7 +13,7 @@ extern int xgrScreenSizeY;
 extern int getCurRtoId();
 extern int getCurIScreenId();
 extern int getCurIScreenX();
-extern int CurrentWorld;
+extern int getCurWorldId();
 
 namespace {
 SDL_Texture *HDLeftSideTexture = nullptr;
@@ -52,7 +52,7 @@ std::pair<const char *, const char *> getSideNames() {
 			"resource/actint/hd/side/menu_left.bmp", "resource/actint/hd/side/menu_right.bmp"
 		);
 	} else if (currentRto == 6 /*RTO_FIRST_ESCAVE_ID*/ || currentRto == 8 /*RTO_ESCAVE_ID*/) {
-		switch (CurrentWorld) {
+		switch (getCurWorldId()) {
 		case -1:
 			return activeSides;
 		case 0:

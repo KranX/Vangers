@@ -125,7 +125,7 @@ void dastPoly3D::set(Vector _p, int _n_, int _count_) {
 }
 
 static inline int dast_effect_step_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 

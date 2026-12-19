@@ -125,7 +125,6 @@ extern int ShowImageMouseFlag;
 
 extern uvsContimer ConTimer;
 
-extern int GameQuantReturnValue;
 
 extern int aci_SecondMatrixID;
 extern int curMatrixID;
@@ -176,7 +175,6 @@ extern unsigned char *MouseFrames;
 extern unsigned char *aciCurColorScheme;
 extern int aciTeleportEvent;
 
-extern uvsVanger *Gamer;
 
 extern int MouseSize2;
 
@@ -783,7 +781,7 @@ void aInit(void) {
 	}
 	a_calc_tables();
 
-	if (!NetworkON) {
+	if (!vangers::legacy::network_on()) {
 		aciUpdateCurCredits(ACI_STARTUP_CREDITS + beebos);
 	} else {
 		aciDisableParametersMenu();
@@ -2261,7 +2259,7 @@ static void aciFinishPauseScreen(void) {
 	iHandleExtEvent(iEXT_UPDATE_SOUND_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_VOLUME);
 
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		aciKeyboardLocked = 0;
 
 	acsScreenID = ACS_PAUSE_SCREEN1;
@@ -2278,7 +2276,7 @@ static void aciResetLocationPauseState(void) {
 	aciFinishPauseScreen();
 
 	iPause = 0;
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 		aciKeyboardLocked = 0;
 	acsScreenID = ACS_PAUSE_SCREEN1;
 	if (KeyBuf)
@@ -2715,7 +2713,7 @@ void aciSetTimePanel(void) {
 	if (!iPl)
 		return;
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		GetNetworkGameTime(d, h, m, s);
 	} else {
 		d = ConTimer.day;
@@ -2835,10 +2833,10 @@ void aciWorldLinksON(void) {
 	int i, cur_id;
 	aciWorldInfo *p, *p1;
 
-	if (CurrentWorld == -1)
+	if (vangers::legacy::current_world() == -1)
 		return;
 
-	cur_id = aScrDisp->wMap->world_ids[CurrentWorld];
+	cur_id = aScrDisp->wMap->world_ids[vangers::legacy::current_world()];
 	if (cur_id == -1)
 		return;
 
@@ -5147,7 +5145,7 @@ void aciPrepareMenus(void) {
 void aciPrepareWorldsMenu(void) {
 	int i;
 	aciWorldInfo *p1;
-	if (CurrentWorld == -1)
+	if (vangers::legacy::current_world() == -1)
 		return;
 	fncMenu *p = aScrDisp->get_menu(FMENU_WORLDS_MENU);
 	if (p) {
@@ -5160,7 +5158,7 @@ void aciPrepareWorldsMenu(void) {
 		if (aScrDisp->flags & AS_WORLDS_INIT) {
 			p1 = (aciWorldInfo *)aScrDisp->wMap->world_list->last;
 			while (p1) {
-				if (p1->uvsID == CurrentWorld)
+				if (p1->uvsID == vangers::legacy::current_world())
 					p->deactivate_item(1000 + p1->ID);
 				p1 = (aciWorldInfo *)p1->prev;
 			}
@@ -5535,14 +5533,14 @@ void aciPromptData::quant(void) {
 	if (!NumStr)
 		return;
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		CurTimer += 2;
 	} else {
 		CurTimer++;
 	}
 	for (i = 0; i < NumStr; i++) {
 		if (StrBuf[i]) {
-			if (CurTimer > (int)(TimeBuf[i] * GAME_TIME_COEFF)) {
+			if (CurTimer > (int)(TimeBuf[i] * vangers::legacy::game_time_coeff())) {
 				delete[] StrBuf[i];
 				StrBuf[i] = NULL;
 			} else
@@ -5632,7 +5630,7 @@ int acsQuant(void) {
 	int ret, k, firstQuant = 0;
 	if (!acsAllocFlag) {
 		acsAllocFlag = 1;
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			aciKeyboardLocked = 1;
 		acsScrD->curScrID = acsScreenID;
 		acsScrD->QuantCode = 0;
@@ -5683,7 +5681,7 @@ int acsQuant(void) {
 		acsScrD->KeyTrap(iMOUSE_RIGHT_PRESS_CODE, nullptr);
 		aScrDisp->flags ^= aMS_RIGHT_PRESS;
 	}
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		acsScrD->flags |= ACS_FORCED_REDRAW;
 		ret = acsScrD->Quant(actIntLog);
 	} else
@@ -5705,13 +5703,13 @@ void acsHandleExtEvent(int code, int data0, int data1, int data2) {
 	switch (code) {
 	case ACS_GLOBAL_EXIT:
 		if (!(aScrDisp->flags & AS_ISCREEN))
-			GameQuantReturnValue = RTO_LOADING3_ID;
+			vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 		else {
 			iScrDisp->flags |= SD_EXIT;
 			iScrExitCode = 1;
 			iAbortGameFlag = 1;
 		}
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			iMultiFlag = 1;
 		acsScrD->QuantCode = 1; // resume game pause
 		if (!GameOverID)
@@ -5961,7 +5959,7 @@ void acsSaveData(void) {
 
 		fh.write(aciXConv->address(), time_len);
 
-		CurrentWorld = prevWorld;
+		vangers::legacy::current_world() = prevWorld;
 
 		uniVangSave(fh);
 
@@ -5979,7 +5977,7 @@ void acsSaveData(void) {
 #ifdef VANGERS_SCRIPTING
 		uvsLiveScriptingSave(fh);
 #endif
-		CurrentWorld = -1;
+		vangers::legacy::current_world() = -1;
 		fh.close();
 
 #ifdef _ACI_PACK_SAVES_
@@ -6382,7 +6380,7 @@ void aciShowFrags(void) {
 		ACI_FRAG_COL8,
 		ACI_FRAG_COL9};
 
-	if (!NetworkON || !players_list.size())
+	if (!vangers::legacy::network_on() || !players_list.size())
 		return;
 	if (aScrDisp->curPrompt->NumStr) {
 		aScrDisp->curPrompt->free_mem();
@@ -6943,7 +6941,7 @@ void aciPrepareText(char *ptr) {
 }
 
 void aciAutoSave(void) {
-	if (NetworkON || aScrDisp->curLocData->WorldID == XPLO_ID)
+	if (vangers::legacy::network_on() || aScrDisp->curLocData->WorldID == XPLO_ID)
 		return;
 
 	aciAutoSaveFlag = 1;
@@ -6952,7 +6950,7 @@ void aciAutoSave(void) {
 
 #ifdef _DEMO_
 void aciTheEnd(void) {
-	GameQuantReturnValue = RTO_LOADING3_ID;
+	vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 	aciCompleteGameFlag = 1;
 }
 #endif
@@ -6986,7 +6984,7 @@ void aciCHandler(int key) {
 	int code = 0, cr;
 	if (!aciCheatsTemporarilyEnabled)
 		return;
-	if (NetworkON || key > 256 || key <= 0)
+	if (vangers::legacy::network_on() || key > 256 || key <= 0)
 		return;
 
 	key = aciCheatKeyToChar(key);
@@ -6999,7 +6997,7 @@ void aciCHandler(int key) {
 	if (aciTreeData) {
 		code = aciTreeData->quant(key);
 	}
-	switch (code << NetworkON) {
+	switch (code << vangers::legacy::network_on()) {
 	case ACI_ADD_BEEBOS:
 		cr = aciGetCurCredits();
 		cr += 50000;

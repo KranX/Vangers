@@ -21,6 +21,7 @@
 #include "../3d/parser.h"
 #include "../units/compas.h"
 #include "../units/uvsapi.h"
+#include "../legacy/legacy_state.h"
 #include "univang.h"
 
 /*#ifdef DIAGEN_TEST
@@ -74,7 +75,6 @@ extern int RACE_WAIT;
 // extern int aciCurCredits;
 extern int aciEscaveDead;
 extern int aciEscaveEmpty;
-extern int NetworkON;
 extern int uvsCurrentWorldUnableBefore;
 
 // #ifndef DIAGEN_TEST
@@ -2066,7 +2066,7 @@ void dgRoom::read(dgFile *pf) {
 	startY = atoi(pf->getElement(DGF_NONE));
 	int MPstartX = atoi(pf->getElement(DGF_NONE));
 	int MPstartY = atoi(pf->getElement(DGF_NONE));
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		startX = MPstartX;
 		startY = MPstartY;
 	}

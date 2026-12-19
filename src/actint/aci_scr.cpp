@@ -25,7 +25,6 @@
 extern int iMouseX;
 extern int iMouseY;
 
-extern int NetworkON;
 
 extern const char *aciSTR_ON;
 extern const char *aciSTR_OFF;
@@ -101,7 +100,7 @@ static inline int acs_timer_ticks(int legacy_ticks) {
 	if (acs_legacy_caller())
 		return legacy_ticks;
 
-	int ticks = (int)round(legacy_ticks * GAME_TIME_COEFF);
+	int ticks = (int)round(legacy_ticks * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -111,12 +110,12 @@ static inline int acs_timer_limit_ticks(int legacy_ticks) {
 	if (acs_legacy_caller())
 		return legacy_ticks;
 
-	int ticks = (int)round((legacy_ticks + 1) * GAME_TIME_COEFF) - 1;
+	int ticks = (int)round((legacy_ticks + 1) * vangers::legacy::game_time_coeff()) - 1;
 	return ticks >= 0 ? ticks : 0;
 }
 
 static inline int acs_sequence_step_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -1119,7 +1118,7 @@ int aciScreenDispatcher::Quant(int flush_log) {
 	else
 		flushLine->clear();
 
-	if (!obj_flag && !NetworkON) {
+	if (!obj_flag && !vangers::legacy::network_on()) {
 		// KDWIN::Sleep(100);
 	}
 

@@ -2,6 +2,8 @@
 #ifndef __3D__3DGRAPH_H__
 #define __3D__3DGRAPH_H__
 
+#include "../legacy/legacy_state.h"
+
 /*******************************************************************************
 		3D graphical structs and constants
 *******************************************************************************/
@@ -99,7 +101,6 @@ extern int ScaleMap;
 extern int ScaleMapInv;
 extern double ScaleMapFlt;
 extern double ScaleMapInvFlt;
-extern int DepthShow;
 extern int light_modulation;
 
 extern int ScreenCX;

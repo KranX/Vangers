@@ -36,7 +36,6 @@
 #include "units/uvsapi.h"
 #include "univang.h"
 
-extern uvsVanger *Gamer;
 extern uvsElement *ETail;
 extern uvsTabuTaskType **TabuTable;
 extern int MAX_TABUTASK;
@@ -183,7 +182,7 @@ void ApplyTabutaskCompletions() {
 		!session->CommandApplicationEnabled()) {
 		return;
 	}
-	if (Gamer == nullptr || TabuTable == nullptr) {
+	if (vangers::legacy::gamer() == nullptr || TabuTable == nullptr) {
 		return;
 	}
 	for (int index : session->CompletedTabutasks()) {
@@ -287,7 +286,7 @@ vangers::core::ActorState MakeActor(
 	actor.id = ActorId(vanger);
 	actor.name = "vanger";
 
-	const bool shop_mode = vanger == Gamer && vangers::uvs::ShopSessionActive();
+	const bool shop_mode = vanger == vangers::legacy::gamer() && vangers::uvs::ShopSessionActive();
 	int mech_type = -1;
 	if (shop_mode) {
 		mech_type = vangers::uvs::PlayerMechType();
@@ -300,7 +299,7 @@ vangers::core::ActorState MakeActor(
 	}
 	actor.mech_type = mech_type;
 
-	actor.kind = vanger == Gamer ? "player" : "vanger";
+	actor.kind = vanger == vangers::legacy::gamer() ? "player" : "vanger";
 	if (vanger->Pworld != nullptr && vanger->Pworld->name != nullptr) {
 		actor.world = vanger->Pworld->name;
 	}
@@ -311,7 +310,7 @@ vangers::core::ActorState MakeActor(
 	}
 	actor.x = vanger->pos_x;
 	actor.y = vanger->pos_y;
-	actor.credits = vanger == Gamer ? aciGetCurCredits() : 0;
+	actor.credits = vanger == vangers::legacy::gamer() ? aciGetCurCredits() : 0;
 	const auto unit_state = unit_states.find(vanger);
 	ApplyUnitState(unit_state != unit_states.end() ? &unit_state->second : nullptr, &actor);
 	if (mech_type >= 0 && mech_type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
@@ -356,9 +355,9 @@ std::vector<vangers::core::ActorState> CollectActors() {
 		actors_by_id[actor.id] = vanger;
 		actors.push_back(std::move(actor));
 	}
-	if (Gamer != nullptr && seen_actors.find(Gamer) == seen_actors.end()) {
-		vangers::core::ActorState actor = MakeActor(Gamer, unit_states);
-		actors_by_id[actor.id] = Gamer;
+	if (vangers::legacy::gamer() != nullptr && seen_actors.find(vangers::legacy::gamer()) == seen_actors.end()) {
+		vangers::core::ActorState actor = MakeActor(vangers::legacy::gamer(), unit_states);
+		actors_by_id[actor.id] = vangers::legacy::gamer();
 		actors.push_back(std::move(actor));
 	}
 
@@ -374,22 +373,22 @@ std::vector<vangers::core::ActorState> CollectActors() {
 
 vangers::script::LiveShop CollectShop() {
 	vangers::script::LiveShop shop;
-	if (Gamer == nullptr || !vangers::uvs::ShopSessionActive()) {
+	if (vangers::legacy::gamer() == nullptr || !vangers::uvs::ShopSessionActive()) {
 		return shop;
 	}
 
 	shop.open = true;
-	if (Gamer->Pescave != nullptr && Gamer->Pescave->name != nullptr) {
-		shop.town = Gamer->Pescave->name;
-		if (Gamer->Pescave->Pbunch != nullptr) {
-			shop.stage = Gamer->Pescave->Pbunch->currentStage;
+	if (vangers::legacy::gamer()->Pescave != nullptr && vangers::legacy::gamer()->Pescave->name != nullptr) {
+		shop.town = vangers::legacy::gamer()->Pescave->name;
+		if (vangers::legacy::gamer()->Pescave->Pbunch != nullptr) {
+			shop.stage = vangers::legacy::gamer()->Pescave->Pbunch->currentStage;
 		}
-	} else if (Gamer->Pspot != nullptr && Gamer->Pspot->name != nullptr) {
-		shop.town = Gamer->Pspot->name;
-		if (Gamer->Pspot->Pworld != nullptr && Gamer->Pspot->Pworld->escTmax > 0 &&
-			Gamer->Pspot->Pworld->escT != nullptr && Gamer->Pspot->Pworld->escT[0] != nullptr &&
-			Gamer->Pspot->Pworld->escT[0]->Pbunch != nullptr) {
-			shop.stage = Gamer->Pspot->Pworld->escT[0]->Pbunch->currentStage;
+	} else if (vangers::legacy::gamer()->Pspot != nullptr && vangers::legacy::gamer()->Pspot->name != nullptr) {
+		shop.town = vangers::legacy::gamer()->Pspot->name;
+		if (vangers::legacy::gamer()->Pspot->Pworld != nullptr && vangers::legacy::gamer()->Pspot->Pworld->escTmax > 0 &&
+			vangers::legacy::gamer()->Pspot->Pworld->escT != nullptr && vangers::legacy::gamer()->Pspot->Pworld->escT[0] != nullptr &&
+			vangers::legacy::gamer()->Pspot->Pworld->escT[0]->Pbunch != nullptr) {
+			shop.stage = vangers::legacy::gamer()->Pspot->Pworld->escT[0]->Pbunch->currentStage;
 		}
 	}
 
@@ -1309,10 +1308,10 @@ vangers::script::LiveScriptSession *uvsLiveScriptingSession() {
 }
 
 const char *uvsLiveCurrentWorldName() {
-	if (CurrentWorld < 0 || CurrentWorld >= WORLD_MAX) {
+	if (vangers::legacy::current_world() < 0 || vangers::legacy::current_world() >= WORLD_MAX) {
 		return "";
 	}
-	const uvsWorld *world = WorldTable[CurrentWorld];
+	const uvsWorld *world = WorldTable[vangers::legacy::current_world()];
 	return world != nullptr && world->name != nullptr ? world->name : "";
 }
 

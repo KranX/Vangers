@@ -29,6 +29,7 @@
 #include "core/session_rules.h"
 #include "iscreen/settings_adapter.h"
 #include "network.h"
+#include "legacy/legacy_state.h"
 #include "settings/settings.h"
 #include "xgamepad.h"
 
@@ -261,7 +262,6 @@ int vSoundON, vSoundOFF;
 int message_mode = 0;
 
 int setTimerLog = 1;
-int GameOverTrigger = -1;
 
 #ifdef MEMORY_STATISTICS
 XStream fmem("MEMORY.DMP", XS_OUT);
@@ -274,8 +274,6 @@ void memstatDumpLeak(void);
 int page;
 Uint64 _Timer_;
 int frame;
-int Quit = 1;
-int Dead;
 
 XBuffer msg_buf(16000);
 
@@ -284,18 +282,11 @@ int debug_view = 0;
 int StandLog;
 int loadingStatus = 1;
 
-int GameQuantReturnValue = 0;
-
-int XSIDE = 200; // 200 	  270
-int YSIDE = 170; // 170 	  210
-int XSIZE = 2 * XSIDE + 1;
-int YSIZE = 2 * YSIDE + 1;
 
 int MainRqCounter, AuxRqCounter;
 
 int MuteLog = 0;
 int Verbose;
-int DepthShow;
 
 extern int SkipIntro;
 
@@ -317,12 +308,8 @@ const char *roadFNTname = "road.fnt";
 // zmod
 const char *zchatFNTname = "zfont.fnt";
 
-unsigned RNDVAL = 83;
-unsigned realRNDVAL = 83;
+
 int Geo = 0;
-int Redraw = 1;
-int Pause = 0;
-int FirstDraw = 1;
 
 int speed_correction_enabled = 1;
 Uint64 prev_frame_time = 0;
@@ -354,7 +341,6 @@ static void flush_camera_zoom_setting(void) {
 
 const char *mapFName = "wrlds.dat";
 
-int ColorShow = 1, SkipShow = 1;
 int WorldPrm;
 int shotNum;
 
@@ -362,9 +348,6 @@ int ExclusiveLog = 1;
 int DIBLog = 0;
 int MMXsuppress;
 int SkipCD;
-
-int CurrentWorld = 0;
-int IsMainMenu = 0;
 
 #ifdef VANGERS_SCRIPTING
 extern int iPause;
@@ -640,7 +623,7 @@ void TickHudLayoutUI() {
 		return;
 	}
 	const bool active =
-		aScrDisp->curMode == AS_INFO_MODE && (aScrDisp->flags & AS_ISCREEN) == 0 && Pause == 0;
+		aScrDisp->curMode == AS_INFO_MODE && (aScrDisp->flags & AS_ISCREEN) == 0 && vangers::legacy::pause() == 0;
 	if (hud_layout_ui == nullptr) {
 		hud_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -1111,7 +1094,7 @@ void GamePauseTestCapture() {
 }
 
 void GamePauseTestBegin() {
-	if (!GamePauseTestEnabled() || game_pause_test_started || Pause != 0) {
+	if (!GamePauseTestEnabled() || game_pause_test_started || vangers::legacy::pause() != 0) {
 		return;
 	}
 	// The escave-to-surface transition fades the palette in. Give the world a
@@ -1120,7 +1103,7 @@ void GamePauseTestBegin() {
 	if (++game_pause_test_wait_frames < 60) {
 		return;
 	}
-	Pause = 1;
+	vangers::legacy::pause() = 1;
 	acsScreenID = ACS_PAUSE_SCREEN1;
 	game_pause_test_started = true;
 }
@@ -1760,7 +1743,6 @@ void WorldMessageTestCapture() {
 #endif
 
 int inTRall;
-int TimerMode = 1;
 
 extern int *AVI_index;
 
@@ -1868,8 +1850,8 @@ int xtInitApplication(void) {
 	//	ErrH.SetRestore(restore); #not implement
 	//	ErrH.SetFlags(XERR_CTRLBRK);
 
-	RNDVAL = 83;
-	realRNDVAL = SDL_GetTicks();
+	vangers::legacy::rndval() = 83;
+	vangers::legacy::real_rndval() = SDL_GetTicks();
 
 	costab();
 
@@ -1984,13 +1966,13 @@ int xtInitApplication(void) {
 
 	xtCreateRuntimeObjectTable(RTO_MAX_ID);
 	if (startup_video.fps == 60) {
-		RTO_GAME_QUANT_TIMER = 1000 / 60;
-		GAME_TIME_COEFF = 3;
+		vangers::legacy::rto_game_quant_timer() = 1000 / 60;
+		vangers::legacy::game_time_coeff() = 3;
 	} else {
-		RTO_GAME_QUANT_TIMER = 1000 / 20;
-		GAME_TIME_COEFF = 1;
+		vangers::legacy::rto_game_quant_timer() = 1000 / 20;
+		vangers::legacy::game_time_coeff() = 1;
 	}
-	GameQuantRTO *gqObj = new GameQuantRTO(RTO_GAME_QUANT_TIMER);
+	GameQuantRTO *gqObj = new GameQuantRTO(vangers::legacy::rto_game_quant_timer());
 	MainMenuRTO *mmObj = new MainMenuRTO;
 	EscaveRTO *eObj = new EscaveRTO;
 	EscaveOutRTO *eoObj = new EscaveOutRTO;
@@ -2025,7 +2007,7 @@ int xtInitApplication(void) {
 	xtRegisterRuntimeObject(siObj);
 	xtRegisterRuntimeObject(saObj);
 
-	RNDVAL = SDL_GetTicks();
+	vangers::legacy::rndval() = SDL_GetTicks();
 
 	_MEM_STATISTIC_("AFTER FIRST INIT -> ");
 
@@ -2106,7 +2088,7 @@ extern int activeWTRACK;
 
 void MainMenuRTO::Init(int id) {
 	XGR_Obj.set_is_scaled_renderer(true);
-	Dead = 0;
+	vangers::legacy::dead() = 0;
 #ifdef VANGERS_SCRIPTING
 	// Load gameplay modules/mods and install the live decision hooks before the
 	// menu asks Lua for its exit decision.
@@ -2120,7 +2102,7 @@ void MainMenuRTO::Init(int id) {
 		iInit();
 		_MEM_STATISTIC_("AFTER MAIN iINIT INIT -> ");
 
-		palTr->set(NULL, iscrPal, 0, 255, &Quit);
+		palTr->set(NULL, iscrPal, 0, 255, &vangers::legacy::quit());
 		palTr->quant();
 
 		iQuantFirst();
@@ -2187,11 +2169,11 @@ void MainMenuRTO::Init(int id) {
 	// initialize proper FPS setting here, cuz earlier stored settings not available
 	// and initially wrong config value could be set
 	if (iGetOptionValue(iFPS_60)) {
-		RTO_GAME_QUANT_TIMER = 1000 / 60;
-		GAME_TIME_COEFF = 3;
+		vangers::legacy::rto_game_quant_timer() = 1000 / 60;
+		vangers::legacy::game_time_coeff() = 3;
 	}
 	GameQuantRTO *p = (GameQuantRTO *)xtGetRuntimeObject(RTO_GAME_QUANT_ID);
-	p->SetTimer(RTO_GAME_QUANT_TIMER);
+	p->SetTimer(vangers::legacy::rto_game_quant_timer());
 
 	XGR_Obj.set_fullscreen(iGetOptionValue(iFULLSCREEN));
 	iSetResolution(iGetOptionValue(iSCREEN_RESOLUTION));
@@ -2428,19 +2410,19 @@ void LoadingRTO1::Init(int id) {
 
 #ifdef ACTINT
 	if (XGR_Obj.get_screen_scale_x() == 1) {
-		XSIDE = aScrDisp->curIbs->SideX;
-		YSIDE = aScrDisp->curIbs->SideY;
+		vangers::legacy::xside() = aScrDisp->curIbs->SideX;
+		vangers::legacy::yside() = aScrDisp->curIbs->SideY;
 	} else {
-		XSIDE = XGR_MAXX / 2;
-		YSIDE = XGR_MAXY / 2;
+		vangers::legacy::xside() = XGR_MAXX / 2;
+		vangers::legacy::yside() = XGR_MAXY / 2;
 	}
-	XSIZE = 2 * XSIDE;
-	YSIZE = 2 * YSIDE;
+	vangers::legacy::xsize() = 2 * vangers::legacy::xside();
+	vangers::legacy::ysize() = 2 * vangers::legacy::yside();
 #else
-	XSIDE = (XGR_MAXX) / 2 - 4;
-	YSIDE = (XGR_MAXY) / 2 - 4;
-	XSIZE = 2 * XSIDE;
-	YSIZE = 2 * YSIDE;
+	vangers::legacy::xside() = (XGR_MAXX) / 2 - 4;
+	vangers::legacy::yside() = (XGR_MAXY) / 2 - 4;
+	vangers::legacy::xsize() = 2 * vangers::legacy::xside();
+	vangers::legacy::ysize() = 2 * vangers::legacy::yside();
 #endif
 
 	set_key_handlers(&KeyCenter, NULL);
@@ -2450,10 +2432,10 @@ void LoadingRTO1::Init(int id) {
 	GeneralSystemInit();
 
 	//	palTr -> set(iscrPal,palbufInt,0,255,&Quit);
-	palTr->set(iscrPal, NULL, 0, 255, &Quit);
+	palTr->set(iscrPal, NULL, 0, 255, &vangers::legacy::quit());
 
-	Quit = 1;
-	while (Quit) {
+	vangers::legacy::quit() = 1;
+	while (vangers::legacy::quit()) {
 		palTr->quant();
 		SDL_Delay(10);
 	}
@@ -2579,7 +2561,7 @@ void LoadingRTO2::Init(int id) {
 	StandScreenPrepare();
 #endif
 	_MEM_STATISTIC_("\nBEFORE VMAP  -> ");
-	vMapPrepare(mapFName, CurrentWorld);
+	vMapPrepare(mapFName, vangers::legacy::current_world());
 	vMapInit();
 	_MEM_STATISTIC_("AFTER VMAP  -> ");
 
@@ -2604,16 +2586,16 @@ void LoadingRTO2::Init(int id) {
 
 #ifdef ACTINT
 	if (XGR_Obj.get_screen_scale_x() == 1) {
-		curGMap = new iGameMap(aScrDisp->curIbs->CenterX, aScrDisp->curIbs->CenterY, XSIDE, YSIDE);
+		curGMap = new iGameMap(aScrDisp->curIbs->CenterX, aScrDisp->curIbs->CenterY, vangers::legacy::xside(), vangers::legacy::yside());
 		COMPAS_RIGHT = DEFAULT_COMPAS_RIGHT;
 	} else {
 		curGMap = new iGameMap(XGR_MAXX / 2, XGR_MAXY / 2, XGR_MAXX / 2, XGR_MAXY / 2);
 		COMPAS_RIGHT = HD_COMPAS_RIGHT;
 	}
 #else
-	curGMap = new iGameMap(XGR_MAXX / 2, XGR_MAXY / 2, XSIDE, YSIDE);
+	curGMap = new iGameMap(XGR_MAXX / 2, XGR_MAXY / 2, vangers::legacy::xside(), vangers::legacy::yside());
 #endif
-	Redraw = 1;
+	vangers::legacy::redraw() = 1;
 
 	_MEM_STATISTIC_("AFTER curGMap  -> ");
 	loadingStatus = 0;
@@ -2658,7 +2640,7 @@ void FirstEscaveRTO::Init(int id) {
 #endif
 	_MEM_STATISTIC_("\nBEFORE FIRST ESCAVE RTO INIT -> ");
 #ifdef ISCREEN
-	CurrentWorld = 0;
+	vangers::legacy::current_world() = 0;
 	if (aciLoadLog) {
 		aciLoadData();
 		_MEM_STATISTIC_("AFTER ACILOADDATA INIT -> ");
@@ -2762,7 +2744,7 @@ void GameQuantRTO::Finit() {
 int GameQuantRTO::Quant(void) {
 	int ret = 0;
 #ifdef VANGERS_SCRIPTING
-	if (Pause <= 1) {
+	if (vangers::legacy::pause() <= 1) {
 		if (game_pause_layout_active) {
 			iStopPauseLayoutUI();
 			game_pause_layout_active = false;
@@ -2776,9 +2758,9 @@ int GameQuantRTO::Quant(void) {
 	HudTestBegin();
 	WorldMessageTestBegin();
 #endif
-	if (Pause <= 1 || NetworkON) {
-		if (Pause)
-			Pause++;
+	if (vangers::legacy::pause() <= 1 || vangers::legacy::network_on()) {
+		if (vangers::legacy::pause())
+			vangers::legacy::pause()++;
 
 		gameQuant();
 #ifdef VANGERS_SCRIPTING
@@ -2795,7 +2777,7 @@ int GameQuantRTO::Quant(void) {
 		// below never runs. Quant the interactive layout pause as an overlay
 		// instead of leaving the native ACS screen as the only UI.
 #ifdef VANGERS_SCRIPTING
-		if (Pause > 1 && NetworkON) {
+		if (vangers::legacy::pause() > 1 && vangers::legacy::network_on()) {
 			if (game_pause_layout_active) {
 				const int command = iQuantPauseLayoutUI();
 				if (command != 0) {
@@ -2805,7 +2787,7 @@ int GameQuantRTO::Quant(void) {
 						acsHandleExtEvent(ACS_GLOBAL_EXIT);
 					}
 					acsClosePauseScreen();
-					Pause = 0;
+					vangers::legacy::pause() = 0;
 				}
 			} else if (!game_pause_layout_tried) {
 				// The first native ACS frame is drawn by text_redraw. Take
@@ -2820,24 +2802,24 @@ int GameQuantRTO::Quant(void) {
 #endif
 		//		DBGCHECK
 		frame++;
-		if (++fps_frame == RTO_GAME_QUANT_TIMER) {
+		if (++fps_frame == vangers::legacy::rto_game_quant_timer()) {
 			sprintf(
 				fps_string,
 				"%.1f",
-				(double)(RTO_GAME_QUANT_TIMER) / (SDL_GetTicks() - fps_start) * 1000
+				(double)(vangers::legacy::rto_game_quant_timer()) / (SDL_GetTicks() - fps_start) * 1000
 			);
 #ifdef _LEGACY_VS_DEBUG
 			network_analysis(network_analysis_buffer, 0);
 #else
-			if (curGMap->prmFlag & PRM_FPS && NetworkON)
+			if (curGMap->prmFlag & PRM_FPS && vangers::legacy::network_on())
 				short_network_analysis(network_analysis_buffer);
 #endif
 			fps_frame = 0;
 			fps_start = SDL_GetTicks();
 		}
-		if (Redraw) {
+		if (vangers::legacy::redraw()) {
 			XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
-			Redraw = 0;
+			vangers::legacy::redraw() = 0;
 			frame = 0;
 			_Timer_ = SDL_GetTicks();
 			fps_start = SDL_GetTicks();
@@ -2874,7 +2856,7 @@ int GameQuantRTO::Quant(void) {
 					acsHandleExtEvent(ACS_GLOBAL_EXIT);
 				}
 				acsClosePauseScreen();
-				Pause = 0;
+				vangers::legacy::pause() = 0;
 				if (GamePauseTestEnabled()) {
 					const char *exit_mode = std::getenv("VANGERS_UI_TEST_PAUSE_EXIT");
 					GamePauseTestExit(
@@ -2882,18 +2864,18 @@ int GameQuantRTO::Quant(void) {
 																					 : "resume"
 					);
 				}
-				ret = GameQuantReturnValue;
-				GameQuantReturnValue = 0;
+				ret = vangers::legacy::game_quant_return_value();
+				vangers::legacy::game_quant_return_value() = 0;
 				return ret;
 			}
 			GamePauseTestCapture();
-			ret = GameQuantReturnValue;
-			GameQuantReturnValue = 0;
+			ret = vangers::legacy::game_quant_return_value();
+			vangers::legacy::game_quant_return_value() = 0;
 			return ret;
 		}
 #endif
-		if (GameQuantReturnValue || acsQuant()) {
-			Pause = 0;
+		if (vangers::legacy::game_quant_return_value() || acsQuant()) {
+			vangers::legacy::pause() = 0;
 		}
 #ifdef VANGERS_SCRIPTING
 		else if (!game_pause_layout_tried) {
@@ -2909,8 +2891,8 @@ int GameQuantRTO::Quant(void) {
 #endif
 	}
 
-	ret = GameQuantReturnValue;
-	GameQuantReturnValue = 0;
+	ret = vangers::legacy::game_quant_return_value();
+	vangers::legacy::game_quant_return_value() = 0;
 	// XGR_Flip();
 	return ret;
 }
@@ -3015,10 +2997,10 @@ void LoadingRTO3::Init(int id) {
 	XGR_MouseHide();
 	extern int actIntLog;
 	if (!actIntLog) {
-		palTr->set(palbuf, NULL, 0, 255, &Quit);
-		Quit = 1;
+		palTr->set(palbuf, NULL, 0, 255, &vangers::legacy::quit());
+		vangers::legacy::quit() = 1;
 		Uint64 cnt = CLOCK();
-		while (Quit) {
+		while (vangers::legacy::quit()) {
 			if (CLOCK() != cnt) {
 				palTr->quant();
 				cnt = CLOCK();
@@ -3041,7 +3023,7 @@ void LoadingRTO3::Init(int id) {
 	SetNext(RTO_SHOW_IMAGE_ID);
 	rtoSetNextID(RTO_SHOW_IMAGE_ID, RTO_MAIN_MENU_ID);
 
-	GameOverTrigger = GameOverID;
+	vangers::legacy::game_over_trigger() = GameOverID;
 	aciInitEndGame(GameOverID);
 }
 
@@ -3101,13 +3083,13 @@ void PalettePrepare(void) {
 	int i, j;
 	memset(palbufC, 0, 768);
 
-	if (CurrentWorld < MAIN_WORLD_MAX - 1) {
-		WorldPalCurrent = WorldTable[CurrentWorld]->escT[0]->Pbunch->currentStage;
-		light_modulation = WorldLightParam[CurrentWorld][WorldPalCurrent];
-		memcpy(palbufC, WorldPalData[WorldPalCurrent], 768);
+	if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
+		vangers::legacy::world_pal_current() = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
+		light_modulation = WorldLightParam[vangers::legacy::current_world()][vangers::legacy::world_pal_current()];
+		memcpy(palbufC, vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()], 768);
 	} else {
-		WorldPalCurrent = 0;
-		light_modulation = WorldLightParam[CurrentWorld][0];
+		vangers::legacy::world_pal_current() = 0;
+		light_modulation = WorldLightParam[vangers::legacy::current_world()][0];
 		XStream fpal(GetTargetName(vMap->paletteName), XS_IN);
 		fpal.read(palbufC, 768);
 		fpal.close();
@@ -3157,19 +3139,19 @@ void PalettePrepare(void) {
 		palbufInt[i * 3 + 2] = b;
 	}
 #endif
-	if (CurrentWorld < MAIN_WORLD_MAX - 1) {
-		for (k = 0; k < WorldPalNum; k++)
-			memcpy(WorldPalData[k] + 128 * 3, palbufOrg + 128 * 3, 128 * 3);
+	if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
+		for (k = 0; k < vangers::legacy::world_pal_num(); k++)
+			memcpy(vangers::legacy::world_pal_data()[k] + 128 * 3, palbufOrg + 128 * 3, 128 * 3);
 	};
 
-	if (CurrentWorld == WORLD_XPLO && ActD.SpobsDestroy) {
+	if (vangers::legacy::current_world() == WORLD_XPLO && ActD.SpobsDestroy) {
 		for (i = BEGCOLOR[SPOBS_PAL_TERRAIN] * 3; i <= ENDCOLOR[SPOBS_PAL_TERRAIN] * 3; i++)
 			palbuf[i] = palbufSrc[i] = palbufOrg[i] =
 				5 * (i - BEGCOLOR[SPOBS_PAL_TERRAIN] * 3) /
 				(3 * (ENDCOLOR[SPOBS_PAL_TERRAIN] - BEGCOLOR[SPOBS_PAL_TERRAIN]));
 	};
 
-	if (CurrentWorld == WORLD_THREALL && ActD.ThreallDestroy) {
+	if (vangers::legacy::current_world() == WORLD_THREALL && ActD.ThreallDestroy) {
 		for (j = 0; j < TERRAIN_MAX; j++) {
 			if (j == 3 || j == 5 || j == 6 || j == 4)
 				break;
@@ -3267,7 +3249,7 @@ void ComlineAnalyze(int argc, char **argv) {
 					break;
 				case 'I':
 				case 'i':
-					TimerMode = 1;
+					vangers::legacy::timer_mode() = 1;
 					break;
 #else
 				case 'S':
@@ -3365,15 +3347,15 @@ void KeyCenter(SDL_Event *key) {
 	switch (entry_scan_code) {
 	case SDL_SCANCODE_ESCAPE:
 #ifdef ESCAPE_EXIT
-		disconnect_from_server();
+		disconnect_from_server(vangers::legacy::runtime().network_session);
 		ErrH.Exit();
 #endif
 		std::cout << "road.KeyCenter:" << key << std::endl;
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 #ifdef ACTINT
 			acsScreenID = ACS_PAUSE_SCREEN1;
 #endif
-			Pause = 1;
+			vangers::legacy::pause() = 1;
 		}
 
 		//				  GameQuantReturnValue = RTO_LOADING3_ID;
@@ -3412,35 +3394,35 @@ void KeyCenter(SDL_Event *key) {
 	case SDL_SCANCODE_G:
 		mod = SDL_GetModState();
 		if (mod & SDL_KMOD_CTRL) {
-			double old_game_time_coeff = GAME_TIME_COEFF;
-			if (GAME_TIME_COEFF == 1) {
-				RTO_GAME_QUANT_TIMER = 1000 / 60;
-				GAME_TIME_COEFF = 3;
+			double old_game_time_coeff = vangers::legacy::game_time_coeff();
+			if (vangers::legacy::game_time_coeff() == 1) {
+				vangers::legacy::rto_game_quant_timer() = 1000 / 60;
+				vangers::legacy::game_time_coeff() = 3;
 			} else {
-				RTO_GAME_QUANT_TIMER = 1000 / 20;
-				GAME_TIME_COEFF = 1;
+				vangers::legacy::rto_game_quant_timer() = 1000 / 20;
+				vangers::legacy::game_time_coeff() = 1;
 			}
 			GameQuantRTO *p = (GameQuantRTO *)xtGetRuntimeObject(RTO_GAME_QUANT_ID);
-			p->SetTimer(RTO_GAME_QUANT_TIMER);
-			reconfigure_runtime_fps_scaled_state(old_game_time_coeff, GAME_TIME_COEFF);
+			p->SetTimer(vangers::legacy::rto_game_quant_timer());
+			reconfigure_runtime_fps_scaled_state(old_game_time_coeff, vangers::legacy::game_time_coeff());
 			// Toggle FPS
 		}
 		break;
 	case SDL_SCANCODE_F5:
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 			camera_rotate_enable = 1 - camera_rotate_enable;
 			aciSetCameraMenu();
 		}
 		break;
 	case SDL_SCANCODE_F6:
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 			camera_moving_xy_enable = 1 - camera_moving_xy_enable;
 			camera_moving_z_enable = 1 - camera_moving_z_enable;
 			aciSetCameraMenu();
 		}
 		break;
 	case SDL_SCANCODE_F7:
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 			camera_slope_enable = 1 - camera_slope_enable;
 			aciSetCameraMenu();
 		}
@@ -3448,21 +3430,21 @@ void KeyCenter(SDL_Event *key) {
 	}
 
 	if (iKeyPressed(iKEY_ZOOM_IN)) {
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 			if ((camera_zmin -= 8) < curGMap->xsize * MIN_ZOOM >> 8)
 				camera_zmin = curGMap->xsize * MIN_ZOOM >> 8;
 			record_camera_zoom_setting();
 		}
 	}
 	if (iKeyPressed(iKEY_ZOOM_OUT)) {
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 			if ((camera_zmin += 8) > curGMap->xsize * MAX_ZOOM >> 8)
 				camera_zmin = curGMap->xsize * MAX_ZOOM >> 8;
 			record_camera_zoom_setting();
 		}
 	}
 	if (iKeyPressed(iKEY_ZOOM_STANDART)) {
-		if (!Pause) {
+		if (!vangers::legacy::pause()) {
 			camera_zmin = curGMap->xsize;
 			record_camera_zoom_setting();
 		}
@@ -3570,8 +3552,8 @@ void iGameMap::change(int Dx, int Dy, int mode, int xcenter, int ycenter) {
 		if(x + sx + 2 >= getRX()) x = getRX() - sx - 2;
 		if(y + sy + 4 >= getRY()) y = getRY() - sy - 4;
 	*/
-	FirstDraw = 1;
-	Redraw = 1;
+	vangers::legacy::first_draw() = 1;
+	vangers::legacy::redraw() = 1;
 }
 
 void iGameMap::reset(void) {
@@ -3586,7 +3568,7 @@ void iGameMap::reset(void) {
 	TurnAngle = 0;
 	prmFlag = 0;
 	SlopeAngle = 0; // -Pi/4;
-	DepthShow = 0;
+	vangers::legacy::depth_show() = 0;
 	auto &settings_mgr = vangers::settings::settings_manager();
 	if (!settings_mgr.is_loaded())
 		settings_mgr.load();
@@ -3648,7 +3630,7 @@ void calc_view_factors() {
 	ScaleMapInvFlt = (double)curGMap->xsize / TurnSecX;
 	ScaleMap = round(ScaleMapFlt * 256);
 	ScaleMapInv = round(ScaleMapInvFlt * 256);
-	DepthShow = SlopeAngle < -PI / 512;
+	vangers::legacy::depth_show() = SlopeAngle < -PI / 512;
 
 	ModulatedNORMAL = (double)NORMAL * light_modulation / 256.;
 	Light =
@@ -3656,7 +3638,7 @@ void calc_view_factors() {
 
 	CurrShadowDirection = DBV(-Cos(TurnAngle), -Sin(TurnAngle), (double)SHADOWDEEP / 256.);
 
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		A_g2s = DBM(SlopeAngle, X_AXIS) * DBM(TurnAngle, Z_AXIS);
 		A_s2g = DBM(-TurnAngle, Z_AXIS) * DBM(-SlopeAngle, X_AXIS);
 	} else {
@@ -3718,12 +3700,12 @@ void iGameMap::draw(int self) {
 		SoundQuant();
 	}
 
-	if (GeneralSystemSkip && ++actQuantFrame >= (int)round(GAME_TIME_COEFF)) {
+	if (GeneralSystemSkip && ++actQuantFrame >= (int)round(vangers::legacy::game_time_coeff())) {
 		TickInventoryLayoutUI();
 		actIntQuant();
 		actQuantFrame = 0;
 	}
-	if (++uvsQuantFrame >= (int)round(GAME_TIME_COEFF)) {
+	if (++uvsQuantFrame >= (int)round(vangers::legacy::game_time_coeff())) {
 		uvsQuant();
 		uvsQuantFrame = 0;
 	}
@@ -3732,7 +3714,7 @@ void iGameMap::draw(int self) {
 		if (curGMap) {
 			BackD.restore();
 
-			if (++MLQuantFrame >= (int)round(GAME_TIME_COEFF)) {
+			if (++MLQuantFrame >= (int)round(vangers::legacy::game_time_coeff())) {
 				MLquant(); // Moveland animation frame is here!!!
 				MLQuantFrame = 0;
 			}
@@ -3743,8 +3725,8 @@ void iGameMap::draw(int self) {
 			}*/
 		}
 
-		if (DepthShow) {
-			if (SkipShow) {
+		if (vangers::legacy::depth_show()) {
+			if (vangers::legacy::skip_show()) {
 				// Наклон изображения
 				vMap->SlopTurnSkip(
 					TurnAngle, SlopeAngle, ViewZ, focus, ViewX, ViewY, xc, yc, xsize / 2, ysize / 2
@@ -3782,7 +3764,7 @@ void iGameMap::draw(int self) {
 				}
 		*/
 
-		if (!FirstDraw) {
+		if (!vangers::legacy::first_draw()) {
 			// zmod chat onscreen
 			if (message_dispatcher.ListSize > 0 && message_dispatcher.new_messages) {
 				XBuffer zChat;
@@ -3864,7 +3846,7 @@ void iGameMap::draw(int self) {
 					224 + 15,
 					-1
 				);
-				if (NetworkON)
+				if (vangers::legacy::network_on())
 					sysfont.drawtext(
 						xc - xside + 3, yc - yside + 32, network_analysis_buffer.address(), 255, -1
 					);
@@ -3909,7 +3891,7 @@ void iGameMap::draw(int self) {
 				break;
 
 			case 2:
-				if (!NetworkON)
+				if (!vangers::legacy::network_on())
 					message_mode = 0;
 				status.init();
 				status.SetDigits(8);
@@ -3929,7 +3911,7 @@ void iGameMap::draw(int self) {
 			ScreenQuant();
 		}
 
-		FirstDraw = 0;
+		vangers::legacy::first_draw() = 0;
 // 2D Rendring in game.
 #ifdef ACTINT
 		XGR_Obj.set_2d_render_buffer();
@@ -4175,7 +4157,7 @@ void ShowImageRTO::Init(int id) {
 	ShowImageMouseFlag = 0;
 	ShowImageKeyFlag = 0;
 
-	switch (GameOverTrigger) {
+	switch (vangers::legacy::game_over_trigger()) {
 	case GAME_OVER_EXPLOSION:
 		LastStartWTRACK(ST_GAMEOVER);
 		break;
@@ -4200,7 +4182,7 @@ void ShowImageRTO::Init(int id) {
 	case GAME_OVER_NETWORK:
 		break;
 	}
-	GameOverTrigger = -1;
+	vangers::legacy::game_over_trigger() = -1;
 #endif
 	_MEM_STATISTIC_("AFTER SHOW IMAGE RTO INIT -> ");
 }
@@ -4326,7 +4308,7 @@ void ShowAviRTO::Finit(void) {
 
 void set_map_to_fullscreen() {
 	curGMap->change(XGR_MAXX / 2, XGR_MAXY / 2, 0, XGR_MAXX / 2, XGR_MAXY / 2);
-	Redraw = 1;
+	vangers::legacy::redraw() = 1;
 
 	COMPAS_RIGHT = DEFAULT_COMPAS_RIGHT;
 }
@@ -4334,7 +4316,7 @@ void set_map_to_fullscreen() {
 void set_map_to_ibs(ibsObject *ibs) {
 	if (XGR_Obj.get_screen_scale_x() == 1) {
 		curGMap->change(ibs->SideX, ibs->SideY, 0, ibs->CenterX, ibs->CenterY);
-		Redraw = 1;
+		vangers::legacy::redraw() = 1;
 
 		COMPAS_RIGHT = DEFAULT_COMPAS_RIGHT;
 	} else {
@@ -4624,7 +4606,7 @@ void GameTimerON_OFF(void) {
 	if (!p)
 		return;
 	if (!p->Timer) {
-		p->SetTimer(RTO_GAME_QUANT_TIMER);
+		p->SetTimer(vangers::legacy::rto_game_quant_timer());
 	} else
 		p->SetTimer(0);
 }

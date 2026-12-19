@@ -1,13 +1,12 @@
 #include <cstdint>
 
+#include "legacy/legacy_state.h"
+
 #ifdef DEFINE_GAME_RTO_TIMERS
 #	define EXTERN /* nothing */
 #else
 #	define EXTERN extern
 #endif /* DEFINE_GAME_RTO_TIMERS */
-EXTERN int RTO_GAME_QUANT_TIMER;
-EXTERN double GAME_TIME_COEFF; // speed correction coefficient, use for static parameters only, like
-							   // bullet speed, animation speed...
 
 // TODO: stalkerg need timers kill!!!
 // const int  RTO_GAME_QUANT_TIMER	= 1000/20;
@@ -41,15 +40,13 @@ const int RTO_QUANT_FLAG = 0x02;
 const int RTO_FINIT_FLAG = 0x04;
 const int RTO_ALL_FLAGS = RTO_INIT_FLAG | RTO_QUANT_FLAG | RTO_FINIT_FLAG;
 
-extern int IsMainMenu;
-
 struct BaseRTO: XRuntimeObject {
 	int flags;
 	int NextID;
 
 	void SetNext(int id) {
 		NextID = id;
-		IsMainMenu = id == RTO_MAIN_MENU_ID;
+		vangers::legacy::is_main_menu() = id == RTO_MAIN_MENU_ID;
 	}
 	void SetFlag(int fl) {
 		flags |= fl;

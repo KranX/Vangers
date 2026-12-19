@@ -82,7 +82,6 @@ extern uchar *FireColorTable;
 extern int multi_analysis;
 extern int multi_draw;
 extern int RAM16;
-extern int GameQuantReturnValue;
 extern int aciKeyboardLocked;
 
 extern int aciWorldIndex;
@@ -92,17 +91,17 @@ extern int light_modulation;
 
 static inline int ruffa_gun_wait_ticks(void) {
 	int legacy_threshold = (RUFFA_GUN_WAIT * WeaponWaitTime) >> 8;
-	int ticks = (int)round((legacy_threshold + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((legacy_threshold + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int impulse_sensor_sound_cooldown_frames(void) {
-	int ticks = (int)round((5 + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((5 + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int should_emit_passing_wave(int ticks_left) {
-	int legacy_stride = (int)round(GAME_TIME_COEFF);
+	int legacy_stride = (int)round(vangers::legacy::game_time_coeff());
 	if (legacy_stride <= 1)
 		return (ticks_left & 3) != 0;
 
@@ -113,22 +112,22 @@ static inline int should_emit_passing_wave(int ticks_left) {
 }
 
 static inline int wall_collision_ticks(void) {
-	int ticks = (int)round((MAX_WALL_TIME - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((MAX_WALL_TIME - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int reaction_check_timeout_ticks(int legacy_threshold) {
-	int ticks = (int)round((legacy_threshold + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((legacy_threshold + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int traction_sample_window_ticks(void) {
-	int ticks = (int)round(MAX_TRACTION_CHECK * GAME_TIME_COEFF);
+	int ticks = (int)round(MAX_TRACTION_CHECK * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int traction_low_state_ticks(void) {
-	int ticks = (int)round((MAX_TRACTION_CHECK_TIME - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((MAX_TRACTION_CHECK_TIME - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -179,12 +178,12 @@ static inline int runtime_accumulated_scalar_step(double amount, double &accum) 
 }
 
 static inline int game_over_event_ticks(void) {
-	int ticks = (int)round((GAME_OVER_EVENT_TIME - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((GAME_OVER_EVENT_TIME - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int fire_garden_spawn_legacy_step(int time_left) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	if (ticks <= 1)
 		return 1;
 	if (time_left <= 0)
@@ -193,17 +192,17 @@ static inline int fire_garden_spawn_legacy_step(int time_left) {
 }
 
 static inline int ai_alarm_ticks(void) {
-	int ticks = (int)round((AI_MAX_ALARM_TIME - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((AI_MAX_ALARM_TIME - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int sensor_enable_ticks(void) {
-	int ticks = (int)round((20 - 1) * GAME_TIME_COEFF) + 1;
+	int ticks = (int)round((20 - 1) * vangers::legacy::game_time_coeff()) + 1;
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int threall_lava_damage_tick(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks <= 1 || !(frame % ticks);
 }
 
@@ -212,7 +211,7 @@ static inline int threall_lava_damage_tick(void) {
 static int mod_compass_world = -1;
 
 static bool mod_mode_compass_point(Vector *target) {
-	if (!NetworkON || !NetworkGameModeActive()) {
+	if (!vangers::legacy::network_on() || !NetworkGameModeActive()) {
 		return false;
 	}
 	int x = 0;
@@ -273,27 +272,27 @@ static void ClearVangerChangerLink(VangerUnit *p, int update_network) {
 };
 
 static inline int glorx_landslide_null_ticks(void) {
-	int ticks = (int)round((80 + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((80 + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int track_relocate_ticks(int legacy_threshold) {
-	int ticks = (int)round((legacy_threshold + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((legacy_threshold + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int ai_event_check_factor(int legacy_factor) {
-	int ticks = (int)round(legacy_factor * GAME_TIME_COEFF);
+	int ticks = (int)round(legacy_factor * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int prompt_prev_time_threshold_ticks(void) {
-	int ticks = (int)round(1500 * GAME_TIME_COEFF);
+	int ticks = (int)round(1500 * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
 static inline int way_recalc_timeout_ticks(int legacy_threshold) {
-	int ticks = (int)round((legacy_threshold + 1) * GAME_TIME_COEFF);
+	int ticks = (int)round((legacy_threshold + 1) * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -303,7 +302,7 @@ static inline int way_recalc_arm_next_quant(int legacy_threshold) {
 }
 
 static inline int bunch_cycle_palette_ticks(void) {
-	int ticks = (int)round(100 * GAME_TIME_COEFF);
+	int ticks = (int)round(100 * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -320,7 +319,6 @@ int *RudderAngleTable;
 extern TrackType HideTrack;
 
 int NumHumanModel = 1;
-int AdvancedView = 0;
 
 #ifdef TEST_TRACK
 Vector vGoTest;
@@ -371,7 +369,6 @@ Vector vInsectTarget;
 extern int aciProtractorEvent;
 extern int aciMechMessiahEvent;
 extern int uvsKronActive;
-extern uvsVanger *Gamer;
 
 extern int MAX_TABUTASK;
 
@@ -393,7 +390,6 @@ const int SKY_QUAKE_DELAY = 25;
 
 const int SIGNATOR_DELAY = 70;
 
-extern int Dead, Quit;
 
 int aiReadEvent, aiWriteEvent;
 int aiNumGlobalEvent[2][AI_EVENT_MAX];
@@ -696,7 +692,7 @@ void ActionUnit::InitEnvironment(void) {
 	};
 	int xt = getDistX(R_curr.x, ViewX);
 	int yt = getDistY(R_curr.y, ViewY);
-	if (DepthShow) {
+	if (vangers::legacy::depth_show()) {
 		double xx = A_g2s.a[0] * xt + A_g2s.a[1] * yt;
 		double yy = A_g2s.a[3] * xt + A_g2s.a[4] * yt;
 		double zz = A_g2s.a[6] * xt + A_g2s.a[7] * yt + ViewZ;
@@ -1000,7 +996,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 		};
 	};
 
-	if (NetworkON && !(Status & SOBJ_ACTIVE))
+	if (vangers::legacy::network_on() && !(Status & SOBJ_ACTIVE))
 		return;
 	int pa = Armor;
 	int s;
@@ -1010,7 +1006,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 	Armor = damage.armor;
 	Energy = damage.energy;
 
-	if (pa > 0 && Armor <= 0 && p && NetworkON && p->ID == ID_VANGER) {
+	if (pa > 0 && Armor <= 0 && p && vangers::legacy::network_on() && p->ID == ID_VANGER) {
 		switch (my_server_data.GameType) {
 		case VAN_WAR:
 			if (!(my_server_data.Van_War.TeamMode) ||
@@ -1100,7 +1096,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 
 void VangerUnit::DestroyCollision(int l_16, Object *p) {
 	int pa;
-	if (NetworkON && !(Status & SOBJ_ACTIVE))
+	if (vangers::legacy::network_on() && !(Status & SOBJ_ACTIVE))
 		return;
 
 	if ((Status & SOBJ_ACTIVE) && !(TabuUse & TABUTASK_COUNT_DAMAGE)) {
@@ -1113,7 +1109,7 @@ void VangerUnit::DestroyCollision(int l_16, Object *p) {
 
 	if (pa > 0 && Armor <= 0 && p) {
 		// NetDestroyID = GET_STATION(p->NetID);
-		if (NetworkON && p->ID == ID_VANGER) {
+		if (vangers::legacy::network_on() && p->ID == ID_VANGER) {
 			switch (my_server_data.GameType) {
 			case VAN_WAR:
 				if (!(my_server_data.Van_War.TeamMode) ||
@@ -1192,7 +1188,7 @@ void TrackUnit::WayInit(void) {
 void VangerUnit::Destroy(void) {
 	WaterParticleObject *wp;
 	int i;
-	if (DestroyFrame & (int)round(GAME_TIME_COEFF - 1)) {
+	if (DestroyFrame & (int)round(vangers::legacy::game_time_coeff() - 1)) {
 		DestroyFrame++;
 		return;
 	}
@@ -1326,17 +1322,17 @@ void VangerUnit::Destroy(void) {
 
 	if (DestroyPhase++ == 27) {
 		if (Status & SOBJ_ACTIVE) {
-			if (NetworkON) {
+			if (vangers::legacy::network_on()) {
 				NetStatisticUpdate(NET_STATISTICS_DEATH);
 				send_player_body(my_player_body);
 
 				ExternalMode = EXTERNAL_MODE_EARTH_PREPARE;
-				ExternalTime = 10 * GAME_TIME_COEFF;
+				ExternalTime = 10 * vangers::legacy::game_time_coeff();
 				PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
 
 				switch (my_server_data.GameType) {
 				case MECHOSOMA:
-					ChangeWorldConstraction = CurrentWorld;
+					ChangeWorldConstraction = vangers::legacy::current_world();
 					break;
 				case VAN_WAR:
 					if (my_server_data.Van_War.Nascency == -1)
@@ -1345,8 +1341,8 @@ void VangerUnit::Destroy(void) {
 						ChangeWorldConstraction = my_server_data.Van_War.Nascency;
 					break;
 				case PASSEMBLOSS:
-					if (NetworkON && NetworkGameModeActive())
-						ChangeWorldConstraction = CurrentWorld;
+					if (vangers::legacy::network_on() && NetworkGameModeActive())
+						ChangeWorldConstraction = vangers::legacy::current_world();
 					else if (UsedCheckNum == 0)
 						ChangeWorldConstraction = GloryPlaceData[0].World;
 					else {
@@ -1372,7 +1368,7 @@ void VangerUnit::Destroy(void) {
 					ChangeWorldConstraction = WORLD_FOSTRAL;
 
 					ExternalMode = EXTERNAL_MODE_LIGHT;
-					ExternalTime = 3 * GAME_TIME_COEFF;
+					ExternalTime = 3 * vangers::legacy::game_time_coeff();
 					//			StartHidePassage(ExternalTime);
 					PalCD.Set(CPAL_PASSAGE_TO, ExternalTime);
 					ExternalLock = 1;
@@ -1384,11 +1380,11 @@ void VangerUnit::Destroy(void) {
 					//					ObjectDestroy(this);
 					uvsPoint->destroy(PlayerDestroyFlag);
 					GameOverID = GAME_OVER_EXPLOSION;
-					GameQuantReturnValue = RTO_LOADING3_ID;
+					vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 				};
 			};
 		} else {
-			if (!NetworkON)
+			if (!vangers::legacy::network_on())
 				uvsPoint->destroy(PlayerDestroyFlag);
 			Status |= SOBJ_DISCONNECT;
 		};
@@ -2508,7 +2504,7 @@ void TrackUnit::Quant(void) {
 	vPoint = R_curr;
 	cycleTor(vPoint.x, vPoint.y);
 
-	if (frame % (int)GAME_TIME_COEFF == 0)
+	if (frame % (int)vangers::legacy::game_time_coeff() == 0)
 		for (i = 0; i < n_wheels; i++)
 			if (!PrevWheelFlag[i])
 				PrevWheelY[i] = 0;
@@ -2728,7 +2724,7 @@ void ActionDispatcher::Open(Parser &in) {
 			HideTrack.InitTrace(MaxMobility[i],0,WayMap[i],0);
 		};*/
 
-	switch (CurrentWorld) {
+	switch (vangers::legacy::current_world()) {
 	case WORLD_FOSTRAL:
 		FlyTaskFirstY = 14700;
 		FlyTaskLastY = 1781;
@@ -2815,7 +2811,7 @@ void ActionDispatcher::Close(void) {
 		ProtractorLight = NULL;
 	};
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		p = (VangerUnit *)Tail;
 		while (p) {
 			if (p->Status & SOBJ_ACTIVE) {
@@ -2937,8 +2933,8 @@ void ActionDispatcher::Quant(void) {
 		BigZek = NULL;
 
 		if (Active && Active->uvsPoint->Pworld &&
-			Active->uvsPoint->Pworld->gIndex == CurrentWorld) {
-			if (NetworkON) {
+			Active->uvsPoint->Pworld->gIndex == vangers::legacy::current_world()) {
+			if (vangers::legacy::network_on()) {
 				drop_log = 0;
 				RaceTxtBuff.init();
 				aciRacingFlag = 1;
@@ -2981,7 +2977,7 @@ void ActionDispatcher::Quant(void) {
 							if (pd->status == GAMING_STATUS) {
 								if (pd->body.kills >= my_server_data.Van_War.MaxKills)
 									drop_log = 1;
-								if (pd->client_ID != GlobalStationID) {
+								if (pd->client_ID != vangers::legacy::global_station()) {
 									if ((pd->body.kills - pd->body.deaths) > n_current)
 										n_position++;
 									else {
@@ -3000,20 +2996,20 @@ void ActionDispatcher::Quant(void) {
 					if (age_of_current_game() >= my_server_data.Van_War.MaxTime * 60 || drop_log) {
 						GameOverID = GAME_OVER_NETWORK;
 						ActD.Active->Status |= SOBJ_DISCONNECT;
-						GameQuantReturnValue = RTO_LOADING3_ID;
+						vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 					};
 					break;
 				case PASSEMBLOSS: {
 					strcpy(aciCurRaceType, "PMB");
 					Vector mod_target;
-					const bool mod_race = NetworkON && NetworkGameModeActive();
+					const bool mod_race = vangers::legacy::network_on() && NetworkGameModeActive();
 					const bool has_mod_target =
 						mod_race && mod_mode_compass_point(&mod_target);
 					const bool checkpoint_valid =
 						mod_race ? has_mod_target : UsedCheckNum < GloryPlaceNum;
 					const int checkpoint_world =
 						mod_race
-							? (has_mod_target ? mod_compass_world : CurrentWorld)
+							? (has_mod_target ? mod_compass_world : vangers::legacy::current_world())
 							: (UsedCheckNum < GloryPlaceNum ? GloryPlaceData[UsedCheckNum].World
 															: -1);
 					const Vector checkpoint_position =
@@ -3028,7 +3024,7 @@ void ActionDispatcher::Quant(void) {
 					n_current = my_player_body.PassemblossStat.CheckpointLighting;
 					while (pd) {
 						if (pd->status == GAMING_STATUS) {
-							if (pd->client_ID != GlobalStationID) {
+							if (pd->client_ID != vangers::legacy::global_station()) {
 								if (pd->body.PassemblossStat.CheckpointLighting > n_current)
 									n_position++;
 								else {
@@ -3040,9 +3036,9 @@ void ActionDispatcher::Quant(void) {
 											if (pd->body.PassemblossStat.MaxTime ==
 													my_player_body.PassemblossStat.MaxTime &&
 												checkpoint_valid) {
-												if (pd->body.world == CurrentWorld) {
-													if (checkpoint_world == CurrentWorld) {
-														if (CurrentWorld < MAIN_WORLD_MAX - 1) {
+												if (pd->body.world == vangers::legacy::current_world()) {
+													if (checkpoint_world == vangers::legacy::current_world()) {
+														if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 															if (abs(pd->y - checkpoint_position.y) <
 																abs(ActD.Active->R_curr.y -
 																	checkpoint_position.y))
@@ -3059,10 +3055,10 @@ void ActionDispatcher::Quant(void) {
 														};
 													} else {
 														pass = GetPassage(
-															CurrentWorld, checkpoint_world
+															vangers::legacy::current_world(), checkpoint_world
 														);
 														if (pass) {
-															if (CurrentWorld < MAIN_WORLD_MAX - 1) {
+															if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 																if (abs(pd->y - pass->pos_y) <
 																	abs(ActD.Active->R_curr.y -
 																		pass->pos_y))
@@ -3084,7 +3080,7 @@ void ActionDispatcher::Quant(void) {
 															pd->body.world, checkpoint_world
 														) <
 														uvsWorldToCross(
-															CurrentWorld, checkpoint_world
+															vangers::legacy::current_world(), checkpoint_world
 														))
 														n_position++;
 												};
@@ -3140,7 +3136,7 @@ void ActionDispatcher::Quant(void) {
 								my_server_data.Mechosoma.ProductQuantity2) {
 							GameOverID = GAME_OVER_NETWORK;
 							ActD.Active->Status |= SOBJ_DISCONNECT;
-							GameQuantReturnValue = RTO_LOADING3_ID;
+							vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 						};
 					} else {
 						pd = players_list.first();
@@ -3150,7 +3146,7 @@ void ActionDispatcher::Quant(void) {
 									my_player_body.MechosomaStat.ItemCount2;
 						while (pd) {
 							if (pd->status == GAMING_STATUS) {
-								if (pd->client_ID != GlobalStationID) {
+								if (pd->client_ID != vangers::legacy::global_station()) {
 									if ((pd->body.MechosomaStat.ItemCount1 +
 											pd->body.MechosomaStat.ItemCount2) > n_current)
 										n_position++;
@@ -3180,7 +3176,7 @@ void ActionDispatcher::Quant(void) {
 				};
 				strcpy(aciCurRaceInfo, RaceTxtBuff.GetBuf());
 			} else {
-				switch (CurrentWorld) {
+				switch (vangers::legacy::current_world()) {
 				case WORLD_FOSTRAL:
 					if (uvsCurrentCycle == 1 && Active->VangerRaceStatus == VANGER_RACE_ELR) {
 						RaceTxtBuff.init();
@@ -3377,7 +3373,7 @@ void ActionDispatcher::Quant(void) {
 		p = (VangerUnit *)(p->NextTypeList);
 	};
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		p = (VangerUnit *)Tail;
 		while (p) {
 			if (p->Status & SOBJ_DISCONNECT) {
@@ -3562,7 +3558,7 @@ int VangerUnit::test_objects_collision() {
 		};
 	};
 
-	if (!NetworkON || (Status & SOBJ_ACTIVE)) {
+	if (!vangers::legacy::network_on() || (Status & SOBJ_ACTIVE)) {
 		p = (BaseObject *)(ItemD.Tail);
 		while (p) {
 			if (p->Visibility == VISIBLE && (!mole_on || !(((Object *)(p))->analysis_off)))
@@ -4134,7 +4130,7 @@ void InsectUnit::Touch(GeneralObject *p) {
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::GOLD_BEEB, 1);
 			else if (touch.beeb_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BEEB, 1);
-			if (NetworkON) {
+			if (vangers::legacy::network_on()) {
 				my_player_body.beebos = aiGetHotBug();
 				send_player_body(my_player_body);
 			};
@@ -4176,7 +4172,7 @@ void VangerUnit::DrawQuant(void) {
 		if (Status & SOBJ_ACTIVE) {
 			if (!mole_on) {
 				if (dynamic_state & TOUCH_OF_AIR) {
-					if (CurrentWorld != WORLD_KHOX)
+					if (vangers::legacy::current_world() != WORLD_KHOX)
 						AddOxigenResource();
 				} else {
 					if (!(dynamic_state & TOUCH_OF_WATER))
@@ -4185,9 +4181,9 @@ void VangerUnit::DrawQuant(void) {
 			};
 
 			if (dynamic_state & TOUCH_OF_WATER) {
-				if (CurrentWorld == WORLD_THREALL) {
+				if (vangers::legacy::current_world() == WORLD_THREALL) {
 					if (threall_lava_damage_tick()) {
-						if (NetworkON)
+						if (vangers::legacy::network_on())
 							BulletCollision((MaxEnergy + MaxArmor) / 150, NULL);
 						else
 							BulletCollision((MaxEnergy + MaxArmor) / 20, NULL);
@@ -4209,7 +4205,7 @@ void VangerUnit::DrawQuant(void) {
 			};
 		} else {
 			if (dynamic_state & TOUCH_OF_WATER) {
-				if (CurrentWorld == WORLD_THREALL) {
+				if (vangers::legacy::current_world() == WORLD_THREALL) {
 					if (threall_lava_damage_tick())
 						BulletCollision(Energy / 20, NULL);
 				} else {
@@ -4228,7 +4224,7 @@ void VangerUnit::DrawQuant(void) {
 	PlayerData *pl;
 	int cclx, ccly, ccrx, ccry, ccm;
 
-	if (NetworkON && (Status & SOBJ_AUTOMAT)) {
+	if (vangers::legacy::network_on() && (Status & SOBJ_AUTOMAT)) {
 		pl = players_list.first();
 		while (pl) {
 			if (uvsPoint == ((uvsVanger *)(pl->uvsPoint)) && pl->name) {
@@ -4501,7 +4497,7 @@ void VangerUnit::Quant(void) {
 	while (p) {
 		switch (p->ActIntBuffer.type) {
 		case ACI_COPTE_RIG:
-			if (PowerFlag & VANGER_POWER_FLY && CurrentWorld != WORLD_KHOX) {
+			if (PowerFlag & VANGER_POWER_FLY && vangers::legacy::current_world() != WORLD_KHOX) {
 				UseDeviceMask |= DEVICE_MASK_COPTE;
 				CoptePoint = p;
 			};
@@ -4519,19 +4515,19 @@ void VangerUnit::Quant(void) {
 			};
 			break;
 		case ACI_ELEECH:
-			if (CurrentWorld == WORLD_FOSTRAL)
+			if (vangers::legacy::current_world() == WORLD_FOSTRAL)
 				VangerRaceStatus = VANGER_RACE_ELR;
 			break;
 		case ACI_KERNOBOO:
-			if (CurrentWorld == WORLD_GLORX)
+			if (vangers::legacy::current_world() == WORLD_GLORX)
 				VangerRaceStatus = VANGER_RACE_KRW;
 			break;
 		case ACI_PIPETKA:
-			if (CurrentWorld == WORLD_GLORX)
+			if (vangers::legacy::current_world() == WORLD_GLORX)
 				VangerRaceStatus = VANGER_RACE_PPS;
 			break;
 		case ACI_WEEZYK:
-			if (CurrentWorld == WORLD_NECROSS)
+			if (vangers::legacy::current_world() == WORLD_NECROSS)
 				VangerRaceStatus = VANGER_RACE_ZLP;
 			break;
 		case ACI_PROTRACTOR:
@@ -4544,7 +4540,7 @@ void VangerUnit::Quant(void) {
 		p = p->NextDeviceList;
 	};
 
-	if ((Status & SOBJ_ACTIVE) && CurrentWorld == WORLD_NECROSS && uvsCurrentCycle == 1 &&
+	if ((Status & SOBJ_ACTIVE) && vangers::legacy::current_world() == WORLD_NECROSS && uvsCurrentCycle == 1 &&
 		uvsGamerWaitGame)
 		VangerRaceStatus = VANGER_RACE_ZLP;
 
@@ -4601,7 +4597,7 @@ void VangerUnit::Quant(void) {
 		};
 	};
 
-	if (NetworkON && !(Status & SOBJ_ACTIVE)) {
+	if (vangers::legacy::network_on() && !(Status & SOBJ_ACTIVE)) {
 		/*		if(aciWorldIndex != -1){
 					uvsPoint -> Pworld = WorldTable[aciWorldIndex];
 					aciWorldIndex = -1;
@@ -4663,7 +4659,7 @@ void VangerUnit::Quant(void) {
 		};
 
 		GetTrackVector();
-		if (CurrentWorld == WORLD_GLORX && !NetworkON) {
+		if (vangers::legacy::current_world() == WORLD_GLORX && !vangers::legacy::network_on()) {
 			if (NullTime >= glorx_landslide_null_ticks()) {
 				cAlpha = RND(PI * 2);
 				for (i = 0; i < 4; i++) {
@@ -4734,7 +4730,7 @@ void VangerUnit::Quant(void) {
 					ExternalObject = NULL;
 
 					ExternalMode = EXTERNAL_MODE_FREE_IN;
-					ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+					ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 					CreateParticleRotor(R_curr, 83);
 					PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
 					ExternalDraw = 0;
@@ -4748,7 +4744,7 @@ void VangerUnit::Quant(void) {
 
 			if (aciTeleportEvent != 0) {
 				if (!(Status & SOBJ_AUTOMAT)) {
-					ExternalTime = CHANGE_VANGER_TIME * GAME_TIME_COEFF;
+					ExternalTime = CHANGE_VANGER_TIME * vangers::legacy::game_time_coeff();
 					ExternalLock = 1;
 					ExternalObject = NULL;
 					ExternalMode = EXTERNAL_MODE_IN_VANGER;
@@ -4816,7 +4812,7 @@ void VangerUnit::Quant(void) {
 				};
 			};
 			GetTrackVector();
-			if (CurrentWorld == WORLD_GLORX && !NetworkON) {
+			if (vangers::legacy::current_world() == WORLD_GLORX && !vangers::legacy::network_on()) {
 				if (NullTime >= glorx_landslide_null_ticks()) {
 					cAlpha = RND(PI * 2);
 					for (i = 0; i < 4; i++) {
@@ -4835,7 +4831,7 @@ void VangerUnit::Quant(void) {
 		};
 	};
 
-	if (!NetworkON && CurrentWorld == WORLD_KHOX && ExternalMode == EXTERNAL_MODE_NORMAL &&
+	if (!vangers::legacy::network_on() && vangers::legacy::current_world() == WORLD_KHOX && ExternalMode == EXTERNAL_MODE_NORMAL &&
 		!PalIterLock && PalCD.PalEnable) {
 		if (KhoxPoison < 0) {
 			UseOxigenResource();
@@ -4852,7 +4848,7 @@ void VangerUnit::Quant(void) {
 	if (uvsPoint)
 		uvsPoint->update(R_curr.x, R_curr.y);
 
-	if (NetworkON && (Status & SOBJ_ACTIVE)) {
+	if (vangers::legacy::network_on() && (Status & SOBJ_ACTIVE)) {
 		// Content modes finish the race directly from the relay chain; do not
 		// route the player through the legacy post-checkpoint passage.
 		if (!NetworkGameModeActive() && my_server_data.GameType == PASSEMBLOSS &&
@@ -4862,7 +4858,7 @@ void VangerUnit::Quant(void) {
 			ExternalObject = NULL;
 
 			ExternalMode = EXTERNAL_MODE_FREE_IN;
-			ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+			ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 			CreateParticleRotor(R_curr, 83);
 			PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
 			ExternalDraw = 0;
@@ -4945,7 +4941,7 @@ void VangerUnit::Quant(void) {
 					ClearVangerChangerLink(this, 1);
 				} else {
 					if (NetChanger == GET_STATION(VangerChanger->NetID) &&
-						VangerChanger->NetChanger == GlobalStationID && VangerChangerCount == 2)
+						VangerChanger->NetChanger == vangers::legacy::global_station() && VangerChangerCount == 2)
 						VangerChangerCount = 1;
 				};
 			} else {
@@ -5013,7 +5009,7 @@ void VangerUnit::TerrainQuant(void) {
 	int l;
 
 	if (vangers::core::ShouldScanTerrainBarrels(
-			CurrentWorld, CurrentWorld == 2 && check_terrain_type(7)
+			vangers::legacy::current_world(), vangers::legacy::current_world() == 2 && check_terrain_type(7)
 		)) {
 		y0 = R_curr.y - EXPLOSION_BARELL_RADIUS;
 		y1 = R_curr.y + EXPLOSION_BARELL_RADIUS;
@@ -5063,7 +5059,7 @@ void VangerUnit::InitEnvironment(void) {
 	vTarget = Vector(0, 0, 0);
 	NumCalcUnit = 0;
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (VangerChanger) {
 			if (!CheckLiveVangerPointer(VangerChanger)) {
 				ClearVangerChangerLink(this, Status & SOBJ_ACTIVE);
@@ -5110,7 +5106,7 @@ void VangerUnit::InitEnvironment(void) {
 		};
 	};
 
-	if (!NetworkON || (Status & SOBJ_ACTIVE)) {
+	if (!vangers::legacy::network_on() || (Status & SOBJ_ACTIVE)) {
 		ExternalLastSensor = ExternalSensor;
 		ExternalSensor = NULL;
 
@@ -5264,7 +5260,7 @@ void VangerUnit::InitEnvironment(void) {
 				else
 					i = FindFirstStatic(y0, y1, (StaticObject **)SensorSortedData, SnsTableSize);
 
-				switch (CurrentWorld) {
+				switch (vangers::legacy::current_world()) {
 				case WORLD_HMOK:
 					if (ActD.hMokKeyEnable && i > -1) {
 						do {
@@ -5372,17 +5368,17 @@ void VangerUnit::InitEnvironment(void) {
 
 					if (ActD.SpobsEntrance) {
 						if (!ActD.CameraModifier) {
-							camera_direct(1650, 820, 1 << 8, 0, 0, 20 * GAME_TIME_COEFF);
-							ActD.CameraModifier = 20 * GAME_TIME_COEFF;
+							camera_direct(1650, 820, 1 << 8, 0, 0, 20 * vangers::legacy::game_time_coeff());
+							ActD.CameraModifier = 20 * vangers::legacy::game_time_coeff();
 						} else {
 							if (ActD.CameraModifier == 1) {
-								camera_direct(1650, 820, 1 << 8, 0, 0, 1 * GAME_TIME_COEFF);
+								camera_direct(1650, 820, 1 << 8, 0, 0, 1 * vangers::legacy::game_time_coeff());
 							} else
 								ActD.CameraModifier--;
 						};
 					} else {
 						if (ActD.CameraModifier) {
-							camera_direct(R_curr.x, R_curr.y, 1 << 8, 0, 0, 20 * GAME_TIME_COEFF);
+							camera_direct(R_curr.x, R_curr.y, 1 << 8, 0, 0, 20 * vangers::legacy::game_time_coeff());
 							ActD.CameraModifier = 0;
 						};
 					};
@@ -5398,7 +5394,7 @@ void VangerUnit::InitEnvironment(void) {
 									if (R_curr.z > ((SensorDataType *)(st))->z0 - radius &&
 										R_curr.z < ((SensorDataType *)(st))->z1 + radius) {
 										if (!strcmp(((SensorDataType *)(st))->Name, "SIGN")) {
-											if (!NetworkON && ActD.Active &&
+											if (!vangers::legacy::network_on() && ActD.Active &&
 												ActD.Active->ExternalMode == EXTERNAL_MODE_NORMAL &&
 												ActD.Active->ExternalDraw && !ActD.ThreallDestroy) {
 												vCheck.y = getDistY(st->R_curr.y, R_curr.y);
@@ -5683,7 +5679,7 @@ void VangerUnit::StopTouchSensor(SensorDataType *p) {
 
 void VangerUnit::Touch(GeneralObject *p) {
 	const vangers::core::VangerCollisionPlan collision = vangers::core::PlanVangerCollision(
-		p->ID == ID_VANGER, NetworkON != 0, (Status & SOBJ_ACTIVE) != 0, BeebonationFlag != 0
+		p->ID == ID_VANGER, vangers::legacy::network_on() != 0, (Status & SOBJ_ACTIVE) != 0, BeebonationFlag != 0
 	);
 	if (collision.event)
 		PUT_GLOBAL_EVENT(AI_EVENT_COLLISION, ID_VANGER, p, this);
@@ -5707,7 +5703,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 	case SensorTypeList::TRAP:
 	case SensorTypeList::TRAIN:
 		if (ActD.PassageTouchEnable)
-			ActD.PassageTouchEnable = MAX_PASSAGE_DELAY * GAME_TIME_COEFF;
+			ActD.PassageTouchEnable = MAX_PASSAGE_DELAY * vangers::legacy::game_time_coeff();
 		if (!BeebonationFlag) {
 			if (ExternalSensor) {
 				if (ExternalSensor == ExternalObject && ExternalObject != p)
@@ -5933,7 +5929,7 @@ void VangerUnit::SensorQuant(void) {
 						ExternalMode = EXTERNAL_MODE_SPOT_IN;
 						ExternalLock = 1;
 						if (Visibility == VISIBLE) {
-							ExternalTime = ExternalSensor->Owner->DeactiveTime * GAME_TIME_COEFF;
+							ExternalTime = ExternalSensor->Owner->DeactiveTime * vangers::legacy::game_time_coeff();
 							//								SOUND_ENTRANCE();
 						} else
 							ExternalTime = 0;
@@ -5945,7 +5941,7 @@ void VangerUnit::SensorQuant(void) {
 					ExternalLock = 1;
 					if (Visibility == VISIBLE) {
 						//							SOUND_ENTRANCE();
-						ExternalTime = ExternalSensor->Owner->DeactiveTime * GAME_TIME_COEFF;
+						ExternalTime = ExternalSensor->Owner->DeactiveTime * vangers::legacy::game_time_coeff();
 					} else
 						ExternalTime = 0;
 					ExternalObject = ExternalSensor;
@@ -5959,7 +5955,7 @@ void VangerUnit::SensorQuant(void) {
 						(aiLocalTarget->Obj).EnterT ==
 							((EnterEngine *)(ExternalSensor->Owner))->Owner) {
 						if (Visibility == VISIBLE) {
-							ExternalTime = ExternalSensor->Owner->DeactiveTime * GAME_TIME_COEFF;
+							ExternalTime = ExternalSensor->Owner->DeactiveTime * vangers::legacy::game_time_coeff();
 							//								SOUND_ENTRANCE();
 						} else
 							ExternalTime = 0;
@@ -5970,7 +5966,7 @@ void VangerUnit::SensorQuant(void) {
 					};
 				} else {
 					if (Visibility == VISIBLE) {
-						ExternalTime = ExternalSensor->Owner->DeactiveTime * GAME_TIME_COEFF;
+						ExternalTime = ExternalSensor->Owner->DeactiveTime * vangers::legacy::game_time_coeff();
 						//							SOUND_ENTRANCE();
 					} else
 						ExternalTime = 0;
@@ -5991,7 +5987,7 @@ void VangerUnit::SensorQuant(void) {
 
 						ExternalMode = EXTERNAL_MODE_PASS_IN;
 						if (Visibility == VISIBLE) {
-							ExternalTime = ExternalSensor->Owner->DeactiveTime * GAME_TIME_COEFF;
+							ExternalTime = ExternalSensor->Owner->DeactiveTime * vangers::legacy::game_time_coeff();
 							CreateParticleRotor(ExternalSensor->R_curr, ExternalSensor->radius);
 							if (Status & SOBJ_ACTIVE) {
 								camera_direct(
@@ -6024,7 +6020,7 @@ void VangerUnit::SensorQuant(void) {
 							ExternalMode = EXTERNAL_MODE_PASS_IN;
 							if (Visibility == VISIBLE) {
 								ExternalTime =
-									ExternalSensor->Owner->DeactiveTime * GAME_TIME_COEFF;
+									ExternalSensor->Owner->DeactiveTime * vangers::legacy::game_time_coeff();
 								CreateParticleRotor(ExternalSensor->R_curr, ExternalSensor->radius);
 								if (Status & SOBJ_ACTIVE) {
 									camera_direct(
@@ -6047,7 +6043,7 @@ void VangerUnit::SensorQuant(void) {
 
 							NetFunction83Time = NetGlobalTime;
 							ShellUpdateFlag = 1;
-							if (CurrentWorld == WORLD_ARKONOY &&
+							if (vangers::legacy::current_world() == WORLD_ARKONOY &&
 								(PowerFlag & VANGER_POWER_RUFFA_GUN))
 								uvsCheckKronIventTabuTask(UVS_KRON_EVENT::ARK_NOY, 0);
 						};
@@ -6080,7 +6076,7 @@ void VangerUnit::SensorQuant(void) {
 					ExternalMode = EXTERNAL_MODE_EARTH_IN;
 					aciSendEvent2actint(ACI_LOCK_INTERFACE, NULL);
 					if (Visibility == VISIBLE) {
-						ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+						ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 						CreateParticleRotor(ExternalSensor->R_curr, ExternalSensor->radius);
 						if (Status & SOBJ_ACTIVE) {
 							camera_direct(
@@ -6353,7 +6349,7 @@ void VangerUnit::SensorQuant(void) {
 	case EXTERNAL_MODE_DARK:
 		ExternalTime--;
 		if (ExternalTime <= 0) {
-			ExternalTime = 10 * GAME_TIME_COEFF;
+			ExternalTime = 10 * vangers::legacy::game_time_coeff();
 			PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
 			ExternalMode = EXTERNAL_MODE_EARTH_PREPARE;
 		};
@@ -6361,7 +6357,7 @@ void VangerUnit::SensorQuant(void) {
 	case EXTERNAL_MODE_LIGHT:
 		ExternalTime--;
 		if (ExternalTime <= 0) {
-			ExternalTime = 5 * GAME_TIME_COEFF;
+			ExternalTime = 5 * vangers::legacy::game_time_coeff();
 			PalCD.Set(CPAL_PASSAGE_FROM, ExternalTime);
 			ExternalMode = EXTERNAL_MODE_DARK;
 			for (i = 0; i < 5; i++)
@@ -6375,7 +6371,7 @@ void VangerUnit::SensorQuant(void) {
 		if (ExternalTime <= 0) {
 			ExternalMode = EXTERNAL_MODE_NORMAL;
 			ExternalLock = 0;
-			if (ChangeWorldConstraction != -1 && ChangeWorldConstraction != CurrentWorld) {
+			if (ChangeWorldConstraction != -1 && ChangeWorldConstraction != vangers::legacy::current_world()) {
 				uvsPoint->Pworld = WorldTable[ChangeWorldConstraction];
 				uvsPoint->Pescave = uvsPoint->Pworld->escT[0];
 				uvsPoint->Pspot = NULL;
@@ -6419,7 +6415,7 @@ void VangerUnit::SensorQuant(void) {
 				ExternalMode = EXTERNAL_MODE_NORMAL;
 				ExternalLock = 0;
 				Go2Universe();
-				if (!NetworkON) {
+				if (!vangers::legacy::network_on()) {
 					uvsPoint->Ppassage = ((PassageEngine *)(ExternalObject->Owner))->uvsPort;
 					uvsPoint->Event(UVS_EVENT::PASSAGE_ARRIVAL);
 				};
@@ -6453,7 +6449,7 @@ void VangerUnit::SensorQuant(void) {
 		ExternalTime--;
 		if (ExternalTime <= 0) {
 			ExternalMode = EXTERNAL_MODE_FREE_IN;
-			ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+			ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 			CreateParticleRotor(R_curr, 83);
 			//				StartHidePassage(ExternalTime);
 			PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
@@ -6472,12 +6468,12 @@ void VangerUnit::SensorQuant(void) {
 			ExternalLock = 0;
 			Go2Universe();
 
-			if (NetworkON && !NetworkGameModeActive() &&
+			if (vangers::legacy::network_on() && !NetworkGameModeActive() &&
 				my_server_data.GameType == PASSEMBLOSS &&
 				NetworkGameModeCheckpointCount() == 0 && UsedCheckNum >= GloryPlaceNum) {
 				GameOverID = GAME_OVER_NETWORK;
 				Status |= SOBJ_DISCONNECT;
-				GameQuantReturnValue = RTO_LOADING3_ID;
+				vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 			} else {
 				uvsPoint->Event(UVS_EVENT::GO_NEW_WORLD);
 				NewWorldX = ViewX;
@@ -6527,7 +6523,7 @@ void VangerUnit::SensorQuant(void) {
 			};
 			//				if(!NetworkON) uvsPoint -> destroy(PlayerDestroyFlag);
 			Status |= SOBJ_DISCONNECT;
-			GameQuantReturnValue = RTO_LOADING3_ID;
+			vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 		};
 		break;
 	case EXTERNAL_MODE_IN_VANGER: // teleport from mehos
@@ -6769,7 +6765,7 @@ void VangerUnit::Free(void) {
 };
 
 void VangerUnit::CreateVangerUnit(void) {
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (Status & SOBJ_ACTIVE) {
 			NetID = CREATE_NET_ID(NID_VANGER);
 			ShellNetID = (NetID & (~(63 << 16))) | NID_SHELL;
@@ -6843,7 +6839,7 @@ void VangerUnit::CreateVangerUnit(void) {
 
 	CheckPointCount = 0;
 
-	MaxKhoxPoison = KhoxPoison = (300 << 8) * GAME_TIME_COEFF;
+	MaxKhoxPoison = KhoxPoison = (300 << 8) * vangers::legacy::game_time_coeff();
 
 	VangerChanger = NULL;
 	VangerChangerCount = 0;
@@ -6908,7 +6904,7 @@ void VangerUnit::AddFree(void) {
 		if (vSetVangerFlag != -1) {
 			ExternalMode = EXTERNAL_MODE_OUT_VANGER;
 			ExternalObject = NULL;
-			ExternalTime = CHANGE_VANGER_TIME * GAME_TIME_COEFF;
+			ExternalTime = CHANGE_VANGER_TIME * vangers::legacy::game_time_coeff();
 			ExternalLock = 0;
 			ExternalDraw = 1;
 			switch_analysis(1);
@@ -6930,12 +6926,12 @@ void VangerUnit::AddFree(void) {
 		} else {
 			ExternalMode = EXTERNAL_MODE_PASS_OUT;
 			ExternalObject = NULL;
-			ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+			ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 			ExternalLock = 1;
 			ExternalDraw = 0;
 			switch_analysis(1);
 			CreateParticleMechos(R_curr, 500);
-			if (!NetworkON || !PalIterLock)
+			if (!vangers::legacy::network_on() || !PalIterLock)
 				PalCD.Set(CPAL_SHOW_PASSAGE, ExternalTime);
 			if (ChangeArmor != -1 && ChangeEnergy != -1) {
 				Energy = ChangeEnergy;
@@ -6944,12 +6940,12 @@ void VangerUnit::AddFree(void) {
 			set_3D(SET_3D_DIRECT_PLACE, R_curr.x, R_curr.y, 255, 0, -Angle, 0);
 		};
 	} else {
-		if (NetworkON && Visibility == VISIBLE && pNetPlayer &&
+		if (vangers::legacy::network_on() && Visibility == VISIBLE && pNetPlayer &&
 			GetDistTime(NetGlobalTime, pNetPlayer->body.BirthTime) <
-				256 * 5 + 256 * (ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF) / 20) {
+				256 * 5 + 256 * (ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff()) / 20) {
 			ExternalMode = EXTERNAL_MODE_PASS_OUT;
 			ExternalObject = NULL;
-			ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+			ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 			ExternalLock = 1;
 			ExternalDraw = 0;
 			switch_analysis(1);
@@ -6970,12 +6966,12 @@ void VangerUnit::AddPassage(SensorDataType *p) {
 	if (Status & SOBJ_ACTIVE) {
 		ExternalMode = EXTERNAL_MODE_PASS_OUT;
 		ExternalObject = p;
-		ExternalTime = p->Owner->ActiveTime * GAME_TIME_COEFF;
+		ExternalTime = p->Owner->ActiveTime * vangers::legacy::game_time_coeff();
 		ExternalLock = 1;
 		ExternalDraw = 0;
 		switch_analysis(1);
 		CreateParticleMechos(ExternalObject->R_curr, 500);
-		ActD.PassageTouchEnable = MAX_PASSAGE_DELAY * GAME_TIME_COEFF;
+		ActD.PassageTouchEnable = MAX_PASSAGE_DELAY * vangers::legacy::game_time_coeff();
 		PalCD.Set(CPAL_SHOW_PASSAGE, ExternalTime);
 		camera_direct(R_curr.x, R_curr.y, 1 << 8, 0, 0, ExternalTime + 1);
 		if (ChangeArmor != -1 && ChangeEnergy != -1) {
@@ -6983,13 +6979,13 @@ void VangerUnit::AddPassage(SensorDataType *p) {
 			Armor = ChangeArmor;
 		};
 	} else {
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (Visibility == VISIBLE && pNetPlayer &&
 				GetDistTime(NetGlobalTime, pNetPlayer->body.BirthTime) <
-					256 * 5 + 256 * (ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF) / 20) {
+					256 * 5 + 256 * (ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff()) / 20) {
 				ExternalMode = EXTERNAL_MODE_PASS_OUT;
 				ExternalObject = p;
-				ExternalTime = p->Owner->ActiveTime * GAME_TIME_COEFF;
+				ExternalTime = p->Owner->ActiveTime * vangers::legacy::game_time_coeff();
 				ExternalLock = 1;
 				ExternalDraw = 0;
 				switch_analysis(1);
@@ -7006,7 +7002,7 @@ void VangerUnit::AddPassage(SensorDataType *p) {
 			if (Visibility == VISIBLE) {
 				ExternalMode = EXTERNAL_MODE_PASS_OUT;
 				ExternalObject = p;
-				ExternalTime = p->Owner->ActiveTime * GAME_TIME_COEFF;
+				ExternalTime = p->Owner->ActiveTime * vangers::legacy::game_time_coeff();
 				ExternalLock = 1;
 				ExternalDraw = 0;
 				switch_analysis(1);
@@ -7055,7 +7051,7 @@ void VangerUnit::AddPassage(SensorDataType *p) {
 void VangerUnit::AddEscave(SensorDataType *p) {
 	ExternalMode = EXTERNAL_MODE_ESCAVE_OUT;
 	ExternalObject = p;
-	ExternalTime = p->Owner->ActiveTime * GAME_TIME_COEFF;
+	ExternalTime = p->Owner->ActiveTime * vangers::legacy::game_time_coeff();
 	ExternalLock = 1;
 	ExternalDraw = 1;
 	switch_analysis(1);
@@ -7072,7 +7068,7 @@ void VangerUnit::AddEscave(SensorDataType *p) {
 void VangerUnit::AddSpot(SensorDataType *p) {
 	ExternalMode = EXTERNAL_MODE_SPOT_OUT;
 	ExternalObject = p;
-	ExternalTime = p->Owner->ActiveTime * GAME_TIME_COEFF;
+	ExternalTime = p->Owner->ActiveTime * vangers::legacy::game_time_coeff();
 	ExternalLock = 1;
 	ExternalDraw = 1;
 	switch_analysis(1);
@@ -7101,7 +7097,7 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 	// A mod mode may place the local player on its spawn ring. This runs before
 	// the unit is created, so the normal track placement still finds the road
 	// under the ring point.
-	if (Human && p == Gamer) {
+	if (Human && p == vangers::legacy::gamer()) {
 		NetworkGameModeSpawnPoint(&x, &y);
 	}
 
@@ -7120,7 +7116,7 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 					vMap->release();
 				ViewX = x;
 				preViewY = ViewY = y;
-				vMap->reload(CurrentWorld);
+				vMap->reload(vangers::legacy::current_world());
 				GeneralMapReload = 0;
 #ifndef NEW_TNT
 				RestoreFlagBarell();
@@ -7145,7 +7141,7 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 		n->CreateTrackUnit();
 		n->CreateVangerUnit();
 
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (Human) {
 				n->NetCreateVanger(NULL, NULL, NULL);
 				n->AddFree();
@@ -7202,7 +7198,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 		n->CreateVangerUnit();
 		//		n->AddPassage(s);
 
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (Human) {
 				n->NetCreateVanger(origin, NULL, NULL);
 				n->AddPassage(s);
@@ -7222,9 +7218,9 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 
 int iGetOptionValue(int id);
 void ActionDispatcher::PromptChangeCycle(void) {
-	if (CurrentWorld == WORLD_FOSTRAL && Active && PromptChangeCycleCount < 7 &&
+	if (vangers::legacy::current_world() == WORLD_FOSTRAL && Active && PromptChangeCycleCount < 7 &&
 		!(WorldTable[WORLD_GLORX]->GamerVisit)) {
-		if (iGetOptionValue(6) || NetworkON)
+		if (iGetOptionValue(6) || vangers::legacy::network_on())
 			return;
 		switch (uvsCurrentCycle) {
 		case 0:
@@ -7260,11 +7256,11 @@ void ActionDispatcher::PromptQuant(void) {
 
 	if (iGetOptionValue(6))
 		return;
-	if (!NetworkON && Active) {
+	if (!vangers::legacy::network_on() && Active) {
 		if (Active->Armor < Active->MaxArmor / 2 && ConTimer.sec == 0 && (ConTimer.min & 1))
 			aiMessageQueue.Send(AI_MESSAGE_LOW_ARMOR, 0, 0xff, 0);
 
-		switch (CurrentWorld) {
+		switch (vangers::legacy::current_world()) {
 		case WORLD_GLORX:
 			if (Active->VangerRaceStatus == VANGER_RACE_NONE && !(ConTimer.min % 30) &&
 				ConTimer.sec == 0 && !aciWorldLinkExist(WORLD_GLORX, WORLD_NECROSS, 0)) {
@@ -7446,7 +7442,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 					vMap->release();
 				ViewX = s->R_curr.x;
 				preViewY = ViewY = s->R_curr.y;
-				vMap->reload(CurrentWorld);
+				vMap->reload(vangers::legacy::current_world());
 				GeneralMapReload = 0;
 #ifndef NEW_TNT
 				RestoreFlagBarell();
@@ -7480,7 +7476,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 		n->CreateVangerUnit();
 		n->AddEscave(s);
 		ActD.ConnectObject(n);
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (Human)
 				n->NetCreateVanger(NULL, origin, NULL);
 			else
@@ -7524,7 +7520,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 
 				ViewX = s->R_curr.x;
 				preViewY = ViewY = s->R_curr.y;
-				vMap->reload(CurrentWorld);
+				vMap->reload(vangers::legacy::current_world());
 				GeneralMapReload = 0;
 
 #ifndef NEW_TNT
@@ -7555,7 +7551,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 		n->CreateVangerUnit();
 		n->AddSpot(s);
 		ActD.ConnectObject(n);
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (Human)
 				n->NetCreateVanger(NULL, NULL, origin);
 			else
@@ -7726,7 +7722,7 @@ void VangerUnit::NewKeyHandler(void) {
 				if (ActD.Active)
 					SOUND_RAFFA_SHOT(getDistX(ActD.Active->R_curr.x, R_curr.x));
 
-				if (NetworkON) {
+				if (vangers::legacy::network_on()) {
 					NetRuffaGunTime = GLOBAL_CLOCK();
 					ShellUpdateFlag = 1;
 				};
@@ -8047,7 +8043,7 @@ void uvsUnitType::CreateUnitType(uvsVanger *p) {
 	//	dEnergy = MaxEnergy / sc->DeltaEnergy;
 	dEnergy = ((MaxEnergy / 10) * sc->DeltaEnergy) / (UnitGlobalTime * 100);
 	DropEnergy = MaxEnergy * sc->DropEnergy / 100;
-	DelayDrop = (int)round(sc->DropTime * GAME_TIME_COEFF);
+	DelayDrop = (int)round(sc->DropTime * vangers::legacy::game_time_coeff());
 	ImpulsePower = (MaxEnergy / 100) * sc->MaxFly;
 
 	NumDevice = 0;
@@ -8213,7 +8209,7 @@ void VangerUnit::Go2Universe(void) {
 	FreeList(uvsPoint->Pitem);
 
 	if (Status & SOBJ_ACTIVE) {
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			iChatFinit();
 		ItemD.LarvaHilator();
 
@@ -8705,7 +8701,7 @@ void VangerUnit::ItemQuant(void) {
 	int i;
 
 	if (!VangerChanger) {
-		if (NetworkON && !(Status & SOBJ_ACTIVE)) {
+		if (vangers::legacy::network_on() && !(Status & SOBJ_ACTIVE)) {
 			for (i = 0; i < ItemMatrix->NumSlot; i++) {
 				GunSlotData[ItemMatrix->nSlot[i]].NetStuffQuant();
 				if (GunSlotData[ItemMatrix->nSlot[i]].pData)
@@ -8755,7 +8751,7 @@ void VangerUnit::ItemQuant(void) {
 			};
 		};
 
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			p = DeviceData;
 			if (Status & SOBJ_ACTIVE) {
 				while (p) {
@@ -8840,13 +8836,13 @@ void BunchEvent(int type) {
 	GeneralObject *p;
 	switch (type) {
 	case BUNCH_CHANGE_CYCLE:
-		if (CurrentWorld >= MAIN_WORLD_MAX - 1)
+		if (vangers::legacy::current_world() >= MAIN_WORLD_MAX - 1)
 			return;
-		WorldPalCurrent = uvsCurrentCycle;
-		if (WorldPalCurrent >= WorldPalNum)
-			WorldPalCurrent = 0;
+		vangers::legacy::world_pal_current() = uvsCurrentCycle;
+		if (vangers::legacy::world_pal_current() >= vangers::legacy::world_pal_num())
+			vangers::legacy::world_pal_current() = 0;
 		//			StartSetColor(100,WorldPalData[WorldPalCurrent]);
-		PalCD.Set(CPAL_CHANGE_CYCLE, bunch_cycle_palette_ticks(), WorldPalData[WorldPalCurrent]);
+		PalCD.Set(CPAL_CHANGE_CYCLE, bunch_cycle_palette_ticks(), vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()]);
 		p = FarmerD.Tail;
 		while (p) {
 			//				if(p->ID != ID_SKYFARMER)
@@ -9397,7 +9393,7 @@ void ActionDispatcher::AddFireResource(void) {
 
 void uvsUnitType::AddOxigenResource(void) {
 	OxigenQuant++;
-	if (OxigenQuant < GAME_TIME_COEFF) {
+	if (OxigenQuant < vangers::legacy::game_time_coeff()) {
 		return;
 	}
 	OxigenQuant = 0;
@@ -9441,7 +9437,7 @@ void ActionDispatcher::DrawResource(void) {
 	if (DrawResourceValue > 0) {
 		XGR_Rectangle(x0 - sizeX, y0, sizeX, RES_DRAW_STEP_Y, 228, 228, XGR_FILLED);
 		DrawResourceValue = -DrawResourceValue;
-		DrawResourceTime = 130 * GAME_TIME_COEFF;
+		DrawResourceTime = 130 * vangers::legacy::game_time_coeff();
 	} else {
 		if (DrawResourceTime > 0) {
 			XGR_Rectangle(x0 + sizeX, y0, -sizeX, RES_DRAW_STEP_Y, 228, 228, XGR_FILLED);
@@ -9505,7 +9501,7 @@ void ActionDispatcher::DrawResource(void) {
 
 void uvsUnitType::UseOxigenResource(void) {
 	OxigenQuant++;
-	if (OxigenQuant < GAME_TIME_COEFF) {
+	if (OxigenQuant < vangers::legacy::game_time_coeff()) {
 		return;
 	}
 	OxigenQuant = 0;
@@ -9525,8 +9521,8 @@ int CheckStartJump(Object *p) {
 
 int VangerUnit::CheckStartJump(void) {
 	if (Energy > ImpulsePower) {
-		Energy -= (int)round(((MaxEnergy - ImpulsePower) / max_jump_power) / GAME_TIME_COEFF);
-		jump_power += 1 / GAME_TIME_COEFF;
+		Energy -= (int)round(((MaxEnergy - ImpulsePower) / max_jump_power) / vangers::legacy::game_time_coeff());
+		jump_power += 1 / vangers::legacy::game_time_coeff();
 		if (jump_power > max_jump_power)
 			return 1;
 		else
@@ -9789,12 +9785,12 @@ void CreatePhantomTarget(void) {
 	Vector target;
 	int target_found = 0;
 
-	if (NetworkON && NetworkGameModeActive()) {
+	if (vangers::legacy::network_on() && NetworkGameModeActive()) {
 		if (!mod_mode_compass_point(&target)) {
 			return;
 		}
-		if (mod_compass_world >= 0 && mod_compass_world != CurrentWorld) {
-			pass = GetPassage(CurrentWorld, mod_compass_world);
+		if (mod_compass_world >= 0 && mod_compass_world != vangers::legacy::current_world()) {
+			pass = GetPassage(vangers::legacy::current_world(), mod_compass_world);
 			if (pass && pass->unitPtr.PassageT && pass->unitPtr.PassageT->ActionLink) {
 				target = pass->unitPtr.PassageT->ActionLink->R_curr;
 			} else {
@@ -9803,13 +9799,13 @@ void CreatePhantomTarget(void) {
 		}
 		target_found = 1;
 	} else if (my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
-		if (GloryPlaceData[UsedCheckNum].World == CurrentWorld) {
+		if (GloryPlaceData[UsedCheckNum].World == vangers::legacy::current_world()) {
 			target.x = GloryPlaceData[UsedCheckNum].R_curr.x;
 			target.y = GloryPlaceData[UsedCheckNum].R_curr.y;
 			target.z = GloryPlaceData[UsedCheckNum].R_curr.z;
 			target_found = 1;
 		} else {
-			pass = GetPassage(CurrentWorld, GloryPlaceData[UsedCheckNum].World);
+			pass = GetPassage(vangers::legacy::current_world(), GloryPlaceData[UsedCheckNum].World);
 			if (pass && pass->unitPtr.PassageT && pass->unitPtr.PassageT->ActionLink) {
 				target.x = pass->unitPtr.PassageT->ActionLink->R_curr.x;
 				target.y = pass->unitPtr.PassageT->ActionLink->R_curr.y;
@@ -9909,12 +9905,12 @@ void CompasObject::Quant(void) {
 		tt = (uvsVanger *)(CurrentTarget->Data.TargetT);
 		if (!tt || !tt->Pworld)
 			return;
-		if (tt->Pworld->gIndex == CurrentWorld) {
+		if (tt->Pworld->gIndex == vangers::legacy::current_world()) {
 			R_curr.x = tt->pos_x;
 			R_curr.y = tt->pos_y;
 			R_curr.z = 0;
 		} else {
-			pass = GetPassage(CurrentWorld, tt->Pworld->gIndex);
+			pass = GetPassage(vangers::legacy::current_world(), tt->Pworld->gIndex);
 			if (pass && pass->unitPtr.PassageT && pass->unitPtr.PassageT->ActionLink) {
 				R_curr.x = pass->unitPtr.PassageT->ActionLink->R_curr.x;
 				R_curr.y = pass->unitPtr.PassageT->ActionLink->R_curr.y;
@@ -9927,16 +9923,16 @@ void CompasObject::Quant(void) {
 		R_curr.x = (CurrentTarget->Data).vT.x;
 		R_curr.y = (CurrentTarget->Data).vT.y;
 		R_curr.z = (CurrentTarget->Data).vT.z;
-		if (NetworkON && NetworkGameModeActive()) {
+		if (vangers::legacy::network_on() && NetworkGameModeActive()) {
 			// Mod checkpoints can live in another stage world; the compass
 			// routes through a passage until the player arrives.
-			if (mod_compass_world == CurrentWorld)
+			if (mod_compass_world == vangers::legacy::current_world())
 				RaceTxtBuff < "C : ";
 			else
 				RaceTxtBuff < "P : ";
-		} else if (NetworkON && my_server_data.GameType == PASSEMBLOSS &&
+		} else if (vangers::legacy::network_on() && my_server_data.GameType == PASSEMBLOSS &&
 				   UsedCheckNum < GloryPlaceNum) {
-			if (GloryPlaceData[UsedCheckNum].World == CurrentWorld)
+			if (GloryPlaceData[UsedCheckNum].World == vangers::legacy::current_world())
 				RaceTxtBuff < "C : ";
 			else
 				RaceTxtBuff < "P : ";
@@ -9947,7 +9943,7 @@ void CompasObject::Quant(void) {
 	};
 
 	// zmod 1.21
-	if (CurrentWorld <= 2) {
+	if (vangers::legacy::current_world() <= 2) {
 		v = Vector(getDistX(R_curr.x, x), R_curr.y - y, 0);
 	} else {
 		v = Vector(getDistX(R_curr.x, x), getDistY(R_curr.y, y), 0);
@@ -10003,7 +9999,7 @@ void CompasObject::Quant(void) {
 
 	if (ActD.Active) {
 		dx = getDistX(R_curr.x, ActD.Active->R_curr.x);
-		if (CurrentWorld < MAIN_WORLD_MAX - 1)
+		if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1)
 			dy = R_curr.y - ActD.Active->R_curr.y;
 		else
 			dy = getDistY(R_curr.y, ActD.Active->R_curr.y);
@@ -10185,7 +10181,7 @@ void CharacterDataType::GetVangerOrder(int d, int a, VangerUnit *p, VangerUnit *
 extern dastPoly3D terra_moving_tool;
 
 static inline int mole_trail_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -10246,7 +10242,7 @@ void ActionDispatcher::DeleteFunction(VangerFunctionType *p) {
 void VangerFunctionType::Init(int _ID, Vector _vR, int _Time, int _External) {
 	ID = _ID;
 	vR = _vR;
-	LifeTime = Time = _Time * GAME_TIME_COEFF;
+	LifeTime = Time = _Time * vangers::legacy::game_time_coeff();
 	Next = Prev = NULL;
 
 	if (_External) {
@@ -10257,11 +10253,11 @@ void VangerFunctionType::Init(int _ID, Vector _vR, int _Time, int _External) {
 		case PROTRACTOR_MOLERIZATOR:
 		case PROTRACTOR_PALLADIUM:
 		case PROTRACTOR_JESTEROID:
-			Time = LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF) + 1;
+			Time = LifeTime - (SIGNATOR_DELAY * vangers::legacy::game_time_coeff()) + 1;
 			break;
 		case MECHANIC_BEEB_NATION:
 		case MECHANIC_UNVISIBLE:
-			Time = LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF) + 1;
+			Time = LifeTime - (SKY_QUAKE_DELAY * vangers::legacy::game_time_coeff()) + 1;
 			break;
 		};
 	} else {
@@ -10367,7 +10363,7 @@ int ActionDispatcher::NewFunction(int id, int tp) {
 				return 0;
 			p = p->Next;
 		};
-		if (tp == PROTRACTOR_MOLERIZATOR && CurrentWorld == WORLD_HMOK)
+		if (tp == PROTRACTOR_MOLERIZATOR && vangers::legacy::current_world() == WORLD_HMOK)
 			return 0;
 	} else {
 		while (p) {
@@ -10388,7 +10384,7 @@ int ActionDispatcher::NewFunction(int id, int tp) {
 
 void VangerFunctionType::SoundQuant(void) {
 	if (ID <= PROTRACTOR_PREPASSAGE) {
-		if (Time == LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) {
+		if (Time == LifeTime - (SIGNATOR_DELAY * vangers::legacy::game_time_coeff())) {
 			SOUND_PROCTRACTOR_STOP();
 		}
 	};
@@ -10455,7 +10451,7 @@ void VangerFunctionType::Quant(void) {
 		if (plan.enable_xplo && !ActD.SpobsDestroy)
 			ActD.XploKeyEnable = 1;
 		if (plan.drop_devices && ActD.mfActive) {
-			if (NetworkON) {
+			if (vangers::legacy::network_on()) {
 				g = (VangerUnit *)(ActD.Tail);
 				while (g) {
 					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive &&
@@ -10494,9 +10490,9 @@ void VangerFunctionType::Quant(void) {
 		};
 		ID = FUNCTION_OFF;
 	} else {
-		const int signator_at = LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF);
-		const int sky_quake_at = LifeTime - (SKY_QUAKE_TIME * GAME_TIME_COEFF);
-		const int sky_quake_delay_at = LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF);
+		const int signator_at = LifeTime - (SIGNATOR_DELAY * vangers::legacy::game_time_coeff());
+		const int sky_quake_at = LifeTime - (SKY_QUAKE_TIME * vangers::legacy::game_time_coeff());
+		const int sky_quake_delay_at = LifeTime - (SKY_QUAKE_DELAY * vangers::legacy::game_time_coeff());
 		const bool after_signator = Time < signator_at;
 		const bool at_signator = Time == signator_at;
 		const bool at_sky_quake = Time == sky_quake_at;
@@ -10527,7 +10523,7 @@ void VangerFunctionType::Quant(void) {
 				ActD.pfActive != NULL,
 				after_signator,
 				at_signator,
-				Time < LifeTime - (2 * GAME_TIME_COEFF),
+				Time < LifeTime - (2 * vangers::legacy::game_time_coeff()),
 				ActD.pfActive != NULL && ActD.pfActive->mole_on,
 				ActD.pfActive ? ActD.pfActive->R_curr.z : 0
 			);
@@ -10621,7 +10617,7 @@ void VangerFunctionType::Quant(void) {
 				ActD.pfActive->CreateParticleMechos(
 					ActD.pfActive->R_curr,
 					300,
-					(LifeTime - (SIGNATOR_DELAY * GAME_TIME_COEFF)) / GAME_TIME_COEFF
+					(LifeTime - (SIGNATOR_DELAY * vangers::legacy::game_time_coeff())) / vangers::legacy::game_time_coeff()
 				);
 			};
 			break;
@@ -10706,7 +10702,7 @@ void VangerFunctionType::Quant(void) {
 				};
 				if (mechanics.fire_garden_spawn) {
 					SOUND_MES_FIRE();
-					a = 2 * PI * Time / (LifeTime - (SKY_QUAKE_DELAY * GAME_TIME_COEFF));
+					a = 2 * PI * Time / (LifeTime - (SKY_QUAKE_DELAY * vangers::legacy::game_time_coeff()));
 					n = BulletD.CreateBullet();
 					vCheck = Vector(ActD.mfActive->radius * 4, 0, 0) * DBM(a, Z_AXIS);
 					vCheck += ActD.mfActive->R_curr;
@@ -10768,7 +10764,7 @@ void ActionDispatcher::FunctionQuant(void) {
 
 	m_flag = 0;
 	p_flag = 0;
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (pfActive) {
 			ch = pfActive->NetFunction & (64 | 7);
 			if (NetFunctionProtractor != ch) {
@@ -10789,7 +10785,7 @@ void ActionDispatcher::FunctionQuant(void) {
 				if (ch & 128) {
 					aciMechMessiahEvent = ((ch >> 3) & 7) + 1;
 					if (GetDistTime(NetGlobalTime, mfActive->NetMessiahFunctionTime) >
-						256 * (SKY_QUAKE_DELAY * GAME_TIME_COEFF) / 20)
+						256 * (SKY_QUAKE_DELAY * vangers::legacy::game_time_coeff()) / 20)
 						m_flag = 1;
 				} else
 					NewFunction(MECHANIC_BEEB_NATION, ((ch >> 3) & 7) + 1);
@@ -10832,7 +10828,7 @@ void ActionDispatcher::FunctionQuant(void) {
 
 			switch (aciProtractorEvent) {
 			case ACI_PROTRACTOR_EVENT1:
-				if (!NetworkON && NewFunction(PROTRACTOR_PREPASSAGE, PROTRACTOR_OPEN_SPODS)) {
+				if (!vangers::legacy::network_on() && NewFunction(PROTRACTOR_PREPASSAGE, PROTRACTOR_OPEN_SPODS)) {
 					AddCoolFunction(
 						PROTRACTOR_OPEN_SPODS, pfActive->R_curr, SIGNATOR_DELAY, p_flag
 					);
@@ -10890,12 +10886,12 @@ void ActionDispatcher::FunctionQuant(void) {
 				};
 				break;
 			case ACI_PROTRACTOR_EVENT8:
-				if (!NetworkON)
+				if (!vangers::legacy::network_on())
 					FunctionThreallDestroyActive = game_over_event_ticks();
 				break;
 			};
 
-			if (NetworkON && pfActive == Active) {
+			if (vangers::legacy::network_on() && pfActive == Active) {
 				NetFunctionProtractor &= ~7;
 				if (p_new)
 					NetFunctionProtractor |= 64;
@@ -10924,7 +10920,7 @@ void ActionDispatcher::FunctionQuant(void) {
 				};
 				break;
 			case ACI_MECH_MESSIAH_EVENT2:
-				if (!NetworkON && NewFunction(MECHANIC_BEEB_NATION, MECHANIC_GAME_OVER))
+				if (!vangers::legacy::network_on() && NewFunction(MECHANIC_BEEB_NATION, MECHANIC_GAME_OVER))
 					XpeditionOFF(GAME_OVER_LUCKY);
 				break;
 			case ACI_MECH_MESSIAH_EVENT3:
@@ -10956,7 +10952,7 @@ void ActionDispatcher::FunctionQuant(void) {
 				};
 				break;
 			case ACI_MECH_MESSIAH_EVENT6:
-				if (!NetworkON) {
+				if (!vangers::legacy::network_on()) {
 					FunctionSpobsDestroyActive = game_over_event_ticks();
 					if (ActD.Active) {
 						SkyQuake2.set(
@@ -10973,7 +10969,7 @@ void ActionDispatcher::FunctionQuant(void) {
 				break;
 			};
 
-			if (NetworkON && mfActive == Active) {
+			if (vangers::legacy::network_on() && mfActive == Active) {
 				NetFunctionMessiah &= ~(7 << 3);
 				if (m_new)
 					NetFunctionMessiah |= 128;
@@ -11071,7 +11067,7 @@ void InsectList::Init(void) {
 	for (i = 0; i < MAX_INSECT_TYPE; i++)
 		NumInsect[i] = 0;
 
-	if (CurrentWorld != WORLD_KHOX && CurrentWorld != WORLD_HMOK && CurrentWorld != WORLD_WEEXOW &&
+	if (vangers::legacy::current_world() != WORLD_KHOX && vangers::legacy::current_world() != WORLD_HMOK && vangers::legacy::current_world() != WORLD_WEEXOW &&
 		!uvsCurrentWorldUnable) {
 		Data = new InsectUnit[MAX_INSECT_UNIT];
 		for (i = 0; i < MAX_INSECT_UNIT; i++) {
@@ -11269,7 +11265,7 @@ void GunSlot::OpenSlot(int slot, VangerUnit *own, int ind) {
 	FireCount = 0;
 	NetFireCount = 0;
 	TableIndex = ind;
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (Owner->Status & SOBJ_ACTIVE) {
 			NetID = CREATE_NET_ID(NID_SLOT);
 			NETWORK_OUT_STREAM.create_permanent_object(NetID, 0, 0, 0);
@@ -11287,7 +11283,7 @@ void GunSlot::OpenSlot(int slot, VangerUnit *own, int ind) {
 void GunSlot::CloseSlot(void) {
 	Owner->lay_to_slot(nSlot, NULL);
 	//	pData = NULL;
-	if (NetworkON && (Owner->Status & SOBJ_ACTIVE)) {
+	if (vangers::legacy::network_on() && (Owner->Status & SOBJ_ACTIVE)) {
 		NETWORK_OUT_STREAM.delete_object(NetID);
 		NETWORK_OUT_STREAM.end_body();
 	};
@@ -11309,7 +11305,7 @@ void GunSlot::OpenGun(GunDevice *p) {
 	FireCount = 0;
 	NetFireCount = 0;
 
-	if (NetworkON && (Owner->Status & SOBJ_ACTIVE)) {
+	if (vangers::legacy::network_on() && (Owner->Status & SOBJ_ACTIVE)) {
 		NETWORK_OUT_STREAM.update_object(NetID, 0, 0);
 		NETWORK_OUT_STREAM < (int)(Owner->NetID);
 		NETWORK_OUT_STREAM < (uchar)(TableIndex);
@@ -11334,7 +11330,7 @@ void GunSlot::CloseGun(void) {
 
 	if (Owner->Status & SOBJ_ACTIVE) {
 		Owner->GetWeaponDelta();
-		if (NetworkON && (Owner->Status & SOBJ_ACTIVE)) {
+		if (vangers::legacy::network_on() && (Owner->Status & SOBJ_ACTIVE)) {
 			NETWORK_OUT_STREAM.update_object(NetID, 0, 0);
 			NETWORK_OUT_STREAM < (int)(Owner->NetID);
 			NETWORK_OUT_STREAM < (uchar)(TableIndex);
@@ -11506,7 +11502,7 @@ void GunSlot::Fire(void) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
 
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				NetUpdate();
 
 			if (ActD.Active)
@@ -11517,7 +11513,7 @@ void GunSlot::Fire(void) {
 		if (ItemData->ActIntBuffer.data1 > 0) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_GHORB_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
@@ -11527,7 +11523,7 @@ void GunSlot::Fire(void) {
 		if (ItemData->ActIntBuffer.data1 > 0) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_GHORB_BIG_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
@@ -11550,7 +11546,7 @@ void GunSlot::Fire(void) {
 				TargetObject = SelectGunTarget(Owner);
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_SPEETLE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
@@ -11584,7 +11580,7 @@ void GunSlot::Fire(void) {
 		if (shot == vangers::core::BeebbanozaShot::SpendFiveAndFire) {
 			aiPutHotBug(aiGetHotBug() - 5);
 			GunStatus = GUN_FIRE;
-			if (NetworkON) {
+			if (vangers::legacy::network_on()) {
 				NetUpdate();
 				my_player_body.beebos = aiGetHotBug();
 				send_player_body(my_player_body);
@@ -11604,7 +11600,7 @@ void GunSlot::Fire(void) {
 		if (ammo_action == vangers::core::GunAmmoAction::Fire) {
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_CRUSTEST_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
@@ -11629,7 +11625,7 @@ void GunSlot::Fire(void) {
 
 			GunStatus = GUN_FIRE;
 			ItemData->ActIntBuffer.data1--;
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				NetUpdate();
 			if (ActD.Active)
 				SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
@@ -11667,7 +11663,7 @@ void GunSlot::Fire(void) {
 		TargetObject = SelectGunTarget(Owner);
 		GunStatus = GUN_FIRE;
 		ItemData->ActIntBuffer.data1--;
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetUpdate();
 
 		if (ActD.Active)
@@ -11705,21 +11701,21 @@ void GunSlot::Fire(void) {
 		if (ActD.Active)
 			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		GunStatus = GUN_FIRE;
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetUpdate();
 		break;
 	case ACI_EMPTY_DEGRADATOR:
 		if (ActD.Active)
 			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		GunStatus = GUN_FIRE;
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetUpdate();
 		break;
 	case ACI_EMPTY_MECHOSCOPE:
 		if (ActD.Active)
 			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
 		GunStatus = GUN_FIRE;
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			NetUpdate();
 		break;
 	};
@@ -13352,7 +13348,7 @@ void VangerUnit::InitAI(void) {
 
 	aiMaxJumpRadius = max_jump_distance;
 
-	uvsMaxSpeed = round((double)(TotalVangerSpeed)*speed_factor / GAME_TIME_COEFF);
+	uvsMaxSpeed = round((double)(TotalVangerSpeed)*speed_factor / vangers::legacy::game_time_coeff());
 
 	MaxHideSpeed = round((double)(TotalVangerSpeed)*speed_factor);
 	MakeTrackDist();
@@ -13390,7 +13386,7 @@ void VangerUnit::InitAI(void) {
 
 	ArmorAlarm = vangers::core::ArmorAlarmThreshold(MaxArmor);
 
-	if ((Status & SOBJ_AUTOMAT) && !NetworkON)
+	if ((Status & SOBJ_AUTOMAT) && !vangers::legacy::network_on())
 		WeaponGenerator();
 	else
 		GetWeaponDelta();
@@ -13411,7 +13407,7 @@ void VangerUnit::InitAI(void) {
 
 	const bool raffa_gun = (PowerFlag & VANGER_POWER_RUFFA_GUN) != 0;
 	const bool glorx_cycle =
-		CurrentWorld == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2);
+		vangers::legacy::current_world() == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2);
 	const bool special_shape = uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE ||
 							   uvsPoint->shape == UVS_VANGER_SHAPE::GAMER ||
 							   uvsPoint->shape == UVS_VANGER_SHAPE::KILLER ||
@@ -13477,7 +13473,6 @@ void VangerUnit::InitAI(void) {
 	VangerCloneID = 0;
 };
 
-extern uvsVanger *Gamer;
 int GetEscaveDist(void) {
 	uvsEscave *p1;
 	uvsSpot *p2;
@@ -13489,9 +13484,9 @@ int GetEscaveDist(void) {
 
 	p1 = (uvsEscave *)EscaveTail;
 	while (p1) {
-		if (((uvsEscave *)p1)->Pworld->gIndex == CurrentWorld) {
+		if (((uvsEscave *)p1)->Pworld->gIndex == vangers::legacy::current_world()) {
 			vCheck =
-				Vector(getDistX(p1->pos_x, Gamer->pos_x), getDistY(p1->pos_y, Gamer->pos_y), 0);
+				Vector(getDistX(p1->pos_x, vangers::legacy::gamer()->pos_x), getDistY(p1->pos_y, vangers::legacy::gamer()->pos_y), 0);
 			d = vCheck.vabs();
 			if (d < md || md == -1)
 				md = d;
@@ -13501,9 +13496,9 @@ int GetEscaveDist(void) {
 
 	p2 = (uvsSpot *)SpotTail;
 	while (p2) {
-		if (((uvsSpot *)p2)->Pworld->gIndex == CurrentWorld) {
+		if (((uvsSpot *)p2)->Pworld->gIndex == vangers::legacy::current_world()) {
 			vCheck =
-				Vector(getDistX(p2->pos_x, Gamer->pos_x), getDistY(p2->pos_y, Gamer->pos_y), 0);
+				Vector(getDistX(p2->pos_x, vangers::legacy::gamer()->pos_x), getDistY(p2->pos_y, vangers::legacy::gamer()->pos_y), 0);
 			d = vCheck.vabs();
 			if (d < md || md == -1)
 				md = d;
@@ -13514,9 +13509,9 @@ int GetEscaveDist(void) {
 	if (md == -1) {
 		p3 = (uvsPassage *)PassageTail;
 		while (p3) {
-			if (((uvsPassage *)p3)->Pworld->gIndex == CurrentWorld) {
+			if (((uvsPassage *)p3)->Pworld->gIndex == vangers::legacy::current_world()) {
 				vCheck =
-					Vector(getDistX(p3->pos_x, Gamer->pos_x), getDistY(p3->pos_y, Gamer->pos_y), 0);
+					Vector(getDistX(p3->pos_x, vangers::legacy::gamer()->pos_x), getDistY(p3->pos_y, vangers::legacy::gamer()->pos_y), 0);
 				d = vCheck.vabs();
 				if (d < md || md == -1)
 					md = d;
@@ -13894,7 +13889,7 @@ int VangerUnit::UsingCrotrig(int decr_8) {
 	StuffObject *p;
 	int i;
 
-	if (CurrentWorld == WORLD_HMOK)
+	if (vangers::legacy::current_world() == WORLD_HMOK)
 		return 0;
 	if (uvsPoint->Pmechos->type == MOLE_DEVICE_DEFAULT)
 		return 1;
@@ -14004,7 +13999,7 @@ void VangerUnit::NetCreateVanger(uvsPassage *pp, uvsEscave *pe, uvsSpot *ps) {
 	NETWORK_OUT_STREAM.end_body();
 
 	my_player_body.beebos = aiGetHotBug();
-	my_player_body.world = CurrentWorld;
+	my_player_body.world = vangers::legacy::current_world();
 	my_player_body.NetID = NetID;
 	my_player_body.BirthTime = GLOBAL_CLOCK();
 	my_player_body.CarIndex = uvsPoint->Pmechos->type;
@@ -14062,21 +14057,21 @@ void CheckPlayerList(void) {
 
 	p = players_list.first();
 	while (p) {
-		if (p->client_ID != GlobalStationID && p->name) {
+		if (p->client_ID != vangers::legacy::global_station() && p->name) {
 			if (p->status == GAMING_STATUS) {
 				if (p->CreatePlayerFlag == 3) {
 					if (p->body.NetID == 0) {
 						p->CreatePlayerFlag = 0;
 						p->LastDestroyedNetID = 0;
 					} else {
-						if (p->body.world == CurrentWorld && p->body.CarIndex != 255 &&
+						if (p->body.world == vangers::legacy::current_world() && p->body.CarIndex != 255 &&
 							p->body.NetID != p->LastDestroyedNetID) {
 							p->CreatePlayerFlag = 0;
 							p->LastDestroyedNetID = 0;
 						};
 					};
 				};
-				if (p->body.world == CurrentWorld && p->body.NetID != 0 &&
+				if (p->body.world == vangers::legacy::current_world() && p->body.NetID != 0 &&
 					p->body.CarIndex != 255 && p->CreatePlayerFlag == 0)
 					NetEvent4Uvs(p);
 				if (p->CreatePlayerFlag == 1) {
@@ -14122,7 +14117,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 
 	if (n->ID == ID_VANGER) {
 		if (mode) {
-			if (NetworkON && !(n->Status & SOBJ_ACTIVE) && ((VangerUnit *)(n))->pNetPlayer)
+			if (vangers::legacy::network_on() && !(n->Status & SOBJ_ACTIVE) && ((VangerUnit *)(n))->pNetPlayer)
 				ClearPhantomTarget(((VangerUnit *)(n))->pNetPlayer->client_ID);
 
 			if (n == ActD.Active)
@@ -14153,7 +14148,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 					};
 					p = (VangerUnit *)(p->NextTypeList);
 				};
-				if (CurrentWorld < MAIN_WORLD_MAX - 1 && (i - TELEPORT_ESCAVE_ID - 1) <= 5)
+				if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1 && (i - TELEPORT_ESCAVE_ID - 1) <= 5)
 					aciAddTeleportMenuItem(-1, TELEPORT_ESCAVE_ID);
 			};
 		};
@@ -14163,7 +14158,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 			if (CheckLiveVangerPointer(p) && p->VangerChanger == n) {
 				p->VangerChanger = NULL;
 				p->VangerChangerCount = 0;
-				if (NetworkON && (p->Status & SOBJ_ACTIVE)) {
+				if (vangers::legacy::network_on() && (p->Status & SOBJ_ACTIVE)) {
 					p->NetChanger = 0;
 					p->ShellUpdateFlag = 1;
 				};
@@ -14194,7 +14189,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 	} else {
 		if (n->ID == ID_STUFF)
 			((StuffObject *)(n))->ActIntBuffer.stuffOwner = NULL;
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (((StuffObject *)(n))->Owner) {
 				if (((StuffObject *)(n))->Owner->Status & SOBJ_ACTIVE) {
 					NETWORK_OUT_STREAM.delete_object(((StuffObject *)(n))->NetDeviceID);
@@ -14470,7 +14465,7 @@ void VangerUnit::CalcAiFactor(VangerUnit *p, int time) {
 
 	dl = (uvsDolly *)(DollyTail);
 	while (dl) {
-		if (dl->biosNindex == aiModifier && dl->Pworld->gIndex == CurrentWorld) {
+		if (dl->biosNindex == aiModifier && dl->Pworld->gIndex == vangers::legacy::current_world()) {
 			dx = getDistX(R_curr.x, dl->pos_x);
 			dy = getDistY(R_curr.y, dl->pos_y);
 			dd = (float)(dx * dx + dy * dy);
@@ -14489,7 +14484,7 @@ void VangerUnit::CalcAiFactor(VangerUnit *p, int time) {
 
 	if (p->VangerRaceStatus != VANGER_RACE_NONE && (p->Status & SOBJ_ACTIVE)) {
 		aiResolveFactor[AI_FACTOR_ATTACK] += aiRacerAttack;
-		if (CurrentWorld == WORLD_NECROSS && ActD.BigZek && p == ActD.BigZek->Owner)
+		if (vangers::legacy::current_world() == WORLD_NECROSS && ActD.BigZek && p == ActD.BigZek->Owner)
 			time = aiFindLevel;
 	};
 
@@ -14966,7 +14961,7 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 		Armor = ((MaxArmor - 1) / 15) * (int)((ch >> 4) & 0x0f);
 
 		NETWORK_IN_STREAM > ch;
-		if (ch != NetDestroyID && GlobalStationID == ch) {
+		if (ch != NetDestroyID && vangers::legacy::global_station() == ch) {
 			NetStatisticUpdate(NET_STATISTICS_KILL);
 			if (my_server_data.GameType == VAN_WAR) {
 				aiPutHotBug(aiGetHotBug() + uvsMechosTable[uvsPoint->Pmechos->type]->price);
@@ -14984,7 +14979,7 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 				VangerChanger = NULL;
 				VangerChangerCount = 0;
 			} else {
-				if (ActD.Active && GlobalStationID == ch) {
+				if (ActD.Active && vangers::legacy::global_station() == ch) {
 					VangerChanger = ActD.Active;
 					MechosChangerType = ActD.Active->uvsPoint->Pmechos->type;
 					VangerChangerCount = 3;
@@ -15219,7 +15214,7 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 	case ACI_SPEETLE_SYSTEM_HEAVY:
 	case ACI_GHORB_GEAR_LIGHT:
 	case ACI_GHORB_GEAR_HEAVY:
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			p->ActIntBuffer.data1 = RND(p->ActIntBuffer.data1);
 		else
 			p->ActIntBuffer.data1 = RND(aiCutLuck) * p->ActIntBuffer.data1 / 100;
@@ -15233,7 +15228,7 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 	case ACI_COPTE_RIG:
 	case ACI_CUTTE_RIG:
 	case ACI_CROT_RIG:
-		if (NetworkON)
+		if (vangers::legacy::network_on())
 			p->ActIntBuffer.data1 = RND(p->ActIntBuffer.data1);
 		else
 			p->ActIntBuffer.data1 = RND(aiCutLuck) * p->ActIntBuffer.data1 / 100;
@@ -15252,7 +15247,7 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 	case ACI_SPEETLE_SYSTEM_AMMO1:
 	case ACI_CRUSTEST_CANNON_AMMO:
 		if (p->ActIntBuffer.data1 > 1) {
-			if (NetworkON)
+			if (vangers::legacy::network_on())
 				p->ActIntBuffer.data1 = 1 + RND(p->ActIntBuffer.data1 - 1);
 			else
 				p->ActIntBuffer.data1 = 1 + RND(aiCutLuck) * (p->ActIntBuffer.data1 - 1) / 100;
@@ -15366,7 +15361,7 @@ void VangerUnit::DestroyItem(StuffObject *p) {
 		};
 		break;
 	default:
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if ((int)(RND(ItemD.Total)) < ItemD.Num) {
 				ObjectDestroy(p);
 				CheckOutDevice(p);
@@ -15409,7 +15404,7 @@ void XpeditionOFF(int type) // Finish the game!
 	if (uvsKronActive && ActD.Active) {
 		ActD.Active->ExternalMode = EXTERNAL_MODE_EARTH_IN;
 		aciSendEvent2actint(ACI_LOCK_INTERFACE, NULL);
-		ActD.Active->ExternalTime = ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF;
+		ActD.Active->ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 		ActD.Active->CreateParticleRotor(ActD.Active->R_curr, ActD.Active->radius);
 		camera_direct(
 			ActD.Active->R_curr.x,
@@ -15417,9 +15412,9 @@ void XpeditionOFF(int type) // Finish the game!
 			1 << 7,
 			0,
 			0,
-			(ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF) + 1
+			(ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff()) + 1
 		);
-		PalCD.Set(CPAL_HIDE_PASSAGE, ROTOR_PROCESS_LIFE_TIME * GAME_TIME_COEFF);
+		PalCD.Set(CPAL_HIDE_PASSAGE, ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff());
 		ActD.Active->ExternalLock = 1;
 		ActD.Active->ExternalDraw = 0;
 		ActD.Active->ExternalObject = NULL;
@@ -15495,11 +15490,11 @@ void VangerUnit::OutCarNator(void) {
 	uvsItem *g;
 
 	if (!CheckLiveVangerPointer(VangerChanger)) {
-		ClearVangerChangerLink(this, NetworkON && (Status & SOBJ_ACTIVE));
+		ClearVangerChangerLink(this, vangers::legacy::network_on() && (Status & SOBJ_ACTIVE));
 		return;
 	};
 
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		FreeList(uvsPoint->Pitem);
 		p = VangerChanger->DeviceData;
 		while (p) {
@@ -15578,7 +15573,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 	StuffObject *p;
 	StuffObject *pp;
 
-	if (NetworkON && (Status & SOBJ_ACTIVE)) {
+	if (vangers::legacy::network_on() && (Status & SOBJ_ACTIVE)) {
 		aciDropMoveItem();
 		p = DeviceData;
 		while (p) {
@@ -15609,7 +15604,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 
 	//!!!!
 
-	if (!NetworkON) {
+	if (!vangers::legacy::network_on()) {
 		uvsPoint->Pmechos->type = MechosChangerType;
 		uvsPoint->Pmechos->color = VangerChangerColor;
 	} else {
@@ -15628,7 +15623,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 	MaxEnergy = sc->MaxEnergy << 16;
 	dEnergy = ((MaxEnergy / 10) * sc->DeltaEnergy) / (UnitGlobalTime * 100);
 	DropEnergy = MaxEnergy * sc->DropEnergy / 100;
-	DelayDrop = (int)round(sc->DropTime * GAME_TIME_COEFF);
+	DelayDrop = (int)round(sc->DropTime * vangers::legacy::game_time_coeff());
 	ImpulsePower = (MaxEnergy / 100) * sc->MaxFly;
 	OxigenResource = MaxOxigenResource = sc->MaxOxigen;
 	PowerFlag = sc->MaxFire;
@@ -15641,7 +15636,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 	uvsPoint->Pmechos->teleport |= PassageCount;
 
 	//!!!!!!!!!
-	if (!NetworkON || (Status & SOBJ_ACTIVE)) {
+	if (!vangers::legacy::network_on() || (Status & SOBJ_ACTIVE)) {
 		Energy = VangerChangerEnergy;
 		Armor = VangerChangerArmor;
 	};
@@ -15693,7 +15688,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 	};
 
 	//!!!!!!!!
-	if (!NetworkON || (Status & SOBJ_ACTIVE)) {
+	if (!vangers::legacy::network_on() || (Status & SOBJ_ACTIVE)) {
 		R_curr = vChangerPosition;
 		Angle = VangerChangerAngle;
 	};
@@ -15830,7 +15825,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 	aiResolveAttack.Init();
 
 	//!!!!!!!!!
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		if (Status & SOBJ_ACTIVE) {
 			aciPrepareMenus();
 			InCarNator();

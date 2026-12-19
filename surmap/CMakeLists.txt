@@ -44,6 +44,7 @@ SET_SOURCE_FILES_PROPERTIES(${surmap_SRCS}
 		PROPERTIES COMPILE_OPTIONS "${surmap_COMPILE_OPTIONS}")
 
 SET(vangers_surmap_SRCS
+	"${PROJECT_SOURCE_DIR}/src/legacy/legacy_state.cpp"
 	"${PROJECT_SOURCE_DIR}/src/3d/3dobject.cpp"
 	"${PROJECT_SOURCE_DIR}/src/3d/3d_math.cpp"
 	"${PROJECT_SOURCE_DIR}/src/3d/3dgraph.cpp"

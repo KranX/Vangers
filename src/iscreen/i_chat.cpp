@@ -1781,7 +1781,7 @@ void iInitChatButtons(void) {
 		}
 	}
 	for (i = 0; i < 5; i++) {
-		if (p->client_ID == GlobalStationID)
+		if (p->client_ID == vangers::legacy::global_station())
 			p = (PlayerData *)p->next;
 		if (!p)
 			break;

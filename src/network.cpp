@@ -21,6 +21,7 @@
 #include "network_protocol.h"
 #include "script/game_mode.h"
 #include "runtime.h"
+#include "legacy/legacy_state.h"
 #include "terra/vmap.h"
 #include "xgraph.h"
 #include <algorithm>
@@ -55,9 +56,6 @@ int server_supports_game_config = 0;
 int server_supports_entities = 0;
 static vangers::network::NetworkGameSettings active_game_settings;
 static bool active_game_settings_valid = false;
-
-int NetworkON = 0;
-NetRndType NetRnd;
 
 #define PLAYER_REMOVAL_EVENT(p)  \
 	{                            \
@@ -428,7 +426,7 @@ static void network_log_vprintf(const char *tag, const char *fmt, va_list args) 
 
 	char ts[64];
 	network_log_timestamp(ts, sizeof(ts));
-	if (network_log_last_world != CurrentWorld) {
+	if (network_log_last_world != vangers::legacy::current_world()) {
 		fprintf(
 			network_log_file,
 			"[%s tick=%d frame=%d world=%d station=%d] CONTEXT CurrentWorld changed old=%d "
@@ -436,12 +434,12 @@ static void network_log_vprintf(const char *tag, const char *fmt, va_list args) 
 			ts,
 			(int)GLOBAL_CLOCK(),
 			frame,
-			CurrentWorld,
-			GlobalStationID,
+			vangers::legacy::current_world(),
+			vangers::legacy::global_station(),
 			network_log_last_world,
-			CurrentWorld
+			vangers::legacy::current_world()
 		);
-		network_log_last_world = CurrentWorld;
+		network_log_last_world = vangers::legacy::current_world();
 	}
 	fprintf(
 		network_log_file,
@@ -449,8 +447,8 @@ static void network_log_vprintf(const char *tag, const char *fmt, va_list args) 
 		ts,
 		(int)GLOBAL_CLOCK(),
 		frame,
-		CurrentWorld,
-		GlobalStationID,
+		vangers::legacy::current_world(),
+		vangers::legacy::global_station(),
 		tag ? tag : "NET"
 	);
 	vfprintf(network_log_file, fmt, args);
@@ -481,7 +479,7 @@ static void network_log_open(const ServerFindChain *p, const char *reason) {
 	network_log_last_flush = SDL_GetTicks();
 	network_log_skipped_update_count = 0;
 	network_log_skipped_update_last_ms = network_log_last_flush;
-	network_log_last_world = CurrentWorld;
+	network_log_last_world = vangers::legacy::current_world();
 	if (!network_log_file)
 		return;
 
@@ -498,15 +496,15 @@ static void network_log_open(const ServerFindChain *p, const char *reason) {
 		CLIENT_VERSION,
 		SERVER_VERSION,
 		zserver_version,
-		GAME_TIME_COEFF > 1.5 ? 60.0 : 20.0,
-		GAME_TIME_COEFF,
+		vangers::legacy::game_time_coeff() > 1.5 ? 60.0 : 20.0,
+		vangers::legacy::game_time_coeff(),
 		XGR_MAXX,
 		XGR_MAXY,
 		server,
 		p ? p->game_ID : current_server_addr.game_ID,
 		CurPlayerName ? CurPlayerName : "",
-		GlobalStationID,
-		CurrentWorld
+		vangers::legacy::global_station(),
+		vangers::legacy::current_world()
 	);
 }
 
@@ -571,7 +569,7 @@ void network_log_object_event(
 		y,
 		radius,
 		body_size,
-		CurrentWorld,
+		vangers::legacy::current_world(),
 		decision ? decision : "parsed"
 	);
 }
@@ -614,7 +612,7 @@ void network_log_item_event(
 		OutFlag,
 		Status,
 		Visibility,
-		CurrentWorld,
+		vangers::legacy::current_world(),
 		extra ? extra : ""
 	);
 }
@@ -671,7 +669,7 @@ static int network_snapshot_should_ignore_before_begin() {
 }
 
 static void network_snapshot_begin(int world) {
-	if (world != CurrentWorld) {
+	if (world != vangers::legacy::current_world()) {
 		network_log_printf(
 			"SNAPSHOT",
 			"state=%s expected_world=%d marker_world=%d current_world=%d "
@@ -679,7 +677,7 @@ static void network_snapshot_begin(int world) {
 			network_snapshot_state_name(network_snapshot_state),
 			network_snapshot_world,
 			world,
-			CurrentWorld
+			vangers::legacy::current_world()
 		);
 		return;
 	}
@@ -713,7 +711,7 @@ static void network_snapshot_begin(int world) {
 			network_snapshot_state_name(network_snapshot_state),
 			network_snapshot_world,
 			world,
-			CurrentWorld
+			vangers::legacy::current_world()
 		);
 	}
 
@@ -739,7 +737,7 @@ static void network_snapshot_end(int world) {
 		return;
 	}
 
-	if (world != CurrentWorld ||
+	if (world != vangers::legacy::current_world() ||
 		(network_snapshot_world != -1 && network_snapshot_world != world)) {
 		network_log_printf(
 			"SNAPSHOT",
@@ -748,7 +746,7 @@ static void network_snapshot_end(int world) {
 			network_snapshot_state_name(network_snapshot_state),
 			network_snapshot_world,
 			world,
-			CurrentWorld
+			vangers::legacy::current_world()
 		);
 		return;
 	}
@@ -1520,6 +1518,13 @@ bool SendEntityDelete(const vangers::network::NetworkObjectId &id);
 
 class NetworkGameModeBackend final : public vangers::network::GameModeObjectBackend {
   public:
+	explicit NetworkGameModeBackend(vangers::network::NetworkObjectStore &objects)
+		: objects_(objects) {}
+
+	const vangers::network::NetworkObjectStore &Objects() const {
+		return objects_;
+	}
+
 	std::uint32_t NextClientSequence() override {
 		return ++entity_client_seq;
 	}
@@ -1550,7 +1555,7 @@ class NetworkGameModeBackend final : public vangers::network::GameModeObjectBack
 
 	bool UpdateObject(const vangers::network::NetworkObjectUpdateRequest &request) override {
 		const vangers::network::NetworkObjectRecord *record =
-			vangers::network::network_object_store.Find(request.id.ToU64());
+			objects_.Find(request.id.ToU64());
 		if (record == nullptr) {
 			return false;
 		}
@@ -1578,15 +1583,15 @@ class NetworkGameModeBackend final : public vangers::network::GameModeObjectBack
 	}
 
 	const vangers::network::NetworkObjectRecord *FindObject(std::uint64_t id) const override {
-		return vangers::network::network_object_store.Find(id);
+		return objects_.Find(id);
 	}
 
 	std::vector<vangers::network::NetworkObjectRecord> Snapshot(std::uint16_t world) const override {
-		return vangers::network::network_object_store.Snapshot(world);
+		return objects_.Snapshot(world);
 	}
 
 	std::vector<vangers::network::NetworkObjectRecord> SnapshotAll() const override {
-		return vangers::network::network_object_store.All();
+		return objects_.All();
 	}
 
 	std::uint64_t Now() const override {
@@ -1596,9 +1601,14 @@ class NetworkGameModeBackend final : public vangers::network::GameModeObjectBack
 	void Log(const char *event, const std::string &message) override {
 		network_log_printf(event, "%s", message.c_str());
 	}
+
+  private:
+	vangers::network::NetworkObjectStore &objects_;
 };
 
-NetworkGameModeBackend network_game_mode_backend;
+NetworkGameModeBackend network_game_mode_backend(
+	vangers::legacy::runtime().network_session.objects
+);
 vangers::network::GameModeRuntime game_mode_runtime;
 
 #ifdef VANGERS_SCRIPTING
@@ -1703,12 +1713,12 @@ struct LuaModeProgressSnapshot {
 
 LuaModeProgressSnapshot QueryLuaModeProgress(
 	const vangers::script::GameModeDefinition &mode,
-	int station
+	int station,
+	const vangers::network::NetworkObjectStore &objects
 ) {
 	LuaModeProgressSnapshot result;
 	result.symbols = ResolveLuaModeObjectSymbols(mode);
-	const std::vector<vangers::network::NetworkObjectRecord> records =
-		vangers::network::network_object_store.All();
+	const std::vector<vangers::network::NetworkObjectRecord> records = objects.All();
 	result.state = vangers::network::ReadLuaModeCheckpointState(
 		records,
 		mode.name,
@@ -1726,10 +1736,10 @@ bool FindLuaModeCheckpointPoint(
 	const LuaModeObjectSymbols &symbols,
 	int checkpoint_index,
 	int *x,
-	int *y
+	int *y,
+	const vangers::network::NetworkObjectStore &objects
 ) {
-	const std::vector<vangers::network::NetworkObjectRecord> records =
-		vangers::network::network_object_store.All();
+	const std::vector<vangers::network::NetworkObjectRecord> records = objects.All();
 	return vangers::network::FindLuaModeCheckpointCoordinates(
 		records,
 		mode.name,
@@ -1740,8 +1750,14 @@ bool FindLuaModeCheckpointPoint(
 	);
 }
 
-bool CheckLuaModePass(const vangers::script::GameModeDefinition &mode, int x, int y) {
-	const LuaModeProgressSnapshot snapshot = QueryLuaModeProgress(mode, GlobalStationID);
+bool CheckLuaModePass(
+	const vangers::script::GameModeDefinition &mode,
+	int x,
+	int y,
+	const vangers::network::NetworkObjectStore &objects
+) {
+	const LuaModeProgressSnapshot snapshot =
+		QueryLuaModeProgress(mode, vangers::legacy::global_station(), objects);
 	if (!snapshot.state.has_progress) {
 		live_game_mode_bridge.pass_initialized = false;
 		live_game_mode_bridge.last_passed = 0;
@@ -1777,7 +1793,8 @@ bool CheckLuaModePass(const vangers::script::GameModeDefinition &mode, int x, in
 			snapshot.symbols,
 			passed_index,
 			&checkpoint_x,
-			&checkpoint_y
+			&checkpoint_y,
+			objects
 		)) {
 		live_game_mode_bridge.pass_effect_x = checkpoint_x;
 		live_game_mode_bridge.pass_effect_y = checkpoint_y;
@@ -1791,10 +1808,10 @@ vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
 ) {
 	vangers::network::GameModeRuntimeContext context;
 	context.mode = mode;
-	context.network_active = NetworkON != 0;
+	context.network_active = vangers::legacy::network_on() != 0;
 	context.is_host = network_game_is_host;
-	context.world = CurrentWorld;
-	context.local_station = GlobalStationID;
+	context.world = vangers::legacy::current_world();
+	context.local_station = vangers::legacy::global_station();
 	context.map_size_x = static_cast<int>(map_size_x);
 	context.map_size_y = static_cast<int>(map_size_y);
 	context.has_local_player = my_player_data != nullptr;
@@ -1841,7 +1858,12 @@ int NetworkGameModeCheckpointCount() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
-		return QueryLuaModeProgress(*mode, GlobalStationID).state.total;
+		return QueryLuaModeProgress(
+				   *mode,
+				   vangers::legacy::global_station(),
+				   network_game_mode_backend.Objects()
+		)
+			.state.total;
 #else
 		return 0;
 #endif
@@ -1877,8 +1899,11 @@ bool NetworkGameModePollFinish(int *passed_checkpoints) {
 		}
 		live_game_mode_bridge.finish_requested = false;
 		if (passed_checkpoints != nullptr) {
-			const LuaModeProgressSnapshot snapshot =
-				QueryLuaModeProgress(*mode, GlobalStationID);
+			const LuaModeProgressSnapshot snapshot = QueryLuaModeProgress(
+				*mode,
+				vangers::legacy::global_station(),
+				network_game_mode_backend.Objects()
+			);
 			int passed = snapshot.state.has_progress ? snapshot.state.passed : 0;
 			if (live_game_mode_bridge.finish_reason == "chain_complete") {
 				passed = snapshot.state.total > 0 ? snapshot.state.total : passed;
@@ -2171,7 +2196,7 @@ bool AuthorizeLiveSlot(
 		return network_game_is_host;
 	case vangers::script::GameModeAccess::Owner:
 		return operation == LiveObjectOperation::Create ||
-			   owner == static_cast<std::uint8_t>(GlobalStationID);
+			   owner == static_cast<std::uint8_t>(vangers::legacy::global_station());
 	case vangers::script::GameModeAccess::Everyone:
 	default:
 		return true;
@@ -2224,7 +2249,7 @@ bool AuthorizeLiveObjectAccess(
 	} else if (operation == LiveObjectOperation::Update) {
 		game_operation = vangers::network::NetworkGameOperation::Update;
 	}
-	const bool owner_match = owner == static_cast<std::uint8_t>(GlobalStationID);
+	const bool owner_match = owner == static_cast<std::uint8_t>(vangers::legacy::global_station());
 	if (vangers::network::NetworkGameSettingsAllows(
 			active_game_settings,
 			type_name,
@@ -2242,16 +2267,19 @@ bool AuthorizeLiveObjectAccess(
 
 class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
   public:
+	explicit LiveNetworkBridge(vangers::network::NetworkObjectStore &objects)
+		: objects_(objects) {}
+
 	std::uint32_t NextClientSequence() override {
 		return network_game_mode_backend.NextClientSequence();
 	}
 
 	int LocalStation() const override {
-		return GlobalStationID;
+		return vangers::legacy::global_station();
 	}
 
 	int LocalWorld() const override {
-		return CurrentWorld;
+		return vangers::legacy::current_world();
 	}
 
 	int MapSizeX() const override {
@@ -2266,8 +2294,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		const vangers::network::NetworkObjectTypeRegistry registry =
 			BuildLocalNetworkObjectTypes();
 		std::vector<vangers::script::LiveNetworkObject> result;
-		for (const vangers::network::NetworkObjectRecord &record :
-			 vangers::network::network_object_store.All()) {
+		for (const vangers::network::NetworkObjectRecord &record : objects_.All()) {
 			vangers::script::LiveNetworkObject entity;
 			if (MakeLiveEntity(record, registry, &entity)) {
 				result.push_back(std::move(entity));
@@ -2304,7 +2331,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		wire.type_symbol = symbol;
 		wire.type_version = type.version;
 		wire.world = request.world >= 0 ? static_cast<std::uint16_t>(request.world)
-										: static_cast<std::uint16_t>(CurrentWorld);
+										: static_cast<std::uint16_t>(vangers::legacy::current_world());
 		wire.x = request.x;
 		wire.y = request.y;
 		wire.radius = request.radius;
@@ -2332,7 +2359,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 					*mode,
 					type.name,
 					LiveObjectOperation::Create,
-					static_cast<std::uint8_t>(GlobalStationID),
+					static_cast<std::uint8_t>(vangers::legacy::global_station()),
 					error
 				)) {
 				return false;
@@ -2356,8 +2383,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		const vangers::script::LiveNetworkUpdateRequest &request,
 		std::string *error
 	) override {
-		const vangers::network::NetworkObjectRecord *record =
-			vangers::network::network_object_store.Find(request.id);
+		const vangers::network::NetworkObjectRecord *record = objects_.Find(request.id);
 		if (record == nullptr) {
 			if (error != nullptr) {
 				*error = "entity not found";
@@ -2432,8 +2458,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 	}
 
 	bool SubmitDelete(std::uint64_t id, std::string *error) override {
-		const vangers::network::NetworkObjectRecord *record =
-			vangers::network::network_object_store.Find(id);
+		const vangers::network::NetworkObjectRecord *record = objects_.Find(id);
 		if (record == nullptr) {
 			if (error != nullptr) {
 				*error = "entity not found";
@@ -2475,7 +2500,7 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		std::string *error
 	) override {
 		if (action.action == "chat") {
-			if (!NetworkON || GlobalStationID <= 0) {
+			if (!vangers::legacy::network_on() || vangers::legacy::global_station() <= 0) {
 				if (error != nullptr) {
 					*error = "network is not connected";
 				}
@@ -2498,9 +2523,14 @@ class LiveNetworkBridge final: public vangers::script::LiveNetworkSink {
 		}
 		return false;
 	}
+
+  private:
+	vangers::network::NetworkObjectStore &objects_;
 };
 
-LiveNetworkBridge live_network_bridge;
+LiveNetworkBridge live_network_bridge(
+	vangers::legacy::runtime().network_session.objects
+);
 
 void QueueLiveEntityEvent(
 	vangers::script::LiveNetworkEventKind kind,
@@ -2549,11 +2579,11 @@ void NetworkGameModeSyncLiveSession(
 		context.name = mode->name;
 		context.kind = mode->kind;
 		context.host = network_game_is_host;
-		context.world = CurrentWorld;
+		context.world = vangers::legacy::current_world();
 		context.world_name = uvsLiveCurrentWorldName();
 		context.map_size_x = static_cast<int>(map_size_x);
 		context.map_size_y = static_cast<int>(map_size_y);
-		context.station = GlobalStationID;
+		context.station = vangers::legacy::global_station();
 		context.tick = tick;
 		context.now_ms = SDL_GetTicks();
 		context.slot_field = mode->slot_field;
@@ -2685,7 +2715,7 @@ bool NetworkGameModeCheckPass(int x, int y) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
-		return CheckLuaModePass(*mode, x, y);
+		return CheckLuaModePass(*mode, x, y, network_game_mode_backend.Objects());
 #else
 		(void)x;
 		(void)y;
@@ -2721,8 +2751,11 @@ int NetworkGameModePassedCheckpointCount() {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
-		const LuaModeProgressSnapshot snapshot =
-			QueryLuaModeProgress(*mode, GlobalStationID);
+		const LuaModeProgressSnapshot snapshot = QueryLuaModeProgress(
+			*mode,
+			vangers::legacy::global_station(),
+			network_game_mode_backend.Objects()
+		);
 		return snapshot.state.has_progress ? snapshot.state.passed : 0;
 #else
 		return 0;
@@ -2737,8 +2770,11 @@ int NetworkGameModeCheckpointProgress(int station) {
 	const vangers::script::GameModeDefinition *mode = ModeForActiveConfig();
 	if (IsLuaMode(mode)) {
 #ifdef VANGERS_SCRIPTING
-		const LuaModeProgressSnapshot snapshot =
-			QueryLuaModeProgress(*mode, station);
+		const LuaModeProgressSnapshot snapshot = QueryLuaModeProgress(
+			*mode,
+			station,
+			network_game_mode_backend.Objects()
+		);
 		return snapshot.state.has_progress ? snapshot.state.passed : -1;
 #else
 		return -1;
@@ -3092,7 +3128,7 @@ static void network_log_out_event_from_buffer(char *event_ptr) {
 			"OUT",
 			event,
 			object_ID,
-			GlobalStationID,
+			vangers::legacy::global_station(),
 			(int)time,
 			(int)x,
 			(int)y,
@@ -3111,7 +3147,7 @@ static void network_log_out_event_from_buffer(char *event_ptr) {
 			"OUT",
 			event,
 			object_ID,
-			GlobalStationID,
+			vangers::legacy::global_station(),
 			(int)time,
 			(int)x,
 			(int)y,
@@ -3128,7 +3164,7 @@ static void network_log_out_event_from_buffer(char *event_ptr) {
 			"OUT",
 			event,
 			object_ID,
-			GlobalStationID,
+			vangers::legacy::global_station(),
 			(int)time,
 			-1,
 			-1,
@@ -3446,6 +3482,11 @@ int InputEventBuffer::receive_waiting_for_event(int event, XSocket &sock, int sk
 }
 
 int InputEventBuffer::next_event() {
+	vangers::network::NetworkObjectStore *objects = object_store_;
+	if (objects == nullptr) {
+		objects = &vangers::legacy::runtime().network_session.objects;
+		object_store_ = objects;
+	}
 	int prev_event_ID = event_ID;
 	event_ID = 0;
 
@@ -3546,7 +3587,7 @@ int InputEventBuffer::next_event() {
 				);
 				ignore_event();
 			}
-			if (event_ID && GET_WORLD(object_ID) != CurrentWorld) {
+			if (event_ID && GET_WORLD(object_ID) != vangers::legacy::current_world()) {
 				IN_EVENTS_LOG1(Receive_from_another_world, object_ID);
 				network_log_object_event(
 					"IN",
@@ -3706,7 +3747,7 @@ int InputEventBuffer::next_event() {
 						"ignored_disable_transferring"
 					);
 					ignore_event();
-				} else if (event_ID && GET_WORLD(object_ID) != CurrentWorld) {
+				} else if (event_ID && GET_WORLD(object_ID) != vangers::legacy::current_world()) {
 					network_log_object_event(
 						"IN",
 						event_ID,
@@ -3766,7 +3807,7 @@ int InputEventBuffer::next_event() {
 				);
 				ignore_event();
 			}
-			if (event_ID && NON_GLOBAL_OBJECT(object_ID) && GET_WORLD(object_ID) != CurrentWorld) {
+			if (event_ID && NON_GLOBAL_OBJECT(object_ID) && GET_WORLD(object_ID) != vangers::legacy::current_world()) {
 				network_log_object_event(
 					"IN",
 					event_ID,
@@ -3875,8 +3916,7 @@ int InputEventBuffer::next_event() {
 				);
 			}
 			const bool existed =
-				parsed &&
-				vangers::network::network_object_store.Find(record.id.ToU64()) != nullptr;
+				parsed && objects->Find(record.id.ToU64()) != nullptr;
 			if (!parsed) {
 				network_log_printf(
 					"IN",
@@ -3885,9 +3925,9 @@ int InputEventBuffer::next_event() {
 					error.c_str()
 				);
 			} else {
-				vangers::network::network_object_store.ApplyParsedRecord(record);
+				objects->ApplyParsedRecord(record);
 				if (event_ID == OBJECT_SNAPSHOT) {
-					vangers::network::network_object_store.SetSnapshotReceived(true);
+					objects->SetSnapshotReceived(true);
 				}
 #ifdef VANGERS_SCRIPTING
 				game_mode_runtime.OnObjectChanged(
@@ -3924,9 +3964,7 @@ int InputEventBuffer::next_event() {
 				&error
 			);
 			const vangers::network::NetworkObjectRecord *live_stored =
-				live_parsed
-					? vangers::network::network_object_store.Find(live_request.id.ToU64())
-					: nullptr;
+				live_parsed ? objects->Find(live_request.id.ToU64()) : nullptr;
 			vangers::script::LiveNetworkObject live_removed;
 			const bool live_have_removed =
 				live_stored != nullptr &&
@@ -3934,11 +3972,7 @@ int InputEventBuffer::next_event() {
 					*live_stored, BuildLocalNetworkObjectTypes(), &live_removed
 				);
 #endif
-			if (!vangers::network::network_object_store.ApplyRemoved(
-					payload.data(),
-					payload.size(),
-					&error
-				)) {
+			if (!objects->ApplyRemoved(payload.data(), payload.size(), &error)) {
 				network_log_printf(
 					"IN", "OBJECT_REMOVED result=invalid error=%s", error.c_str()
 				);
@@ -4021,12 +4055,12 @@ int InputEventBuffer::next_event() {
 			body_size = event_size - 1;
 			if (event_size == 2) {
 				const int host_station = get_byte();
-				network_game_is_host = host_station == GlobalStationID;
+				network_game_is_host = host_station == vangers::legacy::global_station();
 				network_log_printf(
 					"AUTHORITY",
 					"result=host_changed host=%d local=%d is_host=%d",
 					host_station,
-					GlobalStationID,
+					vangers::legacy::global_station(),
 					network_game_is_host ? 1 : 0
 				);
 				body_size = 0;
@@ -4051,24 +4085,32 @@ void InputEventBuffer::ignore_event() {
 ***********************************************************************/
 // Rolls a cancelled connection attempt back to the disconnected state so the
 // menu does not keep running a network session that the player abandoned.
-void network_rollback_cancelled_connection(const char *stage) {
+void network_rollback_cancelled_connection(
+	const char *stage,
+	vangers::network::NetworkSessionContext &session
+) {
 	reset_network_session_state(
-		NetworkON, main_socket, events_out, events_in, players_list, my_player_data
+		vangers::legacy::network_on(), main_socket, events_out, events_in, players_list, my_player_data
 	);
-	vangers::network::network_object_store.Reset();
+	session.objects.Reset();
+	events_in.BindObjectStore(&session.objects);
 	ResetNetworkGameModeRuntime();
 	total_players_data_list_query_pending = 0;
 	network_log_printf("CONNECT_CANCEL", "stage=%s", stage);
 	network_log_close("connect_cancelled");
 }
 
-int connect_to_server(ServerFindChain *p) {
+int connect_to_server(
+	ServerFindChain *p,
+	vangers::network::NetworkSessionContext &session
+) {
+	events_in.BindObjectStore(&session.objects);
 	network_last_connect_error.clear();
 	network_log_open(p, "connect_to_server");
 	network_log_printf("CONNECT", "server_game_id=%d", p ? p->game_ID : 0);
 	p->connect(main_socket);
 	if (XSocketWasCancelled()) {
-		network_rollback_cancelled_connection("connect");
+		network_rollback_cancelled_connection("connect", session);
 		return -1;
 	}
 	if (main_socket.is_open() && identification(main_socket)) {
@@ -4077,14 +4119,14 @@ int connect_to_server(ServerFindChain *p) {
 		events_out.clear();
 		events_in.reset();
 		network_snapshot_reset("connect_to_server");
-		vangers::network::network_object_store.Reset();
+		session.objects.Reset();
 		ResetNetworkGameModeRuntime();
 		if (!SendNetworkModManifest(current_server_addr.game_ID)) {
-			network_rollback_cancelled_connection("mod_manifest");
+			network_rollback_cancelled_connection("mod_manifest", session);
 			return 0;
 		}
 		if (!SendNetworkObjectTypes(current_server_addr.game_ID)) {
-			network_rollback_cancelled_connection("entity_types");
+			network_rollback_cancelled_connection("entity_types", session);
 			return 0;
 		}
 
@@ -4096,14 +4138,14 @@ int connect_to_server(ServerFindChain *p) {
 		// std::cout<<"ATTACH_TO_GAME_RESPONSE"<<std::endl;
 		events_in.receive_waiting_for_event(ATTACH_TO_GAME_RESPONSE);
 		if (XSocketWasCancelled()) {
-			network_rollback_cancelled_connection("attach");
+			network_rollback_cancelled_connection("attach", session);
 			return -1;
 		}
 		// std::cout<<"[ok]"<<std::endl;
 		current_server_addr.game_ID = events_in.get_int();
 		current_server_addr.configured = events_in.get_byte();
 		game_birth_time_offset = events_in.get_dword();
-		GlobalStationID = events_in.get_byte();
+		vangers::legacy::global_station() = events_in.get_byte();
 		for (int i = 0; i < 16; i++)
 			object_ID_offsets[i] = events_in.get_word();
 		network_log_printf(
@@ -4112,7 +4154,7 @@ int connect_to_server(ServerFindChain *p) {
 			current_server_addr.game_ID,
 			current_server_addr.configured,
 			game_birth_time_offset,
-			GlobalStationID
+			vangers::legacy::global_station()
 		);
 		events_in.ignore_event();
 
@@ -4121,31 +4163,31 @@ int connect_to_server(ServerFindChain *p) {
 			// zMod second network packet, used as a seed for world activity cycles
 			events_in.receive_waiting_for_event(zTIME_RESPONSE);
 			if (XSocketWasCancelled()) {
-				network_rollback_cancelled_connection("ztime");
+				network_rollback_cancelled_connection("ztime", session);
 				return -1;
 			}
 			zGameBirthTime = events_in.get_int();
 			events_in.ignore_event();
 		}
 
-		NetworkON = 1;
+		vangers::legacy::network_on() = 1;
 		number_of_reconnection_attempt = 5;
 		network_log_printf(
 			"CONNECT_OK",
 			"game_id=%d configured=%d GlobalStationID=%d CurrentWorld=%d",
 			current_server_addr.game_ID,
 			current_server_addr.configured,
-			GlobalStationID,
-			CurrentWorld
+			vangers::legacy::global_station(),
+			vangers::legacy::current_world()
 		);
 
-		return GlobalStationID;
+		return vangers::legacy::global_station();
 	}
 	if (XSocketWasCancelled()) {
-		network_rollback_cancelled_connection("handshake");
+		network_rollback_cancelled_connection("handshake", session);
 		return -1;
 	}
-	NetworkON = 0;
+	vangers::legacy::network_on() = 0;
 	network_log_printf("CONNECT_FAIL", "socket_alive=%d", main_socket.is_open());
 	if (!main_socket.is_open())
 		network_log_printf("SOCKET_CLOSED", "reason=connect_failed");
@@ -4199,7 +4241,7 @@ int restore_connection() {
 		return 0;
 	}
 	events_out.begin_event(RESTORE_CONNECTION);
-	events_out < current_server_addr.game_ID < (unsigned char)GlobalStationID;
+	events_out < current_server_addr.game_ID < (unsigned char)vangers::legacy::global_station();
 	events_out.end_body();
 	events_out.send(1);
 	int got = events_in.receive_waiting_for_event(RESTORE_CONNECTION_RESPONSE);
@@ -4227,12 +4269,12 @@ int restore_connection() {
 		"RECONNECT_OK",
 		"game_id=%d GlobalStationID=%d CurrentWorld=%d",
 		current_server_addr.game_ID,
-		GlobalStationID,
-		CurrentWorld
+		vangers::legacy::global_station(),
+		vangers::legacy::current_world()
 	);
 	return resp;
 }
-void disconnect_from_server() {
+void disconnect_from_server(vangers::network::NetworkSessionContext &session) {
 	network_log_printf("CLOSE_SOCKET", "reason=disconnect_from_server");
 	events_out.send_simple_query(CLOSE_SOCKET);
 	main_socket.flush(1000);
@@ -4240,7 +4282,8 @@ void disconnect_from_server() {
 	network_log_printf("SOCKET_CLOSED", "reason=disconnect_from_server");
 	events_out.clear();
 	events_in.reset();
-	vangers::network::network_object_store.Reset();
+	session.objects.Reset();
+	events_in.BindObjectStore(&session.objects);
 	ResetNetworkGameModeRuntime();
 	network_log_close("disconnect_from_server");
 }
@@ -4327,7 +4370,7 @@ int set_world(int world, int world_y_size) // znfo - send set_world event
 		"CONTEXT",
 		"enable_transferring changed value=%d CurrentWorld=%d",
 		enable_transferring,
-		CurrentWorld
+		vangers::legacy::current_world()
 	);
 	lag_averaging_t0.clear();
 	return resp_status;
@@ -4341,7 +4384,7 @@ void leave_world() {
 		"CONTEXT",
 		"enable_transferring changed value=%d CurrentWorld=%d",
 		enable_transferring,
-		CurrentWorld
+		vangers::legacy::current_world()
 	);
 }
 bool total_players_data_list_query() {
@@ -4351,7 +4394,7 @@ bool total_players_data_list_query() {
 	events_out.send_simple_query(TOTAL_PLAYERS_DATA_QUERY);
 	const int received = events_in.receive_waiting_for_event(TOTAL_LIST_OF_PLAYERS_DATA);
 	if (!process_total_players_response(
-			received, events_in, players_list, GlobalStationID, my_player_data
+			received, events_in, players_list, vangers::legacy::global_station(), my_player_data
 		)) {
 		// Cancelled or failed before a complete response arrived. The input
 		// buffer has been reset, so parsing it would read stale/partial data.
@@ -4550,12 +4593,17 @@ ServerData::ServerData() {
 	GameType = PASSEMBLOSS; // VAN_WAR; //zmod beta
 }
 // zmod
-int is_current_server_configured(char *name, ServerData *data, zServerData *zdata) {
+int is_current_server_configured(
+	char *name,
+	ServerData *data,
+	zServerData *zdata,
+	vangers::network::NetworkSessionContext &session
+) {
 	if (current_server_addr.configured) {
 		events_out.send_simple_query(GET_GAME_DATA);
 		const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
 		if (XSocketWasCancelled()) {
-			network_rollback_cancelled_connection("config_check");
+			network_rollback_cancelled_connection("config_check", session);
 			return -1;
 		}
 		if (received) {
@@ -4568,7 +4616,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 				if (zserver_version > 1) {
 					const int zreceived = events_in.receive_waiting_for_event(zGAME_DATA_RESPONSE);
 					if (XSocketWasCancelled()) {
-						network_rollback_cancelled_connection("config_response");
+						network_rollback_cancelled_connection("config_response", session);
 						return -1;
 					}
 					if (zreceived) {
@@ -4576,7 +4624,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
 							if (!VerifyNetworkGameSettings()) {
-								network_rollback_cancelled_connection("game_config");
+								network_rollback_cancelled_connection("game_config", session);
 								return -1;
 							}
 							return 1;
@@ -4587,7 +4635,7 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
 				if (!VerifyNetworkGameSettings()) {
-					network_rollback_cancelled_connection("game_config");
+					network_rollback_cancelled_connection("game_config", session);
 					return -1;
 				}
 				return 1;
@@ -4599,14 +4647,19 @@ int is_current_server_configured(char *name, ServerData *data, zServerData *zdat
 	return 0;
 }
 // zmod
-int send_server_data(char *name, ServerData *data, zServerData *zdata) {
+int send_server_data(
+	char *name,
+	ServerData *data,
+	zServerData *zdata,
+	vangers::network::NetworkSessionContext &session
+) {
 	MP_GAME = data->GameType;
 	network_game_is_host = false;
 	if (current_server_addr.configured) {
 		events_out.send_simple_query(GET_GAME_DATA);
 		const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
 		if (XSocketWasCancelled()) {
-			network_rollback_cancelled_connection("config_send");
+			network_rollback_cancelled_connection("config_send", session);
 			return -1;
 		}
 		if (received) {
@@ -4619,7 +4672,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 				if (zserver_version > 1) {
 					const int zreceived = events_in.receive_waiting_for_event(zGAME_DATA_RESPONSE);
 					if (XSocketWasCancelled()) {
-						network_rollback_cancelled_connection("config_response");
+						network_rollback_cancelled_connection("config_response", session);
 						return -1;
 					}
 					if (zreceived) {
@@ -4627,7 +4680,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 							zdata->mod_id = events_in.get_byte();
 							events_in.ignore_event();
 							if (!VerifyNetworkGameSettings()) {
-								network_rollback_cancelled_connection("game_config");
+								network_rollback_cancelled_connection("game_config", session);
 								return -1;
 							}
 							return 1;
@@ -4638,7 +4691,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 				}
 				//---------------------------zMod net packet zGAME_DATA_RESPONSE
 				if (!VerifyNetworkGameSettings()) {
-					network_rollback_cancelled_connection("game_config");
+					network_rollback_cancelled_connection("game_config", session);
 					return -1;
 				}
 				return 0; // zmod - MAYBE NOT NEEDED
@@ -4655,19 +4708,19 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 		if (!server_supports_game_config) {
 			network_last_connect_error =
 				"The server does not support mod game modes. Update the server.";
-			network_rollback_cancelled_connection("game_config_unsupported");
+			network_rollback_cancelled_connection("game_config_unsupported", session);
 			return -1;
 		}
 		const vangers::network::NetworkGameSettings config = BuildLocalNetworkGameSettings();
 		if (config.mode_name != mode->name) {
-			network_rollback_cancelled_connection("game_config_build");
+			network_rollback_cancelled_connection("game_config_build", session);
 			return -1;
 		}
 		const std::vector<std::uint8_t> payload =
 			vangers::network::SerializeNetworkGameSettings(config);
 		if (payload.empty()) {
 			network_last_connect_error = "Unable to encode the game configuration.";
-			network_rollback_cancelled_connection("game_config_encode");
+			network_rollback_cancelled_connection("game_config_encode", session);
 			return -1;
 		}
 		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
@@ -4685,7 +4738,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 	events_out.send_simple_query(GET_GAME_DATA);
 	const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
 	if (XSocketWasCancelled()) {
-		network_rollback_cancelled_connection("config_send");
+		network_rollback_cancelled_connection("config_send", session);
 		return -1;
 	}
 	if (!received || !events_in.current_body_size())
@@ -4699,7 +4752,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 	if (zserver_version > 1) {
 		const int zreceived = events_in.receive_waiting_for_event(zGAME_DATA_RESPONSE);
 		if (XSocketWasCancelled()) {
-			network_rollback_cancelled_connection("config_send");
+			network_rollback_cancelled_connection("config_send", session);
 			return -1;
 		}
 		if (!zreceived || !events_in.current_body_size())
@@ -4709,7 +4762,7 @@ int send_server_data(char *name, ServerData *data, zServerData *zdata) {
 	}
 	//---------------------------zMod net packet zGAME_DATA_RESPONSE
 	if (!VerifyNetworkGameSettings()) {
-		network_rollback_cancelled_connection("game_config");
+		network_rollback_cancelled_connection("game_config", session);
 		return -1;
 	}
 	current_server_addr.configured = 1;
@@ -4868,7 +4921,7 @@ void PlayersList::merge_total_body_query() {
 		if (prev_status != FINISHED_STATUS && p->status == FINISHED_STATUS)
 			PLAYER_REMOVAL_EVENT(p);
 
-		if (p->client_ID == GlobalStationID) {
+		if (p->client_ID == vangers::legacy::global_station()) {
 			if (p->status != FINISHED_STATUS || !current_player_data)
 				current_player_data = p;
 		}
@@ -4897,10 +4950,10 @@ void MessageDispatcher::send(char *message, int mode, int parameter) {
 	unsigned int cors;
 	switch (mode) {
 	case MESSAGE_FOR_ALL:
-		cors = 0xffffffff & ~(1 << (GlobalStationID - 1));
+		cors = 0xffffffff & ~(1 << (vangers::legacy::global_station() - 1));
 		break;
 	case MESSAGE_FOR_TEAM:
-		cors = players_list.get_team_mask(parameter) & ~(1 << (GlobalStationID - 1));
+		cors = players_list.get_team_mask(parameter) & ~(1 << (vangers::legacy::global_station() - 1));
 		break;
 	case MESSAGE_FOR_PLAYER:
 		cors = 1 << (parameter - 1);
@@ -4990,7 +5043,7 @@ double single_measurement(int size, int delay, int N) {
 		size = 0;
 	for (; recv < N;) {
 		if (time < SDL_GetTicks()) {
-			events_out.begin_direct_send(1 << GlobalStationID - 1);
+			events_out.begin_direct_send(1 << vangers::legacy::global_station() - 1);
 			events_out < char(0) < static_cast<Uint32>(SDL_GetTicks());
 			events_out.write(buffer, size);
 			events_out.end_body();

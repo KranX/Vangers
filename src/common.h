@@ -60,19 +60,28 @@ inline int SIN(int x) {
 
 extern const char *mapFName;
 
-extern int ColorShow;
+#ifdef _SURMAP_
+#	include "../surmap/rndval_compat.h"
+#else
+#	include "legacy/legacy_state.h"
+#endif
+
 extern unsigned char *palbuf, *palbufA, *palbufC;
 
-extern unsigned RNDVAL;
+
 inline unsigned RND(unsigned m) {
-	RNDVAL ^= RNDVAL >> 3;
-	RNDVAL ^= RNDVAL << 28;
-	RNDVAL &= 0x7FFFFFFF;
+#ifdef _SURMAP_
+	unsigned &rnd = RNDVAL;
+#else
+	unsigned &rnd = vangers::legacy::rndval();
+#endif
+	rnd ^= rnd >> 3;
+	rnd ^= rnd << 28;
+	rnd &= 0x7FFFFFFF;
 
 	if (!m)
 		return 0;
-	// std::cout<<"m:"<<m<<" r:"<<RNDVAL%m<<std::endl;
-	return RNDVAL % m;
+	return rnd % m;
 }
 
 // extern XBuffer buffer_out;

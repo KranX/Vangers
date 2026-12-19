@@ -7,6 +7,12 @@
 #include "multiplayer.h"
 #include "xcontainers.h"
 #include "xsocket.h"
+#include "legacy/legacy_state.h"
+
+namespace vangers::network {
+class NetworkObjectStore;
+struct NetworkSessionContext;
+}
 
 #define DEFAULT_SERVER_PORT 2197
 
@@ -242,10 +248,14 @@ class InputEventBuffer: public XBuffer {
 
 	unsigned int next_event_pointer;
 	unsigned int filled_size;
+	vangers::network::NetworkObjectStore *object_store_ = nullptr;
 
   public:
 	InputEventBuffer(unsigned int size);
 	void reset();
+	void BindObjectStore(vangers::network::NetworkObjectStore *store) {
+		object_store_ = store;
+	}
 
 	int receive(
 		XSocket &sock = main_socket,
@@ -343,7 +353,10 @@ int create_server(int port);
 void destroy_server();
 } // namespace KDWIN
 
-int connect_to_server(ServerFindChain *p);
+int connect_to_server(
+	ServerFindChain *p,
+	vangers::network::NetworkSessionContext &session
+);
 
 namespace vangers::script {
 struct GameModeView;
@@ -401,9 +414,12 @@ const char *network_game_mode_title(const char *mode_name);
 // Returns true when x/y were replaced. Safe to call outside a modded game.
 bool NetworkGameModeSpawnPoint(int *x, int *y);
 int restore_connection();
-void disconnect_from_server();
+void disconnect_from_server(vangers::network::NetworkSessionContext &session);
 // Closes a connection left behind by a cancelled connect/configuration stage.
-void network_rollback_cancelled_connection(const char *stage);
+void network_rollback_cancelled_connection(
+	const char *stage,
+	vangers::network::NetworkSessionContext &session
+);
 
 bool set_time_by_server(int n_measures = 16);
 int set_world(int world, int world_y_size);
@@ -453,12 +469,14 @@ void network_log_item_event(
 int send_server_data(
 	char *name,
 	ServerData *data,
-	zServerData *zdata
+	zServerData *zdata,
+	vangers::network::NetworkSessionContext &session
 ); // returns 1 if _You_'ve configured server, otherwise data and name will be changed
 int is_current_server_configured(
 	char *name,
 	ServerData *data,
-	zServerData *zdata
+	zServerData *zdata,
+	vangers::network::NetworkSessionContext &session
 );						   // changes name and data if server is configured
 void void_network_quant(); // receives messages only
 
@@ -467,23 +485,6 @@ int NetInit(ServerFindChain *p);
 // rejected handshake, silent server). Empty for ordinary connection failures.
 extern std::string network_last_connect_error;
 
-struct NetRndType {
-	unsigned NetRndVal;
-	void Init(unsigned d) {
-		NetRndVal = d;
-	}
-	NetRndType() {
-		NetRndVal = 0;
-	}
-	inline unsigned Get(unsigned m) {
-		NetRndVal ^= NetRndVal >> 3;
-		NetRndVal ^= NetRndVal << 28;
-		NetRndVal &= 0x7FFFFFFF;
-		if (!m)
-			return 0;
-		return NetRndVal % m;
-	};
-};
 #ifndef CLOCK
 #	define CLOCK() (SDL_GetTicks() * 18 / 1000)
 #endif
@@ -515,10 +516,7 @@ extern XBuffer network_analysis_buffer;
 extern int average_lag;
 extern XQueue<Uint64> lag_averaging_t0;
 
-extern int NetworkON;
-extern NetRndType NetRnd;
 extern int zGameBirthTime;
-extern int CurrentWorld;
 extern const char *CurPlayerName;
 
 extern PlayerBody my_player_body;
@@ -541,18 +539,16 @@ station = 00000 - объект, не имеющий создателя
 всего может быть 31 игрок, [1 - 31]
 *****************************************************************/
 
-extern int GlobalStationID; // PlayerID
-extern int LocalStationID;	// GlobalStationID << 26
 extern int LocalStationCounter[MAX_NID_OBJECT];
-extern int LocalNetEnvironment; // LocalStationID | CurrentWorld << 22)
 extern int object_ID_offsets[16];
 extern int stuff_ID_offsets;
 
-#define CREATE_NET_ID(d) \
-	((++LocalStationCounter[(d & (~(1 << 31))) >> 16] & 0xffff) | d | LocalNetEnvironment)
-#define CREATE_STUFF_NET_ID(d)                                                             \
-	(((++LocalStationCounter[(d & (~(1 << 31))) >> 16] + stuff_ID_offsets) & 0xffff) | d | \
-		LocalNetEnvironment)
+#define CREATE_NET_ID(d)                                                                             \
+	((++LocalStationCounter[(d & (~(1 << 31))) >> 16] & 0xffff) | d |                               \
+		vangers::legacy::local_net_environment())
+#define CREATE_STUFF_NET_ID(d)                                                                       \
+	(((++LocalStationCounter[(d & (~(1 << 31))) >> 16] + stuff_ID_offsets) & 0xffff) | d |          \
+		vangers::legacy::local_net_environment())
 #define GET_NETWORK_ID(d) (d & ((63 << 16) | (1 << 31)))
 #define GET_COUNTER_INDEX(d) ((d & (~(1 << 31))) >> 16)
 

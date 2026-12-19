@@ -20,7 +20,7 @@ uchar *FireColorTable;
 extern uchar *TerrainAlphaTable[TERRAIN_MAX];
 
 static inline int df_legacy_step_ticks(void) {
-	int ticks = (int)round(GAME_TIME_COEFF);
+	int ticks = (int)round(vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 

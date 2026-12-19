@@ -19,6 +19,7 @@
 // #include "..\win32f.h"
 // #include "cpuid.h"
 #include "../palette.h"
+#include "../legacy/legacy_state.h"
 
 #include "../zmod_common.h"
 
@@ -44,9 +45,7 @@ extern int RestoreLog, CGenLog, MobilityLog, InitLog, SSSLog, ROLog, EncodeLog, 
 extern int ForcedCompressed, ForcedUncompressed;
 extern int ConvertLog;
 extern int Verbose;
-extern int DepthShow;
 extern int alt_show;
-extern int Quit;
 extern int ViewY;
 extern int MainRqCounter, AuxRqCounter;
 extern int debug_view;
@@ -57,9 +56,7 @@ extern int DEFAULT_TERRAIN;
 extern int TotalDrawFlag;
 extern const char *mapFName;
 
-extern int NetworkON;
 extern int zGameBirthTime;
-extern int CurrentWorld;
 
 /* --------------------------- PROTOTYPE SECTION --------------------------- */
 void restore(void);
@@ -256,7 +253,7 @@ void vMapInit(void) {
 
 void vMapPrepare(const char *name, int nWorld) {
 #ifdef _ROAD_
-	if (NetworkON)
+	if (vangers::legacy::network_on())
 #endif
 		KeepON = 0;
 
@@ -1136,7 +1133,7 @@ void vrtMap::dump_terrain() {
 void vrtMap::netModify(uchar *p) {
 	// ZMOD 1.18 DYNAMIC WATER
 	// ZMOD 1.20 fix
-	if (NetworkON && zMod_flood_level_delta != 0) {
+	if (vangers::legacy::network_on() && zMod_flood_level_delta != 0) {
 		uchar *pa, *pc, *pf, *pa0, *pc0, *pf0;
 		// uchar type,lxVal,rxVal;
 		pa0 = pa = p;
@@ -1779,7 +1776,7 @@ void LoadVPR(int ind) {
 	// ZMOD 1.18 DYNAMIC FLOOD LEVEL
 	// ZMOD 1.21 fix
 	zMod_flood_level_delta = 0;
-	if (NetworkON) {
+	if (vangers::legacy::network_on()) {
 		// network cycled life of univang.
 		// 1172609523 eq 2007-02-27 23:52 - starting point.
 		double t = ((double)zGameBirthTime - 1172609523.) / (60. * 60. * 24.);
@@ -1794,7 +1791,7 @@ void LoadVPR(int ind) {
 		double low_level = 0.3;
 		double new_level = FloodLvl[0];
 
-		switch (CurrentWorld) {
+		switch (vangers::legacy::current_world()) {
 		case WORLD_FOSTRAL:
 			period = 4.;
 			dynamic_level = 1;
@@ -1897,7 +1894,7 @@ void vrtMap::scaling(int XSrcSize, int cx, int cy, int xc, int yc, int xside, in
 	int YSrc;
 	uchar *data;
 	debug_view = 10;
-	if (DepthShow)
+	if (vangers::legacy::depth_show())
 		//@caiiiycuk: there is something wrong with clipping in XCYCL & YCYCL
 		// in depth mode there are out of bounds mem reads. I think it's because
 		// clip_mask is not calculated correctly, but why???

@@ -5,6 +5,7 @@
 
 #include "xglobal.h"
 #include "xgraph.h"
+#include "legacy/legacy_state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +15,6 @@
 void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
 
 extern int iScreenActive;
-extern int Pause;
 
 namespace {
 
@@ -47,7 +47,7 @@ bool controller_enabled() {
 }
 
 bool gamepad_cursor_context_active() {
-	return iScreenActive || Pause;
+	return iScreenActive || vangers::legacy::pause();
 }
 
 void release_confirm() {

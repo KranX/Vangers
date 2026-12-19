@@ -23,6 +23,7 @@
 
 #include "../uvs/diagen.h"
 #include "../uvs/univang.h"
+#include "../legacy/legacy_state.h"
 
 #include "../settings/text_encoding.h"
 #include "../sound/hsound.h"
@@ -128,7 +129,6 @@ extern bmlObject *aIndBackBML;
 
 extern int iChatExit;
 
-extern int NetworkON;
 
 extern int iMouseX;
 extern int iMouseY;
@@ -153,8 +153,6 @@ extern int aciML_ToolzerRadius;
 extern unsigned char *iscrPal;
 extern iScreenDispatcher *iScrDisp;
 
-extern int CurrentWorld;
-extern int GameQuantReturnValue;
 
 extern int *aSinTable;
 extern int *aCosTable;
@@ -170,7 +168,6 @@ extern int ExclusiveLog;
 
 extern int aciWorldIndex;
 
-extern int Pause;
 bool NetworkPauseLayoutActive();
 
 extern const char *aciSTR_OFF;
@@ -524,7 +521,7 @@ unsigned char aci_iscrPal[768];
 static inline int actint_menu_ticks(int legacy_ticks) {
 	if (legacy_ticks <= 0)
 		return 0;
-	int ticks = (int)round(legacy_ticks * GAME_TIME_COEFF);
+	int ticks = (int)round(legacy_ticks * vangers::legacy::game_time_coeff());
 	return ticks > 0 ? ticks : 1;
 }
 
@@ -589,7 +586,7 @@ static void set_inventory_item_info(
 static inline bool actint_button_anim_legacy_step() {
 	static int countdown = 0;
 	if (countdown <= 0) {
-		int ticks = (int)round(GAME_TIME_COEFF);
+		int ticks = (int)round(vangers::legacy::game_time_coeff());
 		countdown = ticks > 1 ? ticks - 1 : 0;
 		return true;
 	}
@@ -3491,9 +3488,9 @@ void actIntDispatcher::redraw(void) {
 }
 
 void actIntDispatcher::text_redraw() {
-	if (Pause > 1 && NetworkON) {
-		if (!NetworkPauseLayoutActive() && (GameQuantReturnValue || acsQuant())) {
-			Pause = 0;
+	if (vangers::legacy::pause() > 1 && vangers::legacy::network_on()) {
+		if (!NetworkPauseLayoutActive() && (vangers::legacy::game_quant_return_value() || acsQuant())) {
+			vangers::legacy::pause() = 0;
 		}
 		flags |= AS_FULL_FLUSH;
 	}
@@ -3518,9 +3515,9 @@ void actIntDispatcher::text_redraw() {
 			aciShowRacingPlace();
 		}
 	}
-	if (Pause > 1 && NetworkON) {
-		if (!NetworkPauseLayoutActive() && (GameQuantReturnValue || acsQuant())) {
-			Pause = 0;
+	if (vangers::legacy::pause() > 1 && vangers::legacy::network_on()) {
+		if (!NetworkPauseLayoutActive() && (vangers::legacy::game_quant_return_value() || acsQuant())) {
+			vangers::legacy::pause() = 0;
 		}
 	}
 }
@@ -3651,7 +3648,7 @@ void actIntDispatcher::flush(void) {
 		i_slake_pal(actIntPal, 32);
 		acsHandleExtEvent(ACS_GLOBAL_EXIT);
 		aciPrepareEndImage();
-		GameQuantReturnValue = RTO_SHOW_IMAGE_ID;
+		vangers::legacy::game_quant_return_value() = RTO_SHOW_IMAGE_ID;
 		XGR_MouseHide();
 		/*if(XGR_MAXX != 800){
 			if(XGR_ReInit(800,600,emode)) ErrH.Abort("Error video initialization");
@@ -4023,9 +4020,9 @@ void actIntDispatcher::init(void) {
 	curIbs = get_ibs(curIbsID);
 	load_ibs();
 
-	if (wMap->world_ids[CurrentWorld] != -1 && map_names[wMap->world_ids[CurrentWorld]]) {
+	if (wMap->world_ids[vangers::legacy::current_world()] != -1 && map_names[wMap->world_ids[vangers::legacy::current_world()]]) {
 		mapObj->free();
-		mapObj->load(map_names[wMap->world_ids[CurrentWorld]], 1);
+		mapObj->load(map_names[wMap->world_ids[vangers::legacy::current_world()]], 1);
 	} else {
 		ErrH.Abort("Map BMP not found...");
 	}
@@ -4215,8 +4212,8 @@ void actIntDispatcher::i_init(void) {
 	flags |= AS_ISCREEN;
 	flags &= ~AS_FULL_REDRAW;
 
-	prevWorld = CurrentWorld;
-	CurrentWorld = -1;
+	prevWorld = vangers::legacy::current_world();
+	vangers::legacy::current_world() = -1;
 
 	aciBufRedrawFlag = 1;
 	PalIterLock = 1;
@@ -4320,9 +4317,9 @@ void actIntDispatcher::i_finit(void) {
 
 	aciBufRedrawFlag = 0;
 	aCellSize = aci_CellSize;
-	CurrentWorld = prevWorld;
+	vangers::legacy::current_world() = prevWorld;
 
-	aciChangeWorld(CurrentWorld);
+	aciChangeWorld(vangers::legacy::current_world());
 	aciPrepareWorldsMenu();
 
 	flags &= ~AS_ISCREEN;
@@ -4812,7 +4809,7 @@ void actIntDispatcher::KeyQuant(void) {
 			send_event(ActIntAction::fullscreen_change);
 		}
 
-		if (NetworkON) {
+		if (vangers::legacy::network_on()) {
 			if (iCheckKeyID(iKEY_FRAG_INFO, k)) {
 				aciShowFrags();
 			}
@@ -4840,7 +4837,7 @@ void actIntDispatcher::KeyQuant(void) {
 			}
 		}
 
-		if (!NetworkON)
+		if (!vangers::legacy::network_on())
 			aciCHandler(k);
 
 		if (!(flags & AS_FULLSCR)) {
@@ -4976,7 +4973,7 @@ void actIntDispatcher::iKeyQuant(void) {
 
 void actIntDispatcher::iKeyTrap(int cd) {
 	fncMenu *m;
-	if (!NetworkON)
+	if (!vangers::legacy::network_on())
 		aciCHandler(cd);
 	if ((flags & AS_ISCREEN_INV_MODE) && (cd == SDL_SCANCODE_UP || cd == SDL_SCANCODE_DOWN)) {
 		m = get_imenu(SHOP_ITEMS_MENU_ID);
@@ -9649,7 +9646,7 @@ void aciScreenText::redraw(void) {
 }
 
 void aciScreenText::Quant(void) {
-	int ticks = (int)round(StrTimer * GAME_TIME_COEFF);
+	int ticks = (int)round(StrTimer * vangers::legacy::game_time_coeff());
 	if (ticks <= 0)
 		ticks = 1;
 

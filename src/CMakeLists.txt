@@ -58,6 +58,7 @@ SET(vangers_SRCS
 	iscreen/ivmap.cpp
 	iscreen/settings_adapter.cpp
 	iscreen/smooth.cpp
+	legacy/legacy_state.cpp
 	network.cpp
 	network_cancel.cpp
 	network_object.cpp

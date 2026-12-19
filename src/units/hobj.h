@@ -2,6 +2,7 @@
 #define __UNITS__HOBJ_H
 
 #include "../3d/parser.h"
+#include "../legacy/legacy_state.h"
 
 #define SIMPLE_PARTICLE_ON
 #define PARTICLE_ON
@@ -240,7 +241,6 @@ char GetMapLevelType(Vector &v, uchar *&type);
 int BigGetAlt(Vector v, uchar &alt, uchar terrain);
 
 extern char SetWorldFlag;
-extern int CurrentWorld;
 extern int TurnSideX;
 extern int TurnSideY;
 
@@ -253,10 +253,6 @@ void ScreenLaserTrace(Vector &v0, Vector &v1, uchar *ColorTable, uchar flag);
 void CheckActiveJump(BaseObject *p);
 
 // void PrepareProtoCrypt(void);
-
-extern uchar **WorldPalData;
-extern int WorldPalNum;
-extern int WorldPalCurrent;
 
 extern int PalIterLock;
 
