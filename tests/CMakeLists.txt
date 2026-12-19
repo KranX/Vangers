@@ -246,3 +246,14 @@ TARGET_LINK_LIBRARIES(diagen_clear_test PRIVATE
 
 ADD_TEST(NAME diagen_clear COMMAND diagen_clear_test)
 SET_TESTS_PROPERTIES(diagen_clear PROPERTIES TIMEOUT 15)
+
+ADD_EXECUTABLE(gamepad_inventory_context_test
+	gamepad_inventory_context_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(gamepad_inventory_context_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+ADD_TEST(NAME gamepad_inventory_context COMMAND gamepad_inventory_context_test)
+SET_TESTS_PROPERTIES(gamepad_inventory_context PROPERTIES TIMEOUT 15)

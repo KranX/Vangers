@@ -246,6 +246,10 @@ bool test_new_gamepad_defaults_extend_existing_settings() {
 			   "missing gamepad action did not receive its new default"
 		   ) &&
 		   check(
+			   settings.input.sdl_gamepad.bindings.at("menu_secondary") == BindingList{"west"},
+			   "missing menu_secondary action did not receive its new default"
+		   ) &&
+		   check(
 			   settings.input.sdl_gamepad.axes.at("roll").axis == "right_x",
 			   "missing roll axis did not receive its new default"
 		   ) &&

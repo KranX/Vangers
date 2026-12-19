@@ -1,5 +1,6 @@
 #include "xgamepad.h"
 
+#include "gamepad_ui_context.h"
 #include "settings/gamepad_mapping.h"
 #include "settings/settings.h"
 
@@ -10,10 +11,15 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <optional>
 
 void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
+bool aciGamepadWorldInventoryActive();
+bool aciGamepadEscaveInventoryActive();
+void aciGamepadCloseWorldInventory();
 
 extern int iScreenActive;
+extern int iPause;
 extern int Pause;
 
 namespace {
@@ -21,16 +27,20 @@ namespace {
 constexpr int XGAMEPAD_SYSOBJ_ID = 0x05;
 constexpr float CURSOR_PIXELS_PER_SECOND = 600.0f;
 constexpr SDL_KeyboardID XGAMEPAD_VIRTUAL_KEYBOARD_ID = std::numeric_limits<SDL_KeyboardID>::max();
+constexpr std::size_t LEFT_TRIGGER_SLOT = static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT);
+constexpr std::size_t RIGHT_TRIGGER_SLOT = static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT) + 1;
+constexpr std::size_t PHYSICAL_INPUT_SLOT_COUNT =
+	static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT) + 2;
 
 SDL_Gamepad *active_gamepad = nullptr;
 SDL_JoystickID active_gamepad_id = 0;
 bool gamepad_initialized = false;
 bool message_handler_registered = false;
 bool quant_registered = false;
-bool confirm_pressed = false;
-bool confirm_action_down = false;
-bool pause_action_down = false;
+vangers::gamepad::MouseButtonHoldState confirm_mouse_hold;
+vangers::gamepad::MouseButtonHoldState secondary_mouse_hold;
 bool focus_navigation_active = false;
+vangers::gamepad::PhysicalInputOwnership<PHYSICAL_INPUT_SLOT_COUNT> physical_input_ownership;
 Uint64 previous_cursor_time = 0;
 float cursor_remainder_x = 0.0f;
 float cursor_remainder_y = 0.0f;
@@ -46,24 +56,45 @@ bool controller_enabled() {
 	return current_settings().input.controller.enabled;
 }
 
+vangers::gamepad::UiContextState current_ui_context() {
+	return vangers::gamepad::evaluate_ui_context(
+		{
+			iScreenActive != 0,
+			Pause != 0,
+			iPause != 0,
+			aciGamepadWorldInventoryActive(),
+			aciGamepadEscaveInventoryActive(),
+		}
+	);
+}
+
 bool gamepad_cursor_context_active() {
-	return iScreenActive || Pause;
+	return current_ui_context().cursor_context_active;
 }
 
 void release_confirm() {
-	if (!confirm_pressed)
+	if (!confirm_mouse_hold.pressed)
 		return;
 	if (XGR_MouseObj.flags & XGM_INIT) {
 		XGR_MouseUnPress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
-	confirm_pressed = false;
+	confirm_mouse_hold.pressed = false;
+}
+
+void release_secondary() {
+	if (!secondary_mouse_hold.pressed)
+		return;
+	if (XGR_MouseObj.flags & XGM_INIT) {
+		XGR_MouseUnPress(XGM_RIGHT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	}
+	secondary_mouse_hold.pressed = false;
 }
 
 void reset_ui_actions() {
 	release_confirm();
-	confirm_action_down = false;
-	pause_action_down = false;
+	release_secondary();
 	focus_navigation_active = false;
+	physical_input_ownership.reset();
 }
 
 void close_active_gamepad() {
@@ -84,6 +115,7 @@ bool open_gamepad(SDL_JoystickID instance_id) {
 
 	active_gamepad = opened;
 	active_gamepad_id = SDL_GetGamepadID(opened);
+	physical_input_ownership.reset();
 	const char *name = SDL_GetGamepadName(opened);
 	std::printf(
 		"Gamepad '%u' opened: '%s'\n",
@@ -106,6 +138,31 @@ bool open_first_gamepad() {
 	return opened;
 }
 
+std::size_t button_slot(SDL_GamepadButton button) {
+	return static_cast<std::size_t>(button);
+}
+
+std::optional<std::size_t> trigger_slot(SDL_GamepadAxis axis) {
+	if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER)
+		return LEFT_TRIGGER_SLOT;
+	if (axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
+		return RIGHT_TRIGGER_SLOT;
+	return std::nullopt;
+}
+
+bool action_has_binding(std::string_view action, std::string_view binding_name) {
+	const auto &bindings = current_settings().input.sdl_gamepad.bindings;
+	const auto action_bindings = bindings.find(std::string(action));
+	if (action_bindings == bindings.end())
+		return false;
+
+	for (const std::string &name : action_bindings->second) {
+		if (name == binding_name)
+			return true;
+	}
+	return false;
+}
+
 bool action_has_button(std::string_view action, SDL_GamepadButton button) {
 	const auto &bindings = current_settings().input.sdl_gamepad.bindings;
 	const auto action_bindings = bindings.find(std::string(action));
@@ -117,6 +174,27 @@ bool action_has_button(std::string_view action, SDL_GamepadButton button) {
 			return true;
 	}
 	return false;
+}
+
+bool binding_bound_to_world_inventory_ui(std::string_view binding_name) {
+	return action_has_binding("menu_confirm", binding_name) ||
+		   action_has_binding("menu_secondary", binding_name) ||
+		   action_has_binding("menu_cancel", binding_name);
+}
+
+bool button_bound_to_world_inventory_ui(SDL_GamepadButton button) {
+	return action_has_button("menu_confirm", button) ||
+		   action_has_button("menu_secondary", button) || action_has_button("menu_cancel", button);
+}
+
+bool trigger_bound_to_world_inventory_ui(SDL_GamepadAxis axis) {
+	const auto name = vangers::settings::gamepad_axis_name(axis);
+	return name && binding_bound_to_world_inventory_ui(*name);
+}
+
+bool raw_button_pressed(SDL_GamepadButton button) {
+	return active_gamepad && controller_enabled() && SDL_GamepadHasButton(active_gamepad, button) &&
+		   SDL_GetGamepadButton(active_gamepad, button);
 }
 
 float axis_value(SDL_GamepadAxis axis, bool inverted) {
@@ -132,6 +210,84 @@ float axis_value(SDL_GamepadAxis axis, bool inverted) {
 	);
 }
 
+void update_physical_input_ownership(bool ui_context_active) {
+	for (int index = 0; index < SDL_GAMEPAD_BUTTON_COUNT; ++index) {
+		const auto button = static_cast<SDL_GamepadButton>(index);
+		const bool pressed = raw_button_pressed(button);
+		physical_input_ownership.update_slot(
+			button_slot(button),
+			ui_context_active,
+			pressed,
+			pressed,
+			button_bound_to_world_inventory_ui(button)
+		);
+	}
+	for (const SDL_GamepadAxis trigger :
+		{SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}) {
+		if (const auto slot = trigger_slot(trigger)) {
+			const float value = axis_value(trigger, false);
+			physical_input_ownership.update_slot(
+				*slot,
+				ui_context_active,
+				value > 0.0f,
+				vangers::settings::gamepad_trigger_pressed(value),
+				trigger_bound_to_world_inventory_ui(trigger)
+			);
+		}
+	}
+	physical_input_ownership.finish_frame();
+}
+
+bool button_suppressed_for_gameplay(SDL_GamepadButton button, bool world_inventory_active) {
+	return physical_input_ownership.suppresses_gameplay(
+		button_slot(button), world_inventory_active, button_bound_to_world_inventory_ui(button)
+	);
+}
+
+bool trigger_suppressed_for_gameplay(SDL_GamepadAxis axis, bool world_inventory_active) {
+	const auto slot = trigger_slot(axis);
+	if (!slot)
+		return false;
+	return physical_input_ownership.suppresses_gameplay(
+		*slot, world_inventory_active, trigger_bound_to_world_inventory_ui(axis)
+	);
+}
+
+bool ui_action_state(std::string_view action, bool ignore_gameplay_owned, bool edge_only) {
+	if (!active_gamepad || !controller_enabled())
+		return false;
+
+	const auto &settings = current_settings().input.sdl_gamepad;
+	const auto action_bindings = settings.bindings.find(std::string(action));
+	if (action_bindings == settings.bindings.end())
+		return false;
+
+	for (const std::string &name : action_bindings->second) {
+		if (const auto button = vangers::settings::gamepad_button_from_name(name)) {
+			const std::size_t slot = button_slot(*button);
+			const bool matched =
+				edge_only ? physical_input_ownership.is_ui_just_pressed(slot, ignore_gameplay_owned)
+						  : physical_input_ownership.is_ui_pressed(slot, ignore_gameplay_owned);
+			if (matched)
+				return true;
+			continue;
+		}
+		const auto axis = vangers::settings::gamepad_axis_from_name(name);
+		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis)) {
+			const auto slot = trigger_slot(*axis);
+			if (!slot)
+				continue;
+			const bool matched =
+				edge_only
+					? physical_input_ownership.is_ui_just_pressed(*slot, ignore_gameplay_owned)
+					: physical_input_ownership.is_ui_pressed(*slot, ignore_gameplay_owned);
+			if (matched)
+				return true;
+		}
+	}
+	return false;
+}
+
 void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode) {
 	SDL_Event event;
 	SDL_zero(event);
@@ -145,35 +301,55 @@ void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode) {
 }
 
 bool gamepad_navigation_pressed() {
-	return XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_DPAD_UP) ||
-		   XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_DPAD_DOWN) ||
-		   XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_DPAD_LEFT) ||
-		   XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+	return raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_UP) ||
+		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_DOWN) ||
+		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_LEFT) ||
+		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
 }
 
-void update_ui_actions(bool cursor_visible, bool actions_enabled) {
-	if (!cursor_visible)
+void update_ui_actions(
+	bool cursor_visible,
+	const vangers::gamepad::UiContextState &context,
+	bool actions_enabled
+) {
+	if (!cursor_visible || !context.focus_navigation_allowed)
 		focus_navigation_active = false;
 	else if (gamepad_navigation_pressed())
 		focus_navigation_active = true;
 
-	const bool confirm = XGamepadActionPressed("menu_confirm");
-	if (actions_enabled && cursor_visible && confirm && !confirm_action_down) {
-		if (focus_navigation_active) {
-			push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN);
-		} else {
-			confirm_pressed = true;
-			XGR_MousePress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
-		}
+	const bool world_inventory_cursor = cursor_visible && context.world_inventory_active;
+	const bool confirm = ui_action_state("menu_confirm", world_inventory_cursor, false);
+	const bool confirm_just_pressed = ui_action_state("menu_confirm", world_inventory_cursor, true);
+	if (actions_enabled && cursor_visible && confirm_just_pressed && focus_navigation_active) {
+		push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN);
 	}
-	if (confirm_pressed && (!actions_enabled || !confirm || !cursor_visible))
-		release_confirm();
-	confirm_action_down = confirm;
+	const auto confirm_transition = confirm_mouse_hold.update(
+		actions_enabled && cursor_visible && !focus_navigation_active, confirm_just_pressed, confirm
+	);
+	if (confirm_transition.press)
+		XGR_MousePress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	if (confirm_transition.release && (XGR_MouseObj.flags & XGM_INIT))
+		XGR_MouseUnPress(XGM_LEFT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 
-	const bool pause = XGamepadActionPressed("pause");
-	if (actions_enabled && pause && !pause_action_down)
+	const bool secondary = ui_action_state("menu_secondary", world_inventory_cursor, false);
+	const bool secondary_just_pressed =
+		ui_action_state("menu_secondary", world_inventory_cursor, true);
+	const bool secondary_allowed =
+		actions_enabled && cursor_visible && context.inventory_secondary_allowed;
+	const auto secondary_transition =
+		secondary_mouse_hold.update(secondary_allowed, secondary_just_pressed, secondary);
+	if (secondary_transition.press)
+		XGR_MousePress(XGM_RIGHT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	if (secondary_transition.release && (XGR_MouseObj.flags & XGM_INIT))
+		XGR_MouseUnPress(XGM_RIGHT_BUTTON, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+
+	const bool cancel_just_pressed = ui_action_state("menu_cancel", world_inventory_cursor, true);
+	if (actions_enabled && world_inventory_cursor && cancel_just_pressed)
+		aciGamepadCloseWorldInventory();
+
+	const bool pause_just_pressed = ui_action_state("pause", false, true);
+	if (actions_enabled && pause_just_pressed)
 		push_key_event(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
-	pause_action_down = pause;
 }
 
 void handle_gamepad_event(SDL_Event *event) {
@@ -192,7 +368,8 @@ void handle_gamepad_event(SDL_Event *event) {
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-		if (event->gbutton.which == active_gamepad_id && XGamepadIsControllingCursor() &&
+		if (event->gbutton.which == active_gamepad_id &&
+			current_ui_context().focus_navigation_allowed && XGamepadIsControllingCursor() &&
 			!SDL_TextInputActive(XGR_Obj.get_window())) {
 			switch (event->gbutton.button) {
 			case SDL_GAMEPAD_BUTTON_DPAD_UP:
@@ -268,9 +445,11 @@ void update_gamepad_input() {
 	}
 
 	SDL_UpdateGamepads();
-	const bool cursor_active = XGamepadIsControllingCursor();
+	const auto context = current_ui_context();
+	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
+	update_physical_input_ownership(cursor_active);
 	update_gamepad_cursor(elapsed, cursor_active);
-	update_ui_actions(cursor_active, !SDL_TextInputActive(XGR_Obj.get_window()));
+	update_ui_actions(cursor_active, context, !SDL_TextInputActive(XGR_Obj.get_window()));
 }
 
 } // namespace
@@ -328,25 +507,37 @@ bool XGamepadActionPressed(std::string_view action) {
 	if (action_bindings == settings.bindings.end())
 		return false;
 
+	const bool world_inventory_cursor =
+		current_ui_context().world_inventory_active && XGR_MouseVisible();
+	const bool check_suppression = !vangers::gamepad::is_world_inventory_passthrough_action(action);
+
 	for (const std::string &name : action_bindings->second) {
 		if (const auto button = vangers::settings::gamepad_button_from_name(name)) {
-			if (XGamepadButtonPressed(*button)) {
+			if (check_suppression &&
+				button_suppressed_for_gameplay(*button, world_inventory_cursor))
+				continue;
+			if (raw_button_pressed(*button)) {
 				return true;
 			}
 			continue;
 		}
 		const auto axis = vangers::settings::gamepad_axis_from_name(name);
-		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis) &&
-			vangers::settings::gamepad_trigger_pressed(axis_value(*axis, false))) {
-			return true;
+		if (axis && vangers::settings::gamepad_axis_is_trigger(*axis)) {
+			if (check_suppression && trigger_suppressed_for_gameplay(*axis, world_inventory_cursor))
+				continue;
+			if (vangers::settings::gamepad_trigger_pressed(axis_value(*axis, false)))
+				return true;
 		}
 	}
 	return false;
 }
 
 bool XGamepadButtonPressed(SDL_GamepadButton button) {
-	return active_gamepad && controller_enabled() && SDL_GamepadHasButton(active_gamepad, button) &&
-		   SDL_GetGamepadButton(active_gamepad, button);
+	if (!raw_button_pressed(button))
+		return false;
+	const bool world_inventory_cursor =
+		current_ui_context().world_inventory_active && XGR_MouseVisible();
+	return !button_suppressed_for_gameplay(button, world_inventory_cursor);
 }
 
 bool XGamepadButtonMatchesAction(std::string_view action, SDL_GamepadButton button) {
@@ -381,6 +572,13 @@ float XGamepadAxisValue(std::string_view logical_axis) {
 	const auto axis = vangers::settings::gamepad_axis_from_name(binding->second.axis);
 	if (!axis)
 		return 0.0f;
+	if (vangers::settings::gamepad_axis_is_trigger(*axis) && logical_axis != "cursor_x" &&
+		logical_axis != "cursor_y") {
+		const bool world_inventory_cursor =
+			current_ui_context().world_inventory_active && XGR_MouseVisible();
+		if (trigger_suppressed_for_gameplay(*axis, world_inventory_cursor))
+			return 0.0f;
+	}
 	return axis_value(*axis, binding->second.inverted);
 }
 
@@ -390,7 +588,7 @@ bool XGamepadIsControllingCursor() {
 }
 
 void XGamepadUseFocusNavigation() {
-	if (XGamepadIsControllingCursor())
+	if (current_ui_context().focus_navigation_allowed && XGamepadIsControllingCursor())
 		focus_navigation_active = true;
 }
 
