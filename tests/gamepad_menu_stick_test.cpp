@@ -164,6 +164,19 @@ void test_disable_and_non_finite_reset() {
 	check(nav.update(-0.9f, 0.0f, 300, true) == SDL_GAMEPAD_BUTTON_DPAD_LEFT, "re-enable fires");
 	check(!nav.update(nan, 0.0f, 320, true).has_value(), "NaN axis suppresses output");
 	check(!nav.held_direction.has_value(), "NaN axis clears held state");
+
+	// Entering controls rebind (SD_INPUT_STRING) right at the autorepeat boundary must suppress
+	// the pending repeat immediately instead of emitting a synthetic D-pad button into rebind.
+	constexpr std::uint64_t t_rebind = 9000;
+	check(
+		nav.update(0.0f, 0.9f, t_rebind, true) == SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+		"initial press before rebind fires"
+	);
+	check(
+		!nav.update(0.0f, 0.9f, t_rebind + MENU_STICK_REPEAT_DELAY_MS, false).has_value(),
+		"entering rebind at exact repeat timestamp suppresses autorepeat"
+	);
+	check(!nav.held_direction.has_value(), "entering rebind clears held stick state");
 }
 
 } // namespace

@@ -13,6 +13,7 @@
 #include <limits>
 
 void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
+bool iScreenInputStringActive();
 
 extern int iScreenActive;
 extern int iPause;
@@ -56,6 +57,10 @@ bool gamepad_cursor_context_active() {
 
 bool gamepad_focus_navigation_context_active() {
 	return iScreenActive && !Pause && !iPause;
+}
+
+bool text_input_or_rebind_active() {
+	return SDL_TextInputActive(XGR_Obj.get_window()) || iScreenInputStringActive();
 }
 
 void release_confirm() {
@@ -215,7 +220,7 @@ void handle_gamepad_event(SDL_Event *event) {
 		if ((event->gbutton.which == active_gamepad_id ||
 				event->gbutton.which == XGAMEPAD_VIRTUAL_JOYSTICK_ID) &&
 			gamepad_focus_navigation_context_active() && XGamepadIsControllingCursor() &&
-			!SDL_TextInputActive(XGR_Obj.get_window())) {
+			!text_input_or_rebind_active()) {
 			switch (event->gbutton.button) {
 			case SDL_GAMEPAD_BUTTON_DPAD_UP:
 			case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
@@ -290,7 +295,7 @@ void update_gamepad_input() {
 	}
 
 	SDL_UpdateGamepads();
-	const bool text_input_active = SDL_TextInputActive(XGR_Obj.get_window());
+	const bool text_input_active = text_input_or_rebind_active();
 	const bool cursor_active = XGamepadIsControllingCursor();
 	const bool focus_nav_allowed = cursor_active && gamepad_focus_navigation_context_active();
 	update_gamepad_cursor(elapsed, cursor_active);
