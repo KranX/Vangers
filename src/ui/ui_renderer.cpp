@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui_renderer.h"
 
 #include "acs_content.h"
@@ -35,11 +36,6 @@
 #include <utility>
 
 void put_map(int x, int y, int sx, int sy);
-extern int iMouseX;
-extern int iMouseY;
-extern actIntDispatcher *aScrDisp;
-extern int aciMouseFlagL;
-extern int aciMouseFlagR;
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
 void aciShowDialogOverlay(void);
 void aciResetDialogOverlay(void);
@@ -224,7 +220,7 @@ bool TextWidgetRect(const script::UiWidgetModel &widget, int *x, int *y, int *w,
 		left = widget.x + widget.w - span + widget.align_offs;
 	}
 	const int font_height =
-		HFntTable != nullptr && HFntTable[font] != nullptr ? HFntTable[font]->SizeY : widget.h;
+		vangers::legacy::hfont_table() != nullptr && vangers::legacy::hfont_table()[font] != nullptr ? vangers::legacy::hfont_table()[font]->SizeY : widget.h;
 	*x = left;
 	*y = widget.y;
 	*w = span;
@@ -369,10 +365,10 @@ void PutSmoothTerrainStr(
 	int terrain,
 	int smooth
 ) {
-	if (ivMap == nullptr || HFntTable == nullptr || HFntTable[font] == nullptr) {
+	if (ivMap == nullptr || vangers::legacy::hfont_table() == nullptr || vangers::legacy::hfont_table()[font] == nullptr) {
 		return;
 	}
-	HFont *font_data = HFntTable[font];
+	HFont *font_data = vangers::legacy::hfont_table()[font];
 	const int width = std::max(
 		1, iStrLen(reinterpret_cast<unsigned char *>(const_cast<char *>(text.c_str())), font, space)
 	);
@@ -428,10 +424,10 @@ bool LayoutUiRenderer::Start(std::string *error) {
 	// The layout screens are authored in the 800x600 iscreen space with no
 	// screen offset. A stale offset from a legacy sub-screen used to shift the
 	// whole menu horizontally after returning.
-	iScreenOffs = 0;
-	iScreenOffsDelta = 0;
-	if (iScrDisp != nullptr && iScrDisp->ActiveEv != nullptr) {
-		iScrDisp->end_event();
+	vangers::legacy::screen_offs() = 0;
+	vangers::legacy::screen_offs_delta() = 0;
+	if (vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
+		vangers::legacy::iscreen_dispatcher()->end_event();
 	}
 	// The catalog is bilingual; pick the same language the legacy iscreen
 	// strings use before the first screen resolves its labels. An older mod
@@ -473,7 +469,7 @@ bool LayoutUiRenderer::StartEscave(
 		}
 		return false;
 	}
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		if (error != nullptr) {
 			*error = "escave screen is not ready";
 		}
@@ -483,8 +479,8 @@ bool LayoutUiRenderer::StartEscave(
 	escave_shop_page_ = screen_name == "escave_shop_chrome";
 	escave_draw_globals_ = draw_global_objects;
 	native_page_ = native_page;
-	if (iScrDisp->ActiveEv != nullptr) {
-		iScrDisp->end_event();
+	if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
+		vangers::legacy::iscreen_dispatcher()->end_event();
 	}
 	const char *language = lang() == RUSSIAN ? "ru" : "en";
 	std::string language_error;
@@ -508,13 +504,13 @@ bool LayoutUiRenderer::StartEscave(
 	if (draw_global_objects) {
 		MergeMenuDecorations();
 	}
-	escave_screen_ = static_cast<iScreen *>(iScrDisp->curScr);
+	escave_screen_ = static_cast<iScreen *>(vangers::legacy::iscreen_dispatcher()->curScr);
 	escave_offset_ = escave_screen_->ScreenOffs;
 	// Keep the page's world offset: the native screen objects and hit testing
 	// both use it. Identification is at 0, the network/server pages are at the
 	// 800 page offset, and the in-world shop likewise lives at 800.
-	iScreenOffs = escave_offset_;
-	iScreenOffsDelta = 0;
+	vangers::legacy::screen_offs() = escave_offset_;
+	vangers::legacy::screen_offs_delta() = 0;
 	script::ApplyUiWidgetVariants(&screen_, location_);
 	if (ivMap != nullptr && !escave_shop_page_) {
 		// Full pages are repainted from the map each frame. The shop keeps the
@@ -981,16 +977,16 @@ void LayoutUiRenderer::QuantResults(iScreen *current) {
 bool LayoutUiRenderer::StartPause(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (acsScrD == nullptr) {
+	if (vangers::legacy::screen_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "ActInt pause screen is not ready";
 		}
 		return false;
 	}
 
-	const int pause_screen_id = acsScrD->curScrID != 0
-									? acsScrD->curScrID
-									: (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
+	const int pause_screen_id = vangers::legacy::screen_dispatcher()->curScrID != 0
+									? vangers::legacy::screen_dispatcher()->curScrID
+									: (vangers::legacy::screen_dispatcher()->curScr != nullptr ? vangers::legacy::screen_dispatcher()->curScr->ID : 0);
 	const char *layout_name = pause_screen_id == 1 ? "pause_game" : "pause";
 	if (session != nullptr) {
 		engine_ = &session->Engine();
@@ -1019,7 +1015,7 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 	}
 	// The in-game 640x480 pause is centered in the window by the legacy ACS
 	// path. Reproduce that offset for both the resources and the objects.
-	if (pause_screen_id == 1 && aScrDisp != nullptr && (aScrDisp->flags & AS_ISCREEN) == 0) {
+	if (pause_screen_id == 1 && vangers::legacy::act_int_dispatcher() != nullptr && (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) == 0) {
 		const int dx = (XGR_MAXX - 640) / 2;
 		const int dy = (XGR_MAXY - 480) / 2;
 		pause_screen_->ChangeCoords(dx, dy);
@@ -1030,16 +1026,16 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 			object->PosY += dy;
 		}
 	}
-	pause_previous_screen_ = acsScrD->curScr;
-	acsScrD->curScr = pause_screen_;
+	pause_previous_screen_ = vangers::legacy::screen_dispatcher()->curScr;
+	vangers::legacy::screen_dispatcher()->curScr = pause_screen_;
 	pause_objects_.clear();
 
 	auto fail = [&](const std::string &message) {
 		if (error != nullptr) {
 			*error = message;
 		}
-		if (acsScrD != nullptr && acsScrD->curScr == pause_screen_) {
-			acsScrD->curScr = pause_previous_screen_;
+		if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->curScr == pause_screen_) {
+			vangers::legacy::screen_dispatcher()->curScr = pause_previous_screen_;
 		}
 		FreeAcsScreen(pause_screen_);
 		pause_screen_ = nullptr;
@@ -1087,16 +1083,16 @@ bool LayoutUiRenderer::StartPause(std::string *error) {
 bool LayoutUiRenderer::StartSave(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (acsScrD == nullptr) {
+	if (vangers::legacy::screen_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "ActInt save screen is not ready";
 		}
 		return false;
 	}
 
-	const int save_screen_id = acsScrD->curScrID != 0
-								   ? acsScrD->curScrID
-								   : (acsScrD->curScr != nullptr ? acsScrD->curScr->ID : 0);
+	const int save_screen_id = vangers::legacy::screen_dispatcher()->curScrID != 0
+								   ? vangers::legacy::screen_dispatcher()->curScrID
+								   : (vangers::legacy::screen_dispatcher()->curScr != nullptr ? vangers::legacy::screen_dispatcher()->curScr->ID : 0);
 	const char *layout_name =
 		save_screen_id == 4 ? "save_scr01" : (save_screen_id == 5 ? "save_scr02" : "save");
 	if (session != nullptr) {
@@ -1123,7 +1119,7 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 		screen_ = script::UiScreenModel{};
 		return false;
 	}
-	if (aScrDisp != nullptr && (aScrDisp->flags & AS_ISCREEN) == 0) {
+	if (vangers::legacy::act_int_dispatcher() != nullptr && (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) == 0) {
 		const int dx = (XGR_MAXX - 640) / 2;
 		const int dy = (XGR_MAXY - 480) / 2;
 		save_screen_->ChangeCoords(dx, dy);
@@ -1134,8 +1130,8 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 			object->PosY += dy;
 		}
 	}
-	save_previous_screen_ = acsScrD->curScr;
-	acsScrD->curScr = save_screen_;
+	save_previous_screen_ = vangers::legacy::screen_dispatcher()->curScr;
+	vangers::legacy::screen_dispatcher()->curScr = save_screen_;
 	save_mode_ = true;
 
 	auto fail = [&](const std::string &message) {
@@ -1143,12 +1139,12 @@ bool LayoutUiRenderer::StartSave(std::string *error) {
 			*error = message;
 		}
 		save_mode_ = false;
-		if (acsScrD != nullptr) {
-			if (acsScrD->activeInput != nullptr && acsScrD->curScr == save_screen_) {
-				acsScrD->CancelInput();
+		if (vangers::legacy::screen_dispatcher() != nullptr) {
+			if (vangers::legacy::screen_dispatcher()->activeInput != nullptr && vangers::legacy::screen_dispatcher()->curScr == save_screen_) {
+				vangers::legacy::screen_dispatcher()->CancelInput();
 			}
-			if (acsScrD->curScr == save_screen_) {
-				acsScrD->curScr = save_previous_screen_;
+			if (vangers::legacy::screen_dispatcher()->curScr == save_screen_) {
+				vangers::legacy::screen_dispatcher()->curScr = save_previous_screen_;
 			}
 		}
 		FreeAcsScreen(save_screen_);
@@ -1210,7 +1206,7 @@ namespace {} // namespace
 bool LayoutUiRenderer::StartInventory(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr || aScrDisp == nullptr) {
+	if (session == nullptr || vangers::legacy::act_int_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "live scripting or ActInt is not running";
 		}
@@ -1225,7 +1221,7 @@ bool LayoutUiRenderer::StartInventory(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (aScrDisp->curMode != AS_INV_MODE) {
+	if (vangers::legacy::act_int_dispatcher()->curMode != AS_INV_MODE) {
 		if (error != nullptr) {
 			*error = "ActInt inventory mode is not active";
 		}
@@ -1256,15 +1252,15 @@ bool LayoutUiRenderer::HandleInventoryClick(int x, int y) {
 }
 
 void LayoutUiRenderer::QuantInventory() {
-	if (!inventory_mode_ || aScrDisp == nullptr) {
+	if (!inventory_mode_ || vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
-	if (aScrDisp->curMode != AS_INV_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
+	if (vangers::legacy::act_int_dispatcher()->curMode != AS_INV_MODE || (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) != 0) {
 		Stop();
 		return;
 	}
-	if ((aScrDisp->flags & aMS_LEFT_PRESS) != 0) {
-		HandleInventoryClick(iMouseX, iMouseY);
+	if ((vangers::legacy::act_int_dispatcher()->flags & aMS_LEFT_PRESS) != 0) {
+		HandleInventoryClick(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 	}
 }
 
@@ -1279,9 +1275,9 @@ void LayoutUiRenderer::InventoryActivateForTest(std::string_view id) {
 		if (!widget.action.empty()) {
 			ActivateAction(widget.action, script::UiActionPayload{}, false);
 		}
-		iMouseX = widget.x + widget.w / 2;
-		iMouseY = widget.y + widget.h / 2;
-		aScrDisp->flags |= aMS_LEFT_PRESS;
+		vangers::legacy::mouse_x() = widget.x + widget.w / 2;
+		vangers::legacy::mouse_y() = widget.y + widget.h / 2;
+		vangers::legacy::act_int_dispatcher()->flags |= aMS_LEFT_PRESS;
 		return;
 	}
 }
@@ -1290,16 +1286,16 @@ void LayoutUiRenderer::InventoryClickForTest(int x, int y) {
 	if (!inventory_mode_) {
 		return;
 	}
-	iMouseX = x;
-	iMouseY = y;
-	aScrDisp->flags |= aMS_LEFT_PRESS;
+	vangers::legacy::mouse_x() = x;
+	vangers::legacy::mouse_y() = y;
+	vangers::legacy::act_int_dispatcher()->flags |= aMS_LEFT_PRESS;
 	HandleInventoryClick(x, y);
 }
 
 namespace {
 
 InfoPanel *FindActIntInfoPanel(int type) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return nullptr;
 	}
 	auto scan = [type](iList *list) -> InfoPanel * {
@@ -1315,16 +1311,16 @@ InfoPanel *FindActIntInfoPanel(int type) {
 		}
 		return nullptr;
 	};
-	if (InfoPanel *panel = scan(aScrDisp->i_infoPanels)) {
+	if (InfoPanel *panel = scan(vangers::legacy::act_int_dispatcher()->i_infoPanels)) {
 		return panel;
 	}
-	return scan(aScrDisp->infoPanels);
+	return scan(vangers::legacy::act_int_dispatcher()->infoPanels);
 }
 
 // ActInt keeps two menu lists: the surface menus and the iscreen-owner menus.
 // The layout describes the menu by its native type, so look in both lists.
 fncMenu *FindActIntMenu(int type) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return nullptr;
 	}
 	auto scan = [type](iList *list) -> fncMenu * {
@@ -1340,10 +1336,10 @@ fncMenu *FindActIntMenu(int type) {
 		}
 		return nullptr;
 	};
-	if (fncMenu *menu = scan(aScrDisp->menuList)) {
+	if (fncMenu *menu = scan(vangers::legacy::act_int_dispatcher()->menuList)) {
 		return menu;
 	}
-	return scan(aScrDisp->i_menuList);
+	return scan(vangers::legacy::act_int_dispatcher()->i_menuList);
 }
 
 } // namespace
@@ -1351,7 +1347,7 @@ fncMenu *FindActIntMenu(int type) {
 bool LayoutUiRenderer::StartShopActInt(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr || aScrDisp == nullptr || iScrDisp == nullptr) {
+	if (session == nullptr || vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "live scripting, ActInt or iscreen is not running";
 		}
@@ -1366,8 +1362,8 @@ bool LayoutUiRenderer::StartShopActInt(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 || iScrDisp->curScr == nullptr ||
-		iScrDisp->curScr->ScreenOffs != 800) {
+	if ((vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE) == 0 || vangers::legacy::iscreen_dispatcher()->curScr == nullptr ||
+		vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != 800) {
 		if (error != nullptr) {
 			*error = "ActInt shop overlay is not ready";
 		}
@@ -1381,11 +1377,11 @@ bool LayoutUiRenderer::StartShopActInt(std::string *error) {
 }
 
 void LayoutUiRenderer::QuantShopActInt() {
-	if (!shop_actint_mode_ || aScrDisp == nullptr || iScrDisp == nullptr) {
+	if (!shop_actint_mode_ || vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher() == nullptr) {
 		return;
 	}
-	if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0 || iScrDisp->curScr == nullptr ||
-		iScrDisp->curScr->ScreenOffs != 800) {
+	if ((vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE) == 0 || vangers::legacy::iscreen_dispatcher()->curScr == nullptr ||
+		vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != 800) {
 		Stop();
 	}
 }
@@ -1393,7 +1389,7 @@ void LayoutUiRenderer::QuantShopActInt() {
 bool LayoutUiRenderer::StartDialogActInt(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr || aScrDisp == nullptr) {
+	if (session == nullptr || vangers::legacy::act_int_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "live scripting or ActInt is not running";
 		}
@@ -1408,7 +1404,7 @@ bool LayoutUiRenderer::StartDialogActInt(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (aScrDisp->qMenu == nullptr || aScrDisp->qMenu->data == nullptr ||
+	if (vangers::legacy::act_int_dispatcher()->qMenu == nullptr || vangers::legacy::act_int_dispatcher()->qMenu->data == nullptr ||
 		FindActIntInfoPanel(2) == nullptr) {
 		if (error != nullptr) {
 			*error = "ActInt dialog panel or qMenu is not ready";
@@ -1426,11 +1422,11 @@ bool LayoutUiRenderer::StartDialogActInt(std::string *error) {
 }
 
 void LayoutUiRenderer::QuantDialogActInt() {
-	if (!dialog_actint_mode_ || aScrDisp == nullptr) {
+	if (!dialog_actint_mode_ || vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
-	if (aScrDisp->qMenu == nullptr || (aScrDisp->qMenu->flags & FMC_DATA_INIT) == 0 ||
-		aScrDisp->qMenu->items == nullptr || aScrDisp->qMenu->items->Size == 0) {
+	if (vangers::legacy::act_int_dispatcher()->qMenu == nullptr || (vangers::legacy::act_int_dispatcher()->qMenu->flags & FMC_DATA_INIT) == 0 ||
+		vangers::legacy::act_int_dispatcher()->qMenu->items == nullptr || vangers::legacy::act_int_dispatcher()->qMenu->items->Size == 0) {
 		Stop();
 		// An empty qMenu/panel set is a parked dialog, not an active one.
 		// Clear the native panels so their empty background bars disappear.
@@ -1441,7 +1437,7 @@ void LayoutUiRenderer::QuantDialogActInt() {
 bool LayoutUiRenderer::StartWorldMessage(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr || aScrDisp == nullptr) {
+	if (session == nullptr || vangers::legacy::act_int_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "live scripting or ActInt is not running";
 		}
@@ -1456,7 +1452,7 @@ bool LayoutUiRenderer::StartWorldMessage(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (aScrDisp->curPrompt == nullptr || aScrDisp->curPrompt->NumStr == 0) {
+	if (vangers::legacy::act_int_dispatcher()->curPrompt == nullptr || vangers::legacy::act_int_dispatcher()->curPrompt->NumStr == 0) {
 		if (error != nullptr) {
 			*error = "ActInt world prompt is not visible";
 		}
@@ -1470,10 +1466,10 @@ bool LayoutUiRenderer::StartWorldMessage(std::string *error) {
 }
 
 void LayoutUiRenderer::QuantWorldMessage() {
-	if (!world_message_mode_ || aScrDisp == nullptr) {
+	if (!world_message_mode_ || vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
-	if (aScrDisp->curPrompt == nullptr || aScrDisp->curPrompt->NumStr == 0) {
+	if (vangers::legacy::act_int_dispatcher()->curPrompt == nullptr || vangers::legacy::act_int_dispatcher()->curPrompt->NumStr == 0) {
 		Stop();
 	}
 }
@@ -1553,7 +1549,7 @@ bool LayoutUiRenderer::ValidateHudMenus(std::string *error) {
 bool LayoutUiRenderer::StartHud(std::string *error) {
 	Stop();
 	script::LiveScriptSession *session = uvsLiveScriptingSession();
-	if (session == nullptr || aScrDisp == nullptr) {
+	if (session == nullptr || vangers::legacy::act_int_dispatcher() == nullptr) {
 		if (error != nullptr) {
 			*error = "live scripting or ActInt is not running";
 		}
@@ -1568,7 +1564,7 @@ bool LayoutUiRenderer::StartHud(std::string *error) {
 		engine_ = nullptr;
 		return false;
 	}
-	if (aScrDisp->curMode != AS_INFO_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
+	if (vangers::legacy::act_int_dispatcher()->curMode != AS_INFO_MODE || (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) != 0) {
 		if (error != nullptr) {
 			*error = "ActInt HUD mode is not active";
 		}
@@ -1587,10 +1583,10 @@ bool LayoutUiRenderer::StartHud(std::string *error) {
 }
 
 void LayoutUiRenderer::QuantHud() {
-	if (!hud_mode_ || aScrDisp == nullptr) {
+	if (!hud_mode_ || vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
-	if (aScrDisp->curMode != AS_INFO_MODE || (aScrDisp->flags & AS_ISCREEN) != 0) {
+	if (vangers::legacy::act_int_dispatcher()->curMode != AS_INFO_MODE || (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) != 0) {
 		Stop();
 	}
 }
@@ -1667,8 +1663,8 @@ void LayoutUiRenderer::DrawPause() {
 			object->second->redraw();
 		}
 	}
-	if (acsScrD != nullptr) {
-		acsScrD->flush();
+	if (vangers::legacy::screen_dispatcher() != nullptr) {
+		vangers::legacy::screen_dispatcher()->flush();
 	}
 }
 
@@ -1682,17 +1678,17 @@ void LayoutUiRenderer::PollPauseInput() {
 			HandlePauseKey(static_cast<int>(event->key.scancode));
 		}
 	}
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
 
-	const int flags = aScrDisp->flags;
-	const int x = iMouseX;
-	const int y = iMouseY;
+	const int flags = vangers::legacy::act_int_dispatcher()->flags;
+	const int x = vangers::legacy::mouse_x();
+	const int y = vangers::legacy::mouse_y();
 
 	if ((flags & aMS_MOVED) != 0) {
-		aScrDisp->flags &= ~aMS_MOVED;
-		if (pause_active_scroller_ != 0 && (aciMouseFlagL != 0 || aciMouseFlagR != 0)) {
+		vangers::legacy::act_int_dispatcher()->flags &= ~aMS_MOVED;
+		if (pause_active_scroller_ != 0 && (vangers::legacy::mouse_l_flag() != 0 || vangers::legacy::mouse_r_flag() != 0)) {
 			for (const script::UiWidgetModel &widget : screen_.widgets) {
 				if (widget.acs_id == pause_active_scroller_) {
 					ActivatePauseScroller(widget, x);
@@ -1701,15 +1697,15 @@ void LayoutUiRenderer::PollPauseInput() {
 			}
 		}
 	}
-	if (aciMouseFlagL == 0 && aciMouseFlagR == 0) {
+	if (vangers::legacy::mouse_l_flag() == 0 && vangers::legacy::mouse_r_flag() == 0) {
 		pause_active_scroller_ = 0;
 	}
 	if ((flags & aMS_LEFT_PRESS) != 0) {
-		aScrDisp->flags &= ~aMS_LEFT_PRESS;
+		vangers::legacy::act_int_dispatcher()->flags &= ~aMS_LEFT_PRESS;
 		HandlePauseClick(x, y);
 	}
 	if ((flags & aMS_RIGHT_PRESS) != 0) {
-		aScrDisp->flags &= ~aMS_RIGHT_PRESS;
+		vangers::legacy::act_int_dispatcher()->flags &= ~aMS_RIGHT_PRESS;
 		HandlePauseClick(x, y);
 	}
 }
@@ -1781,16 +1777,16 @@ bool LayoutUiRenderer::QuantSave(std::string *command) {
 	// The legacy dispatcher blinks the active input caret every three ticks.
 	// The layout path does not run aciScreenDispatcher::Quant, so reproduce
 	// that small piece of state here.
-	if (acsScrD != nullptr && acsScrD->activeInput != nullptr) {
+	if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->activeInput != nullptr) {
 		++save_caret_timer_;
 		if (save_caret_timer_ >= 3) {
 			save_caret_timer_ = 0;
-			char *text = acsScrD->activeInput->string;
+			char *text = vangers::legacy::screen_dispatcher()->activeInput->string;
 			const std::size_t length = text != nullptr ? std::strlen(text) : 0;
 			if (length > 0) {
 				char &last = text[length - 1];
 				last = last == '_' ? ' ' : '_';
-				acsScrD->activeInput->flags |= ACS_REDRAW_OBJECT;
+				vangers::legacy::screen_dispatcher()->activeInput->flags |= ACS_REDRAW_OBJECT;
 			}
 		}
 	} else {
@@ -1836,8 +1832,8 @@ void LayoutUiRenderer::DrawSave() {
 			object->second->redraw();
 		}
 	}
-	if (acsScrD != nullptr) {
-		acsScrD->flush();
+	if (vangers::legacy::screen_dispatcher() != nullptr) {
+		vangers::legacy::screen_dispatcher()->flush();
 	}
 }
 
@@ -1848,31 +1844,31 @@ void LayoutUiRenderer::PollSaveInput() {
 			break;
 		}
 		if (event->type == SDL_EVENT_KEY_DOWN) {
-			if (acsScrD != nullptr && acsScrD->activeInput != nullptr) {
-				acsScrD->InputQuant(event);
+			if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->activeInput != nullptr) {
+				vangers::legacy::screen_dispatcher()->InputQuant(event);
 			}
 			if (event->key.repeat == 0) {
 				HandleSaveKey(static_cast<int>(event->key.scancode));
 			}
 		} else if (event->type == SDL_EVENT_TEXT_INPUT) {
-			if (acsScrD != nullptr && acsScrD->activeInput != nullptr) {
-				acsScrD->InputQuant(event);
+			if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->activeInput != nullptr) {
+				vangers::legacy::screen_dispatcher()->InputQuant(event);
 			}
 		}
 	}
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
 
-	const int flags = aScrDisp->flags;
-	const int x = iMouseX;
-	const int y = iMouseY;
+	const int flags = vangers::legacy::act_int_dispatcher()->flags;
+	const int x = vangers::legacy::mouse_x();
+	const int y = vangers::legacy::mouse_y();
 	if ((flags & aMS_LEFT_PRESS) != 0) {
-		aScrDisp->flags &= ~aMS_LEFT_PRESS;
+		vangers::legacy::act_int_dispatcher()->flags &= ~aMS_LEFT_PRESS;
 		HandleSaveClick(x, y);
 	}
 	if ((flags & aMS_RIGHT_PRESS) != 0) {
-		aScrDisp->flags &= ~aMS_RIGHT_PRESS;
+		vangers::legacy::act_int_dispatcher()->flags &= ~aMS_RIGHT_PRESS;
 		HandleSaveClick(x, y);
 	}
 }
@@ -1918,7 +1914,7 @@ bool LayoutUiRenderer::HandleSaveClick(int x, int y) {
 }
 
 void LayoutUiRenderer::BeginSaveSlot(int slot) {
-	if (!save_mode_ || acsScrD == nullptr || slot < 0 || slot >= ACS_NUM_SLOTS) {
+	if (!save_mode_ || vangers::legacy::screen_dispatcher() == nullptr || slot < 0 || slot >= ACS_NUM_SLOTS) {
 		return;
 	}
 	const auto found = save_slots_.find(slot);
@@ -1928,7 +1924,7 @@ void LayoutUiRenderer::BeginSaveSlot(int slot) {
 	// The native helper cancels the previous edit and restores its backup,
 	// exactly like the original PrepareInput-on-click path.
 	acsPrepareSlotNameInput(found->second->ID, slot);
-	acsScrD->PrepareInput(found->second->ID);
+	vangers::legacy::screen_dispatcher()->PrepareInput(found->second->ID);
 }
 
 void LayoutUiRenderer::SaveKeyForTest(int scancode) {
@@ -1951,7 +1947,7 @@ void LayoutUiRenderer::SaveActivateForTest(std::string_view action) {
 }
 
 void LayoutUiRenderer::SaveTextForTest(std::string_view text) {
-	if (!save_mode_ || acsScrD == nullptr || acsScrD->activeInput == nullptr) {
+	if (!save_mode_ || vangers::legacy::screen_dispatcher() == nullptr || vangers::legacy::screen_dispatcher()->activeInput == nullptr) {
 		return;
 	}
 	// SDL text events carry one glyph each; feed the same shape so the native
@@ -1975,7 +1971,7 @@ void LayoutUiRenderer::SaveTextForTest(std::string_view text) {
 		SDL_Event event{};
 		event.type = SDL_EVENT_TEXT_INPUT;
 		event.text.text = glyph.c_str();
-		acsScrD->InputQuant(&event);
+		vangers::legacy::screen_dispatcher()->InputQuant(&event);
 	}
 }
 
@@ -1983,7 +1979,7 @@ void LayoutUiRenderer::QuantEscave() {
 	if (!EscaveActive()) {
 		return;
 	}
-	if (iScrDisp == nullptr || iScrDisp->curScr != escave_screen_) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr != escave_screen_) {
 		// The shop is another iscreen; hand pixels and input back to it until
 		// its back button returns to the location screen.
 		Stop();
@@ -2000,7 +1996,7 @@ void LayoutUiRenderer::QuantEscave() {
 }
 
 bool LayoutUiRenderer::HandleLiveInput(int code, int x, int y) {
-	if (!EscaveActive() || iScrDisp == nullptr) {
+	if (!EscaveActive() || vangers::legacy::iscreen_dispatcher() == nullptr) {
 		return false;
 	}
 	const bool unified_select =
@@ -2137,12 +2133,12 @@ void LayoutUiRenderer::Stop() {
 	game_mode_press_frames_ = 0;
 	game_mode_press_ready_ = false;
 	if (save_screen_ != nullptr) {
-		if (acsScrD != nullptr && acsScrD->activeInput != nullptr &&
-			acsScrD->curScr == save_screen_) {
-			acsScrD->CancelInput();
+		if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->activeInput != nullptr &&
+			vangers::legacy::screen_dispatcher()->curScr == save_screen_) {
+			vangers::legacy::screen_dispatcher()->CancelInput();
 		}
-		if (acsScrD != nullptr && acsScrD->curScr == save_screen_) {
-			acsScrD->curScr = save_previous_screen_;
+		if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->curScr == save_screen_) {
+			vangers::legacy::screen_dispatcher()->curScr = save_previous_screen_;
 		}
 		FreeAcsScreen(save_screen_);
 	}
@@ -2155,8 +2151,8 @@ void LayoutUiRenderer::Stop() {
 	save_caret_timer_ = 0;
 	pause_mode_ = false;
 	if (pause_screen_ != nullptr) {
-		if (acsScrD != nullptr && acsScrD->curScr == pause_screen_) {
-			acsScrD->curScr = pause_previous_screen_;
+		if (vangers::legacy::screen_dispatcher() != nullptr && vangers::legacy::screen_dispatcher()->curScr == pause_screen_) {
+			vangers::legacy::screen_dispatcher()->curScr = pause_previous_screen_;
 		}
 		FreeAcsScreen(pause_screen_);
 	}
@@ -2306,8 +2302,8 @@ void LayoutUiRenderer::SetFocus(std::string id) {
 void LayoutUiRenderer::AdvanceAnimations() {
 	// Global menu decorations (bugs/logos) still use the legacy event system.
 	// Advance their active event here; Render redraws the objects afterwards.
-	if (iScrDisp != nullptr && iScrDisp->curScr != nullptr) {
-		iScrDisp->EventQuant();
+	if (vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->curScr != nullptr) {
+		vangers::legacy::iscreen_dispatcher()->EventQuant();
 	}
 	// The legacy menu changes height scale over CHANGE_OBJ_TIME (~7 frames).
 	// Selectable text rests at I_UNSELECT_SCALE (-255) and rises to 256.
@@ -2484,42 +2480,42 @@ void LayoutUiRenderer::PollInput() {
 			AssignCapturedKey(static_cast<int>(event->gbutton.button) | SDLK_GAMEPAD_BUTTON_MASK);
 		}
 	}
-	if (iScrDisp == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr) {
 		return;
 	}
-	if (iScrDisp->ActiveEv != nullptr) {
+	if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		// A decorative global object is playing its legacy event; do not start
 		// a layout action until it ends.
-		iScrDisp->flags &= ~(MS_LEFT_PRESS | MS_RIGHT_PRESS);
+		vangers::legacy::iscreen_dispatcher()->flags &= ~(MS_LEFT_PRESS | MS_RIGHT_PRESS);
 		return;
 	}
-	if ((iScrDisp->flags & MS_MOVED) != 0) {
-		iScrDisp->flags &= ~MS_MOVED;
+	if ((vangers::legacy::iscreen_dispatcher()->flags & MS_MOVED) != 0) {
+		vangers::legacy::iscreen_dispatcher()->flags &= ~MS_MOVED;
 		Hover(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
-	if ((iScrDisp->flags & MS_LEFT_PRESS) != 0) {
-		iScrDisp->flags &= ~MS_LEFT_PRESS;
+	if ((vangers::legacy::iscreen_dispatcher()->flags & MS_LEFT_PRESS) != 0) {
+		vangers::legacy::iscreen_dispatcher()->flags &= ~MS_LEFT_PRESS;
 		if (!decorations_loaded_ && screen_.name == "main_menu" &&
-			DecorativeObjectAt(iScrDisp, XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
-			iScreenOffs = 0;
-			iMouseX = XGR_MouseObj.PosX;
-			iMouseY = XGR_MouseObj.PosY;
-			iScrDisp->CheckScanCode(-1);
-			if (iScrDisp->ActiveEv != nullptr) {
+			DecorativeObjectAt(vangers::legacy::iscreen_dispatcher(), XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
+			vangers::legacy::screen_offs() = 0;
+			vangers::legacy::mouse_x() = XGR_MouseObj.PosX;
+			vangers::legacy::mouse_y() = XGR_MouseObj.PosY;
+			vangers::legacy::iscreen_dispatcher()->CheckScanCode(-1);
+			if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 				return;
 			}
 		}
 		HandleClick(XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 	}
-	if ((iScrDisp->flags & MS_RIGHT_PRESS) != 0) {
-		iScrDisp->flags &= ~MS_RIGHT_PRESS;
+	if ((vangers::legacy::iscreen_dispatcher()->flags & MS_RIGHT_PRESS) != 0) {
+		vangers::legacy::iscreen_dispatcher()->flags &= ~MS_RIGHT_PRESS;
 		if (!decorations_loaded_ && screen_.name == "main_menu" &&
-			DecorativeObjectAt(iScrDisp, XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
-			iScreenOffs = 0;
-			iMouseX = XGR_MouseObj.PosX;
-			iMouseY = XGR_MouseObj.PosY;
-			iScrDisp->CheckScanCode(-2);
-			if (iScrDisp->ActiveEv != nullptr) {
+			DecorativeObjectAt(vangers::legacy::iscreen_dispatcher(), XGR_MouseObj.PosX, XGR_MouseObj.PosY)) {
+			vangers::legacy::screen_offs() = 0;
+			vangers::legacy::mouse_x() = XGR_MouseObj.PosX;
+			vangers::legacy::mouse_y() = XGR_MouseObj.PosY;
+			vangers::legacy::iscreen_dispatcher()->CheckScanCode(-2);
+			if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 				return;
 			}
 		}
@@ -2678,11 +2674,11 @@ void LayoutUiRenderer::HandleRightClick(int x, int y) {
 				return;
 			}
 			ActivateAction(widget->action, script::UiActionPayload{}, false);
-			iMouseX = logical_x;
-			iMouseY = logical_y;
-			if (iScrDisp != nullptr && iScrDisp->curScr != nullptr &&
-				iScrDisp->ActiveEv == nullptr) {
-				iScrDisp->curScr->CheckScanCode(-2);
+			vangers::legacy::mouse_x() = logical_x;
+			vangers::legacy::mouse_y() = logical_y;
+			if (vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->curScr != nullptr &&
+				vangers::legacy::iscreen_dispatcher()->ActiveEv == nullptr) {
+				vangers::legacy::iscreen_dispatcher()->curScr->CheckScanCode(-2);
 			}
 		}
 		// The original location screen has no empty-space back event.
@@ -2783,10 +2779,10 @@ void LayoutUiRenderer::HandleClick(int x, int y) {
 		// The layout validates the named action; the original iscreen object
 		// keeps the actual event, scale/smooth animation and shop transition.
 		ActivateAction(widget->action, script::UiActionPayload{}, false);
-		iMouseX = logical_x;
-		iMouseY = logical_y;
-		if (iScrDisp != nullptr && iScrDisp->curScr != nullptr && iScrDisp->ActiveEv == nullptr) {
-			iScrDisp->curScr->CheckScanCode(-1);
+		vangers::legacy::mouse_x() = logical_x;
+		vangers::legacy::mouse_y() = logical_y;
+		if (vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->curScr != nullptr && vangers::legacy::iscreen_dispatcher()->ActiveEv == nullptr) {
+			vangers::legacy::iscreen_dispatcher()->curScr->CheckScanCode(-1);
 		}
 		return;
 	}
@@ -3107,14 +3103,14 @@ void LayoutUiRenderer::ActivateAction(
 	} else if (action == "select_mode") {
 		auto open_game_params = [](int base) {
 			iHandleExtEvent(iEXT_SELECT_GAME, base);
-			if (iScrDisp == nullptr) {
+			if (vangers::legacy::iscreen_dispatcher() == nullptr) {
 				return;
 			}
 			const std::string screen_name = "Game Params " + std::to_string(base);
 			auto *target =
-				static_cast<iScreen *>(iScrDisp->get_object(screen_name.c_str()));
+				static_cast<iScreen *>(vangers::legacy::iscreen_dispatcher()->get_object(screen_name.c_str()));
 			if (target != nullptr) {
-				iScrDisp->move2screen(target, 10);
+				vangers::legacy::iscreen_dispatcher()->move2screen(target, 10);
 			}
 		};
 		network_set_game_mode(payload.name.c_str());
@@ -3134,14 +3130,14 @@ void LayoutUiRenderer::ActivateAction(
 		// Clear the mod override so the base flow builds a legacy config.
 		network_set_game_mode("");
 		if (!game_mode_rows_.empty() && screen_.name == "server_select_game" &&
-			iScrDisp != nullptr) {
+			vangers::legacy::iscreen_dispatcher() != nullptr) {
 			const int base = action == "van_war" ? 0 : (action == "mechosoma" ? 1 : 2);
 			iHandleExtEvent(iEXT_SELECT_GAME, base);
 			const std::string screen_name = "Game Params " + std::to_string(base);
 			auto *target =
-				static_cast<iScreen *>(iScrDisp->get_object(screen_name.c_str()));
+				static_cast<iScreen *>(vangers::legacy::iscreen_dispatcher()->get_object(screen_name.c_str()));
 			if (target != nullptr) {
-				iScrDisp->move2screen(target, 10);
+				vangers::legacy::iscreen_dispatcher()->move2screen(target, 10);
 			}
 		}
 	} else if (action == "select") {
@@ -3316,7 +3312,7 @@ void LayoutUiRenderer::BuildLegacyWidgets() {
 				element->flags |= EL_TEXT_STRING;
 				std::strncpy(element->string, placeholder.c_str(), iS_STR_LEN - 1);
 				element->string[iS_STR_LEN - 1] = '\0';
-				element->lY = static_cast<short>(line * (iScrFontTable[font]->SizeY + space));
+				element->lY = static_cast<short>(line * (vangers::legacy::iscreen_font_table()[font]->SizeY + space));
 				object->add_element(element);
 				state->page_elements.push_back(element);
 			}
@@ -3358,7 +3354,7 @@ void LayoutUiRenderer::BuildLegacyWidgets() {
 				std::strncpy(element->string, line.c_str(), iS_STR_LEN - 1);
 				element->string[iS_STR_LEN - 1] = '\0';
 				element->lY = static_cast<short>(line_y);
-				line_y += iScrFontTable[font]->SizeY + space;
+				line_y += vangers::legacy::iscreen_font_table()[font]->SizeY + space;
 				object->add_element(element);
 			}
 			object->init();
@@ -3400,7 +3396,7 @@ void LayoutUiRenderer::BuildLegacyWidgets() {
 }
 
 void LayoutUiRenderer::DrawLegacyImages() {
-	if (escave_mode_ && iScrDisp != nullptr && iScrDisp->ActiveEv != nullptr) {
+	if (escave_mode_ && vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		// The original button event is playing: keep the legacy animation
 		// visible instead of covering it with the resting layout bitmap.
 		return;
@@ -3832,10 +3828,10 @@ void LayoutUiRenderer::DrawGlobalObjects() { // Global objects (menu bugs/logos)
 											 // legacy renderer, not to a
 	// screen definition. They are drawn over the restored map before the
 	// screen's own objects, matching iScreenDispatcher::redraw order.
-	if (iScrDisp == nullptr || iScrDisp->ObjHeap == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->ObjHeap == nullptr) {
 		return;
 	}
-	iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
+	iScreenObject *object = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->ObjHeap->last;
 	while (object != nullptr) {
 		// The menu decorations are layout-owned now; don't draw the native
 		// copies over the image widgets.
@@ -3862,9 +3858,9 @@ void LayoutUiRenderer::Render() {
 	// Restore the heightmap background produced by ivMap. Keeping put_map as
 	// the first operation means Lua/TOML only place widgets over the existing
 	// C++ renderer; they never replace the terrain rendering itself.
-	iScreenOffs = 0;
-	iScreenOffsDelta = 0;
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	vangers::legacy::screen_offs() = 0;
+	vangers::legacy::screen_offs_delta() = 0;
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 
 	DrawGlobalObjects();
 	DrawMenuDecorationImages();
@@ -3878,7 +3874,7 @@ void LayoutUiRenderer::Render() {
 	// the whole visible map and copy them to the 8-bit screen buffer, so this
 	// frame shows the new labels instead of the previous screen.
 	iregRender(0, 0, I_RES_X, I_RES_Y);
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 
 	// S-string text writes palette colors directly (put_buf2col), so the
 	// legacy text blocks must draw after the full color pass.
@@ -4058,7 +4054,7 @@ void LayoutUiRenderer::DrawScreenWidgets(std::string_view only_prefix) {
 		int text_y = y;
 		if (escave_mode_ && widget.align_y != "top") {
 			const int font_height =
-				HFntTable != nullptr && HFntTable[font] != nullptr ? HFntTable[font]->SizeY : 0;
+				vangers::legacy::hfont_table() != nullptr && vangers::legacy::hfont_table()[font] != nullptr ? vangers::legacy::hfont_table()[font]->SizeY : 0;
 			text_y = widget.align_y == "bottom" ? I_RES_Y - font_height + widget.align_offs_y
 												: (I_RES_Y - font_height) / 2 + widget.align_offs_y;
 		}
@@ -4157,7 +4153,7 @@ void LayoutUiRenderer::DrawScreenWidgets(std::string_view only_prefix) {
 }
 
 void LayoutUiRenderer::RenderEscave() {
-	if (iScrDisp == nullptr || escave_screen_ == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || escave_screen_ == nullptr) {
 		return;
 	}
 	if (escave_shop_page_) {
@@ -4172,9 +4168,9 @@ void LayoutUiRenderer::RenderEscave() {
 	// Restore the clean location art; the legacy screen objects then draw the
 	// panels and the currently active button animation over it.
 	RestoreBackground();
-	iScreenOffs = escave_screen_->ScreenOffs;
-	iScreenOffsDelta = 0;
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	vangers::legacy::screen_offs() = escave_screen_->ScreenOffs;
+	vangers::legacy::screen_offs_delta() = 0;
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 	if (escave_draw_globals_) {
 		// Menu subpages still show the global bugs/logos. They are drawn
 		// before the page objects, matching the native dispatcher order.
@@ -4187,7 +4183,7 @@ void LayoutUiRenderer::RenderEscave() {
 		// objects so the scale/smooth/hold animation is exactly the original.
 		// Resting frames are layout widgets; their live height/smooth values
 		// come from the native object bound to each row.
-		if (iScrDisp->ActiveEv != nullptr || (iScrDisp->flags & SD_INPUT_STRING) != 0) {
+		if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr || (vangers::legacy::iscreen_dispatcher()->flags & SD_INPUT_STRING) != 0) {
 			escave_screen_->redraw(0);
 			if (screen_.name == "server_select_game" && !game_mode_rows_.empty()) {
 				// Keep the injected mod rows and pager visible while a native
@@ -4199,8 +4195,8 @@ void LayoutUiRenderer::RenderEscave() {
 			DrawScreenWidgets();
 			DrawLegacyImages();
 		}
-		iregRender(iScreenOffs, 0, iScreenOffs + I_RES_X, I_RES_Y);
-		put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+		iregRender(vangers::legacy::screen_offs(), 0, vangers::legacy::screen_offs() + I_RES_X, I_RES_Y);
+		put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 		DrawLegacyText();
 		return;
 	}
@@ -4208,8 +4204,8 @@ void LayoutUiRenderer::RenderEscave() {
 	// The layout bitmaps are the resting chrome. During a legacy button event
 	// DrawLegacyImages keeps them hidden so the original animation is visible.
 	DrawLegacyImages();
-	iregRender(iScreenOffs, 0, iScreenOffs + I_RES_X, I_RES_Y);
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	iregRender(vangers::legacy::screen_offs(), 0, vangers::legacy::screen_offs() + I_RES_X, I_RES_Y);
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 	DrawLegacyText();
 }
 
@@ -4347,13 +4343,13 @@ void LayoutUiRenderer::HoverForTest(int x, int y) {
 void LayoutUiRenderer::ClickForTest(int x, int y) {
 	const int window_x = WindowX(x);
 	const int window_y = WindowY(y);
-	if (!decorations_loaded_ && screen_.name == "main_menu" && iScrDisp != nullptr &&
-		DecorativeObjectAt(iScrDisp, window_x, window_y)) {
-		iScreenOffs = 0;
-		iMouseX = window_x;
-		iMouseY = window_y;
-		iScrDisp->CheckScanCode(-1);
-		if (iScrDisp->ActiveEv != nullptr) {
+	if (!decorations_loaded_ && screen_.name == "main_menu" && vangers::legacy::iscreen_dispatcher() != nullptr &&
+		DecorativeObjectAt(vangers::legacy::iscreen_dispatcher(), window_x, window_y)) {
+		vangers::legacy::screen_offs() = 0;
+		vangers::legacy::mouse_x() = window_x;
+		vangers::legacy::mouse_y() = window_y;
+		vangers::legacy::iscreen_dispatcher()->CheckScanCode(-1);
+		if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 			return;
 		}
 	}
@@ -4363,13 +4359,13 @@ void LayoutUiRenderer::ClickForTest(int x, int y) {
 void LayoutUiRenderer::RightClickForTest(int x, int y) {
 	const int window_x = WindowX(x);
 	const int window_y = WindowY(y);
-	if (!decorations_loaded_ && screen_.name == "main_menu" && iScrDisp != nullptr &&
-		DecorativeObjectAt(iScrDisp, window_x, window_y)) {
-		iScreenOffs = 0;
-		iMouseX = window_x;
-		iMouseY = window_y;
-		iScrDisp->CheckScanCode(-2);
-		if (iScrDisp->ActiveEv != nullptr) {
+	if (!decorations_loaded_ && screen_.name == "main_menu" && vangers::legacy::iscreen_dispatcher() != nullptr &&
+		DecorativeObjectAt(vangers::legacy::iscreen_dispatcher(), window_x, window_y)) {
+		vangers::legacy::screen_offs() = 0;
+		vangers::legacy::mouse_x() = window_x;
+		vangers::legacy::mouse_y() = window_y;
+		vangers::legacy::iscreen_dispatcher()->CheckScanCode(-2);
+		if (vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 			return;
 		}
 	}
@@ -4528,8 +4524,8 @@ std::string LayoutUiRenderer::DumpForTest() const {
 				<< ",page=" << state->page << ",lines=" << state->lines.size() << '\n';
 		}
 	}
-	if (iScrDisp != nullptr && iScrDisp->ObjHeap != nullptr) {
-		iScreenObject *object = (iScreenObject *)iScrDisp->ObjHeap->last;
+	if (vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->ObjHeap != nullptr) {
+		iScreenObject *object = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->ObjHeap->last;
 		while (object != nullptr) {
 			if (!decorations_loaded_ && object->ID_ptr.rfind("Bug", 0) == 0) {
 				out << "global=" << object->ID_ptr << ',' << object->PosX << ',' << object->PosY

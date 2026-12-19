@@ -112,7 +112,7 @@ void DrawLabelText(const std::string &text, int x, int y) {
 }
 
 bool FindModel(const std::string &name, int *model_id, std::string *error) {
-	if (ModelD.MaxModel <= 0 || ModelD.NameData == nullptr) {
+	if (vangers::legacy::model_dispatcher().MaxModel <= 0 || vangers::legacy::model_dispatcher().NameData == nullptr) {
 		if (error != nullptr) {
 			*error = "game model catalog is not loaded";
 		}
@@ -124,8 +124,8 @@ bool FindModel(const std::string &name, int *model_id, std::string *error) {
 		}
 		return false;
 	}
-	for (int index = 0; index < ModelD.MaxModel; ++index) {
-		if (ModelD.NameData[index] != nullptr && name == ModelD.NameData[index]) {
+	for (int index = 0; index < vangers::legacy::model_dispatcher().MaxModel; ++index) {
+		if (vangers::legacy::model_dispatcher().NameData[index] != nullptr && name == vangers::legacy::model_dispatcher().NameData[index]) {
 			*model_id = index;
 			return true;
 		}
@@ -152,13 +152,13 @@ void RemoveActive(ScriptedWorldObject *object) {
 			break;
 		}
 	}
-	GameD.DisconnectBaseList(object);
+	vangers::legacy::game_dispatcher().DisconnectBaseList(object);
 	delete object;
 }
 
 void ClearActive() {
 	for (ScriptedWorldObject *object : active) {
-		GameD.DisconnectBaseList(object);
+		vangers::legacy::game_dispatcher().DisconnectBaseList(object);
 		delete object;
 	}
 	active.clear();
@@ -185,7 +185,7 @@ bool CreateObject(const PendingSpawn &spawn, std::string *error) {
 	object->PrevBaseList = nullptr;
 	object->NextViewList = nullptr;
 	object->PrevViewList = nullptr;
-	*static_cast<Object *>(object) = ModelD.ActiveModel(static_cast<char>(model_id));
+	*static_cast<Object *>(object) = vangers::legacy::model_dispatcher().ActiveModel(static_cast<char>(model_id));
 	object->ID = ID_STATIC;
 	object->Status = 0;
 	object->script_id = spawn.request.id;
@@ -213,7 +213,7 @@ bool CreateObject(const PendingSpawn &spawn, std::string *error) {
 	);
 	object->GetVisible();
 	object->update_coord();
-	GameD.ConnectBaseList(object);
+	vangers::legacy::game_dispatcher().ConnectBaseList(object);
 	active.push_back(object);
 	return true;
 }
@@ -800,7 +800,7 @@ bool SpawnScriptedElevator(const ScriptedVolumeSpawnRequest &request, std::strin
 		}
 		return false;
 	}
-	uvsWorld *current_world = WorldTable[vangers::legacy::current_world()];
+	uvsWorld *current_world = vangers::legacy::world_table()[vangers::legacy::current_world()];
 	if ((escave != nullptr && escave->Pworld != current_world) ||
 		(spot != nullptr && spot->Pworld != current_world)) {
 		if (error != nullptr) {
@@ -1350,8 +1350,8 @@ bool ScriptedBulletSpawn(const ScriptedBulletSpawnRequest &request, std::string 
 	}
 	Vector from(request.x, request.y, request.z);
 	Vector target = from + Vector(512, 0, 0);
-	if (ActD.Active != nullptr) {
-		target = ActD.Active->R_curr;
+	if (vangers::legacy::action_dispatcher().Active != nullptr) {
+		target = vangers::legacy::action_dispatcher().Active->R_curr;
 	}
 	if (getDistX(target.x, from.x) == 0 && getDistY(target.y, from.y) == 0) {
 		target.x = XCYCL(from.x + 512);
@@ -1401,16 +1401,16 @@ int ScriptedDeviceTicks(int seconds) {
 }
 
 StuffObject *FindBaseDeviceTemplate(const std::string &name) {
-	if (ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr || uvsItemTable == nullptr) {
+	if (ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr || vangers::legacy::item_table() == nullptr) {
 		return nullptr;
 	}
 	for (int index = 0; index < ItemD.NumDeviceType; ++index) {
 		StuffObject *candidate = ItemD.DeviceTypeData[index];
 		if (candidate == nullptr || candidate->uvsDeviceType < 0 ||
-			candidate->uvsDeviceType >= MAX_ITEM_TYPE) {
+			candidate->uvsDeviceType >= vangers::legacy::max_item_type()) {
 			continue;
 		}
-		const uvsItemType *item = uvsItemTable[candidate->uvsDeviceType];
+		const uvsItemType *item = vangers::legacy::item_table()[candidate->uvsDeviceType];
 		if (item != nullptr && item->name != nullptr && name == item->name) {
 			return candidate;
 		}
@@ -1419,11 +1419,11 @@ StuffObject *FindBaseDeviceTemplate(const std::string &name) {
 }
 
 int FindItemTypeByName(const std::string &name) {
-	if (uvsItemTable == nullptr) {
+	if (vangers::legacy::item_table() == nullptr) {
 		return -1;
 	}
-	for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
-		const uvsItemType *item = uvsItemTable[index];
+	for (int index = 0; index < vangers::legacy::max_item_type(); ++index) {
+		const uvsItemType *item = vangers::legacy::item_table()[index];
 		if (item != nullptr && item->name != nullptr && name == item->name) {
 			return index;
 		}
@@ -1483,7 +1483,7 @@ void ScriptedWorldSetDeviceEventCallback(ScriptedDeviceEventFn callback) {
 }
 
 bool ScriptedWorldDeviceCatalogReady() {
-	return ItemD.NumDeviceType > 0 && ItemD.DeviceTypeData != nullptr && uvsItemTable != nullptr;
+	return ItemD.NumDeviceType > 0 && ItemD.DeviceTypeData != nullptr && vangers::legacy::item_table() != nullptr;
 }
 
 bool ScriptedWorldRegisterDeviceTypes(
@@ -1547,8 +1547,8 @@ bool ScriptedWorldRegisterDeviceTypes(
 		prototype->ScriptedAmmoMax = definition.ammo;
 		prototype->ScriptedAmmo = definition.ammo;
 		prototype->ScriptedEmpty = 0;
-		if (uvsItemTable[item_type] != nullptr) {
-			prototype->ActIntBuffer.type = uvsItemTable[item_type]->SteelerTypeEmpty;
+		if (vangers::legacy::item_table()[item_type] != nullptr) {
+			prototype->ActIntBuffer.type = vangers::legacy::item_table()[item_type]->SteelerTypeEmpty;
 		}
 
 		ScriptedDevicePrototypeRecord record;
@@ -1630,7 +1630,7 @@ void ScriptedWorldDeviceEvent(StuffObject *device, ScriptedDeviceEvent event) {
 }
 
 bool ScriptedDeviceSpawn(const ScriptedDeviceSpawnRequest &request, std::string *error) {
-	if (uvsItemTable == nullptr || ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr) {
+	if (vangers::legacy::item_table() == nullptr || ItemD.NumDeviceType <= 0 || ItemD.DeviceTypeData == nullptr) {
 		if (error != nullptr) {
 			*error = "game device catalog is not loaded";
 		}
@@ -1661,10 +1661,10 @@ bool ScriptedDeviceSpawn(const ScriptedDeviceSpawnRequest &request, std::string 
 	if (!request.model.empty() && !FindModel(request.model, &model_id, error)) {
 		return false;
 	}
-	if (request.item_type >= 0 && request.item_type < MAX_ITEM_TYPE &&
-		uvsItemTable[request.item_type] != nullptr) {
-		item->ActIntBuffer.data0 = uvsItemTable[request.item_type]->param1;
-		item->ActIntBuffer.data1 = uvsItemTable[request.item_type]->param2;
+	if (request.item_type >= 0 && request.item_type < vangers::legacy::max_item_type() &&
+		vangers::legacy::item_table()[request.item_type] != nullptr) {
+		item->ActIntBuffer.data0 = vangers::legacy::item_table()[request.item_type]->param1;
+		item->ActIntBuffer.data1 = vangers::legacy::item_table()[request.item_type]->param2;
 	}
 	// CreateStuff copies the prototype model into the new object. Temporarily
 	// override the prototype so the optional game.lst model is applied through

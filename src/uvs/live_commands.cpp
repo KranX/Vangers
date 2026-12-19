@@ -44,19 +44,19 @@ bool LiveMutationsAllowed(std::string *error) {
 }
 
 bool ValidItemType(int type) noexcept {
-	return type >= 0 && type < MAX_ITEM_TYPE && uvsItemTable != nullptr &&
-		   uvsItemTable[type] != nullptr;
+	return type >= 0 && type < vangers::legacy::max_item_type() && vangers::legacy::item_table() != nullptr &&
+		   vangers::legacy::item_table()[type] != nullptr;
 }
 
 const uvsMechosType *MechType(const uvsVanger *vanger) noexcept {
-	if (vanger == nullptr || vanger->Pmechos == nullptr || uvsMechosTable == nullptr) {
+	if (vanger == nullptr || vanger->Pmechos == nullptr || vangers::legacy::mechos_table() == nullptr) {
 		return nullptr;
 	}
 	const int type = vanger->Pmechos->type;
-	if (type < 0 || type >= MAX_MECHOS_TYPE || uvsMechosTable[type] == nullptr) {
+	if (type < 0 || type >= vangers::legacy::max_mechos_type() || vangers::legacy::mechos_table()[type] == nullptr) {
 		return nullptr;
 	}
-	return uvsMechosTable[type];
+	return vangers::legacy::mechos_table()[type];
 }
 
 void CollectUsedSlots(const uvsVanger *vanger, int used[4]) noexcept {
@@ -66,7 +66,7 @@ void CollectUsedSlots(const uvsVanger *vanger, int used[4]) noexcept {
 		if (!ValidItemType(item->type)) {
 			continue;
 		}
-		const int size = uvsItemTable[item->type]->size;
+		const int size = vangers::legacy::item_table()[item->type]->size;
 		if (size >= 0 && size < 4) {
 			++used[size];
 		}
@@ -88,7 +88,7 @@ VangerUnit *FindLiveUnit(const uvsVanger *vanger) noexcept {
 	if (vanger == nullptr) {
 		return nullptr;
 	}
-	for (GeneralObject *object = ActD.Tail; object != nullptr; object = object->NextTypeList) {
+	for (GeneralObject *object = vangers::legacy::action_dispatcher().Tail; object != nullptr; object = object->NextTypeList) {
 		if (object->ID != ID_VANGER) {
 			continue;
 		}
@@ -103,11 +103,11 @@ VangerUnit *FindLiveUnit(const uvsVanger *vanger) noexcept {
 } // namespace
 
 int FindItemType(std::string_view name) noexcept {
-	if (uvsItemTable == nullptr || MAX_ITEM_TYPE <= 0) {
+	if (vangers::legacy::item_table() == nullptr || vangers::legacy::max_item_type() <= 0) {
 		return -1;
 	}
-	for (int type = 0; type < MAX_ITEM_TYPE; ++type) {
-		const uvsItemType *entry = uvsItemTable[type];
+	for (int type = 0; type < vangers::legacy::max_item_type(); ++type) {
+		const uvsItemType *entry = vangers::legacy::item_table()[type];
 		if (entry != nullptr && entry->name != nullptr && name == entry->name) {
 			return type;
 		}
@@ -137,7 +137,7 @@ bool AddItems(uvsVanger *vanger, std::string_view item, int count, std::string *
 		}
 		return false;
 	}
-	if (uvsItemTable == nullptr) {
+	if (vangers::legacy::item_table() == nullptr) {
 		if (error != nullptr) {
 			*error = "item table is not loaded";
 		}
@@ -160,7 +160,7 @@ bool AddItems(uvsVanger *vanger, std::string_view item, int count, std::string *
 		return false;
 	}
 
-	const int size = uvsItemTable[type]->size;
+	const int size = vangers::legacy::item_table()[type]->size;
 	if (size < 0 || size >= 4) {
 		if (error != nullptr) {
 			*error = "invalid item slot size";
@@ -280,7 +280,7 @@ bool LifecycleAllowed(uvsVanger *vanger, std::string_view item, int type, std::s
 		}
 		return false;
 	}
-	if (uvsItemTable == nullptr) {
+	if (vangers::legacy::item_table() == nullptr) {
 		if (error != nullptr) {
 			*error = "item table is not loaded";
 		}
@@ -411,7 +411,7 @@ bool DetachDevice(uvsVanger *vanger, std::string_view item, std::string *error) 
 		return false;
 	}
 	unit->CheckOutDevice(device);
-	ActD.CheckDevice(device);
+	vangers::legacy::action_dispatcher().CheckDevice(device);
 	device->DeviceOut(unit->R_curr + Vector(0, 0, unit->radius * 3));
 	unit->DelDevice(device);
 	return true;
@@ -544,7 +544,7 @@ static uvsShop *ActiveShop() noexcept {
 }
 
 bool ShopSessionActive() noexcept {
-	if (vangers::legacy::gamer() == nullptr || vangers::legacy::gamer()->Pitem != nullptr || GGamerMechos == nullptr) {
+	if (vangers::legacy::gamer() == nullptr || vangers::legacy::gamer()->Pitem != nullptr || vangers::legacy::g_gamer_mechos() == nullptr) {
 		return false;
 	}
 	const uvsShop *shop = ActiveShop();
@@ -552,17 +552,17 @@ bool ShopSessionActive() noexcept {
 }
 
 int PlayerMechType() noexcept {
-	int type = GGamerMechos != nullptr ? GGamerMechos->type : lastMechos;
+	int type = vangers::legacy::g_gamer_mechos() != nullptr ? vangers::legacy::g_gamer_mechos()->type : lastMechos;
 	if (type < 0) {
 		return -1;
 	}
-	const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	const int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 	if (first_constr >= 0 && type >= first_constr) {
 		const int packed = type - first_constr;
 		type = first_constr + (packed >> 2);
 	}
-	if (type < 0 || type >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
-		uvsMechosTable[type] == nullptr) {
+	if (type < 0 || type >= vangers::legacy::max_mechos_type() || vangers::legacy::mechos_table() == nullptr ||
+		vangers::legacy::mechos_table()[type] == nullptr) {
 		return -1;
 	}
 	return type;
@@ -573,17 +573,17 @@ int PreparedMechType(int actint_type) noexcept {
 		return -1;
 	}
 	if (MAX_MECHOS_CONSTRACTOR > 0) {
-		const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+		const int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 		if (first_constr >= 0 && actint_type >= first_constr) {
 			const int packed = actint_type - first_constr;
 			const int base = first_constr + (packed >> 2);
-			if (base < 0 || base >= MAX_MECHOS_TYPE) {
+			if (base < 0 || base >= vangers::legacy::max_mechos_type()) {
 				return -1;
 			}
 			return base;
 		}
 	}
-	if (actint_type >= MAX_MECHOS_TYPE) {
+	if (actint_type >= vangers::legacy::max_mechos_type()) {
 		return -1;
 	}
 	return actint_type;
@@ -593,7 +593,7 @@ int PreparedMechVariant(int actint_type) noexcept {
 	if (actint_type < 0 || MAX_MECHOS_CONSTRACTOR <= 0) {
 		return 0;
 	}
-	const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	const int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 	if (first_constr >= 0 && actint_type >= first_constr) {
 		return (actint_type - first_constr) & 3;
 	}
@@ -602,10 +602,10 @@ int PreparedMechVariant(int actint_type) noexcept {
 
 const char *PreparedMechName(int actint_type) noexcept {
 	const int type = PreparedMechType(actint_type);
-	if (type < 0 || uvsMechosTable == nullptr || uvsMechosTable[type] == nullptr) {
+	if (type < 0 || vangers::legacy::mechos_table() == nullptr || vangers::legacy::mechos_table()[type] == nullptr) {
 		return nullptr;
 	}
-	return uvsMechosTable[type]->name;
+	return vangers::legacy::mechos_table()[type]->name;
 }
 
 uvsActInt *FindPreparedMech(uvsActInt *head, std::string_view name) noexcept {
@@ -653,7 +653,7 @@ bool BuyFromShop(uvsVanger *vanger, std::string_view item, int count, std::strin
 	}
 
 	TradeResult result;
-	if (!BuyItems(GItem, GGamer, mech_type, type, count, aciGetCurCredits(), &result, error)) {
+	if (!BuyItems(vangers::legacy::g_item(), vangers::legacy::g_gamer(), mech_type, type, count, aciGetCurCredits(), &result, error)) {
 		return false;
 	}
 	aciUpdateCurCredits(result.new_credits);
@@ -685,7 +685,7 @@ bool SellToShop(uvsVanger *vanger, std::string_view item, int count, std::string
 	}
 
 	TradeResult result;
-	if (!SellItems(GItem, GGamer, type, count, aciGetCurCredits(), &result, error)) {
+	if (!SellItems(vangers::legacy::g_item(), vangers::legacy::g_gamer(), type, count, aciGetCurCredits(), &result, error)) {
 		return false;
 	}
 	aciUpdateCurCredits(result.new_credits);
@@ -708,7 +708,7 @@ bool BuyMechFromShop(uvsVanger *vanger, std::string_view mech, std::string *erro
 		}
 		return false;
 	}
-	uvsActInt *entry = FindPreparedMech(GMechos, mech);
+	uvsActInt *entry = FindPreparedMech(vangers::legacy::g_mechos(), mech);
 	if (entry == nullptr) {
 		if (error != nullptr) {
 			*error = "the shop does not offer this mech: " + std::string(mech);
@@ -717,7 +717,7 @@ bool BuyMechFromShop(uvsVanger *vanger, std::string_view mech, std::string *erro
 	}
 
 	TradeResult result;
-	if (!BuyMech(GMechos, GGamerMechos, entry->type, aciGetCurCredits(), &result, error)) {
+	if (!BuyMech(vangers::legacy::g_mechos(), vangers::legacy::g_gamer_mechos(), entry->type, aciGetCurCredits(), &result, error)) {
 		return false;
 	}
 	aciUpdateCurCredits(result.new_credits);
@@ -740,15 +740,15 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 		}
 		return false;
 	}
-	uvsActInt *current = FindPreparedMech(GGamerMechos, mech);
+	uvsActInt *current = FindPreparedMech(vangers::legacy::g_gamer_mechos(), mech);
 	if (current == nullptr) {
 		if (error != nullptr) {
 			*error = "the live player does not own this mech: " + std::string(mech);
 		}
 		return false;
 	}
-	if (MAX_MECHOS_RAFFA <= 0 || MAX_MECHOS_MAIN <= 0 || MAX_MECHOS_MAIN >= MAX_MECHOS_TYPE ||
-		uvsMechosTable == nullptr || uvsMechosTable[MAX_MECHOS_MAIN] == nullptr) {
+	if (MAX_MECHOS_RAFFA <= 0 || MAX_MECHOS_MAIN <= 0 || MAX_MECHOS_MAIN >= vangers::legacy::max_mechos_type() ||
+		vangers::legacy::mechos_table() == nullptr || vangers::legacy::mechos_table()[MAX_MECHOS_MAIN] == nullptr) {
 		if (error != nullptr) {
 			*error = "no free raffa mech is available";
 		}
@@ -757,8 +757,8 @@ bool SellMechToShop(uvsVanger *vanger, std::string_view mech, std::string *error
 
 	TradeResult result;
 	if (!SellMech(
-			GMechos,
-			GGamerMechos,
+			vangers::legacy::g_mechos(),
+			vangers::legacy::g_gamer_mechos(),
 			current->type,
 			MAX_MECHOS_MAIN,
 			aciGetCurCredits(),
@@ -797,7 +797,7 @@ bool RestockShopItem(uvsVanger *vanger, std::string_view item, int count, std::s
 	}
 
 	RestockResult ignored;
-	return RestockItems(GItem, type, count, &ignored, error);
+	return RestockItems(vangers::legacy::g_item(), type, count, &ignored, error);
 }
 
 bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::string *error) {
@@ -832,7 +832,7 @@ bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::st
 		return false;
 	}
 	const int base_buy = shop->Price[type];
-	const int base_sell = shop->Price[type + MAX_ITEM_TYPE];
+	const int base_sell = shop->Price[type + vangers::legacy::max_item_type()];
 	if (base_buy <= 0 || base_sell <= 0) {
 		if (error != nullptr) {
 			*error = "the shop has no price for this item";
@@ -840,12 +840,12 @@ bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::st
 		return false;
 	}
 
-	const uvsItemType *item_type = uvsItemTable[type];
+	const uvsItemType *item_type = vangers::legacy::item_table()[type];
 	const bool dead_world = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
 	int cq = 1;
 	int mq = 1;
-	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
-		uvsBunch *bunch = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
+		uvsBunch *bunch = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->Pbunch;
 		cq = bunch->cycleTable[bunch->currentStage].cirtQ;
 		mq = bunch->cycleTable[bunch->currentStage].cirtMAX;
 	}
@@ -872,13 +872,13 @@ bool AssortShopItem(uvsVanger *vanger, std::string_view item, int count, std::st
 	price_input.cq = cq;
 	price_input.mq = mq;
 	price_input.goods_coefficient = goods_coefficient;
-	price_input.dominance = GamerResult.dominance;
-	price_input.add_dominance = GamerResult.add_dominance;
+	price_input.dominance = vangers::legacy::gamer_result().dominance;
+	price_input.add_dominance = vangers::legacy::gamer_result().add_dominance;
 	const vangers::core::ShopItemPrice price = vangers::core::ComputeShopItemPrice(price_input);
 
 	RestockResult ignored;
 	return CreateShopItems(
-		GItem,
+		vangers::legacy::g_item(),
 		type,
 		instance.ActIntType(),
 		count,
@@ -908,7 +908,7 @@ bool RestockShopMech(uvsVanger *vanger, std::string_view mech, int count, std::s
 		return false;
 	}
 
-	uvsActInt *entry = FindPreparedMech(GMechos, mech);
+	uvsActInt *entry = FindPreparedMech(vangers::legacy::g_mechos(), mech);
 	if (entry == nullptr) {
 		if (error != nullptr) {
 			*error = "the shop does not offer this mech";
@@ -917,7 +917,7 @@ bool RestockShopMech(uvsVanger *vanger, std::string_view mech, int count, std::s
 	}
 
 	RestockResult ignored;
-	return RestockMechs(GMechos, entry->type, count, &ignored, error);
+	return RestockMechs(vangers::legacy::g_mechos(), entry->type, count, &ignored, error);
 }
 
 bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
@@ -967,7 +967,7 @@ bool SetTownStage(uvsVanger *vanger, int stage, std::string *error) {
 	if (vangers::legacy::gamer() != nullptr && vangers::legacy::gamer()->Pworld != nullptr && vangers::legacy::gamer()->Pworld->escTmax > 0 &&
 		vangers::legacy::gamer()->Pworld->escT != nullptr && vangers::legacy::gamer()->Pworld->escT[0] != nullptr &&
 		vangers::legacy::gamer()->Pworld->escT[0]->Pbunch == bunch) {
-		uvsCurrentCycle = stage;
+		vangers::legacy::current_cycle() = stage;
 	}
 	return true;
 }

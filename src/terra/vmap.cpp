@@ -46,7 +46,6 @@ extern int ForcedCompressed, ForcedUncompressed;
 extern int ConvertLog;
 extern int Verbose;
 extern int alt_show;
-extern int ViewY;
 extern int MainRqCounter, AuxRqCounter;
 extern int debug_view;
 
@@ -100,7 +99,6 @@ uint net_size;
 uint PART_MAX;
 
 vrtMap *vMap;
-int KeepON = 0;
 
 extern const int MAX_MAP_IN_MEMORY_POWER = 12; // 4096
 #ifdef _SURMAP_
@@ -133,7 +131,6 @@ static uchar *mappingPtr;
 #endif
 
 uchar **SkipLineTable;
-int preViewY;
 std::string path_to_world;
 
 char *GetTargetName(const char *name) {
@@ -255,7 +252,7 @@ void vMapPrepare(const char *name, int nWorld) {
 #ifdef _ROAD_
 	if (vangers::legacy::network_on())
 #endif
-		KeepON = 0;
+		vangers::legacy::keep_on() = 0;
 
 	vMap = new vrtMap;
 	vMap->load(name, nWorld);
@@ -272,7 +269,7 @@ vrtMap::~vrtMap(void) {
 	free(paletteName);
 	free(fname);
 	free(pname[0]);
-	if (KeepON)
+	if (vangers::legacy::keep_on())
 		free(kname);
 	GetTargetName(NULL);
 
@@ -307,7 +304,7 @@ vrtMap::~vrtMap(void) {
 	SkipLineTable = NULL;
 	delete[] changedT;
 	changedT = NULL;
-	if (KeepON) {
+	if (vangers::legacy::keep_on()) {
 		delete keepT;
 		keepT = NULL;
 	}
@@ -380,7 +377,7 @@ void vrtMap::release(void) {
 	}
 #endif
 	fmap.close();
-	if (KeepON && on) {
+	if (vangers::legacy::keep_on() && on) {
 		for (uint i = 0; i < V_SIZE; i++)
 			if (lineT[i] && changedT[i]) {
 				keepT[i] = 1;
@@ -747,7 +744,7 @@ void vrtMap::fileLoad(void) {
 	fname = strdup(GetTargetName(buf.GetBuf()));
 	pname[0] = strdup(fname);
 	memcpy(pname[0] + strlen(pname[0]) - 3, "vpr", 3);
-	if (KeepON) {
+	if (vangers::legacy::keep_on()) {
 		kname = strdup(fname);
 		memcpy(kname + strlen(kname) - 3, "vmt", 3);
 	}
@@ -792,7 +789,7 @@ void vrtMap::load(const char *name, int nWorld) {
 		ErrH.Abort("WorldData not found");
 	}
 
-	if (KeepON) {
+	if (vangers::legacy::keep_on()) {
 		std::cout << "KeepON" << std::endl;
 		memset(keepT = new uchar[V_SIZE], 0, V_SIZE);
 		int need = 0;
@@ -891,7 +888,7 @@ void vrtMap::reload(int nWorld) {
 		memset(lineTcolor = new uchar *[V_SIZE], 0, V_SIZE * sizeof(uchar *));
 		memset(SkipLineTable = new uchar *[V_SIZE], 0, V_SIZE * sizeof(uchar *));
 		memset(changedT = new uchar[V_SIZE], 0, V_SIZE);
-		if (KeepON) {
+		if (vangers::legacy::keep_on()) {
 			delete keepT;
 			memset(keepT = new uchar[V_SIZE], 0, V_SIZE);
 		}
@@ -900,7 +897,7 @@ void vrtMap::reload(int nWorld) {
 		memset(lineTcolor, 0, V_SIZE * sizeof(uchar *));
 		memset(SkipLineTable, 0, V_SIZE * sizeof(uchar *));
 		memset(changedT, 0, V_SIZE);
-		if (KeepON) {
+		if (vangers::legacy::keep_on()) {
 			memset(keepT, 0, V_SIZE);
 		}
 	}
@@ -922,7 +919,7 @@ void vrtMap::reload(int nWorld) {
 #else
 	if (!fmap.open(fname, XS_IN | XS_NOSHARING))
 		ErrH.Abort("WorldData not found");
-	if (KeepON) {
+	if (vangers::legacy::keep_on()) {
 		int need = 0;
 		if (kmap.open(kname, XS_IN)) {
 			if (kmap.size() != (int)(V_SIZE * H2_SIZE + V_SIZE), XS_BEG) {
@@ -1016,7 +1013,7 @@ working."); #endif
 	if (MAP_POWER_Y <= MAX_MAP_IN_MEMORY_POWER) {
 		accept(0, V_SIZE - 1);
 	} else {
-		accept(ViewY - 100, ViewY + 100);
+		accept(vangers::legacy::camera().view_y - 100, vangers::legacy::camera().view_y + 100);
 	}
 }
 
@@ -1088,7 +1085,7 @@ void vrtMap::dump_terrain() {
 	test_file.open("test_map.map", std::ios::binary);
 	do {
 		memset(line_buffer, 0, map_size_x);
-		if (KeepON && keepT[i]) {
+		if (vangers::legacy::keep_on() && keepT[i]) {
 			std::cout << "KeepON && keepT[i]" << std::endl;
 			kmap.seek(i * H2_SIZE, XS_BEG);
 			kmap.read(line_buffer, H2_SIZE);
@@ -1179,7 +1176,7 @@ void vrtMap::accept(int up, int down) {
 			freeMax--;
 			off = i * H2_SIZE;
 			p = use();
-			if (KeepON && keepT[i]) {
+			if (vangers::legacy::keep_on() && keepT[i]) {
 				kmap.seek(off, XS_BEG);
 				kmap.read(p, H2_SIZE);
 			} else {
@@ -1204,7 +1201,7 @@ void vrtMap::accept(int up, int down) {
 			ExpandBuffer(mappingPtr + st_table[i], p);
 #else
 			p = use();
-			if (KeepON && keepT[i]) {
+			if (vangers::legacy::keep_on() && keepT[i]) {
 				kmap.seek(i * H2_SIZE, XS_BEG);
 				kmap.read(p, H2_SIZE);
 			} else {
@@ -1224,7 +1221,7 @@ void vrtMap::accept(int up, int down) {
 
 	upLine = up;
 	downLine = down;
-	preViewY = ViewY;
+	vangers::legacy::camera().pre_view_y = vangers::legacy::camera().view_y;
 }
 
 void vrtMap::lockMem(void) {
@@ -1431,11 +1428,11 @@ void vrtMap::change(int up, int down) {
 
 void vrtMap::updownSetup(void) {
 	uchar **lt = isCompressed ? lineTcolor : lineT;
-	int i = ViewY;
+	int i = vangers::legacy::camera().view_y;
 	while (lt[i])
 		i = YCYCL(i - 1);
 	upLine = YCYCL(i + 1);
-	i = ViewY;
+	i = vangers::legacy::camera().view_y;
 	while (lt[i])
 		i = YCYCL(i + 1);
 	downLine = YCYCL(i - 1);
@@ -1449,7 +1446,7 @@ void vrtMap::quant(void) {
 	const int D = 1;
 
 	int center = YCYCL(upLine + getDelta(downLine, upLine) / 2);
-	int dl = getDistY(center, ViewY);
+	int dl = getDistY(center, vangers::legacy::camera().view_y);
 
 	int ytop = upLine;
 	int ybottom = downLine;
@@ -1529,7 +1526,7 @@ void vrtMap::link(int up, int down, int d) {
 				} else {
 #endif
 					off = i * H2_SIZE;
-					if (KeepON && keepT[i]) {
+					if (vangers::legacy::keep_on() && keepT[i]) {
 						kmap.seek(off, XS_BEG);
 						kmap.read(p, H2_SIZE);
 					} else {
@@ -1581,7 +1578,7 @@ void vrtMap::linkC(int up, int down, int d) {
 			LINE_render(i);
 #else
 			p = use();
-			if (KeepON && keepT[i]) {
+			if (vangers::legacy::keep_on() && keepT[i]) {
 				kmap.seek(i * H2_SIZE, XS_BEG);
 				kmap.read(p, H2_SIZE);
 			} else {
@@ -1615,7 +1612,7 @@ void vrtMap::delink(int up, int down) {
 			freeMax++;
 			p = lineT[i];
 #ifdef _ROAD_
-			if (KeepON)
+			if (vangers::legacy::keep_on())
 #endif
 				if (changedT[i]) {
 					changedT[i] = 0;

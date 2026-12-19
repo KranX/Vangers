@@ -22,14 +22,11 @@
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
-extern int iMouseX;
-extern int iMouseY;
 
 
 extern const char *aciSTR_ON;
 extern const char *aciSTR_OFF;
 
-extern iScreenOption **iScrOpt;
 int acs_is_legacy_caller(void);
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
@@ -83,11 +80,9 @@ int acsInputFlag = 0;
 int acsFirstRedraw = 0;
 
 char *acsBackupStr = NULL;
-aciScreenDispatcher *acsScrD;
 
 HFont **acsFntTable = NULL;
 
-int aciCurCredits00 = 0;
 int acsSequenceCounter = 0;
 
 static inline bool acs_legacy_caller(void) {
@@ -123,27 +118,27 @@ int acsEventActive(aciScreenEventCommand *p) {
 	aciScreenObject *obj;
 	switch (p->code) {
 	case ACS_EXEC_SEQUENCE:
-		obj = acsScrD->GetObject(p->data[0]);
+		obj = vangers::legacy::screen_dispatcher()->GetObject(p->data[0]);
 		if (obj->activeSeq)
 			return 0;
 		break;
 	case ACS_INPUT_STRING:
-		if (acsScrD->activeInput)
+		if (vangers::legacy::screen_dispatcher()->activeInput)
 			return 0;
 		break;
 	case ACS_EXT_EVENT:
 		if (p->data[0] == ACS_CHANGE_SOUND_MODE) {
-			obj = acsScrD->GetObject(ACS_SOUND_MODE);
+			obj = vangers::legacy::screen_dispatcher()->GetObject(ACS_SOUND_MODE);
 			if (obj->activeSeq)
 				return 0;
 		}
 		if (p->data[0] == ACS_CHANGE_MUSIC_MODE) {
-			obj = acsScrD->GetObject(ACS_MUSIC_MODE);
+			obj = vangers::legacy::screen_dispatcher()->GetObject(ACS_MUSIC_MODE);
 			if (obj->activeSeq)
 				return 0;
 		}
 		if (p->data[0] == ACS_CHANGE_TUTORIAL_MODE) {
-			obj = acsScrD->GetObject(ACS_TUTORIAL_MODE);
+			obj = vangers::legacy::screen_dispatcher()->GetObject(ACS_TUTORIAL_MODE);
 			if (obj->activeSeq)
 				return 0;
 		}
@@ -152,15 +147,15 @@ int acsEventActive(aciScreenEventCommand *p) {
 }
 
 aciScreenResource *acsGetResource(int id) {
-	return acsScrD->GetResource(id);
+	return vangers::legacy::screen_dispatcher()->GetResource(id);
 }
 
 void acsSendEvent(aciScreenEventCommand *p) {
-	acsScrD->eventLine->put(p->code, p->data[0], p->data[1], p->data[2], p->data[3]);
+	vangers::legacy::screen_dispatcher()->eventLine->put(p->code, p->data[0], p->data[1], p->data[2], p->data[3]);
 }
 
 void acsSetFlush(int x, int y, int sx, int sy) {
-	acsScrD->flushLine->put(0, x, y, sx, sy);
+	vangers::legacy::screen_dispatcher()->flushLine->put(0, x, y, sx, sy);
 }
 
 aciScreenScroller::aciScreenScroller(void) {
@@ -837,8 +832,8 @@ void aciScreen::KeyTrap(int code) {
 
 	if (code < 0) {
 		mouse = 1;
-		x = iMouseX;
-		y = iMouseY;
+		x = vangers::legacy::mouse_x();
+		y = vangers::legacy::mouse_y();
 	}
 
 	ev = (aciScreenEvent *)events->fPtr;
@@ -1221,7 +1216,7 @@ int acsGetMaxFrame(int res_id) {
 	aciScreenResourceBML *bml;
 	aciScreenResourceBMO *bmo;
 
-	p = acsScrD->GetResource(res_id);
+	p = vangers::legacy::screen_dispatcher()->GetResource(res_id);
 	if (!p)
 		return 0;
 
@@ -1729,19 +1724,19 @@ int aciScreenInputField::get_state(void) {
 }
 
 void acsChangeStrState(int id) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
+	aciScreenInputField *p = (aciScreenInputField *)vangers::legacy::screen_dispatcher()->GetObject(id);
 	if (p)
 		p->change_state();
 }
 
 void acsSetStrState(int id, int state) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
+	aciScreenInputField *p = (aciScreenInputField *)vangers::legacy::screen_dispatcher()->GetObject(id);
 	if (p)
 		p->set_state(state);
 }
 
 int acsGetStrState(int id) {
-	aciScreenInputField *p = (aciScreenInputField *)acsScrD->GetObject(id);
+	aciScreenInputField *p = (aciScreenInputField *)vangers::legacy::screen_dispatcher()->GetObject(id);
 	if (p)
 		return p->get_state();
 	return 0;

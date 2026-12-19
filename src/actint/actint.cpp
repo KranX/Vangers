@@ -31,7 +31,6 @@
 #include "../ui/actint_panel_draw.h"
 #include "../ui/actint_widget_draw.h"
 
-extern int actIntLog;
 extern int aciEscaveEntryInput;
 #include "layout.h"
 #ifdef VANGERS_SCRIPTING
@@ -42,9 +41,6 @@ extern int aciEscaveEntryInput;
 #	include "../uvs/live_bridge.h"
 #endif
 
-actIntDispatcher *aScrDisp = nullptr;
-int aciCurCredits03 = 0;
-int aciCurCredits05 = 0;
 
 // The named action values must stay in lockstep with the legacy runtime enum.
 static_assert(
@@ -127,17 +123,11 @@ extern bmlObject *aIndArrowBML;
 extern bmlObject *aIndDataBML;
 extern bmlObject *aIndBackBML;
 
-extern int iChatExit;
 
 
-extern int iMouseX;
-extern int iMouseY;
 
-extern int iMouseLPressFlag;
-extern int iMouseRPressFlag;
 
-extern int iMousePrevX;
-extern int iMousePrevY;
+
 
 extern aciFont **aScrFonts32;
 
@@ -147,21 +137,17 @@ extern aciFont **aScrFonts;
 extern iScreenFont **aScrFonts;
 #endif
 
-extern int aciKeyboardLocked;
 extern int aciML_ToolzerRadius;
 
 extern unsigned char *iscrPal;
-extern iScreenDispatcher *iScrDisp;
 
 
 extern int *aSinTable;
 extern int *aCosTable;
 
-extern int uvsCurrentWorldUnable;
 extern int iScreenLog;
 extern int *AVI_index;
 
-extern actIntDispatcher *aScrDisp;
 extern int PalIterLock;
 extern int aciShopMenuLog;
 extern int ExclusiveLog;
@@ -254,7 +240,6 @@ void iChatQuant(int flush = 0);
 void iChatFinit(void);
 void iChatKeyQuant(SDL_Event *k);
 void iChatMouseQuant(int x, int y, int bt);
-extern int iChatON;
 
 void LoadResourceSOUND(const char *path_name, int surface);
 void SoundEscaveOff(void);
@@ -453,16 +438,11 @@ const int MAX_MATRIX_ID = 3;
 
 #define IND_DATA_OFFS 5
 
-int aCellSize = 20;
-int iCellSize = 20;
-int aci_CellSize = 20;
 
-int aciCurCredits01 = 0;
 
 int curItemID = 1;
 int curMatrixID = 0;
 
-unsigned char *aCellFrame;
 
 int aciTextColBright = 0;
 int aciTextColBrightDelta = 1;
@@ -470,49 +450,26 @@ int aciTextColBrightDelta = 1;
 int aci_tmp = 0;
 int aci_tmp_max = 64;
 
-int aciCurLuck = 0;
-int aciPrevLuck = -1;
-int aciCurDominance = 0;
-int aciPrevDominance = -1;
 
-int aciCurEnergy = 63;
-int aciMaxEnergy = 64;
 
-int aciCurArmor = 63;
-int aciMaxArmor = 64;
 
-int aciCurLoad = 0;
-int aciMaxLoad = 1;
+static int aciCurLoad = 0;
+static int aciMaxLoad = 1;
 
-int aciCurFrame = 0;
+static int aciCurFrame = 0;
 
-int aciTextEndFlag = 0;
 
-int aciCurWpnResource = 0;
-int aciMaxWpnResource = 1;
+static int aciCurWpnResource = 0;
+static int aciMaxWpnResource = 1;
 
-int aciCurDvcResource = 0;
-int aciMaxDvcResource = 1;
 
-int aciCurJumpCount = 3;
-int aciMaxJumpCount = 5;
-int aciPrevJumpCount = -1;
 
 // int aciCurCredits = 11000;
-int aciCurTime = 0;
+static int aciCurTime = 0;
 
-int aciCurJumpImpulse = 0;
-int aciMaxJumpImpulse = 1;
 
-int aciNumColSchemes = 0;
-int aciColSchemeLen = 0;
-unsigned char **aciColorSchemes = NULL;
-unsigned char *aciCurColorScheme;
-unsigned char *actIntPal;
 
-const char *aci_curLocationName = "";
-int aci_curLocationID = 0;
-int aci_SecondMatrixID = 0;
+static int aci_curLocationID = 0;
 
 char *aci_ivMapName = NULL;
 char *aci_iScreenID = NULL;
@@ -554,7 +511,7 @@ static void set_inventory_item_info(
 	data.has_load = with_load && name_item->pTemplate != nullptr && value_item != nullptr;
 	if (data.has_load)
 		data.load = vangers::settings::cp866_to_utf8(aciGetItemLoad(value_item, load_mode));
-	data.has_price = with_price && value_item != nullptr && !uvsCurrentWorldUnable;
+	data.has_price = with_price && value_item != nullptr && !vangers::legacy::current_world_unable();
 	if (data.has_price) {
 		uvsActInt *value =
 			value_item->uvsDataPtr != nullptr ? (uvsActInt *)value_item->uvsDataPtr : nullptr;
@@ -567,18 +524,18 @@ static void set_inventory_item_info(
 		for (const uvsLiveUiLine &line : live_lines) {
 			const std::string encoded = vangers::settings::utf8_to_cp866(line.text);
 			panel->add_item(
-				encoded.c_str(), -1, line.highlight ? aciCurColorScheme[FM_SELECT_COL] : -1
+				encoded.c_str(), -1, line.highlight ? vangers::legacy::cur_color_scheme()[FM_SELECT_COL] : -1
 			);
 		}
 		panel->set_redraw();
 		return;
 	}
 #endif
-	panel->add_item(name_item->ID_ptr.c_str(), -1, aciCurColorScheme[FM_SELECT_COL]);
+	panel->add_item(name_item->ID_ptr.c_str(), -1, vangers::legacy::cur_color_scheme()[FM_SELECT_COL]);
 	panel->add_items(name_item->numComments, name_item->comments);
 	if (with_load && name_item->pTemplate != nullptr && value_item != nullptr)
 		panel->add_item(aciGetItemLoad(value_item, load_mode));
-	if (with_price && !uvsCurrentWorldUnable)
+	if (with_price && !vangers::legacy::current_world_unable())
 		panel->add_item(aciGetPrice((iListElement *)value_item, ITEMS_MODE, 1));
 	panel->set_redraw();
 }
@@ -598,8 +555,6 @@ invMatrix *backupMatrix;
 
 int prevWorld;
 
-int aciPickupItems = 1;
-int aciPickupDevices = 1;
 
 int aciBufRedrawFlag = 0;
 
@@ -753,7 +708,7 @@ void aciBitmapMenu::free_mem(void) {
 
 void aciBitmapMenu::build_pict(void) {
 	aciBitmapMenuItem *p = (aciBitmapMenuItem *)items->last;
-	memset(pictBuf, aciCurColorScheme[ACI_BACK_COL], SizeX * SizeY);
+	memset(pictBuf, vangers::legacy::cur_color_scheme()[ACI_BACK_COL], SizeX * SizeY);
 	while (p) {
 		p->redraw(SizeX, SizeY, pictBuf);
 		p = (aciBitmapMenuItem *)p->prev;
@@ -1095,7 +1050,7 @@ void aciLocationInfo::prepare(void) {
 		for (i = 0; i < ACI_NUM_OBJECTS; i++)
 			objList[i] = NULL;
 	} else {
-		scr = (iScreen *)iScrDisp->get_object(objIDs[ACI_SHOP_SCREEN_ID]);
+		scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(objIDs[ACI_SHOP_SCREEN_ID]);
 		for (i = 0; i < ACI_NUM_OBJECTS; i++) {
 			if (objIDs[i]) {
 				objList[i] = scr->get_object(objIDs[i]);
@@ -1104,7 +1059,7 @@ void aciLocationInfo::prepare(void) {
 			}
 		}
 	}
-	scr = (iScreen *)iScrDisp->get_object(screenID);
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(screenID);
 	if (!scr)
 		ErrH.Abort("Escave screen not found...");
 	for (i = 0; i < ACI_NUM_S_OBJECTS; i++) {
@@ -1159,7 +1114,7 @@ iScreen *aciLocationInfo::get_shop_scr(void) {
 	iScreen *scr;
 	if (!objIDs[ACI_SHOP_SCREEN_ID])
 		return NULL;
-	scr = (iScreen *)iScrDisp->get_object(objIDs[ACI_SHOP_SCREEN_ID]);
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(objIDs[ACI_SHOP_SCREEN_ID]);
 
 	return scr;
 }
@@ -1494,18 +1449,18 @@ actIntDispatcher::~actIntDispatcher(void) {
 
 	delete ScrTextData;
 
-	if (aciColorSchemes) {
-		for (i = 0; i < aciNumColSchemes; i++)
-			if (aciColorSchemes[i])
-				delete[] aciColorSchemes[i];
-		delete[] aciColorSchemes;
+	if (vangers::legacy::color_schemes()) {
+		for (i = 0; i < vangers::legacy::num_color_schemes(); i++)
+			if (vangers::legacy::color_schemes()[i])
+				delete[] vangers::legacy::color_schemes()[i];
+		delete[] vangers::legacy::color_schemes();
 		// The source loader uses this pointer as its "already built" guard.
 		// A game restart creates a fresh dispatcher, so leaving the freed
 		// array address here makes the second start skip the surfaces and
 		// abort later with a missing IBS.
-		aciColorSchemes = NULL;
-		aciCurColorScheme = NULL;
-		aciNumColSchemes = 0;
+		vangers::legacy::color_schemes() = NULL;
+		vangers::legacy::cur_color_scheme() = NULL;
+		vangers::legacy::num_color_schemes() = 0;
 	}
 
 	delete mapObj;
@@ -1831,11 +1786,11 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 	int dx, dy, col = 0, mx, my;
 	unsigned char *buf;
 
-	mx = MatrixX * aCellSize + (aCellSize >> 1);
+	mx = MatrixX * vangers::legacy::cell_size() + (vangers::legacy::cell_size() >> 1);
 	if (MatrixY & 0x01)
-		mx += (aCellSize >> 1);
+		mx += (vangers::legacy::cell_size() >> 1);
 
-	my = MatrixY * (aCellSize - (aCellSize >> 2)) + (aCellSize >> 1);
+	my = MatrixY * (vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2)) + (vangers::legacy::cell_size() >> 1);
 
 	dx = mx - ShapeCenterX + (ShapeSizeX >> 1) - (ScreenSizeX >> 1);
 	dy = my - ShapeCenterY + (ShapeSizeY >> 1) - (ScreenSizeY >> 1);
@@ -1853,45 +1808,45 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 	if (drop_mode) {
 		switch (slotType) {
 		case -1:
-			col = aciCurColorScheme[INV_NUM_ITM_COL];
+			col = vangers::legacy::cur_color_scheme()[INV_NUM_ITM_COL];
 			break;
 		case AS_WEAPON_SLOT:
-			col = aciCurColorScheme[INV_NUM_WPN_COL];
+			col = vangers::legacy::cur_color_scheme()[INV_NUM_WPN_COL];
 			break;
 		case AS_TWEAPON_SLOT:
-			col = aciCurColorScheme[INV_NUM_TWPN_COL];
+			col = vangers::legacy::cur_color_scheme()[INV_NUM_TWPN_COL];
 			break;
 		case AS_DEVICE_SLOT:
-			col = aciCurColorScheme[INV_NUM_DVC_COL];
+			col = vangers::legacy::cur_color_scheme()[INV_NUM_DVC_COL];
 			break;
 		}
-		dx = mx + ShapeX[NumIndex] * aCellSize - (aCellSize >> 1);
-		dy = my + ShapeY[NumIndex] * (aCellSize - (aCellSize >> 2)) - (aCellSize >> 1);
+		dx = mx + ShapeX[NumIndex] * vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 1);
+		dy = my + ShapeY[NumIndex] * (vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2)) - (vangers::legacy::cell_size() >> 1);
 
 		if (ShapeY[NumIndex] & 0x01)
-			dx += (aCellSize >> 1);
+			dx += (vangers::legacy::cell_size() >> 1);
 
-		buf = new unsigned char[aCellSize * aCellSize];
-		memset(buf, 0, aCellSize * aCellSize);
+		buf = new unsigned char[vangers::legacy::cell_size() * vangers::legacy::cell_size()];
+		memset(buf, 0, vangers::legacy::cell_size() * vangers::legacy::cell_size());
 		aPutNum(
-			aCellSize / 2 - aScrFonts[INV_FONT]->SizeX / 2,
-			aCellSize / 2 - aScrFonts[INV_FONT]->SizeY / 2,
+			vangers::legacy::cell_size() / 2 - aScrFonts[INV_FONT]->SizeX / 2,
+			vangers::legacy::cell_size() / 2 - aScrFonts[INV_FONT]->SizeY / 2,
 			INV_FONT,
 			col,
 			dropCount,
-			aCellSize,
+			vangers::legacy::cell_size(),
 			buf,
 			1
 		);
 
 		if (aciBufRedrawFlag) {
-			put_buf2col(800 + x + dx, y + dy, aCellSize, aCellSize, buf, 300, 0);
+			put_buf2col(800 + x + dx, y + dy, vangers::legacy::cell_size(), vangers::legacy::cell_size(), buf, 300, 0);
 			//			  put_map(800 + x + dx,y + dy,aCellSize,aCellSize);
 		} else {
-			XGR_PutSpr(x + dx, y + dy, aCellSize, aCellSize, buf, XGR_HIDDEN_FON);
+			XGR_PutSpr(x + dx, y + dy, vangers::legacy::cell_size(), vangers::legacy::cell_size(), buf, XGR_HIDDEN_FON);
 
 			if (flush_mode)
-				XGR_Flush(x + dx, y + dy, aCellSize, aCellSize);
+				XGR_Flush(x + dx, y + dy, vangers::legacy::cell_size(), vangers::legacy::cell_size());
 		}
 
 		delete[] buf;
@@ -1902,7 +1857,7 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 		put_map(800 + x + dx, y + dy, ScreenSizeX, ScreenSizeY);
 	}
 #ifdef _ACI_BOUND_TEST_
-	col = aciCurColorScheme[INV_NUM_ITM_COL];
+	col = vangers::legacy::cur_color_scheme()[INV_NUM_ITM_COL];
 
 	dx = mx - ShapeCenterX;
 	dy = my - ShapeCenterY;
@@ -1914,11 +1869,11 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 void invItem::get_coords(int px, int py, int &x, int &y, int &sx, int &sy) {
 	int dx, dy, mx, my;
 
-	mx = MatrixX * aCellSize + (aCellSize >> 1);
+	mx = MatrixX * vangers::legacy::cell_size() + (vangers::legacy::cell_size() >> 1);
 	if (MatrixY & 0x01)
-		mx += (aCellSize >> 1);
+		mx += (vangers::legacy::cell_size() >> 1);
 
-	my = MatrixY * (aCellSize - (aCellSize >> 2)) + (aCellSize >> 1);
+	my = MatrixY * (vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2)) + (vangers::legacy::cell_size() >> 1);
 
 	dx = mx - ShapeCenterX + (ShapeSizeX >> 1) - (ScreenSizeX >> 1);
 	dy = my - ShapeCenterY + (ShapeSizeY >> 1) - (ScreenSizeY >> 1);
@@ -2803,12 +2758,12 @@ void fncMenu::add_item(fncMenuItem *p) {
 void invMatrix::redraw_matrix(void) {
 	int i, j, x0, y0, x = 0, y = 0, col = 0, col1 = 0, index = 0;
 
-	int dx = aCellSize;
-	int dx2 = aCellSize >> 1;
-	int dx4 = aCellSize >> 2;
+	int dx = vangers::legacy::cell_size();
+	int dx2 = vangers::legacy::cell_size() >> 1;
+	int dx4 = vangers::legacy::cell_size() >> 2;
 
-	int ssx = ScreenSizeX + aCellSize;
-	int ssy = ScreenSizeY + aCellSize;
+	int ssx = ScreenSizeX + vangers::legacy::cell_size();
+	int ssy = ScreenSizeY + vangers::legacy::cell_size();
 	int ssz = ssx * ssy;
 
 	unsigned char *p, *scr_buf;
@@ -2825,14 +2780,14 @@ void invMatrix::redraw_matrix(void) {
 		}
 		for (j = 0; j < SizeX; j++) {
 			if (matrix[index]->type && !(matrix[index]->flags & AS_BUSY_CELL)) {
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				if (matrix[index]->slotType == -1) {
-					col = aciCurColorScheme[INV_FLOOR_COL_ITM];
-					col1 = aciCurColorScheme[INV_CELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[INV_FLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[INV_CELL_COL_ITM];
 				} else {
-					col = aciCurColorScheme[matrix[index]->slotType * 4 + INV_FLOOR_COL_ITM];
-					col1 = aciCurColorScheme[matrix[index]->slotType * 4 + INV_CELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_FLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_CELL_COL_ITM];
 				}
 
 				swap_buf_col(1, col1, dx + 1, dx + 1, p);
@@ -2846,11 +2801,11 @@ void invMatrix::redraw_matrix(void) {
 				else
 					XGR_PutSpr(x0, y0, dx + 1, dx + 1, p, XGR_HIDDEN_FON);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	x = 0;
@@ -2863,14 +2818,14 @@ void invMatrix::redraw_matrix(void) {
 		}
 		for (j = 0; j < SizeX; j++) {
 			if (matrix[index]->type && (matrix[index]->flags & AS_BUSY_CELL)) {
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				if (matrix[index]->slotType == -1) {
-					col = aciCurColorScheme[INV_BFLOOR_COL_ITM];
-					col1 = aciCurColorScheme[INV_BCELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[INV_BFLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[INV_BCELL_COL_ITM];
 				} else {
-					col = aciCurColorScheme[matrix[index]->slotType * 4 + INV_BFLOOR_COL_ITM];
-					col1 = aciCurColorScheme[matrix[index]->slotType * 4 + INV_BCELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_BFLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_BCELL_COL_ITM];
 				}
 
 				swap_buf_col(1, col1, dx + 1, dx + 1, p);
@@ -2884,11 +2839,11 @@ void invMatrix::redraw_matrix(void) {
 				else
 					XGR_PutSpr(x0, y0, dx + 1, dx + 1, p, XGR_HIDDEN_FON);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	delete[] p;
@@ -2902,9 +2857,9 @@ void invMatrix::redraw_matrix(void) {
 void invMatrix::redraw_shadow_cells(void) {
 	int i, j, x0, y0, x = 0, y = 0, col = 0, col1 = 0, index = 0;
 
-	int dx = aCellSize;
-	int dx2 = aCellSize >> 1;
-	int dx4 = aCellSize >> 2;
+	int dx = vangers::legacy::cell_size();
+	int dx2 = vangers::legacy::cell_size() >> 1;
+	int dx4 = vangers::legacy::cell_size() >> 2;
 
 	unsigned char *p;
 	p = new unsigned char[(dx + 1) * (dx + 1)];
@@ -2916,14 +2871,14 @@ void invMatrix::redraw_shadow_cells(void) {
 		for (j = 0; j < SizeX; j++) {
 			if (matrix[index]->type && !(matrix[index]->flags & AS_IN_SHADOW) &&
 				(matrix[index]->flags & AS_REDRAW_CELL) && !(matrix[index]->flags & AS_BUSY_CELL)) {
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				if (matrix[index]->slotType == -1) {
-					col = aciCurColorScheme[INV_FLOOR_COL_ITM];
-					col1 = aciCurColorScheme[INV_CELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[INV_FLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[INV_CELL_COL_ITM];
 				} else {
-					col = aciCurColorScheme[matrix[index]->slotType * 4 + INV_FLOOR_COL_ITM];
-					col1 = aciCurColorScheme[matrix[index]->slotType * 4 + INV_CELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_FLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_CELL_COL_ITM];
 				}
 
 				swap_buf_col(1, col1, dx + 1, dx + 1, p);
@@ -2937,11 +2892,11 @@ void invMatrix::redraw_shadow_cells(void) {
 				else
 					XGR_PutSpr(x0, y0, dx + 1, dx + 1, p, XGR_HIDDEN_FON);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	x = 0;
@@ -2955,14 +2910,14 @@ void invMatrix::redraw_shadow_cells(void) {
 		for (j = 0; j < SizeX; j++) {
 			if (matrix[index]->type && !(matrix[index]->flags & AS_IN_SHADOW) &&
 				(matrix[index]->flags & AS_REDRAW_CELL) && (matrix[index]->flags & AS_BUSY_CELL)) {
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				if (matrix[index]->slotType == -1) {
-					col = aciCurColorScheme[INV_BFLOOR_COL_ITM];
-					col1 = aciCurColorScheme[INV_BCELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[INV_BFLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[INV_BCELL_COL_ITM];
 				} else {
-					col = aciCurColorScheme[matrix[index]->slotType * 4 + INV_BFLOOR_COL_ITM];
-					col1 = aciCurColorScheme[matrix[index]->slotType * 4 + INV_BCELL_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_BFLOOR_COL_ITM];
+					col1 = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_BCELL_COL_ITM];
 				}
 
 				swap_buf_col(1, col1, dx + 1, dx + 1, p);
@@ -2978,11 +2933,11 @@ void invMatrix::redraw_shadow_cells(void) {
 				else
 					XGR_PutSpr(x0, y0, dx + 1, dx + 1, p, XGR_HIDDEN_FON);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	x = 0;
@@ -2997,14 +2952,14 @@ void invMatrix::redraw_shadow_cells(void) {
 			if (matrix[index]->type && (matrix[index]->flags & AS_IN_SHADOW) &&
 				!(matrix[index]->flags & AS_BUSY_CELL)) {
 				matrix[index]->flags &= ~AS_REDRAW_CELL;
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				if (matrix[index]->slotType == -1) {
-					col = aciCurColorScheme[INV_FLOOR_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[INV_FLOOR_COL_ITM];
 				} else {
-					col = aciCurColorScheme[matrix[index]->slotType * 4 + INV_FLOOR_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_FLOOR_COL_ITM];
 				}
-				col1 = aciCurColorScheme[INV_CELL_SELECT_COL];
+				col1 = vangers::legacy::cur_color_scheme()[INV_CELL_SELECT_COL];
 
 				swap_buf_col(1, col1, dx + 1, dx + 1, p);
 				swap_buf_col(2, col, dx + 1, dx + 1, p);
@@ -3020,11 +2975,11 @@ void invMatrix::redraw_shadow_cells(void) {
 				else
 					XGR_PutSpr(x0, y0, dx + 1, dx + 1, p, XGR_HIDDEN_FON);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	x = 0;
@@ -3039,14 +2994,14 @@ void invMatrix::redraw_shadow_cells(void) {
 			if (matrix[index]->type && (matrix[index]->flags & AS_IN_SHADOW) &&
 				(matrix[index]->flags & AS_BUSY_CELL)) {
 				matrix[index]->flags &= ~AS_REDRAW_CELL;
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				if (matrix[index]->slotType == -1) {
-					col = aciCurColorScheme[INV_BFLOOR_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[INV_BFLOOR_COL_ITM];
 				} else {
-					col = aciCurColorScheme[matrix[index]->slotType * 4 + INV_BFLOOR_COL_ITM];
+					col = vangers::legacy::cur_color_scheme()[matrix[index]->slotType * 4 + INV_BFLOOR_COL_ITM];
 				}
-				col1 = aciCurColorScheme[INV_CELL_SELECT_COL];
+				col1 = vangers::legacy::cur_color_scheme()[INV_CELL_SELECT_COL];
 
 				swap_buf_col(1, col1, dx + 1, dx + 1, p);
 				swap_buf_col(2, col, dx + 1, dx + 1, p);
@@ -3062,11 +3017,11 @@ void invMatrix::redraw_shadow_cells(void) {
 				else
 					XGR_PutSpr(x0, y0, dx + 1, dx + 1, p, XGR_HIDDEN_FON);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	x = 0;
@@ -3090,11 +3045,11 @@ void invMatrix::redraw_shadow_cells(void) {
 				else
 					XGR_Flush(x0, y0, dx + 1, dx + 1);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	delete[] p;
@@ -3171,13 +3126,13 @@ void invMatrix::flush(void) {
 		ScreenY,
 		ScreenSizeX,
 		ScreenSizeY,
-		aciCurColorScheme[INV_NUM_ITM_COL],
-		aciCurColorScheme[INV_NUM_ITM_COL],
+		vangers::legacy::cur_color_scheme()[INV_NUM_ITM_COL],
+		vangers::legacy::cur_color_scheme()[INV_NUM_ITM_COL],
 		XGR_OUTLINED
 	);
 #endif
 	if (aciBufRedrawFlag) {
-		x = ScreenX - iScreenOffs + 800;
+		x = ScreenX - vangers::legacy::screen_offs() + 800;
 		XGR_Flush(x, ScreenY, ScreenSizeX, ScreenSizeY);
 	} else
 		XGR_Flush(ScreenX, ScreenY, ScreenSizeX, ScreenSizeY);
@@ -3216,9 +3171,9 @@ void aIndData::flush(int dx, int dy) {
 void invMatrix::init(void) {
 	int i, sz = SizeX * SizeY;
 	if (!ScreenSizeX)
-		ScreenSizeX = SizeX * aCellSize + (aCellSize >> 1) + 1;
+		ScreenSizeX = SizeX * vangers::legacy::cell_size() + (vangers::legacy::cell_size() >> 1) + 1;
 	if (!ScreenSizeY)
-		ScreenSizeY = SizeY * aCellSize - ((SizeY - 1) * (aCellSize >> 2)) + 1;
+		ScreenSizeY = SizeY * vangers::legacy::cell_size() - ((SizeY - 1) * (vangers::legacy::cell_size() >> 2)) + 1;
 	maxLoad = 0;
 	for (i = 0; i < sz; i++) {
 		if (matrix[i]->type != AS_NO_CELL)
@@ -3511,7 +3466,7 @@ void actIntDispatcher::text_redraw() {
 	if (flags & AS_CHAT_MODE) {
 		iChatQuant();
 	} else {
-		if (aciRacingFlag) {
+		if (vangers::legacy::racing_flag()) {
 			aciShowRacingPlace();
 		}
 	}
@@ -3645,7 +3600,7 @@ void actIntDispatcher::flush(void) {
 	int emode = ExclusiveLog ? XGR_EXCLUSIVE : 0;
 
 	if (iKeyPressed(iKEY_EXIT)) {
-		i_slake_pal(actIntPal, 32);
+		i_slake_pal(vangers::legacy::act_int_pal(), 32);
 		acsHandleExtEvent(ACS_GLOBAL_EXIT);
 		aciPrepareEndImage();
 		vangers::legacy::game_quant_return_value() = RTO_SHOW_IMAGE_ID;
@@ -3665,7 +3620,7 @@ void actIntDispatcher::flush(void) {
 			ind = (aIndData *)ind->prev;
 		}
 		if (flags & AS_EVINCE_PALETTE) {
-			i_evince_pal(actIntPal, 16);
+			i_evince_pal(vangers::legacy::act_int_pal(), 16);
 			PalIterLock = 0;
 			flags ^= AS_EVINCE_PALETTE;
 		}
@@ -3794,7 +3749,7 @@ void actIntDispatcher::flush(void) {
 	}
 
 	if (flags & AS_EVINCE_PALETTE) {
-		i_evince_pal(actIntPal, 16);
+		i_evince_pal(vangers::legacy::act_int_pal(), 16);
 		PalIterLock = 0;
 		flags ^= AS_EVINCE_PALETTE;
 	}
@@ -3802,7 +3757,7 @@ void actIntDispatcher::flush(void) {
 
 void actIntDispatcher::pal_flush() {
 	if (flags & AS_EVINCE_PALETTE) {
-		i_evince_pal(actIntPal, 16);
+		i_evince_pal(vangers::legacy::act_int_pal(), 16);
 		PalIterLock = 0;
 		flags ^= AS_EVINCE_PALETTE;
 	}
@@ -3940,7 +3895,7 @@ void actIntDispatcher::init(void) {
 	ibsObject *ibs;
 	bmlObject *bml;
 
-	aciCurColorScheme = aciColorSchemes[SCH_DEFAULT];
+	vangers::legacy::cur_color_scheme() = vangers::legacy::color_schemes()[SCH_DEFAULT];
 	if (iP) {
 		layout(iP, XGR_MAXX, XGR_MAXY);
 		iP->init();
@@ -4076,7 +4031,7 @@ void actIntDispatcher::init(void) {
 		}
 	}
 	XGR_MouseObj.PromptColor = 160 | (1 << 16);
-	aciPrevJumpCount = -1;
+	vangers::legacy::prev_jump_count() = -1;
 }
 
 void actIntDispatcher::i_init(void) {
@@ -4088,8 +4043,8 @@ void actIntDispatcher::i_init(void) {
 	aciLocationInfo *locData;
 	fncMenu *m;
 
-	XGR_GetPal(actIntPal);
-	i_slake_pal(actIntPal, 32);
+	XGR_GetPal(vangers::legacy::act_int_pal());
+	i_slake_pal(vangers::legacy::act_int_pal(), 32);
 
 	int emode = ExclusiveLog ? XGR_EXCLUSIVE : 0;
 
@@ -4099,7 +4054,7 @@ void actIntDispatcher::i_init(void) {
 	XGR_Flip();
 	LoadingMessage(1);
 
-	aci_curLocationID = get_locdata_id(aci_curLocationName);
+	aci_curLocationID = get_locdata_id(vangers::legacy::cur_location_name());
 	locData = get_locdata(aci_curLocationID);
 
 	if (!locData)
@@ -4129,8 +4084,8 @@ void actIntDispatcher::i_init(void) {
 
 	aciSet_iMouse();
 
-	aci_CellSize = aCellSize;
-	aCellSize = iCellSize;
+	vangers::legacy::saved_cell_size() = vangers::legacy::cell_size();
+	vangers::legacy::cell_size() = vangers::legacy::iscreen_cell_size();
 
 	secondMatrix = NULL;
 	flags &= ~AS_ISCREEN_INV_MODE;
@@ -4169,9 +4124,9 @@ void actIntDispatcher::i_init(void) {
 		itm = (invItem *)itm->prev;
 	}
 
-	if (!curMatrix && GGamerMechos) {
-		p = get_matrix(GGamerMechos->type);
-		curMatrix = alloc_matrix(GGamerMechos->type);
+	if (!curMatrix && vangers::legacy::g_gamer_mechos()) {
+		p = get_matrix(vangers::legacy::g_gamer_mechos()->type);
+		curMatrix = alloc_matrix(vangers::legacy::g_gamer_mechos()->type);
 		p->clone(curMatrix);
 	}
 
@@ -4179,7 +4134,7 @@ void actIntDispatcher::i_init(void) {
 		if (flags & AS_INV_MOVE_ITEM) {
 			flags ^= AS_INV_MOVE_ITEM;
 			if (!curMatrix->auto_put_item(curItem)) {
-				aciUpdateScreenMousePoint(iMouseX, iMouseY);
+				aciUpdateScreenMousePoint(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 				aciSendEvent2itmdsp(ACI_DROP_ITEM, curItem->item_ptr);
 				restore_mouse_cursor();
 				free_item(curItem);
@@ -4207,7 +4162,7 @@ void actIntDispatcher::i_init(void) {
 	aciInitEvLineID();
 	aciInitShopItems();
 
-	aciCurColorScheme = aciColorSchemes[SCH_ISCREEN];
+	vangers::legacy::cur_color_scheme() = vangers::legacy::color_schemes()[SCH_ISCREEN];
 
 	flags |= AS_ISCREEN;
 	flags &= ~AS_FULL_REDRAW;
@@ -4218,14 +4173,14 @@ void actIntDispatcher::i_init(void) {
 	aciBufRedrawFlag = 1;
 	PalIterLock = 1;
 
-	dgD->startSession(aci_curLocationName);
+	dgD->startSession(vangers::legacy::cur_location_name());
 
 	LoadResourceSOUND(curLocData->soundResPath, 0);
 
-	aciML_D->init_data_set(aci_curLocationID);
-	aciML_D->init();
+	vangers::legacy::ml_dispatcher()->init_data_set(aci_curLocationID);
+	vangers::legacy::ml_dispatcher()->init();
 	aciPutTreasureItem();
-	aciML_D->startup();
+	vangers::legacy::ml_dispatcher()->startup();
 }
 
 void actIntDispatcher::finit(void) {
@@ -4316,7 +4271,7 @@ void actIntDispatcher::i_finit(void) {
 	fncMenu *m;
 
 	aciBufRedrawFlag = 0;
-	aCellSize = aci_CellSize;
+	vangers::legacy::cell_size() = vangers::legacy::saved_cell_size();
 	vangers::legacy::current_world() = prevWorld;
 
 	aciChangeWorld(vangers::legacy::current_world());
@@ -4326,7 +4281,7 @@ void actIntDispatcher::i_finit(void) {
 	if (iscr_iP)
 		iscr_iP->finit();
 
-	aciML_D->finit();
+	vangers::legacy::ml_dispatcher()->finit();
 
 	aciSet_aMouse();
 	restore_mouse_cursor();
@@ -4386,7 +4341,7 @@ void actIntDispatcher::i_finit(void) {
 
 		aciInitItmTextQueue();
 	}
-	aciPrevJumpCount = -1;
+	vangers::legacy::prev_jump_count() = -1;
 	iKeyClear();
 }
 
@@ -4450,7 +4405,7 @@ void fncMenu::init(void) {
 			bml->load(bml_name);
 			bml->OffsX = (short)PosX;
 			bml->OffsY = (short)PosY;
-			bml->change_color(0, aciCurColorScheme[ACI_BACK_COL]);
+			bml->change_color(0, vangers::legacy::cur_color_scheme()[ACI_BACK_COL]);
 		}
 		if (ibs_name) {
 			if (!ibs)
@@ -4512,23 +4467,23 @@ void fncMenuItem::redraw(int bsx, int bsy, unsigned char *buf, int x, int y) {
 #ifdef _ACI_BML_FONTS_
 	if (!(flags & FM_RANGE_FONT)) {
 		if (flags & FM_SELECTED)
-			col = (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
+			col = (vangers::legacy::cur_color_scheme()[FM_SELECT_BORDER_COL] << 8) | vangers::legacy::cur_color_scheme()[FM_SELECT_COL];
 		else
-			col = (aciCurColorScheme[FM_UNSELECT_BORDER_COL] << 8) |
-				  aciCurColorScheme[FM_UNSELECT_COL];
+			col = (vangers::legacy::cur_color_scheme()[FM_UNSELECT_BORDER_COL] << 8) |
+				  vangers::legacy::cur_color_scheme()[FM_UNSELECT_COL];
 	} else {
 		if (flags & FM_SELECTED) {
-			col = aciCurColorScheme[FM_SELECT_START];
-			col_sz = aciCurColorScheme[FM_SELECT_SIZE];
+			col = vangers::legacy::cur_color_scheme()[FM_SELECT_START];
+			col_sz = vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE];
 		} else {
-			col = (aciCurColorScheme[FM_SELECT_START] << 16) | aciCurColorScheme[FM_UNSELECT_START];
+			col = (vangers::legacy::cur_color_scheme()[FM_SELECT_START] << 16) | vangers::legacy::cur_color_scheme()[FM_UNSELECT_START];
 			col_sz =
-				(aciCurColorScheme[FM_SELECT_SIZE] << 16) | aciCurColorScheme[FM_UNSELECT_SIZE];
+				(vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE] << 16) | vangers::legacy::cur_color_scheme()[FM_UNSELECT_SIZE];
 		}
 	}
 #else
-	col = (flags & FM_SELECTED) ? aciCurColorScheme[FM_SELECT_COL]
-								: aciCurColorScheme[FM_UNSELECT_COL];
+	col = (flags & FM_SELECTED) ? vangers::legacy::cur_color_scheme()[FM_SELECT_COL]
+								: vangers::legacy::cur_color_scheme()[FM_UNSELECT_COL];
 #endif
 	if (flags & FM_RANGE_FONT)
 		aPutStr32(x, y, font, col, col_sz, name, bsx, buf, space);
@@ -4546,9 +4501,9 @@ void fncMenuItem::redraw_str(
 ) {
 	int col;
 #ifdef _ACI_BML_FONTS_
-	col = (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
+	col = (vangers::legacy::cur_color_scheme()[FM_SELECT_BORDER_COL] << 8) | vangers::legacy::cur_color_scheme()[FM_SELECT_COL];
 #else
-	col = aciCurColorScheme[FM_SELECT_COL];
+	col = vangers::legacy::cur_color_scheme()[FM_SELECT_COL];
 #endif
 	aPutStr(x, y, font, col, str, bsx, buf, space);
 }
@@ -4651,12 +4606,12 @@ void actIntDispatcher::KeyQuant(void) {
 	XBuffer *shotBufPAL;
 #endif
 
-	if (aciKeyboardLocked && !(flags & AS_CHAT_MODE))
+	if (vangers::legacy::keyboard_locked() && !(flags & AS_CHAT_MODE))
 		return;
 
 	if (flags & AS_LOCKED) {
 		if (flags & AS_CHAT_MODE) {
-			if (!iChatON) {
+			if (!vangers::legacy::chat_on()) {
 				flags &= ~AS_CHAT_MODE;
 				unlock();
 				flags &= ~aMS_PRESS;
@@ -4688,9 +4643,9 @@ void actIntDispatcher::KeyQuant(void) {
 		if (curMode == AS_INFO_MODE) {
 			m = (fncMenu *)menuList->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
+				if (!(m->flags & FM_HIDDEN) && m->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
+						m->change(vangers::legacy::mouse_x(), vangers::legacy::mouse_y(), 1);
 					}
 				}
 				m = (fncMenu *)m->prev;
@@ -4706,7 +4661,7 @@ void actIntDispatcher::KeyQuant(void) {
 				bt = (aButton *)intButtons->last;
 				while (bt) {
 					if (!(bt->flags & B_ACTIVE)) {
-						if (bt->check_xy(iMouseX, iMouseY)) {
+						if (bt->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 							bt->press();
 							SOUND_SELECT();
 							send_event(bt->action, bt->eventData);
@@ -4721,7 +4676,7 @@ void actIntDispatcher::KeyQuant(void) {
 					bt = (aButton *)invButtons->last;
 					while (bt) {
 						if (!(bt->flags & B_ACTIVE)) {
-							if (bt->check_xy(iMouseX, iMouseY)) {
+							if (bt->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 								bt->press();
 								SOUND_SELECT();
 								send_event(bt->action, bt->eventData);
@@ -4736,7 +4691,7 @@ void actIntDispatcher::KeyQuant(void) {
 				bt = (aButton *)infButtons->last;
 				while (bt) {
 					if (!(bt->flags & B_ACTIVE)) {
-						if (bt->check_xy(iMouseX, iMouseY)) {
+						if (bt->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 							bt->press();
 							SOUND_SELECT();
 							send_event(bt->action, bt->eventData);
@@ -4747,9 +4702,9 @@ void actIntDispatcher::KeyQuant(void) {
 				m = (fncMenu *)menuList->last;
 				while (m) {
 					if (!(m->flags & FM_HIDDEN) && !(m->flags & FM_LOCK) &&
-						m->check_xy(iMouseX, iMouseY)) {
+						m->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 						if (m->flags & FM_ACTIVE) {
-							if (m->change(iMouseX, iMouseY)) {
+							if (m->change(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 								init_menus();
 								if (!(m->flags & FM_SUBMENU)) {
 									init_submenu(m);
@@ -4762,7 +4717,7 @@ void actIntDispatcher::KeyQuant(void) {
 								bm = get_bmenu(BMENU_CAMERAS_MENU);
 								if (!bm)
 									return;
-								bm->change(iMouseX - m->PosX, iMouseY - m->PosY);
+								bm->change(vangers::legacy::mouse_x() - m->PosX, vangers::legacy::mouse_y() - m->PosY);
 							} else {
 								if (!m->trigger && !(m->flags & FM_SUBMENU)) {
 									if (!(m->flags & FM_LOCK)) {
@@ -4799,7 +4754,7 @@ void actIntDispatcher::KeyQuant(void) {
 		if (flags & AS_TEXT_MODE) {
 			if (iCheckKeyID(iKEY_SKIP_TEXT, k)) {
 				if (!ScrTextData->NextPage()) {
-					aciTextEndFlag = 1;
+					vangers::legacy::text_end_flag() = 1;
 					send_event(ActIntAction::leave_text_mode);
 				}
 			}
@@ -4911,9 +4866,9 @@ void actIntDispatcher::iKeyQuant(void) {
 			flags &= ~aMS_MOVED;
 			m = (fncMenu *)i_menuList->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
+				if (!(m->flags & FM_HIDDEN) && m->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
+						m->change(vangers::legacy::mouse_x(), vangers::legacy::mouse_y(), 1);
 						if (m->type == SHOP_ITEMS_MENU_ID)
 							aciSetShopItem(m->curFunction);
 					}
@@ -4936,30 +4891,30 @@ void actIntDispatcher::iKeyQuant(void) {
 			flags &= ~aMS_MOVED;
 			m = (fncMenu *)menuList->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
+				if (!(m->flags & FM_HIDDEN) && m->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
+						m->change(vangers::legacy::mouse_x(), vangers::legacy::mouse_y(), 1);
 					}
 				}
 				m = (fncMenu *)m->prev;
 			}
-			if (iMouseLPressFlag) {
-				if (qMenu && qMenu->flags & FMC_DATA_INIT && qMenu->check_xy(iMouseX, iMouseY) &&
-					qMenu->check_xy(iMousePrevX, iMousePrevY)) {
-					qMenu->shift((iMouseX - iMousePrevX) * 4);
+			if (vangers::legacy::mouse_l_press_flag()) {
+				if (qMenu && qMenu->flags & FMC_DATA_INIT && qMenu->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y()) &&
+					qMenu->check_xy(vangers::legacy::mouse_prev_x(), vangers::legacy::mouse_prev_y())) {
+					qMenu->shift((vangers::legacy::mouse_x() - vangers::legacy::mouse_prev_x()) * 4);
 				}
 			}
 		}
 		if (flags & aMS_PRESS) {
 			if (flags & aMS_LEFT_PRESS) {
 				if (qMenu && qMenu->flags & FMC_DATA_INIT) {
-					qMenu->key_trap(iMouseX, iMouseY);
+					qMenu->key_trap(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 				}
 				m = (fncMenu *)i_menuList->last;
 				while (m) {
-					if (m->check_xy(iMouseX, iMouseY)) {
+					if (m->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 						if (m->flags & FM_ACTIVE) {
-							m->change(iMouseX, iMouseY);
+							m->change(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 							SOUND_SELECT();
 						}
 					}
@@ -5119,7 +5074,7 @@ void handle_deactivate_iinv(actIntDispatcher *dispatcher, actEvent *) {
 }
 
 void handle_activate_matrix(actIntDispatcher *dispatcher, actEvent *) {
-	dispatcher->secondMatrix = dispatcher->alloc_matrix(aci_SecondMatrixID, 1);
+	dispatcher->secondMatrix = dispatcher->alloc_matrix(vangers::legacy::second_matrix_id(), 1);
 	dispatcher->secondMatrix->ScreenX += 400;
 	if (dispatcher->curMatrix) {
 		backupMatrix = dispatcher->alloc_matrix(dispatcher->curMatrix->type, 1);
@@ -5189,23 +5144,23 @@ void handle_buy_item(actIntDispatcher *, actEvent *) {
 void handle_set_item_pickup(actIntDispatcher *, actEvent *) {
 #ifdef VANGERS_SCRIPTING
 	bool enabled = false;
-	if (uvsLiveInventoryPickup("items", aciPickupItems != 0, &enabled)) {
-		aciPickupItems = enabled ? 1 : 0;
+	if (uvsLiveInventoryPickup("items", vangers::legacy::pickup_items() != 0, &enabled)) {
+		vangers::legacy::pickup_items() = enabled ? 1 : 0;
 		return;
 	}
 #endif
-	aciPickupItems ^= 1;
+	vangers::legacy::pickup_items() ^= 1;
 }
 
 void handle_set_weapon_pickup(actIntDispatcher *, actEvent *) {
 #ifdef VANGERS_SCRIPTING
 	bool enabled = false;
-	if (uvsLiveInventoryPickup("weapons", aciPickupDevices != 0, &enabled)) {
-		aciPickupDevices = enabled ? 1 : 0;
+	if (uvsLiveInventoryPickup("weapons", vangers::legacy::pickup_devices() != 0, &enabled)) {
+		vangers::legacy::pickup_devices() = enabled ? 1 : 0;
 		return;
 	}
 #endif
-	aciPickupDevices ^= 1;
+	vangers::legacy::pickup_devices() ^= 1;
 }
 
 void handle_activate_shop_menu(actIntDispatcher *, actEvent *) {
@@ -5217,7 +5172,7 @@ void handle_choose_shop_item(actIntDispatcher *, actEvent *) {
 }
 
 void handle_show_quests(actIntDispatcher *, actEvent *) {
-	if (actIntLog && !aciEscaveEntryInput) {
+	if (vangers::legacy::act_int_log() && !aciEscaveEntryInput) {
 		// The AML startup script asks for the question menu while the escave
 		// intro is still entering. Keep the bar closed until the player
 		// actually presses something; the Inquire button sends the same event
@@ -5252,15 +5207,15 @@ void handle_get_rubox(actIntDispatcher *, actEvent *) {
 }
 
 void handle_lock_iscreen(actIntDispatcher *, actEvent *) {
-	iScrDisp->lock_events();
+	vangers::legacy::iscreen_dispatcher()->lock_events();
 }
 
 void handle_unlock_iscreen(actIntDispatcher *, actEvent *) {
-	iScrDisp->unlock_events();
+	vangers::legacy::iscreen_dispatcher()->unlock_events();
 }
 
 void handle_iscreen_keytrap(actIntDispatcher *, actEvent *event) {
-	iScrDisp->key_trap(event->data);
+	vangers::legacy::iscreen_dispatcher()->key_trap(event->data);
 }
 
 void handle_sell_move_item(actIntDispatcher *, actEvent *) {
@@ -5277,7 +5232,7 @@ void handle_teleport(actIntDispatcher *dispatcher, actEvent *event) {
 		return;
 
 	aciWorldIndex = dispatcher->wMap->world_ptr[event->data]->uvsID;
-	aciPrevJumpCount = -1;
+	vangers::legacy::prev_jump_count() = -1;
 	if (!(dispatcher->flags & AS_FULLSCR)) {
 		dispatcher->flags &= ~AS_TEXT_MODE;
 		dispatcher->set_fullscreen(true);
@@ -5453,8 +5408,8 @@ void actIntDispatcher::EventQuant(void) {
 	if (aciItmTextQueueSize && !(flags & AS_TEXT_MODE))
 		aciReadItmText();
 
-	if (iChatExit) {
-		iChatExit = 0;
+	if (vangers::legacy::chat_exit()) {
+		vangers::legacy::chat_exit() = 0;
 		send_event(ActIntAction::leave_chat);
 	}
 
@@ -6169,37 +6124,37 @@ void actIntDispatcher::remove_item(actintItemData *d) {
 void actIntDispatcher::inv_mouse_quant_l(void) {
 	int x, y, index;
 
-	int mx = iMouseX;
-	int my = iMouseY;
+	int mx = vangers::legacy::mouse_x();
+	int my = vangers::legacy::mouse_y();
 
 	if (flags & AS_ISCREEN)
-		mx += iScreenOffs - 800;
+		mx += vangers::legacy::screen_offs() - 800;
 
 	if (curMatrix && curMatrix->check_xy(mx, my)) {
 		if (flags & AS_INV_MOVE_ITEM) {
-			x = iMouseX - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
-			y = iMouseY - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
+			x = vangers::legacy::mouse_x() - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
+			y = vangers::legacy::mouse_y() - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
 
 			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+				x += vangers::legacy::screen_offs() - 800;
 
-			y /= aCellSize - (aCellSize >> 2);
+			y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 			if (y & 0x01)
-				x -= (aCellSize >> 1);
-			x /= aCellSize;
+				x -= (vangers::legacy::cell_size() >> 1);
+			x /= vangers::legacy::cell_size();
 		} else {
-			x = iMouseX - curMatrix->ScreenX;
-			y = iMouseY - curMatrix->ScreenY;
+			x = vangers::legacy::mouse_x() - curMatrix->ScreenX;
+			y = vangers::legacy::mouse_y() - curMatrix->ScreenY;
 
 			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+				x += vangers::legacy::screen_offs() - 800;
 
-			y /= aCellSize - (aCellSize >> 2);
+			y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 			if (y & 0x01)
-				x -= (aCellSize >> 1);
-			x /= aCellSize;
+				x -= (vangers::legacy::cell_size() >> 1);
+			x /= vangers::legacy::cell_size();
 		}
 		index = x + y * curMatrix->SizeX;
 
@@ -6227,7 +6182,7 @@ void actIntDispatcher::inv_mouse_quant_l(void) {
 	} else {
 		if (!(flags & AS_ISCREEN)) {
 			if (flags & AS_INV_MOVE_ITEM) {
-				aciUpdateScreenMousePoint(iMouseX, iMouseY);
+				aciUpdateScreenMousePoint(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 				aciSendEvent2itmdsp(ACI_DROP_ITEM, curItem->item_ptr);
 				restore_mouse_cursor();
 				if (curItem->menu) {
@@ -6239,29 +6194,29 @@ void actIntDispatcher::inv_mouse_quant_l(void) {
 		} else {
 			if (secondMatrix && secondMatrix->check_xy(mx, my)) {
 				if (flags & AS_INV_MOVE_ITEM) {
-					x = iMouseX - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
+					x = vangers::legacy::mouse_x() - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
 						curItem->ShapeCenterX;
-					y = iMouseY - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
+					y = vangers::legacy::mouse_y() - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
 						curItem->ShapeCenterY;
 
-					x += iScreenOffs - 800;
+					x += vangers::legacy::screen_offs() - 800;
 
-					y /= aCellSize - (aCellSize >> 2);
+					y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 					if (y & 0x01)
-						x -= (aCellSize >> 1);
-					x /= aCellSize;
+						x -= (vangers::legacy::cell_size() >> 1);
+					x /= vangers::legacy::cell_size();
 				} else {
-					x = iMouseX - secondMatrix->ScreenX;
-					y = iMouseY - secondMatrix->ScreenY;
+					x = vangers::legacy::mouse_x() - secondMatrix->ScreenX;
+					y = vangers::legacy::mouse_y() - secondMatrix->ScreenY;
 
-					x += iScreenOffs - 800;
+					x += vangers::legacy::screen_offs() - 800;
 
-					y /= aCellSize - (aCellSize >> 2);
+					y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 					if (y & 0x01)
-						x -= (aCellSize >> 1);
-					x /= aCellSize;
+						x -= (vangers::legacy::cell_size() >> 1);
+					x /= vangers::legacy::cell_size();
 				}
 				index = x + y * secondMatrix->SizeX;
 
@@ -6290,37 +6245,37 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 	int x, y, index;
 	invItem *p = NULL;
 
-	int mx = iMouseX;
-	int my = iMouseY;
+	int mx = vangers::legacy::mouse_x();
+	int my = vangers::legacy::mouse_y();
 
 	if (flags & AS_ISCREEN)
-		mx += iScreenOffs - 800;
+		mx += vangers::legacy::screen_offs() - 800;
 
 	if (curMatrix && curMatrix->check_xy(mx, my)) {
 		if (flags & AS_INV_MOVE_ITEM) {
-			x = iMouseX - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
-			y = iMouseY - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
+			x = vangers::legacy::mouse_x() - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
+			y = vangers::legacy::mouse_y() - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
 
 			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+				x += vangers::legacy::screen_offs() - 800;
 
-			y /= aCellSize - (aCellSize >> 2);
+			y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 			if (y & 0x01)
-				x -= (aCellSize >> 1);
-			x /= aCellSize;
+				x -= (vangers::legacy::cell_size() >> 1);
+			x /= vangers::legacy::cell_size();
 		} else {
-			x = iMouseX - curMatrix->ScreenX;
-			y = iMouseY - curMatrix->ScreenY;
+			x = vangers::legacy::mouse_x() - curMatrix->ScreenX;
+			y = vangers::legacy::mouse_y() - curMatrix->ScreenY;
 
 			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+				x += vangers::legacy::screen_offs() - 800;
 
-			y /= aCellSize - (aCellSize >> 2);
+			y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 			if (y & 0x01)
-				x -= (aCellSize >> 1);
-			x /= aCellSize;
+				x -= (vangers::legacy::cell_size() >> 1);
+			x /= vangers::legacy::cell_size();
 		}
 		index = x + y * curMatrix->SizeX;
 
@@ -6350,7 +6305,7 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 	} else {
 		if (!(flags & AS_ISCREEN)) {
 			if (flags & AS_INV_MOVE_ITEM) {
-				aciUpdateScreenMousePoint(iMouseX, iMouseY);
+				aciUpdateScreenMousePoint(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 				aciSendEvent2itmdsp(ACI_DROP_ITEM, curItem->item_ptr);
 				restore_mouse_cursor();
 				if (curItem->menu) {
@@ -6362,29 +6317,29 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 		} else {
 			if (secondMatrix) {
 				if (flags & AS_INV_MOVE_ITEM) {
-					x = iMouseX - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
+					x = vangers::legacy::mouse_x() - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
 						curItem->ShapeCenterX;
-					y = iMouseY - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
+					y = vangers::legacy::mouse_y() - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
 						curItem->ShapeCenterY;
 
-					x += iScreenOffs - 800;
+					x += vangers::legacy::screen_offs() - 800;
 
-					y /= aCellSize - (aCellSize >> 2);
+					y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 					if (y & 0x01)
-						x -= (aCellSize >> 1);
-					x /= aCellSize;
+						x -= (vangers::legacy::cell_size() >> 1);
+					x /= vangers::legacy::cell_size();
 				} else {
-					x = iMouseX - secondMatrix->ScreenX;
-					y = iMouseY - secondMatrix->ScreenY;
+					x = vangers::legacy::mouse_x() - secondMatrix->ScreenX;
+					y = vangers::legacy::mouse_y() - secondMatrix->ScreenY;
 
-					x += iScreenOffs - 800;
+					x += vangers::legacy::screen_offs() - 800;
 
-					y /= aCellSize - (aCellSize >> 2);
+					y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 					if (y & 0x01)
-						x -= (aCellSize >> 1);
-					x /= aCellSize;
+						x -= (vangers::legacy::cell_size() >> 1);
+					x /= vangers::legacy::cell_size();
 				}
 				index = x + y * secondMatrix->SizeX;
 
@@ -6625,20 +6580,20 @@ void aIndData::init(void) {
 	case IND_N1:
 		value_ptr[0] = &aci_tmp;
 		max_value[0] = &aci_tmp_max;
-		colors[0] = aciCurColorScheme[IND_N0_COL];
+		colors[0] = vangers::legacy::cur_color_scheme()[IND_N0_COL];
 		break;
 	case IND_SPIRAL:
-		value_ptr[0] = &aciCurJumpCount;
-		max_value[0] = &aciMaxJumpCount;
+		value_ptr[0] = &vangers::legacy::cur_jump_count();
+		max_value[0] = &vangers::legacy::max_jump_count();
 		colors[0] = ACI_IND_SPIRAL_COL | (ACI_IND_SPIRAL_SIZE << 16);
 		flags |= IND_SHOW_VALUES;
 		break;
 	case IND_NRG:
-		value_ptr[1] = &aciCurEnergy;
-		max_value[1] = &aciMaxEnergy;
+		value_ptr[1] = &vangers::legacy::cur_energy();
+		max_value[1] = &vangers::legacy::max_energy();
 
-		value_ptr[0] = &aciCurArmor;
-		max_value[0] = &aciMaxArmor;
+		value_ptr[0] = &vangers::legacy::cur_armor();
+		max_value[0] = &vangers::legacy::max_armor();
 
 		check_points[0] = 0;
 		check_points[1] = 64;
@@ -6647,8 +6602,8 @@ void aIndData::init(void) {
 		colors[1] = ACI_IND_NRG1_COL | (ACI_IND_NRG1_SIZE << 16);
 		break;
 	case IND_JUMP:
-		value_ptr[0] = &aciCurJumpImpulse;
-		max_value[0] = &aciMaxJumpImpulse;
+		value_ptr[0] = &vangers::legacy::cur_jump_impulse();
+		max_value[0] = &vangers::legacy::max_jump_impulse();
 		colors[0] = ACI_IND_JUMP_COL | (ACI_IND_JUMP_SIZE << 16);
 		break;
 	case IND_LOAD:
@@ -6659,11 +6614,11 @@ void aIndData::init(void) {
 	case IND_WPN:
 		value_ptr[0] = &aciCurWpnResource;
 		max_value[0] = &aciMaxWpnResource;
-		colors[0] = aciCurColorScheme[IND_WPN_COL];
+		colors[0] = vangers::legacy::cur_color_scheme()[IND_WPN_COL];
 		break;
 	case IND_DVC:
-		value_ptr[0] = &aciCurDvcResource;
-		max_value[0] = &aciMaxDvcResource;
+		value_ptr[0] = &vangers::legacy::cur_dvc_resource();
+		max_value[0] = &vangers::legacy::max_dvc_resource();
 		colors[0] = ACI_IND_DVC_COL | (ACI_IND_DVC_SIZE << 16);
 		break;
 	}
@@ -6710,12 +6665,12 @@ aciWorldInfo *aciWorldMap::get_world_p(char *ptr) {
 }
 
 void aciWorldMap::quant(void) {
-	if (aciPrevJumpCount != aciCurJumpCount) {
+	if (vangers::legacy::prev_jump_count() != vangers::legacy::cur_jump_count()) {
 		aciWorldLinksOFF();
-		if (aciCurJumpCount)
+		if (vangers::legacy::cur_jump_count())
 			aciWorldLinksON();
 	}
-	aciPrevJumpCount = aciCurJumpCount;
+	vangers::legacy::prev_jump_count() = vangers::legacy::cur_jump_count();
 }
 
 void aciWorldMap::redraw(int x, int y) {
@@ -6731,7 +6686,7 @@ void aciWorldMap::build_map(void) {
 	aciWorldInfo *p;
 
 	flags &= ~WMAP_REBUILD_PIC;
-	memset(redraw_buf, aciCurColorScheme[ACI_BACK_COL], SizeX * SizeY);
+	memset(redraw_buf, vangers::legacy::cur_color_scheme()[ACI_BACK_COL], SizeX * SizeY);
 
 	aciWorldExploredInfo();
 
@@ -6975,9 +6930,9 @@ void invItem::calc_shape_center(void) {
 	x = y = 0;
 	min_x = min_y = max_x = max_y = 0;
 
-	cell_sz = aCellSize;
-	cell_sz2 = aCellSize / 2;
-	cell_sz4 = aCellSize / 4;
+	cell_sz = vangers::legacy::cell_size();
+	cell_sz2 = vangers::legacy::cell_size() / 2;
+	cell_sz4 = vangers::legacy::cell_size() / 4;
 
 	if (ShapeLen) {
 		tmpShapeX = new int[ShapeLen];
@@ -7081,8 +7036,8 @@ void invMatrix::generate_shape(void) {
 
 	init();
 
-	ssx = ScreenSizeX + aCellSize;
-	ssy = ScreenSizeY + aCellSize;
+	ssx = ScreenSizeX + vangers::legacy::cell_size();
+	ssy = ScreenSizeY + vangers::legacy::cell_size();
 	ssz = ssx * ssy;
 
 	XBuf < "actint/temp/m";
@@ -7097,9 +7052,9 @@ void invMatrix::generate_shape(void) {
 	buf = new unsigned char[ssz];
 	memset(buf, 0, ssz);
 
-	int dx = aCellSize;
-	int dx2 = aCellSize >> 1;
-	int dx4 = aCellSize >> 2;
+	int dx = vangers::legacy::cell_size();
+	int dx2 = vangers::legacy::cell_size() >> 1;
+	int dx4 = vangers::legacy::cell_size() >> 2;
 
 	unsigned char *p;
 	p = new unsigned char[(dx + 1) * (dx + 1)];
@@ -7110,18 +7065,18 @@ void invMatrix::generate_shape(void) {
 		}
 		for (j = 0; j < SizeX; j++) {
 			if (matrix[index]->type) {
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				x0 = x + dx2;
 				y0 = y + dx2;
 
 				mem_putspr(x0, y0, dx + 1, dx + 1, ssx, ssy, p, buf);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 	delete[] p;
@@ -7192,8 +7147,8 @@ void invMatrix::generate_floor(void) {
 
 	init();
 
-	ssx = ScreenSizeX + aCellSize;
-	ssy = ScreenSizeY + aCellSize;
+	ssx = ScreenSizeX + vangers::legacy::cell_size();
+	ssy = ScreenSizeY + vangers::legacy::cell_size();
 	ssz = ssx * ssy;
 
 	XBuf < "actint/temp/f";
@@ -7208,9 +7163,9 @@ void invMatrix::generate_floor(void) {
 	buf = new unsigned char[ssz];
 	memset(buf, 0, ssz);
 
-	int dx = aCellSize;
-	int dx2 = aCellSize >> 1;
-	int dx4 = aCellSize >> 2;
+	int dx = vangers::legacy::cell_size();
+	int dx2 = vangers::legacy::cell_size() >> 1;
+	int dx4 = vangers::legacy::cell_size() >> 2;
 
 	unsigned char *p;
 	p = new unsigned char[(dx + 1) * (dx + 1)];
@@ -7221,18 +7176,18 @@ void invMatrix::generate_floor(void) {
 		}
 		for (j = 0; j < SizeX; j++) {
 			if (matrix[index]->type) {
-				memcpy(p, aCellFrame, (dx + 1) * (dx + 1));
+				memcpy(p, vangers::legacy::cell_frame(), (dx + 1) * (dx + 1));
 
 				x0 = x + dx2;
 				y0 = y + dx2;
 
 				mem_putspr(x0, y0, dx + 1, dx + 1, ssx, ssy, p, buf);
 			}
-			x += aCellSize;
+			x += vangers::legacy::cell_size();
 			index++;
 		}
 		x = 0;
-		y += aCellSize - dx4;
+		y += vangers::legacy::cell_size() - dx4;
 	}
 
 #	ifdef _FACET_FLOOR_
@@ -7375,8 +7330,8 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 	if (flags & aMS_MOVED)
 		curMatrix->clear_shadow_cells();
 
-	x = iMouseX;
-	y = iMouseY;
+	x = vangers::legacy::mouse_x();
+	y = vangers::legacy::mouse_y();
 
 	float scaleX = XGR_Obj.get_screen_scale_x();
 	float scaleY = XGR_Obj.get_screen_scale_y();
@@ -7399,7 +7354,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 					*XBuf < "Undefined item, ID = " <= id;
 					ptr = XBuf->address();
 					iP->free_list();
-					iP->add_item(ptr, -1, aciCurColorScheme[FM_SELECT_COL]);
+					iP->add_item(ptr, -1, vangers::legacy::cur_color_scheme()[FM_SELECT_COL]);
 					iP->set_redraw();
 					delete XBuf;
 				}
@@ -7412,7 +7367,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 					iP->set_redraw();
 				}
 				if (curMatrix && curMatrix->mech_name)
-					iP->add_item(curMatrix->mech_name, -1, aciCurColorScheme[FM_SELECT_COL]);
+					iP->add_item(curMatrix->mech_name, -1, vangers::legacy::cur_color_scheme()[FM_SELECT_COL]);
 			} else {
 				if (iP->items->Size) {
 					iP->free_list();
@@ -7421,27 +7376,27 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			}
 		}
 	} else {
-		if (curMatrix && curMatrix->check_xy(iMouseX, iMouseY)) {
+		if (curMatrix && curMatrix->check_xy(vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
 			if (flags & AS_INV_MOVE_ITEM) {
-				x = iMouseX - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
+				x = vangers::legacy::mouse_x() - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
 					curItem->ShapeCenterX;
-				y = iMouseY - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
+				y = vangers::legacy::mouse_y() - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
 					curItem->ShapeCenterY;
 
-				y /= aCellSize - (aCellSize >> 2);
+				y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 				if (y & 0x01)
-					x -= (aCellSize >> 1);
-				x /= aCellSize;
+					x -= (vangers::legacy::cell_size() >> 1);
+				x /= vangers::legacy::cell_size();
 			} else {
-				x = iMouseX - curMatrix->ScreenX;
-				y = iMouseY - curMatrix->ScreenY;
+				x = vangers::legacy::mouse_x() - curMatrix->ScreenX;
+				y = vangers::legacy::mouse_y() - curMatrix->ScreenY;
 
-				y /= aCellSize - (aCellSize >> 2);
+				y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 				if (y & 0x01)
-					x -= (aCellSize >> 1);
-				x /= aCellSize;
+					x -= (vangers::legacy::cell_size() >> 1);
+				x /= vangers::legacy::cell_size();
 			}
 
 			if (x >= 0 && x < curMatrix->SizeX && y >= 0 && y < curMatrix->SizeY) {
@@ -7562,7 +7517,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 	}
 
 	if (secondMatrix) {
-		obj = (iScreenObject *)iGetObject(iScrDisp->curScr->ID_ptr.c_str(), "Button15");
+		obj = (iScreenObject *)iGetObject(vangers::legacy::iscreen_dispatcher()->curScr->ID_ptr.c_str(), "Button15");
 		if (((uvsActInt *)secondMatrix->uvsDataPtr)->price > cr + aciGetCurMatrixPrice()) {
 			if (pr0) {
 				pr0->StartX = obj->PosX;
@@ -7603,11 +7558,11 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 			secondMatrix->clear_shadow_cells();
 	}
 
-	mx = iMouseX;
-	my = iMouseY;
+	mx = vangers::legacy::mouse_x();
+	my = vangers::legacy::mouse_y();
 
 	if (flags & AS_ISCREEN)
-		mx += iScreenOffs - 800;
+		mx += vangers::legacy::screen_offs() - 800;
 
 	if (flags & AS_INV_MOVE_ITEM) {
 		if (curItem->flags & INV_ITEM_NO_PAY && ((uvsActInt *)curItem->uvsDataPtr)->price > cr) {
@@ -7617,7 +7572,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 				XGR_MouseObj.promptData->AddElement((XListElement *)pr);
 				pr->set_text(aciSTR_NO_CASH);
 			}
-			pr->StartX = curMatrix->ScreenX + iScreenOffs;
+			pr->StartX = curMatrix->ScreenX + vangers::legacy::screen_offs();
 			pr->StartY = curMatrix->ScreenY;
 
 			pr->SizeX = curMatrix->ScreenSizeX;
@@ -7627,27 +7582,27 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 
 	if (curMatrix && curMatrix->check_xy(mx, my)) {
 		if (flags & AS_INV_MOVE_ITEM) {
-			x = iMouseX - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
-			y = iMouseY - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
+			x = vangers::legacy::mouse_x() - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
+			y = vangers::legacy::mouse_y() - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
 
-			x += iScreenOffs - 800;
+			x += vangers::legacy::screen_offs() - 800;
 
-			y /= aCellSize - (aCellSize >> 2);
+			y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 			if (y & 0x01)
-				x -= (aCellSize >> 1);
-			x /= aCellSize;
+				x -= (vangers::legacy::cell_size() >> 1);
+			x /= vangers::legacy::cell_size();
 		} else {
-			x = iMouseX - curMatrix->ScreenX;
-			y = iMouseY - curMatrix->ScreenY;
+			x = vangers::legacy::mouse_x() - curMatrix->ScreenX;
+			y = vangers::legacy::mouse_y() - curMatrix->ScreenY;
 
-			x += iScreenOffs - 800;
+			x += vangers::legacy::screen_offs() - 800;
 
-			y /= aCellSize - (aCellSize >> 2);
+			y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 			if (y & 0x01)
-				x -= (aCellSize >> 1);
-			x /= aCellSize;
+				x -= (vangers::legacy::cell_size() >> 1);
+			x /= vangers::legacy::cell_size();
 		}
 
 		if (x >= 0 && x < curMatrix->SizeX && y >= 0 && y < curMatrix->SizeY) {
@@ -7681,29 +7636,29 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 	} else {
 		if (secondMatrix && secondMatrix->check_xy(mx, my)) {
 			if (flags & AS_INV_MOVE_ITEM) {
-				x = iMouseX - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
+				x = vangers::legacy::mouse_x() - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
 					curItem->ShapeCenterX;
-				y = iMouseY - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
+				y = vangers::legacy::mouse_y() - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
 					curItem->ShapeCenterY;
 
-				x += iScreenOffs - 800;
+				x += vangers::legacy::screen_offs() - 800;
 
-				y /= aCellSize - (aCellSize >> 2);
+				y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 				if (y & 0x01)
-					x -= (aCellSize >> 1);
-				x /= aCellSize;
+					x -= (vangers::legacy::cell_size() >> 1);
+				x /= vangers::legacy::cell_size();
 			} else {
-				x = iMouseX - secondMatrix->ScreenX;
-				y = iMouseY - secondMatrix->ScreenY;
+				x = vangers::legacy::mouse_x() - secondMatrix->ScreenX;
+				y = vangers::legacy::mouse_y() - secondMatrix->ScreenY;
 
-				x += iScreenOffs - 800;
+				x += vangers::legacy::screen_offs() - 800;
 
-				y /= aCellSize - (aCellSize >> 2);
+				y /= vangers::legacy::cell_size() - (vangers::legacy::cell_size() >> 2);
 
 				if (y & 0x01)
-					x -= (aCellSize >> 1);
-				x /= aCellSize;
+					x -= (vangers::legacy::cell_size() >> 1);
+				x /= vangers::legacy::cell_size();
 			}
 
 			if (x >= 0 && x < secondMatrix->SizeX && y >= 0 && y < secondMatrix->SizeY) {
@@ -7779,12 +7734,12 @@ void CounterPanel::init(void) {
 		ibs->PosX = this->PosX;
 		ibs->PosY = this->PosY;
 	}
-	SizeX = MaxLen * (aCellSize + 1);
-	SizeY = aCellSize + 1;
+	SizeX = MaxLen * (vangers::legacy::cell_size() + 1);
+	SizeY = vangers::legacy::cell_size() + 1;
 
 	switch (ID) {
 	case CREDITS_COUNTER:
-		value_ptr = &aciCurCredits00;
+		value_ptr = &vangers::legacy::credits()[0];
 		break;
 	case TIME_COUNTER:
 		value_ptr = &aciCurTime;
@@ -7934,7 +7889,7 @@ void invMatrix::backup(invMatrix *p) {
 
 	itm = (invItem *)items->last;
 	while (itm) {
-		t = aScrDisp->alloc_item();
+		t = vangers::legacy::act_int_dispatcher()->alloc_item();
 		itm->clone(t);
 		t->dropCount = itm->dropCount;
 		t->uvsDataPtr = itm->uvsDataPtr;
@@ -8103,12 +8058,12 @@ void aciWorldMap::show_link(int w1, int w2) {
 		return;
 
 	if (world_ptr[w1]->flags & AS_ACCESSIBLE_WORLD && world_ptr[w2]->flags & AS_CURRENT_WORLD) {
-		col = aciCurColorScheme[WORLD_ACC_LINK_COL];
+		col = vangers::legacy::cur_color_scheme()[WORLD_ACC_LINK_COL];
 	} else {
 		if (world_ptr[w1]->flags & AS_CURRENT_WORLD && world_ptr[w2]->flags & AS_ACCESSIBLE_WORLD) {
-			col = aciCurColorScheme[WORLD_ACC_LINK_COL];
+			col = vangers::legacy::cur_color_scheme()[WORLD_ACC_LINK_COL];
 		} else {
-			col = aciCurColorScheme[WORLD_LINK_COL];
+			col = vangers::legacy::cur_color_scheme()[WORLD_LINK_COL];
 		}
 	}
 	a_buf_line2(
@@ -8158,23 +8113,23 @@ void aciWorldInfo::redraw(int bsx, int bsy, unsigned char *buf) {
 	if (flags & AS_SECRET_WORLD && !(flags & AS_VISIBLE_WORLD))
 		return;
 
-	floor_col = aciCurColorScheme[ACI_BACK_COL];
+	floor_col = vangers::legacy::cur_color_scheme()[ACI_BACK_COL];
 
 	if (flags & AS_VISIBLE_WORLD) {
-		border_col = aciCurColorScheme[WORLD_BORDER_VIS_COL];
-		floor_col = aciCurColorScheme[WORLD_VISIBLE_COL];
+		border_col = vangers::legacy::cur_color_scheme()[WORLD_BORDER_VIS_COL];
+		floor_col = vangers::legacy::cur_color_scheme()[WORLD_VISIBLE_COL];
 	}
 	if (flags & AS_SPECIAL_WORLD) {
-		border_col = aciCurColorScheme[WORLD_BORDER_SPC_COL];
-		floor_col = aciCurColorScheme[WORLD_SPECIAL_COL];
+		border_col = vangers::legacy::cur_color_scheme()[WORLD_BORDER_SPC_COL];
+		floor_col = vangers::legacy::cur_color_scheme()[WORLD_SPECIAL_COL];
 	}
 	if (flags & AS_EXPLORED_WORLD) {
-		border_col = aciCurColorScheme[WORLD_BORDER_EXP_COL];
-		floor_col = aciCurColorScheme[WORLD_EXPLORED_COL];
+		border_col = vangers::legacy::cur_color_scheme()[WORLD_BORDER_EXP_COL];
+		floor_col = vangers::legacy::cur_color_scheme()[WORLD_EXPLORED_COL];
 	}
 	if (flags & AS_CURRENT_WORLD) {
-		border_col = aciCurColorScheme[WORLD_BORDER_CUR_COL];
-		floor_col = aciCurColorScheme[WORLD_CURRENT_COL];
+		border_col = vangers::legacy::cur_color_scheme()[WORLD_BORDER_CUR_COL];
+		floor_col = vangers::legacy::cur_color_scheme()[WORLD_CURRENT_COL];
 	}
 	//	  if(flags & AS_ACCESSIBLE_WORLD){
 	//		  border_col = aciCurColorScheme[WORLD_BORDER_ACC_COL];
@@ -9344,12 +9299,12 @@ void fncMenu::activate_item(int code) {
 void aciWorldMap::show_jump_count(void) {
 	int i, x, sx0, col_in0, col_in1, col_out, index0, index1;
 
-	col_in0 = aciCurColorScheme[JUMP_EMPTY_COL];
-	col_in1 = aciCurColorScheme[JUMP_FILLED_COL];
-	col_out = aciCurColorScheme[JUMP_BORDER_COL];
+	col_in0 = vangers::legacy::cur_color_scheme()[JUMP_EMPTY_COL];
+	col_in1 = vangers::legacy::cur_color_scheme()[JUMP_FILLED_COL];
+	col_out = vangers::legacy::cur_color_scheme()[JUMP_BORDER_COL];
 
-	index0 = aciCurJumpCount;
-	index1 = aciMaxJumpCount;
+	index0 = vangers::legacy::cur_jump_count();
+	index1 = vangers::legacy::max_jump_count();
 
 	x = 0;
 	sx0 = JumpCountSizeX / index1;

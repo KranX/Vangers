@@ -611,8 +611,8 @@ void aWriteHelpString(
 				aOutStr(x[i], y[i], font, _color, tmp, space);
 				_x = x[i] + aStrLen(tmp, font, space);
 
-				EffD.FireBallData[2].Show2(_x, y[i], FrameCount);
-				EffD.FireBallData[2].CheckOut(FrameCount);
+				vangers::legacy::effect_dispatcher().FireBallData[2].Show2(_x, y[i], FrameCount);
+				vangers::legacy::effect_dispatcher().FireBallData[2].CheckOut(FrameCount);
 
 				return;
 			} //  end if

@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_world_source.h"
 
 #include <toml.hpp>
@@ -17,9 +18,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
-extern int aCellSize;
-extern int iCellSize;
 
 namespace vangers::ui {
 namespace {
@@ -211,17 +209,17 @@ bool BuildWorldSource(const TomlTable &record, WorldSource *world, std::string *
 }
 
 bool CreateWorld(const WorldSource &source, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->map_names == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->map_names == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
-	if (aScrDisp->wMap != nullptr) {
+	if (vangers::legacy::act_int_dispatcher()->wMap != nullptr) {
 		return Fail(error, "ActInt world map already exists");
 	}
-	aCellSize = source.cell_size;
-	iCellSize = source.i_cell_size;
-	aScrDisp->curIbsID = source.cur_ibs;
+	vangers::legacy::cell_size() = source.cell_size;
+	vangers::legacy::iscreen_cell_size() = source.i_cell_size;
+	vangers::legacy::act_int_dispatcher()->curIbsID = source.cur_ibs;
 	for (int index = 0; index < MAX_NUM_MAP; ++index) {
-		aScrDisp->map_names[index] =
+		vangers::legacy::act_int_dispatcher()->map_names[index] =
 			source.map_names[index].empty() ? nullptr : CopyString(source.map_names[index]);
 	}
 	auto *map = new aciWorldMap;
@@ -253,7 +251,7 @@ bool CreateWorld(const WorldSource &source, std::string *error) {
 		map->world_list->connect(node);
 		node->owner = map;
 	}
-	aScrDisp->wMap = map;
+	vangers::legacy::act_int_dispatcher()->wMap = map;
 	g_world_parity_report = "ok";
 	g_source_world_active = true;
 	return true;
@@ -262,7 +260,7 @@ bool CreateWorld(const WorldSource &source, std::string *error) {
 } // namespace
 
 bool LoadSourceActIntWorld(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

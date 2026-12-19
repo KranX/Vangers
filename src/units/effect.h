@@ -298,7 +298,6 @@ int GetAltLevel(Vector v);
 int WaterAltLevel(Vector v);
 // char WaterAltLevel(int x,int y,int z);
 
-extern EffectDispatcher EffD;
 int SPGetDistX(int s0, int s1);
 
 void MakeColorTable(int fc, int lc, uchar *d, uchar *pal);

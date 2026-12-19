@@ -32,7 +32,7 @@ bool LiveCreateExplosion(int x, int y, int effect_id, int power, std::string *er
 		}
 		return false;
 	}
-	EffD.CreateExplosion(
+	vangers::legacy::effect_dispatcher().CreateExplosion(
 		Vector(x, y, 0),
 		static_cast<unsigned char>(effect_id),
 		nullptr,

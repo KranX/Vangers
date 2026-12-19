@@ -10,9 +10,6 @@
 #define CLOCK() (SDL_GetTicks() * 18 / 1000)
 
 extern int DIBLog;
-extern uchar *palbuf, *palbufA, *palbufC, *palbufOrg, *palbufInt, *palbufBlack;
-extern int MuteLog;
-extern int BackgroundSound;
 
 #ifdef _ROAD_
 PaletteTransform *palTr;
@@ -172,8 +169,8 @@ void pal_iter0(int legacy_step) {
 	static int add = 1;
 
 	int i;
-	uchar *p = palbuf + 3 * (BEG + 1);
-	uchar *po = palbufOrg + 3 * (BEG + 1);
+	uchar *p = vangers::legacy::palbuf() + 3 * (BEG + 1);
+	uchar *po = vangers::legacy::palbuf_org() + 3 * (BEG + 1);
 	memcpy(p, po, 3 * SZ);
 	if (off > 0)
 		p += 3 * off, po += 3 * off;
@@ -208,14 +205,14 @@ void pal_iter0(int legacy_step) {
 	}
 
 #ifdef _ROAD_
-	if (MuteLog)
+	if (vangers::legacy::mute_log())
 		return;
 	static int timer = (10 + realRND(100)) * vangers::legacy::game_time_coeff();
 	if (!--timer) {
 		SOUND_GLOBAL();
 		timer = (20 + realRND(100)) * vangers::legacy::game_time_coeff();
 	}
-	if (BackgroundSound)
+	if (vangers::legacy::background_sound())
 		StartEFFECT(EFF_GLOBAL, 1);
 #endif
 }
@@ -234,8 +231,8 @@ void pal_iter1(int legacy_step) {
 	static int add = 1;
 
 	int i;
-	uchar *p = palbuf + 3 * (BEGCOLOR[PAL_WAVE_TERRAIN] + 1);
-	uchar *po = palbufOrg + 3 * (BEGCOLOR[PAL_WAVE_TERRAIN] + 1);
+	uchar *p = vangers::legacy::palbuf() + 3 * (BEGCOLOR[PAL_WAVE_TERRAIN] + 1);
+	uchar *po = vangers::legacy::palbuf_org() + 3 * (BEGCOLOR[PAL_WAVE_TERRAIN] + 1);
 	memcpy(p, po, 3 * SZ);
 	if (off > 0)
 		p += 3 * off, po += 3 * off;
@@ -287,8 +284,8 @@ void pal_iter2(void) {
 	for (int ind = 0; ind < PAL_MAX; ind++) {
 		offset[ind] = rPI(offset[ind] + (int)round(PAL_SPEED[ind] / vangers::legacy::game_time_coeff()));
 		add = PAL_AMPL[ind] * SI[offset[ind]] / UNIT;
-		p = palbuf + 3 * BEGCOLOR[PAL_TERRAIN[ind]];
-		po = palbufOrg + 3 * BEGCOLOR[PAL_TERRAIN[ind]];
+		p = vangers::legacy::palbuf() + 3 * BEGCOLOR[PAL_TERRAIN[ind]];
+		po = vangers::legacy::palbuf_org() + 3 * BEGCOLOR[PAL_TERRAIN[ind]];
 		for (i = BEGCOLOR[PAL_TERRAIN[ind]]; i <= ENDCOLOR[PAL_TERRAIN[ind]]; i++) {
 			if (PAL_RED[ind]) {
 				j = *po + add;
@@ -337,8 +334,8 @@ void pal_iter(void) {
 	pal_iter1(legacy_step);
 	pal_iter2();
 #ifdef TERRAIN16
-	XGR_SetPal(palbuf, 0, 256);
+	XGR_SetPal(vangers::legacy::palbuf(), 0, 256);
 #else
-	XGR_SetPal(palbuf, 0, 128);
+	XGR_SetPal(vangers::legacy::palbuf(), 0, 128);
 #endif
 }

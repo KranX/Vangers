@@ -1,5 +1,6 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
+#include "../legacy/legacy_state.h"
 #include "../global.h"
 
 #include "../actint/a_consts.h"
@@ -17,14 +18,9 @@
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
 extern ScriptFile *script;
-extern int aCellSize;
-extern int iCellSize;
 
 extern int actintLowResFlag;
 
-extern int aciColSchemeLen;
-extern int aciNumColSchemes;
-extern unsigned char **aciColorSchemes;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
@@ -577,9 +573,7 @@ aciLocationShutterInfo *locSh;
 aciWorldMap *wMap;
 aciWorldInfo *wData;
 
-extern actIntDispatcher *aScrDisp;
 
-extern int aciCurCredits03;
 aciML_EventCommand *mlEvComm;
 aciML_Event *mlEv;
 aciML_Data *mlData;
@@ -599,8 +593,8 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 	invMatrix *mtx;
 	invItem *itm;
 
-	aScrDisp = new actIntDispatcher;
-	aciML_D = new aciML_Dispatcher;
+	vangers::legacy::act_int_dispatcher() = new actIntDispatcher;
+	vangers::legacy::ml_dispatcher() = new aciML_Dispatcher;
 
 #ifndef _BINARY_SCRIPT_
 	_sALLOC_HEAP_(3000000, char);
@@ -632,7 +626,7 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 			case INIT_MECHOS_PRM:
 				t_id = script->read_idata();
 				t_id = script->read_idata();
-				mtx = aScrDisp->get_imatrix(t_id);
+				mtx = vangers::legacy::act_int_dispatcher()->get_imatrix(t_id);
 				if (mtx) {
 					t_id = script->read_idata();
 					if (!mtx->pData)
@@ -644,7 +638,7 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 				break;
 			case INIT_ITEM_PRM:
 				t_id = script->read_idata();
-				itm = aScrDisp->get_iitem(t_id);
+				itm = vangers::legacy::act_int_dispatcher()->get_iitem(t_id);
 				if (itm) {
 					t_id = script->read_idata();
 					if (!itm->pData)
@@ -750,13 +744,13 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 					handle_error("Misplaced option", aOptIDs[id]);
 				break;
 			case INIT_STARTUP_TIME:
-				aciML_D->startup_timer = script->read_idata();
+				vangers::legacy::ml_dispatcher()->startup_timer = script->read_idata();
 				break;
 			case SET_UPMENU_FLAG:
 				upMenuFlag = 1;
 				break;
 			case INIT_SHUTDOWN_TIME:
-				aciML_D->shutdown_timer = script->read_idata();
+				vangers::legacy::ml_dispatcher()->shutdown_timer = script->read_idata();
 				break;
 			case NEW_ML_EVENT_COMMAND:
 				if (curMode != AML_INIT_EVENT)
@@ -1061,9 +1055,9 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 				break;
 			case INIT_CELL_SIZE:
 				if (iScreenFlag)
-					iCellSize = script->read_idata();
+					vangers::legacy::iscreen_cell_size() = script->read_idata();
 				else
-					aCellSize = script->read_idata();
+					vangers::legacy::cell_size() = script->read_idata();
 				break;
 			case NEW_INV_MATRIX:
 				if (curMode != AS_NONE)
@@ -1710,7 +1704,7 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 					script->read_pdata(&locData->mapName, 1);
 				} else {
 					t_id = script->read_idata();
-					script->read_pdata(&aScrDisp->map_names[t_id], 1);
+					script->read_pdata(&vangers::legacy::act_int_dispatcher()->map_names[t_id], 1);
 				}
 				break;
 			case SET_SAVE_SCREEN_ID:
@@ -1901,19 +1895,19 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 				}
 				break;
 			case INIT_MODE_KEY:
-				aScrDisp->ModeObj->add_key(script->read_key());
+				vangers::legacy::act_int_dispatcher()->ModeObj->add_key(script->read_key());
 				break;
 			case INIT_INV_KEY:
-				aScrDisp->InvObj->add_key(script->read_key());
+				vangers::legacy::act_int_dispatcher()->InvObj->add_key(script->read_key());
 				break;
 			case INIT_INFO_KEY:
-				aScrDisp->InfoObj->add_key(script->read_key());
+				vangers::legacy::act_int_dispatcher()->InfoObj->add_key(script->read_key());
 				break;
 			case SET_CURMATRIX:
 				curMatrix = script->read_idata();
 				break;
 			case INIT_CUR_IBS:
-				aScrDisp->curIbsID = script->read_idata();
+				vangers::legacy::act_int_dispatcher()->curIbsID = script->read_idata();
 				break;
 			case NEW_LOC_DATA:
 				if (curMode != AS_NONE) {
@@ -1934,22 +1928,22 @@ void LoadNativeActInt(const char *fname, const char *bname) {
 
 				t_id = script->read_idata();
 				curScheme = t_id;
-				aciColorSchemes[t_id] = new unsigned char[aciColSchemeLen];
-				memset(aciColorSchemes[t_id], 0, aciColSchemeLen);
+				vangers::legacy::color_schemes()[t_id] = new unsigned char[vangers::legacy::color_scheme_len()];
+				memset(vangers::legacy::color_schemes()[t_id], 0, vangers::legacy::color_scheme_len());
 				break;
 			case INIT_NUM_SCHEMES:
-				aciNumColSchemes = script->read_idata();
-				aciColorSchemes = new unsigned char *[aciNumColSchemes];
-				for (i = 0; i < aciNumColSchemes; i++)
-					aciColorSchemes[i] = NULL;
+				vangers::legacy::num_color_schemes() = script->read_idata();
+				vangers::legacy::color_schemes() = new unsigned char *[vangers::legacy::num_color_schemes()];
+				for (i = 0; i < vangers::legacy::num_color_schemes(); i++)
+					vangers::legacy::color_schemes()[i] = NULL;
 				break;
 			case INIT_SCHEME_LEN:
-				aciColSchemeLen = script->read_idata();
+				vangers::legacy::color_scheme_len() = script->read_idata();
 				break;
 			case INIT_COLOR:
 				if (curMode == AS_INIT_COLOR_SCHEME) {
 					t_id = script->read_idata();
-					aciColorSchemes[curScheme][t_id] = script->read_idata();
+					vangers::legacy::color_schemes()[curScheme][t_id] = script->read_idata();
 				} else {
 					handle_error("Misplaced option", aOptIDs[id]);
 				}
@@ -2076,16 +2070,16 @@ void end_block(void) {
 	case AS_INIT_ITEM:
 		curMode = AS_NONE;
 		if (iScreenFlag)
-			aScrDisp->add_iitem(invItm);
+			vangers::legacy::act_int_dispatcher()->add_iitem(invItm);
 		else
-			aScrDisp->add_item(invItm);
+			vangers::legacy::act_int_dispatcher()->add_item(invItm);
 		break;
 	case AS_INIT_MATRIX:
 		curMode = AS_NONE;
 		if (iScreenFlag)
-			aScrDisp->add_imatrix(invMat);
+			vangers::legacy::act_int_dispatcher()->add_imatrix(invMat);
 		else
-			aScrDisp->add_matrix(invMat);
+			vangers::legacy::act_int_dispatcher()->add_matrix(invMat);
 		break;
 	case AS_INIT_MATRIX_EL:
 		curMode = AS_INIT_MATRIX;
@@ -2094,11 +2088,11 @@ void end_block(void) {
 		if (!iScreenFlag) {
 			if (fnMnu->flags & FM_ITEM_MENU) {
 				curMode = AS_INIT_ITEM;
-				aScrDisp->add_menu(fnMnu);
+				vangers::legacy::act_int_dispatcher()->add_menu(fnMnu);
 				invItm->menu = (iListElement *)fnMnu;
 			} else {
 				curMode = AS_NONE;
-				aScrDisp->add_menu(fnMnu);
+				vangers::legacy::act_int_dispatcher()->add_menu(fnMnu);
 			}
 		} else {
 			if (fnMnu->flags & FM_ITEM_MENU) {
@@ -2107,7 +2101,7 @@ void end_block(void) {
 			} else {
 				curMode = AS_NONE;
 				fnMnu->flags |= FM_ISCREEN_MENU;
-				aScrDisp->add_imenu(fnMnu);
+				vangers::legacy::act_int_dispatcher()->add_imenu(fnMnu);
 			}
 		}
 		break;
@@ -2122,49 +2116,49 @@ void end_block(void) {
 	case AS_INIT_BUTTON:
 		curMode = AS_NONE;
 		if (aBt->type == INTERF_BUTTON)
-			aScrDisp->intButtons->connect((iListElement *)aBt);
+			vangers::legacy::act_int_dispatcher()->intButtons->connect((iListElement *)aBt);
 		if (aBt->type == INV_BUTTON)
-			aScrDisp->invButtons->connect((iListElement *)aBt);
+			vangers::legacy::act_int_dispatcher()->invButtons->connect((iListElement *)aBt);
 		if (aBt->type == INFO_BUTTON)
-			aScrDisp->infButtons->connect((iListElement *)aBt);
+			vangers::legacy::act_int_dispatcher()->infButtons->connect((iListElement *)aBt);
 		break;
 	case AS_INIT_COUNTER:
 		curMode = AS_NONE;
 		if (iScreenFlag) {
-			aScrDisp->i_Counters->connect((iListElement *)cP);
+			vangers::legacy::act_int_dispatcher()->i_Counters->connect((iListElement *)cP);
 		} else {
 			if (cP->type == CP_INT)
-				aScrDisp->intCounters->connect((iListElement *)cP);
+				vangers::legacy::act_int_dispatcher()->intCounters->connect((iListElement *)cP);
 			if (cP->type == CP_INV)
-				aScrDisp->invCounters->connect((iListElement *)cP);
+				vangers::legacy::act_int_dispatcher()->invCounters->connect((iListElement *)cP);
 			if (cP->type == CP_INF)
-				aScrDisp->infCounters->connect((iListElement *)cP);
+				vangers::legacy::act_int_dispatcher()->infCounters->connect((iListElement *)cP);
 		}
 		break;
 	case AS_INIT_IBS:
-		aScrDisp->ibsList->connect((iListElement *)ibsObj);
+		vangers::legacy::act_int_dispatcher()->ibsList->connect((iListElement *)ibsObj);
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_BML:
-		aScrDisp->backList->connect((iListElement *)bmlObj);
+		vangers::legacy::act_int_dispatcher()->backList->connect((iListElement *)bmlObj);
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_IND:
-		aScrDisp->add_ind(aInd);
+		vangers::legacy::act_int_dispatcher()->add_ind(aInd);
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_INFO_PANEL:
 		if (iScreenFlag) {
 			if (!iPl->type)
-				aScrDisp->iscr_iP = iPl;
+				vangers::legacy::act_int_dispatcher()->iscr_iP = iPl;
 			else {
-				aScrDisp->i_infoPanels->connect((iListElement *)iPl);
+				vangers::legacy::act_int_dispatcher()->i_infoPanels->connect((iListElement *)iPl);
 			}
 		} else {
 			if (!iPl->type)
-				aScrDisp->iP = iPl;
+				vangers::legacy::act_int_dispatcher()->iP = iPl;
 			else {
-				aScrDisp->infoPanels->connect((iListElement *)iPl);
+				vangers::legacy::act_int_dispatcher()->infoPanels->connect((iListElement *)iPl);
 			}
 		}
 		curMode = AS_NONE;
@@ -2173,11 +2167,11 @@ void end_block(void) {
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_LOC_DATA:
-		aScrDisp->add_locdata(locData);
+		vangers::legacy::act_int_dispatcher()->add_locdata(locData);
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_WORLD_MAP:
-		aScrDisp->wMap = wMap;
+		vangers::legacy::act_int_dispatcher()->wMap = wMap;
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_WORLD_DATA:
@@ -2190,7 +2184,7 @@ void end_block(void) {
 		curMode = AML_INIT_DATA_SET;
 		break;
 	case AML_INIT_DATA_SET:
-		aciML_D->add_data_set(mlDataSet);
+		vangers::legacy::ml_dispatcher()->add_data_set(mlDataSet);
 		curMode = AS_NONE;
 		break;
 	case AML_INIT_EVENT:
@@ -2206,7 +2200,7 @@ void end_block(void) {
 		curMode = BM_INIT_MENU;
 		break;
 	case BM_INIT_MENU:
-		aScrDisp->add_bmenu(aciBM);
+		vangers::legacy::act_int_dispatcher()->add_bmenu(aciBM);
 		curMode = AS_NONE;
 		break;
 	case AS_INIT_SHUTTER:

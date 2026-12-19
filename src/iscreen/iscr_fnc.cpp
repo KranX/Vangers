@@ -66,19 +66,10 @@ extern int aci_dgMoodNext;
 
 extern iStringElement **iControlsStr;
 
-extern int MusicON;
-extern int SoundVolumePanning;
-extern int KeepON;
 
-extern int iCurMultiGame;
-extern int SoundVolumeCD;
 
-extern int MuteLog;
-extern int EffectInUsePriory, EffectInUse;
 
-extern iScreenDispatcher *iScrDisp;
 
-extern int aciAutoRun;
 
 extern int aciML_ToolzerON;
 extern int aciLoadLog;
@@ -89,23 +80,15 @@ extern int ExclusiveLog, DIBLog;
 extern int actintLowResFlag;
 extern int actintActiveFlag;
 
-extern int iEvLineID;
 extern int acsScreenID;
 
-extern int actIntLog;
 extern int aciEscaveEntryInput;
 extern char *aci_iScreenID;
-extern unsigned char *actIntPal;
-extern actIntDispatcher *aScrDisp;
-extern iListElement *iShopItem;
 bool iShopActIntLayoutActive();
 bool iDialogActIntLayoutActive();
 extern bool aciDialogTestSuppressMlExit;
 
-extern int iScreenLastInput;
 
-extern int iScreenChat;
-extern int iChatON;
 
 
 extern bool autoconnect;
@@ -347,30 +330,19 @@ void iSecondInit(void);
 
 const int iFRAME_CYCLE = 10;
 
-HFont **HFntTable = NULL;
-iScreenFont **iScrFontTable;
-int iNumFonts = 1;
 uchar *iscrPal;
 
 const char *CurServerName = "Server";
 const char *CurPlayerName = "Vanger";
 
-int iMouseX = 0;
-int iMouseY = 0;
-int iMousePrevX = 0;
-int iMousePrevY = 0;
 
 int iForcedExitFlag = 0;
 int iTheEND = 0;
 
 int iFrameCount = 0;
-int iFrameFlag = 0;
 
-int aciCurCredits07 = 0;
 
 int iScreenLog = 0;
-int iFirstInit = 0;
-int iScreenActive = 0;
 
 int iMultiFlag = 0;
 
@@ -386,33 +358,23 @@ short aMouseSizeY = 0;
 short aMouseSize = 0;
 unsigned char *aMouseFrames;
 
-short iMouseSizeX = 0;
-short iMouseSizeY = 0;
-short iMouseSize = 0;
-unsigned char *iMouseFrames;
 
 int iStartupLog = 0;
 int iPause = 0;
 
 int iEndGameFlag = 0;
 
-int iCurHall = 0;
 int iEscaveTimer = 0;
 
 #ifdef _LEGACY_VS_DEBUG
 int iTimerLog = 1;
-int iBoundsLog = 0;
 
 int iEscaveShotCount = 0;
 int iEscaveShopShotCount = 0;
 int iMainMenuShotCount = 0;
 #endif
 
-int iAbortGameFlag = 0;
-int iAbortGameMode = 1;
 
-int iMouseLPressFlag = 0;
-int iMouseRPressFlag = 0;
 
 int iSlotNumber = 0;
 int iCDTrackLog = 0;
@@ -422,8 +384,6 @@ int iCurServer = 0;
 ServerFindChain *iFirstServerPtr;
 
 XBuffer *iResBuf;
-const char *iVideoPath = "resource/video/";
-const char *iVideoPathDefault = "resource/video/";
 
 const char *iSTR_WORLD_NONE_CHAR = iSTR_WORLD_NONE_CHAR1;
 const char *iSTR_WORLD_FOSTRAL_CHAR = iSTR_WORLD_FOSTRAL_CHAR1;
@@ -489,7 +449,6 @@ const char *iSTR_Checkpoints_Number = iSTR_Checkpoints_Number1;
 const char *iSTR_DefaultPassword = iSTR_DefaultPassword1;
 
 #ifdef iMOVE_MOUSE_OBJECTS
-iScreenObject *iMovedObj = NULL;
 #endif
 
 int iProxyTerrFlag = 0;
@@ -506,32 +465,32 @@ int iServerPort = 2197;
 void init_hfonts(void) {
 	int i;
 	XBuffer XBuf;
-	if (!HFntTable) {
-		HFntTable = new HFont *[iNumFonts];
-		for (i = 0; i < iNumFonts; i++) {
+	if (!vangers::legacy::hfont_table()) {
+		vangers::legacy::hfont_table() = new HFont *[vangers::legacy::num_fonts()];
+		for (i = 0; i < vangers::legacy::num_fonts(); i++) {
 			XBuf.init();
 			XBuf < "resource/iscreen/fonts/hfont";
 			if (i < 10)
 				XBuf < "0";
 			XBuf <= i < ".fnh";
-			HFntTable[i] = new HFont;
-			HFntTable[i]->load(XBuf.GetBuf());
+			vangers::legacy::hfont_table()[i] = new HFont;
+			vangers::legacy::hfont_table()[i]->load(XBuf.GetBuf());
 		}
 	}
 }
 
 void free_hfonts(void) {
 	int i;
-	for (i = 0; i < iNumFonts; i++)
-		delete HFntTable[i];
-	delete[] HFntTable;
-	HFntTable = NULL;
+	for (i = 0; i < vangers::legacy::num_fonts(); i++)
+		delete vangers::legacy::hfont_table()[i];
+	delete[] vangers::legacy::hfont_table();
+	vangers::legacy::hfont_table() = NULL;
 }
 
 #define I_TIME_DELTA 1
 
 void iInit(void) {
-	if (!iFirstInit) {
+	if (!vangers::legacy::first_init()) {
 		loadMouseFrames();
 		InitScreenFonts();
 		iResBuf = new XBuffer(2048);
@@ -540,7 +499,7 @@ void iInit(void) {
 		iInitStrings();
 	}
 
-	if (!iFirstInit) {
+	if (!vangers::legacy::first_init()) {
 		std::string source_error;
 		if (!vangers::ui::LoadSourceIScreen(lang() == RUSSIAN, &source_error)) {
 			std::cerr << "source iScreen failed: " << source_error << '\n';
@@ -548,9 +507,9 @@ void iInit(void) {
 		}
 	}
 
-	if (iFirstInit) {
-		iScrDisp->flags &= ~SD_EXIT;
-		iScrDisp->ret_val = 0;
+	if (vangers::legacy::first_init()) {
+		vangers::legacy::iscreen_dispatcher()->flags &= ~SD_EXIT;
+		vangers::legacy::iscreen_dispatcher()->ret_val = 0;
 	}
 
 	ivMapPrepare();
@@ -586,10 +545,10 @@ static void set_mouse_impl(bool preserve_state) {
 		XGR_MouseHide();
 	}
 
-	iMouseX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
-	iMouseY = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
-	iMouseLPressFlag = 0;
-	iMouseRPressFlag = 0;
+	vangers::legacy::mouse_x() = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+	vangers::legacy::mouse_y() = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
+	vangers::legacy::mouse_l_press_flag() = 0;
+	vangers::legacy::mouse_r_press_flag() = 0;
 }
 
 void set_mouse(void) {
@@ -598,52 +557,52 @@ void set_mouse(void) {
 
 // TEST stalkerg
 void iPreInitFirst() {
-	if (!iFirstInit) {
-		aScrDisp->i_init();
+	if (!vangers::legacy::first_init()) {
+		vangers::legacy::act_int_dispatcher()->i_init();
 	}
 	iSecondInit();
 
 	iScreen *p;
-	if (actIntLog) {
-		p = (iScreen *)iScrDisp->get_object(aci_iScreenID);
+	if (vangers::legacy::act_int_log()) {
+		p = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(aci_iScreenID);
 		if (!p)
 			ErrH.Abort("Bad aci_iScreenID...");
-		iScrDisp->curScr = p;
+		vangers::legacy::iscreen_dispatcher()->curScr = p;
 		if (vangers::legacy::network_on()) {
 			iEscaveTimer = -1;
 			iEndGameFlag = 0;
 		}
 	} else {
 #ifndef _ACI_SKIP_MAINMENU_
-		iEvLineID = 0;
-		iScrDisp->init_texts();
+		vangers::legacy::ev_line_id() = 0;
+		vangers::legacy::iscreen_dispatcher()->init_texts();
 		if (iMultiFlag) {
-			iScrDisp->curScr = (iScreen *)iScrDisp->get_object("MultiGame Results screen");
+			vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("MultiGame Results screen");
 			iPrepareResults();
 			iMultiFlag = 0;
 			iEndGameFlag = 1;
 		} else
-			iScrDisp->curScr = (iScreen *)iScrDisp->get_object(iScrDisp->t_scrID);
+			vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(vangers::legacy::iscreen_dispatcher()->t_scrID);
 #endif
 	}
 	iInitControls();
 
-	iScreenOffs = iScrDisp->curScr->ScreenOffs;
+	vangers::legacy::screen_offs() = vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs;
 
 #ifdef _ACI_SKIP_MAINMENU_
-	if (actIntLog) {
+	if (vangers::legacy::act_int_log()) {
 #endif
 		init_hfonts();
-		if (!actIntLog)
-			iScrDisp->prepare();
-		iScrDisp->curScr->prepare();
-		iScrDisp->alloc_mem();
+		if (!vangers::legacy::act_int_log())
+			vangers::legacy::iscreen_dispatcher()->prepare();
+		vangers::legacy::iscreen_dispatcher()->curScr->prepare();
+		vangers::legacy::iscreen_dispatcher()->alloc_mem();
 
 #ifdef _ACI_SKIP_MAINMENU_
 	}
 #endif
 
-	if (!iFirstInit) {
+	if (!vangers::legacy::first_init()) {
 		RegisterValues();
 		iPrepareOptions();
 	}
@@ -652,7 +611,7 @@ void iPreInitFirst() {
 void iQuantFirst(void) {
 	init_hfonts();
 
-	if (!iFirstInit) {
+	if (!vangers::legacy::first_init()) {
 		RegisterValues();
 		iPrepareOptions();
 
@@ -673,26 +632,26 @@ void iQuantFirst(void) {
 	}
 
 	iScreen *p;
-	if (actIntLog) {
-		p = (iScreen *)iScrDisp->get_object(aci_iScreenID);
+	if (vangers::legacy::act_int_log()) {
+		p = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(aci_iScreenID);
 		if (!p)
 			ErrH.Abort("Bad aci_iScreenID...");
-		iScrDisp->curScr = p;
+		vangers::legacy::iscreen_dispatcher()->curScr = p;
 		if (vangers::legacy::network_on()) {
 			iEscaveTimer = -1;
 			iEndGameFlag = 0;
 		}
 	} else {
 #ifndef _ACI_SKIP_MAINMENU_
-		iEvLineID = 0;
-		iScrDisp->init_texts();
+		vangers::legacy::ev_line_id() = 0;
+		vangers::legacy::iscreen_dispatcher()->init_texts();
 		if (iMultiFlag) {
-			iScrDisp->curScr = (iScreen *)iScrDisp->get_object("MultiGame Results screen");
+			vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("MultiGame Results screen");
 			iPrepareResults();
 			iMultiFlag = 0;
 			iEndGameFlag = 1;
 		} else if (autoconnect) {
-			iScrDisp->curScr = (iScreen *)iScrDisp->get_object("iSearch server screen");
+			vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("iSearch server screen");
 			iArmConnectCancel();
 			avaible_servers.find_servers_in_the_internet(autoconnectHost, autoconnectPort);
 			iDisarmConnectCancel();
@@ -712,43 +671,43 @@ void iQuantFirst(void) {
 						serverId++;
 					}
 					if (serverPtr) {
-						iScrDisp->curScr = (iScreen *)iScrDisp->get_object("Identification screen");
+						vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Identification screen");
 						iLoadData();
 						iHandleExtEvent(iEXT_CHOOSE_SERVER, serverId);
 						iHandleExtEvent(iEXT_CONNECT, 0);
-						if (iEvLineID == 1) {
-							iScrDisp->curScr = (iScreen *)iScrDisp->get_object("Failed screen");
-						} else if (iEvLineID == 2) {
+						if (vangers::legacy::ev_line_id() == 1) {
+							vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Failed screen");
+						} else if (vangers::legacy::ev_line_id() == 2) {
 							iHandleExtEvent(iEXT_CHECK_SERVER_CONFIG, 0);
-							if (iEvLineID == 3) {
-								iScrDisp->curScr =
-									(iScreen *)iScrDisp->get_object("Server Info screen");
-							} else if (iEvLineID == 4) {
-								iScrDisp->curScr =
-									(iScreen *)iScrDisp->get_object("Server Config screen");
+							if (vangers::legacy::ev_line_id() == 3) {
+								vangers::legacy::iscreen_dispatcher()->curScr =
+									(iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Server Info screen");
+							} else if (vangers::legacy::ev_line_id() == 4) {
+								vangers::legacy::iscreen_dispatcher()->curScr =
+									(iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Server Config screen");
 							}
-						} else if (iEvLineID == 100) {
-							iScrDisp->curScr =
-								(iScreen *)iScrDisp->get_object("Identification screen");
+						} else if (vangers::legacy::ev_line_id() == 100) {
+							vangers::legacy::iscreen_dispatcher()->curScr =
+								(iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Identification screen");
 						}
 					}
 				}
 			}
 		} else
-			iScrDisp->curScr = (iScreen *)iScrDisp->get_object(iScrDisp->t_scrID);
+			vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(vangers::legacy::iscreen_dispatcher()->t_scrID);
 #endif
 	}
 	iInitControls();
 
-	iScreenOffs = iScrDisp->curScr->ScreenOffs;
+	vangers::legacy::screen_offs() = vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs;
 
 #ifdef _ACI_SKIP_MAINMENU_
-	if (actIntLog) {
+	if (vangers::legacy::act_int_log()) {
 #endif
-		if (!actIntLog)
-			iScrDisp->prepare();
-		iScrDisp->curScr->prepare();
-		iScrDisp->alloc_mem();
+		if (!vangers::legacy::act_int_log())
+			vangers::legacy::iscreen_dispatcher()->prepare();
+		vangers::legacy::iscreen_dispatcher()->curScr->prepare();
+		vangers::legacy::iscreen_dispatcher()->alloc_mem();
 
 #ifdef _ACI_SKIP_MAINMENU_
 	}
@@ -761,33 +720,33 @@ void iQuantFirst(void) {
 	XGR_MouseHide();
 
 #ifdef _ACI_SKIP_MAINMENU_
-	if (actIntLog) {
+	if (vangers::legacy::act_int_log()) {
 #endif
 
-		if (!actIntLog) {
+		if (!vangers::legacy::act_int_log()) {
 			iLoadData();
 		}
 
 		iStartupLog = 1;
-		iScrDisp->redraw();
-		put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+		vangers::legacy::iscreen_dispatcher()->redraw();
+		put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 		iStartupLog = 0;
 
 #ifdef _ACI_SKIP_MAINMENU_
 	}
 #endif
-	if (!iFirstInit) {
+	if (!vangers::legacy::first_init()) {
 		iLoadControls();
 		iInitControlObjects();
 	}
 
-	iFirstInit = 1;
-	iScreenActive = 1;
+	vangers::legacy::first_init() = 1;
+	vangers::legacy::screen_active() = 1;
 }
 
 void iQuantPrepare(void) {
-	if (actIntLog) {
-		aciML_D->redraw_items();
+	if (vangers::legacy::act_int_log()) {
+		vangers::legacy::ml_dispatcher()->redraw_items();
 		iForcedExitFlag = 0;
 	} else {
 #ifndef _ACI_SKIP_MAINMENU_
@@ -795,9 +754,9 @@ void iQuantPrepare(void) {
 #endif
 	}
 
-	if (iScrDisp->ActiveEv) {
-		iScrDisp->ActiveEv->flags &= ~EV_ACTIVE;
-		iScrDisp->ActiveEv = NULL;
+	if (vangers::legacy::iscreen_dispatcher()->ActiveEv) {
+		vangers::legacy::iscreen_dispatcher()->ActiveEv->flags &= ~EV_ACTIVE;
+		vangers::legacy::iscreen_dispatcher()->ActiveEv = NULL;
 	}
 }
 
@@ -823,28 +782,28 @@ void EscaveGamePauseTestBegin() {
 	if (std::getenv("VANGERS_UI_TEST_GAME_PAUSE") == nullptr || escave_game_pause_test_requested) {
 		return;
 	}
-	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+	if (!vangers::legacy::act_int_log() || vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr)
 		return;
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr)
 		return;
 
 	escave_game_pause_test_requested = true;
-	iScrDisp->flags |= SD_EXIT;
-	iScrDisp->ret_val = 1;
+	vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
+	vangers::legacy::iscreen_dispatcher()->ret_val = 1;
 }
 
 void EscaveInventoryTestBegin() {
 	if (std::getenv("VANGERS_UI_TEST_INVENTORY") == nullptr || escave_inventory_test_requested) {
 		return;
 	}
-	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+	if (!vangers::legacy::act_int_log() || vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr)
 		return;
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr)
 		return;
 
 	escave_inventory_test_requested = true;
-	iScrDisp->flags |= SD_EXIT;
-	iScrDisp->ret_val = 1;
+	vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
+	vangers::legacy::iscreen_dispatcher()->ret_val = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -952,8 +911,8 @@ void DumpShopPanels(std::ofstream &stream, iList *panels, const char *kind) {
 
 void DumpShopAvi(std::ofstream &stream) {
 	iScreenObject *object = nullptr;
-	if (iScrDisp != nullptr && iScrDisp->curScr != nullptr) {
-		object = (iScreenObject *)iScrDisp->curScr->get_object("Avi00");
+	if (vangers::legacy::iscreen_dispatcher() != nullptr && vangers::legacy::iscreen_dispatcher()->curScr != nullptr) {
+		object = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Avi00");
 	}
 	if (object == nullptr) {
 		stream << "avi=none\n";
@@ -995,19 +954,19 @@ void ShopTestWrite(const char *suffix) {
 		std::cerr << "shop snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "mode=" << (aScrDisp->flags & AS_ISCREEN_INV_MODE ? "shop" : "info") << '\n';
-	stream << "flags=" << aScrDisp->flags << '\n';
-	stream << "cur_mode=" << aScrDisp->curMode << '\n';
-	stream << "cur_screen=" << aScrDisp->curScrMode << ",prev_screen=" << aScrDisp->prevScrMode
+	stream << "mode=" << (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE ? "shop" : "info") << '\n';
+	stream << "flags=" << vangers::legacy::act_int_dispatcher()->flags << '\n';
+	stream << "cur_mode=" << vangers::legacy::act_int_dispatcher()->curMode << '\n';
+	stream << "cur_screen=" << vangers::legacy::act_int_dispatcher()->curScrMode << ",prev_screen=" << vangers::legacy::act_int_dispatcher()->prevScrMode
 		   << '\n';
-	stream << "screen_offs=" << iScreenOffs
-		   << ",page_offs=" << (iScrDisp->curScr != nullptr ? iScrDisp->curScr->ScreenOffs : -1)
+	stream << "screen_offs=" << vangers::legacy::screen_offs()
+		   << ",page_offs=" << (vangers::legacy::iscreen_dispatcher()->curScr != nullptr ? vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs : -1)
 		   << '\n';
-	stream << "shop_item=" << (iShopItem != nullptr ? "present" : "none") << '\n';
+	stream << "shop_item=" << (vangers::legacy::shop_item() != nullptr ? "present" : "none") << '\n';
 	stream << "layout=" << (iShopActIntLayoutActive() ? "active" : "inactive") << '\n';
-	DumpShopMatrix(stream, "cur_matrix", aScrDisp->i_curMatrix);
-	DumpShopMatrix(stream, "second_matrix", aScrDisp->secondMatrix);
-	invMatrix *matrix = (invMatrix *)aScrDisp->i_matrixList->last;
+	DumpShopMatrix(stream, "cur_matrix", vangers::legacy::act_int_dispatcher()->i_curMatrix);
+	DumpShopMatrix(stream, "second_matrix", vangers::legacy::act_int_dispatcher()->secondMatrix);
+	invMatrix *matrix = (invMatrix *)vangers::legacy::act_int_dispatcher()->i_matrixList->last;
 	int matrix_index = 0;
 	while (matrix != nullptr) {
 		const std::string kind = "matrix" + std::to_string(matrix_index);
@@ -1015,12 +974,12 @@ void ShopTestWrite(const char *suffix) {
 		matrix = (invMatrix *)matrix->prev;
 		matrix_index++;
 	}
-	DumpShopMenus(stream, aScrDisp->i_menuList);
-	DumpShopMenus(stream, aScrDisp->menuList);
-	DumpShopPanels(stream, aScrDisp->i_infoPanels, "i_panel");
-	DumpShopPanels(stream, aScrDisp->infoPanels, "panel");
-	if (aScrDisp->iP != nullptr) {
-		InfoPanel *panel = aScrDisp->iP;
+	DumpShopMenus(stream, vangers::legacy::act_int_dispatcher()->i_menuList);
+	DumpShopMenus(stream, vangers::legacy::act_int_dispatcher()->menuList);
+	DumpShopPanels(stream, vangers::legacy::act_int_dispatcher()->i_infoPanels, "i_panel");
+	DumpShopPanels(stream, vangers::legacy::act_int_dispatcher()->infoPanels, "panel");
+	if (vangers::legacy::act_int_dispatcher()->iP != nullptr) {
+		InfoPanel *panel = vangers::legacy::act_int_dispatcher()->iP;
 		stream << "active_panel=type=" << panel->type << ",interf=" << panel->interf_type
 			   << ",x=" << panel->PosX << ",y=" << panel->PosY << ",sx=" << panel->SizeX
 			   << ",sy=" << panel->SizeY << ",maxstr=" << panel->MaxStr << ",flags=" << panel->flags
@@ -1059,10 +1018,10 @@ bool DialogTestEnabled() {
 }
 
 void DialogTestSendAction(ActIntAction action) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
-	aScrDisp->send_event(action);
+	vangers::legacy::act_int_dispatcher()->send_event(action);
 }
 
 void DumpDialogPanel(std::ofstream &stream, const char *kind, InfoPanel *panel) {
@@ -1163,18 +1122,18 @@ void DialogTestWrite(const char *suffix) {
 		std::cerr << "dialog snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "mode=" << (aScrDisp->flags & AS_ISCREEN_INV_MODE ? "shop" : "info") << '\n';
-	stream << "flags=" << aScrDisp->flags << '\n';
-	stream << "cur_mode=" << aScrDisp->curMode << '\n';
-	stream << "screen_offs=" << iScreenOffs << '\n';
+	stream << "mode=" << (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE ? "shop" : "info") << '\n';
+	stream << "flags=" << vangers::legacy::act_int_dispatcher()->flags << '\n';
+	stream << "cur_mode=" << vangers::legacy::act_int_dispatcher()->curMode << '\n';
+	stream << "screen_offs=" << vangers::legacy::screen_offs() << '\n';
 	stream << "layout=" << (iDialogActIntLayoutActive() ? "active" : "inactive") << '\n';
 	stream << "question="
-		   << (aScrDisp->qMenu != nullptr && (aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0
+		   << (vangers::legacy::act_int_dispatcher()->qMenu != nullptr && (vangers::legacy::act_int_dispatcher()->qMenu->flags & FMC_DATA_INIT) != 0
 					  ? "open"
 					  : "closed")
 		   << '\n';
-	DumpDialogPanel(stream, "answer_panel", aScrDisp->get_info_panel(ACI_ANSWER_PANEL));
-	DumpDialogMenu(stream, aScrDisp->qMenu);
+	DumpDialogPanel(stream, "answer_panel", vangers::legacy::act_int_dispatcher()->get_info_panel(ACI_ANSWER_PANEL));
+	DumpDialogMenu(stream, vangers::legacy::act_int_dispatcher()->qMenu);
 }
 
 void DialogTestForceQuestionRoom() {
@@ -1209,7 +1168,7 @@ void DialogTestForceQuestionRoom() {
 }
 
 void DialogTestSelectAnswer() {
-	fncMenuSet *set = aScrDisp != nullptr ? aScrDisp->qMenu : nullptr;
+	fncMenuSet *set = vangers::legacy::act_int_dispatcher() != nullptr ? vangers::legacy::act_int_dispatcher()->qMenu : nullptr;
 	if (set == nullptr || set->qMenu == nullptr || set->qMenu->items == nullptr) {
 		return;
 	}
@@ -1235,28 +1194,28 @@ void EscaveHudTestBegin() {
 	if (std::getenv("VANGERS_UI_TEST_HUD") == nullptr || requested) {
 		return;
 	}
-	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+	if (!vangers::legacy::act_int_log() || vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		return;
 	}
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		return;
 	}
 	if (++frames < 30) {
 		return;
 	}
 	requested = true;
-	iScrDisp->flags |= SD_EXIT;
-	iScrDisp->ret_val = 1;
+	vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
+	vangers::legacy::iscreen_dispatcher()->ret_val = 1;
 }
 
 void EscaveDialogTestBegin() {
 	if (!DialogTestEnabled()) {
 		return;
 	}
-	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+	if (!vangers::legacy::act_int_log() || vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		return;
 	}
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		return;
 	}
 	if (dialog_test_phase == 0) {
@@ -1269,7 +1228,7 @@ void EscaveDialogTestBegin() {
 		return;
 	}
 	if (dialog_test_phase == 1) {
-		if (aScrDisp->qMenu != nullptr && (aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0) {
+		if (vangers::legacy::act_int_dispatcher()->qMenu != nullptr && (vangers::legacy::act_int_dispatcher()->qMenu->flags & FMC_DATA_INIT) != 0) {
 			dialog_test_phase = 2;
 			dialog_test_frames = 0;
 			return;
@@ -1279,21 +1238,21 @@ void EscaveDialogTestBegin() {
 		}
 		dialog_test_frames = 0;
 		if (++dialog_test_clicks > 8) {
-			InfoPanel *panel = aScrDisp->get_info_panel(ACI_ANSWER_PANEL);
+			InfoPanel *panel = vangers::legacy::act_int_dispatcher()->get_info_panel(ACI_ANSWER_PANEL);
 			std::cerr << "dialog snapshot: question menu did not open"
-					  << " offs=" << iScrDisp->curScr->ScreenOffs << " iscreen_offs=" << iScreenOffs
+					  << " offs=" << vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs << " iscreen_offs=" << vangers::legacy::screen_offs()
 					  << " location="
-					  << (aScrDisp->curLocData != nullptr &&
-									 aScrDisp->curLocData->nameID2 != nullptr
-								 ? aScrDisp->curLocData->nameID2
+					  << (vangers::legacy::act_int_dispatcher()->curLocData != nullptr &&
+									 vangers::legacy::act_int_dispatcher()->curLocData->nameID2 != nullptr
+								 ? vangers::legacy::act_int_dispatcher()->curLocData->nameID2
 								 : "?")
 					  << " room="
 					  << (dgD != nullptr && dgD->currentR != nullptr &&
 									 dgD->currentR->roomName != nullptr
 								 ? dgD->currentR->roomName
 								 : "?")
-					  << " qmenu=" << (aScrDisp->qMenu != nullptr)
-					  << " qflags=" << (aScrDisp->qMenu != nullptr ? aScrDisp->qMenu->flags : -1)
+					  << " qmenu=" << (vangers::legacy::act_int_dispatcher()->qMenu != nullptr)
+					  << " qflags=" << (vangers::legacy::act_int_dispatcher()->qMenu != nullptr ? vangers::legacy::act_int_dispatcher()->qMenu->flags : -1)
 					  << " panel_rows=" << (panel != nullptr ? panel->items->Size : -1) << '\n';
 			DialogTestWrite("_debug");
 			std::exit(1);
@@ -1333,8 +1292,8 @@ void EscaveDialogTestBegin() {
 			}
 			// Close the escave through the same SD_EXIT path the pause/inventory
 			// fixtures use; the RTO transition then starts the world message part.
-			iScrDisp->flags |= SD_EXIT;
-			iScrDisp->ret_val = 1;
+			vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
+			vangers::legacy::iscreen_dispatcher()->ret_val = 1;
 			dialog_test_phase = 5;
 		}
 	}
@@ -1344,24 +1303,24 @@ void EscaveShopTestBegin() {
 	if (!ShopTestEnabled()) {
 		return;
 	}
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr || !actIntLog) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr || !vangers::legacy::act_int_log()) {
 		return;
 	}
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		return;
 	}
 	if (shop_test_phase == 0) {
-		iScreenObject *shop = (iScreenObject *)iScrDisp->curScr->get_object("Button04");
+		iScreenObject *shop = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button04");
 		if (shop == nullptr) {
 			return;
 		}
-		iMouseX = shop->PosX + shop->SizeX / 2;
-		iMouseY = shop->PosY + shop->SizeY / 2;
-		iScrDisp->curScr->CheckScanCode(-1);
+		vangers::legacy::mouse_x() = shop->PosX + shop->SizeX / 2;
+		vangers::legacy::mouse_y() = shop->PosY + shop->SizeY / 2;
+		vangers::legacy::iscreen_dispatcher()->curScr->CheckScanCode(-1);
 		shop_test_phase = 1;
-	} else if (shop_test_phase == 1 && iScrDisp->curScr->ScreenOffs == 800) {
-		if ((aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0) {
-			aScrDisp->send_event(ActIntAction::activate_iinv);
+	} else if (shop_test_phase == 1 && vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs == 800) {
+		if ((vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE) == 0) {
+			vangers::legacy::act_int_dispatcher()->send_event(ActIntAction::activate_iinv);
 		} else {
 			shop_test_phase = 2;
 			shop_test_frames = 0;
@@ -1381,11 +1340,11 @@ void EscaveShopTestBegin() {
 			return;
 		}
 		if (shop_test_frames == 17) {
-			iScreenObject *items = (iScreenObject *)iScrDisp->curScr->get_object("Button08");
+			iScreenObject *items = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button08");
 			if (items != nullptr) {
-				iMouseX = items->PosX - iScreenOffs + items->SizeX / 2;
-				iMouseY = items->PosY + items->SizeY / 2;
-				iScrDisp->curScr->CheckScanCode(-1);
+				vangers::legacy::mouse_x() = items->PosX - vangers::legacy::screen_offs() + items->SizeX / 2;
+				vangers::legacy::mouse_y() = items->PosY + items->SizeY / 2;
+				vangers::legacy::iscreen_dispatcher()->curScr->CheckScanCode(-1);
 			}
 		} else if (shop_test_frames == 30) {
 			ShopTestWrite("_actions");
@@ -1394,15 +1353,15 @@ void EscaveShopTestBegin() {
 				std::exit(0);
 			}
 		} else if (shop_test_frames == 31) {
-			iScreenObject *leave = (iScreenObject *)iScrDisp->curScr->get_object("Button09");
+			iScreenObject *leave = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button09");
 			if (leave != nullptr) {
-				iMouseX = leave->PosX - iScreenOffs + leave->SizeX / 2;
-				iMouseY = leave->PosY + leave->SizeY / 2;
-				iScrDisp->curScr->CheckScanCode(-1);
+				vangers::legacy::mouse_x() = leave->PosX - vangers::legacy::screen_offs() + leave->SizeX / 2;
+				vangers::legacy::mouse_y() = leave->PosY + leave->SizeY / 2;
+				vangers::legacy::iscreen_dispatcher()->curScr->CheckScanCode(-1);
 			}
 		} else if (shop_test_frames == 45) {
 			const char *output = std::getenv("VANGERS_UI_TEST_OUT");
-			if (output == nullptr || iScreenOffs != 0) {
+			if (output == nullptr || vangers::legacy::screen_offs() != 0) {
 				std::cerr << "shop leave path did not return to offset 0\n";
 				std::exit(1);
 			}
@@ -1419,9 +1378,9 @@ void EscaveShopTestBegin() {
 void EscavePauseTestBegin() {
 	if (!EscavePauseTestEnabled() || escave_pause_test_frames >= 0)
 		return;
-	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+	if (!vangers::legacy::act_int_log() || vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr)
 		return;
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr)
 		return;
 
 	iPause = 1;
@@ -1501,7 +1460,7 @@ void EscavePauseTestFinishIfReady() {
 	if (exit_mode == nullptr)
 		return;
 	if (std::strcmp(exit_mode, "abort") == 0 &&
-		(iScrDisp == nullptr || (iScrDisp->flags & SD_EXIT) == 0))
+		(vangers::legacy::iscreen_dispatcher() == nullptr || (vangers::legacy::iscreen_dispatcher()->flags & SD_EXIT) == 0))
 		return;
 
 	const char *output = std::getenv("VANGERS_UI_TEST_OUT");
@@ -1536,13 +1495,13 @@ bool EscaveSaveTestEnabled() {
 void EscaveSaveTestBegin() {
 	if (!EscaveSaveTestEnabled() || escave_save_test_frames >= 0)
 		return;
-	if (!actIntLog || iScrDisp == nullptr || iScrDisp->curScr == nullptr)
+	if (!vangers::legacy::act_int_log() || vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr)
 		return;
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr)
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr)
 		return;
 
 	iPause = 1;
-	acsScreenID = aScrDisp->curLocData->SaveScreenID;
+	acsScreenID = vangers::legacy::act_int_dispatcher()->curLocData->SaveScreenID;
 	XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
 	XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
 	escave_save_test_frames = 0;
@@ -1646,60 +1605,60 @@ int iQuantSecond(void) {
 	XBuffer *XBufBMP, *XBufPAL;
 #endif
 #ifdef _ACI_SKIP_MAINMENU_
-	if (!actIntLog) {
-		iScrDisp->flags |= SD_EXIT;
-		iScrDisp->ret_val = 1;
+	if (!vangers::legacy::act_int_log()) {
+		vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
+		vangers::legacy::iscreen_dispatcher()->ret_val = 1;
 #	ifdef _ACI_STARTUP_LOAD_GAME_
-		iScrDisp->ret_val = ACI_LOAD_CODE;
+		vangers::legacy::iscreen_dispatcher()->ret_val = ACI_LOAD_CODE;
 #	endif
 	}
 #endif
 	if (!iPause) {
-		if (actIntLog && vangers::legacy::network_on()) {
+		if (vangers::legacy::act_int_log() && vangers::legacy::network_on()) {
 			if (iEscaveTimer == -1)
 				iEscaveTimer = iGetEscaveTime();
 
 			iEscaveTimer--;
 			if (iEscaveTimer < 0) {
-				iScrDisp->flags |= SD_EXIT;
+				vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
 				iScrExitCode = 1;
-				aScrDisp->events->clear();
+				vangers::legacy::act_int_dispatcher()->events->clear();
 			}
 		}
-		if (iForcedExitFlag && iScrDisp->ActiveEv && iScrDisp->ActiveEv->cur_time <= 1) {
-			iScrDisp->flags |= SD_EXIT;
+		if (iForcedExitFlag && vangers::legacy::iscreen_dispatcher()->ActiveEv && vangers::legacy::iscreen_dispatcher()->ActiveEv->cur_time <= 1) {
+			vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
 			iForcedExitFlag = 0;
 			if (iTheEND) {
 				vangers::legacy::dead() = 1;
 				acsHandleExtEvent(ACS_GLOBAL_EXIT);
 			}
 		}
-		if (!(iScrDisp->flags & SD_EXIT)) {
+		if (!(vangers::legacy::iscreen_dispatcher()->flags & SD_EXIT)) {
 			if (iKeyPressed(iKEY_EXIT)) {
 				i_slake_pal(iscrPal, 32);
-				if (!actIntLog) {
+				if (!vangers::legacy::act_int_log()) {
 					iSaveControls();
 					iSaveData();
 				}
-				if (actIntLog)
+				if (vangers::legacy::act_int_log())
 					acsHandleExtEvent(ACS_GLOBAL_EXIT);
 				aciPrepareEndImage();
 				iScrExitCode = 0;
 				XGR_MouseHide();
 				return 1;
 			}
-			if (!(iScrDisp->flags & SD_INPUT_STRING)) {
+			if (!(vangers::legacy::iscreen_dispatcher()->flags & SD_INPUT_STRING)) {
 				while (KeyBuf->size) {
 					k = KeyBuf->get();
 					if (k->type == SDL_EVENT_KEY_DOWN) {
 						aciEscaveEntryInput = 1;
 					}
-					if (iChatON)
+					if (vangers::legacy::chat_on())
 						iChatKeyQuant(k);
 					if ((k->type == SDL_EVENT_KEY_DOWN && k->key.scancode == SDL_SCANCODE_ESCAPE) &&
-						actIntLog) {
+						vangers::legacy::act_int_log()) {
 						if (!iPause)
-							ipal_iter(iScreenOffs);
+							ipal_iter(vangers::legacy::screen_offs());
 						iPause ^= 1;
 						acsScreenID = ACS_PAUSE_SCREEN2;
 						if (iPause) {
@@ -1717,11 +1676,11 @@ int iQuantSecond(void) {
 					if (k->type == SDL_EVENT_KEY_DOWN || k->type == SDL_EVENT_KEY_UP) {
 						if (k->type == SDL_EVENT_KEY_DOWN && XGamepadGeneratedKeyEvent(*k) &&
 							k->key.scancode == SDL_SCANCODE_RETURN && gamepad_shop_active() &&
-							!(aScrDisp->flags & AS_INV_MOVE_ITEM) && !gamepad_shop_menu_active() &&
-							!iScrDisp->ActiveEv) {
+							!(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM) && !gamepad_shop_menu_active() &&
+							!vangers::legacy::iscreen_dispatcher()->ActiveEv) {
 							iScreenObject *preview =
-								(iScreenObject *)iScrDisp->curScr->get_object("Avi00");
-							if (!iScrDisp->curScr->HandlePrimaryAction(preview))
+								(iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Avi00");
+							if (!vangers::legacy::iscreen_dispatcher()->curScr->HandlePrimaryAction(preview))
 								iKeyTrap(k->key.scancode);
 						} else {
 							iKeyTrap(k->key.scancode);
@@ -1735,29 +1694,29 @@ int iQuantSecond(void) {
 							!SDL_TextInputActive(XGR_Obj.get_window())) {
 							if (XGamepadButtonMatchesAction("menu_cancel", button)) {
 								if (gamepad_shop_active() &&
-									!(aScrDisp->flags & AS_INV_MOVE_ITEM)) {
+									!(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM)) {
 									code = gamepad_shop_back_code();
-								} else if (!actIntLog) {
+								} else if (!vangers::legacy::act_int_log()) {
 									code = SDL_SCANCODE_ESCAPE;
 								}
 							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+									   !(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM) &&
 									   button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) {
 								code = gamepad_shop_back_code();
 							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+									   !(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM) &&
 									   button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
 								// The shop is the rightmost Escave screen. Item browsing uses
 								// the vertical list, so Right has no second spatial destination.
 								code = button | SDLK_GAMEPAD_BUTTON_MASK;
 							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+									   !(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM) &&
 									   (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
 										   button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
 								code = gamepad_shop_category_code(button);
 								XGamepadUseFocusNavigation();
 							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+									   !(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM) &&
 									   !gamepad_shop_menu_active() &&
 									   (button == SDL_GAMEPAD_BUTTON_DPAD_UP ||
 										   button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
@@ -1770,34 +1729,34 @@ int iQuantSecond(void) {
 					}
 				}
 			}
-			if (iScrDisp->flags & MS_LEFT_PRESS) {
-				iScrDisp->flags &= ~MS_LEFT_PRESS;
+			if (vangers::legacy::iscreen_dispatcher()->flags & MS_LEFT_PRESS) {
+				vangers::legacy::iscreen_dispatcher()->flags &= ~MS_LEFT_PRESS;
 				aciEscaveEntryInput = 1;
 				iKeyTrap(iMOUSE_LEFT_PRESS_CODE);
-				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
+				if (vangers::legacy::chat_on())
+					iChatMouseQuant(vangers::legacy::mouse_x(), vangers::legacy::mouse_y(), 1);
 			}
-			if (iScrDisp->flags & MS_RIGHT_PRESS) {
-				iScrDisp->flags &= ~MS_RIGHT_PRESS;
+			if (vangers::legacy::iscreen_dispatcher()->flags & MS_RIGHT_PRESS) {
+				vangers::legacy::iscreen_dispatcher()->flags &= ~MS_RIGHT_PRESS;
 				aciEscaveEntryInput = 1;
 				iKeyTrap(iMOUSE_RIGHT_PRESS_CODE);
-				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
+				if (vangers::legacy::chat_on())
+					iChatMouseQuant(vangers::legacy::mouse_x(), vangers::legacy::mouse_y(), 1);
 			}
-			if (iScrDisp->flags & MS_MOVED) {
-				iScrDisp->flags &= ~MS_MOVED;
+			if (vangers::legacy::iscreen_dispatcher()->flags & MS_MOVED) {
+				vangers::legacy::iscreen_dispatcher()->flags &= ~MS_MOVED;
 				iKeyTrap(iMOUSE_MOVE_CODE);
-				if (iMouseLPressFlag)
+				if (vangers::legacy::mouse_l_press_flag())
 					iKeyTrap(iMOUSE_LEFT_MOVE);
-				if (iMouseRPressFlag)
+				if (vangers::legacy::mouse_r_press_flag())
 					iKeyTrap(iMOUSE_RIGHT_MOVE);
 			}
 
 #ifdef iMOVE_MOUSE_OBJECTS
-			iMovedObj = iGetScreenObj(iMouseX + iScreenOffs, iMouseY);
-			iShowObjCoords(iMovedObj);
+			vangers::legacy::moved_object() = iGetScreenObj(vangers::legacy::mouse_x() + vangers::legacy::screen_offs(), vangers::legacy::mouse_y());
+			iShowObjCoords(vangers::legacy::moved_object());
 #endif
-			if (!iPause && actIntLog)
+			if (!iPause && vangers::legacy::act_int_log())
 				uvsQuant();
 
 			if (vangers::legacy::network_on())
@@ -1806,28 +1765,28 @@ int iQuantSecond(void) {
 			if (!iPause) {
 				iFrameCount++;
 				if (iFrameCount >= iFRAME_CYCLE) {
-					iFrameFlag = 1;
+					vangers::legacy::frame_flag() = 1;
 					iFrameCount = 0;
 				}
 
-				if (actIntLog)
+				if (vangers::legacy::act_int_log())
 					aci_iScreenQuant();
-				iScrDisp->EventQuant();
-				if (actIntLog && !iScreenOffs)
-					aciML_D->flush();
+				vangers::legacy::iscreen_dispatcher()->EventQuant();
+				if (vangers::legacy::act_int_log() && !vangers::legacy::screen_offs())
+					vangers::legacy::ml_dispatcher()->flush();
 
-				if (actIntLog)
-					ipal_iter(iScreenOffs);
+				if (vangers::legacy::act_int_log())
+					ipal_iter(vangers::legacy::screen_offs());
 
-				if (actIntLog && !iScreenOffs && aciBreathFlag) {
+				if (vangers::legacy::act_int_log() && !vangers::legacy::screen_offs() && aciBreathFlag) {
 					iSoundQuant();
 				}
 
-				if (EventFlag) {
+				if (vangers::legacy::event_flag()) {
 					i_postExtQuant();
-					EventFlag = 0;
+					vangers::legacy::event_flag() = 0;
 				}
-				if (iChatON)
+				if (vangers::legacy::chat_on())
 					iChatQuant(1);
 			}
 #ifdef VANGERS_SCRIPTING
@@ -1837,15 +1796,15 @@ int iQuantSecond(void) {
 #endif
 			return 0;
 		}
-		if (iScrDisp->ret_val == ACI_LOAD_CODE)
+		if (vangers::legacy::iscreen_dispatcher()->ret_val == ACI_LOAD_CODE)
 			aciLoadLog = 1;
-		if (!actIntLog) {
+		if (!vangers::legacy::act_int_log()) {
 			iSaveControls();
 			iSaveData();
 		}
 		return 1;
 	} else {
-		if (actIntLog && !iScreenOffs && acsScrD->curScrID >= 3)
+		if (vangers::legacy::act_int_log() && !vangers::legacy::screen_offs() && vangers::legacy::screen_dispatcher()->curScrID >= 3)
 			ipal_iter(0);
 #ifdef VANGERS_SCRIPTING
 		if (escave_pause_layout_active) {
@@ -1865,7 +1824,7 @@ int iQuantSecond(void) {
 					iRestartEscaveLayoutUI();
 				acsClosePauseScreen();
 				iPause = 0;
-				put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+				put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 				XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 				return 0;
 			}
@@ -1876,11 +1835,11 @@ int iQuantSecond(void) {
 #endif
 		if (acsQuant()) {
 			iPause = 0;
-			if (acsScrD->curScrID >= 3) {
+			if (vangers::legacy::screen_dispatcher()->curScrID >= 3) {
 				aciCloseGate();
 			}
-			put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
-			if (acsScrD->curScrID >= 3) {
+			put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
+			if (vangers::legacy::screen_dispatcher()->curScrID >= 3) {
 				aciOpenGate();
 			} else
 				XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
@@ -1889,7 +1848,7 @@ int iQuantSecond(void) {
 		else {
 			if (!escave_pause_layout_tried) {
 				escave_pause_layout_tried = true;
-				if (acsScrD->curScrID >= 3) {
+				if (vangers::legacy::screen_dispatcher()->curScrID >= 3) {
 					if (iStartSaveLayoutUI()) {
 						escave_pause_layout_active = true;
 						escave_save_layout_active = true;
@@ -1909,48 +1868,48 @@ int iQuantSecond(void) {
 }
 
 void iFinitQuant(void) {
-	if (actIntLog) {
+	if (vangers::legacy::act_int_log()) {
 		aciHideLocation();
 	} else {
 		iSaveData();
 	}
 
 #ifdef _ACI_SKIP_MAINMENU_
-	if (actIntLog) {
+	if (vangers::legacy::act_int_log()) {
 #endif
 		free_hfonts();
-		iScrDisp->free_mem();
+		vangers::legacy::iscreen_dispatcher()->free_mem();
 
 #ifdef _ACI_SKIP_MAINMENU_
 	}
 #endif
 	ivMap->finit();
 
-	if (!actIntLog)
-		iScrDisp->finit_texts();
+	if (!vangers::legacy::act_int_log())
+		vangers::legacy::iscreen_dispatcher()->finit_texts();
 
 	XGR_MouseSetPromptData(NULL);
 	XGR_MouseObj.PromptDeltaX = 0;
 
 	XGR_MouseHide();
-	iScreenActive = 0;
+	vangers::legacy::screen_active() = 0;
 
 	//	iHandleExtEvent(iEXT_UPDATE_MUSIC_MODE);
 	iHandleExtEvent(iEXT_UPDATE_MUSIC_VOLUME);
 }
 
 void iOutEscaveInit(void) {
-	if (actIntLog && !(aScrDisp->flags & AS_ISCREEN_INV_MODE)) {
+	if (vangers::legacy::act_int_log() && !(vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE)) {
 		aciML_SendEvent(AML_SHUTDOWN_EV);
 	}
 }
 
 int iOutEscaveQuant(void) {
 #ifndef _ACI_NO_SHOP_ANIMATION_
-	if (actIntLog && !(aScrDisp->flags & AS_ISCREEN_INV_MODE)) {
-		if (!(aciML_D->flags & AML_END_SHUTDOWN) && !(aciML_D->flags & AML_PAUSE)) {
-			aciML_D->quant();
-			aciML_D->flush();
+	if (vangers::legacy::act_int_log() && !(vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE)) {
+		if (!(vangers::legacy::ml_dispatcher()->flags & AML_END_SHUTDOWN) && !(vangers::legacy::ml_dispatcher()->flags & AML_PAUSE)) {
+			vangers::legacy::ml_dispatcher()->quant();
+			vangers::legacy::ml_dispatcher()->flush();
 			return 0;
 		}
 	}
@@ -1959,8 +1918,8 @@ int iOutEscaveQuant(void) {
 }
 
 void iOutEscaveFinit(void) {
-	if (actIntLog) {
-		aciML_D->flags &= ~AML_END_SHUTDOWN;
+	if (vangers::legacy::act_int_log()) {
+		vangers::legacy::ml_dispatcher()->flags &= ~AML_END_SHUTDOWN;
 	}
 }
 
@@ -1993,52 +1952,52 @@ void MS_init(void) {
 }
 
 void iMS_LeftPress(int fl, int x, int y) {
-	iScrDisp->flags |= MS_LEFT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
+	vangers::legacy::iscreen_dispatcher()->flags |= MS_LEFT_PRESS;
+	vangers::legacy::mouse_x() = x;
+	vangers::legacy::mouse_y() = y;
 
-	iMouseLPressFlag = 1;
+	vangers::legacy::mouse_l_press_flag() = 1;
 	aciML_ToolzerON = 1;
 
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		aMS_LeftPress(0, x, y);
 
 	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
 }
 
 void iMS_LeftUnpress(int fl, int x, int y) {
-	iMouseX = x;
-	iMouseY = y;
+	vangers::legacy::mouse_x() = x;
+	vangers::legacy::mouse_y() = y;
 
 	aciML_ToolzerON = 0;
-	iMouseLPressFlag = 0;
+	vangers::legacy::mouse_l_press_flag() = 0;
 
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		aMS_LeftUnpress(0, x, y);
 
 	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
 }
 
 void iMS_RightPress(int fl, int x, int y) {
-	iScrDisp->flags |= MS_RIGHT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
+	vangers::legacy::iscreen_dispatcher()->flags |= MS_RIGHT_PRESS;
+	vangers::legacy::mouse_x() = x;
+	vangers::legacy::mouse_y() = y;
 
-	iMouseRPressFlag = 1;
+	vangers::legacy::mouse_r_press_flag() = 1;
 
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		aMS_RightPress(0, x, y);
 
 	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
 }
 
 void iMS_RightUnpress(int fl, int x, int y) {
-	iMouseX = x;
-	iMouseY = y;
+	vangers::legacy::mouse_x() = x;
+	vangers::legacy::mouse_y() = y;
 
-	iMouseRPressFlag = 0;
+	vangers::legacy::mouse_r_press_flag() = 0;
 
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		aMS_RightUnpress(0, x, y);
 
 	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
@@ -2050,7 +2009,7 @@ void InitScreenFonts(void) {
 	XStream fh;
 
 	char *buf;
-	iScrFontTable = new iScreenFont *[I_FONT_SIZE];
+	vangers::legacy::iscreen_font_table() = new iScreenFont *[I_FONT_SIZE];
 	for (i = 0; i < I_FONT_SIZE; i++) {
 		XBuf.init();
 		XBuf < "resource/iscreen/fonts/sfont";
@@ -2065,7 +2024,7 @@ void InitScreenFonts(void) {
 		fh.read(buf, sz);
 		fh.close();
 
-		iScrFontTable[i] = new iScreenFont(buf, sz);
+		vangers::legacy::iscreen_font_table()[i] = new iScreenFont(buf, sz);
 	}
 }
 
@@ -2203,7 +2162,7 @@ void iInitText(iScreenObject *obj, char *text, int text_len, int font, int space
 				p->space = space;
 
 				p->lY = y;
-				y += HFntTable[p->font]->SizeY + p->space;
+				y += vangers::legacy::hfont_table()[p->font]->SizeY + p->space;
 				obj->add_element((iListElement *)p);
 			}
 			while (buf[i]) {
@@ -2249,7 +2208,7 @@ void iInitS_Text(
 				p->space = space;
 
 				p->lY = y;
-				y += iScrFontTable[p->font]->SizeY + p->space;
+				y += vangers::legacy::iscreen_font_table()[p->font]->SizeY + p->space;
 				obj->add_element((iListElement *)p);
 			}
 			while (buf[i])
@@ -2271,14 +2230,14 @@ void i_change_res(void) {
 void iSecondInit(void) {
 	ivMapPrepare();
 	map_init();
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		aciVMapPrepare();
 
-	iScrDisp->flags &= ~SD_EXIT;
+	vangers::legacy::iscreen_dispatcher()->flags &= ~SD_EXIT;
 }
 
 void iScrQuantPrepare(void) {
-	actIntLog = 1;
+	vangers::legacy::act_int_log() = 1;
 
 	if (iScreenLog) {
 		iSecondInit();
@@ -2302,7 +2261,7 @@ void iScrQuantFinit(void) {
 
 		aciSendEvent2actint(EV_EVINCE_PALETTE, NULL);
 	}
-	actIntLog = 0;
+	vangers::legacy::act_int_log() = 0;
 }
 
 void i_getpal(unsigned char *p) {
@@ -2360,13 +2319,13 @@ void i_evince_pal(unsigned char *p, int delta) {
 void aci_setMatrixBorder(void) {
 	int id, i, t, sz;
 	XBuffer XBuf;
-	iBitmapElement *p = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_MATRIX_BORDER_ID];
+	iBitmapElement *p = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_MATRIX_BORDER_ID];
 	if (!p)
 		return;
 
 	short sx, sy;
-	if (aScrDisp->curMatrix) {
-		id = aScrDisp->curMatrix->internalID;
+	if (vangers::legacy::act_int_dispatcher()->curMatrix) {
+		id = vangers::legacy::act_int_dispatcher()->curMatrix->internalID;
 
 		XBuf < "resource/actint/iscreen/matrix/mt";
 		if (id < 10)
@@ -2396,17 +2355,17 @@ void aci_setMatrixBorder(void) {
 void aci_setScMatrixBorder(void) {
 	XBuffer XBuf;
 	//	if(!aScrDisp -> secondMatrix) return;
-	iBitmapElement *p = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_SMATRIX_BORDER_ID];
+	iBitmapElement *p = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_SMATRIX_BORDER_ID];
 	if (!p)
 		return;
 
-	if (!aScrDisp->secondMatrix) {
+	if (!vangers::legacy::act_int_dispatcher()->secondMatrix) {
 		memset(p->fdata, HFONT_NULL_LEVEL, p->bSizeX * p->bSizeY);
 		return;
 	}
 
 	short sx, sy;
-	int id = aScrDisp->secondMatrix->internalID;
+	int id = vangers::legacy::act_int_dispatcher()->secondMatrix->internalID;
 
 	XBuf < "resource/actint/iscreen/matrix/mt";
 	if (id < 10)
@@ -2439,8 +2398,8 @@ void aciSwapMatrices(void) {
 	iScreenObject *m_owner = NULL, *m2_owner = NULL;
 	iBitmapElement *b, *b1;
 
-	b = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_MATRIX_BORDER_ID];
-	b1 = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_SMATRIX_BORDER_ID];
+	b = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_MATRIX_BORDER_ID];
+	b1 = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_SMATRIX_BORDER_ID];
 	if (b)
 		m_owner = (iScreenObject *)b->owner;
 	if (b1)
@@ -2453,16 +2412,16 @@ void aciSwapMatrices(void) {
 		XGR_MouseHide();
 
 #ifndef _ACI_NO_SHOP_ANIMATION_
-	num1 = aScrDisp->curLocData->numMatrixShutters1;
-	num2 = aScrDisp->curLocData->numMatrixShutters2;
-	max_timer = aScrDisp->curLocData->numMatrixShutters1 + aScrDisp->curLocData->numMatrixShutters2;
+	num1 = vangers::legacy::act_int_dispatcher()->curLocData->numMatrixShutters1;
+	num2 = vangers::legacy::act_int_dispatcher()->curLocData->numMatrixShutters2;
+	max_timer = vangers::legacy::act_int_dispatcher()->curLocData->numMatrixShutters1 + vangers::legacy::act_int_dispatcher()->curLocData->numMatrixShutters2;
 	for (i = 0; i < num1; i++) {
-		aScrDisp->curLocData->MatrixShutters1[i]->prepare(ACI_SHUTTER_CLOSE);
-		aScrDisp->curLocData->MatrixShutters1[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->prepare(ACI_SHUTTER_CLOSE);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->loadData();
 	}
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_CLOSE);
-		aScrDisp->curLocData->MatrixShutters2[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_CLOSE);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->loadData();
 	}
 
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
@@ -2474,20 +2433,20 @@ void aciSwapMatrices(void) {
 	while (timer < max_timer) {
 		timer = 0;
 		for (i = 0; i < num1; i++)
-			timer += aScrDisp->curLocData->MatrixShutters1[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->Quant();
 		for (i = 0; i < num2; i++)
-			timer += aScrDisp->curLocData->MatrixShutters2[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Quant();
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 		for (i = 0; i < num1; i++)
-			aScrDisp->curLocData->MatrixShutters1[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->Redraw();
 		for (i = 0; i < num2; i++)
-			aScrDisp->curLocData->MatrixShutters2[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Redraw();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		xtClearMessageQueue();
 	}
 #endif
 
-	aScrDisp->swap_matrices();
+	vangers::legacy::act_int_dispatcher()->swap_matrices();
 
 	aci_setMatrixBorder();
 	aci_setScMatrixBorder();
@@ -2502,8 +2461,8 @@ void aciSwapMatrices(void) {
 		m2_owner->redraw();
 	}
 
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
-	aScrDisp->curMatrix->redraw();
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
+	vangers::legacy::act_int_dispatcher()->curMatrix->redraw();
 
 #ifdef _ACI_NO_SHOP_ANIMATION_
 	XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
@@ -2511,10 +2470,10 @@ void aciSwapMatrices(void) {
 	i_get_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 	for (i = 0; i < num1; i++) {
-		aScrDisp->curLocData->MatrixShutters1[i]->prepare(ACI_SHUTTER_OPEN);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->prepare(ACI_SHUTTER_OPEN);
 	}
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_OPEN);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_OPEN);
 	}
 
 	SOUND_GATE();
@@ -2523,23 +2482,23 @@ void aciSwapMatrices(void) {
 	while (timer < max_timer) {
 		timer = 0;
 		for (i = 0; i < num1; i++)
-			timer += aScrDisp->curLocData->MatrixShutters1[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->Quant();
 		for (i = 0; i < num2; i++)
-			timer += aScrDisp->curLocData->MatrixShutters2[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Quant();
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 		for (i = 0; i < num1; i++)
-			aScrDisp->curLocData->MatrixShutters1[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->Redraw();
 		for (i = 0; i < num2; i++)
-			aScrDisp->curLocData->MatrixShutters2[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Redraw();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		xtClearMessageQueue();
 	}
 
 	for (i = 0; i < num1; i++) {
-		aScrDisp->curLocData->MatrixShutters1[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters1[i]->freeData();
 	}
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->freeData();
 	}
 	delete[] fon_buf;
 #endif
@@ -2557,8 +2516,8 @@ void aciCancelMatrix(void) {
 	iScreenObject *m_owner = NULL, *m2_owner = NULL;
 	iBitmapElement *b, *b1;
 
-	b = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_MATRIX_BORDER_ID];
-	b1 = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_SMATRIX_BORDER_ID];
+	b = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_MATRIX_BORDER_ID];
+	b1 = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_SMATRIX_BORDER_ID];
 	if (b)
 		m_owner = (iScreenObject *)b->owner;
 	if (b1)
@@ -2571,10 +2530,10 @@ void aciCancelMatrix(void) {
 		XGR_MouseHide();
 
 #ifndef _ACI_NO_SHOP_ANIMATION_
-	num2 = aScrDisp->curLocData->numMatrixShutters2;
+	num2 = vangers::legacy::act_int_dispatcher()->curLocData->numMatrixShutters2;
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_CLOSE);
-		aScrDisp->curLocData->MatrixShutters2[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_CLOSE);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->loadData();
 	}
 
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
@@ -2586,16 +2545,16 @@ void aciCancelMatrix(void) {
 	while (timer < num2) {
 		timer = 0;
 		for (i = 0; i < num2; i++)
-			timer += aScrDisp->curLocData->MatrixShutters2[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Quant();
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 		for (i = 0; i < num2; i++)
-			aScrDisp->curLocData->MatrixShutters2[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Redraw();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		xtClearMessageQueue();
 	}
 #endif
 
-	aScrDisp->cancel_matrix();
+	vangers::legacy::act_int_dispatcher()->cancel_matrix();
 
 	aci_setMatrixBorder();
 	aci_setScMatrixBorder();
@@ -2610,10 +2569,10 @@ void aciCancelMatrix(void) {
 		m2_owner->redraw();
 	}
 
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 
-	if (aScrDisp->curMatrix)
-		aScrDisp->curMatrix->redraw();
+	if (vangers::legacy::act_int_dispatcher()->curMatrix)
+		vangers::legacy::act_int_dispatcher()->curMatrix->redraw();
 
 #ifdef _ACI_NO_SHOP_ANIMATION_
 	XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
@@ -2621,7 +2580,7 @@ void aciCancelMatrix(void) {
 	i_get_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_OPEN);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_OPEN);
 	}
 
 	SOUND_GATE();
@@ -2630,15 +2589,15 @@ void aciCancelMatrix(void) {
 	while (timer < num2) {
 		timer = 0;
 		for (i = 0; i < num2; i++)
-			timer += aScrDisp->curLocData->MatrixShutters2[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Quant();
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 		for (i = 0; i < num2; i++)
-			aScrDisp->curLocData->MatrixShutters2[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Redraw();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		xtClearMessageQueue();
 	}
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->freeData();
 	}
 	delete[] fon_buf;
 #endif
@@ -2659,7 +2618,7 @@ void aciShowScMatrix(void) {
 	iScreenObject *m_owner = NULL;
 	iBitmapElement *b;
 
-	b = (iBitmapElement *)aScrDisp->curLocData->objList[ACI_SMATRIX_BORDER_ID];
+	b = (iBitmapElement *)vangers::legacy::act_int_dispatcher()->curLocData->objList[ACI_SMATRIX_BORDER_ID];
 	if (b)
 		m_owner = (iScreenObject *)b->owner;
 
@@ -2670,10 +2629,10 @@ void aciShowScMatrix(void) {
 		XGR_MouseHide();
 
 #ifndef _ACI_NO_SHOP_ANIMATION_
-	num2 = aScrDisp->curLocData->numMatrixShutters2;
+	num2 = vangers::legacy::act_int_dispatcher()->curLocData->numMatrixShutters2;
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_CLOSE);
-		aScrDisp->curLocData->MatrixShutters2[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_CLOSE);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->loadData();
 	}
 
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
@@ -2683,10 +2642,10 @@ void aciShowScMatrix(void) {
 	while (timer < num2) {
 		timer = 0;
 		for (i = 0; i < num2; i++)
-			timer += aScrDisp->curLocData->MatrixShutters2[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Quant();
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 		for (i = 0; i < num2; i++)
-			aScrDisp->curLocData->MatrixShutters2[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Redraw();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		xtClearMessageQueue();
 	}
@@ -2700,12 +2659,12 @@ void aciShowScMatrix(void) {
 		m_owner->redraw();
 	}
 
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 
-	if (aScrDisp->curMatrix)
-		aScrDisp->curMatrix->redraw();
+	if (vangers::legacy::act_int_dispatcher()->curMatrix)
+		vangers::legacy::act_int_dispatcher()->curMatrix->redraw();
 
-	aScrDisp->secondMatrix->redraw();
+	vangers::legacy::act_int_dispatcher()->secondMatrix->redraw();
 
 #ifdef _ACI_NO_SHOP_ANIMATION_
 	XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
@@ -2713,7 +2672,7 @@ void aciShowScMatrix(void) {
 	i_get_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_OPEN);
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->prepare(ACI_SHUTTER_OPEN);
 	}
 
 	SOUND_GATE();
@@ -2722,15 +2681,15 @@ void aciShowScMatrix(void) {
 	while (timer < num2) {
 		timer = 0;
 		for (i = 0; i < num2; i++)
-			timer += aScrDisp->curLocData->MatrixShutters2[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Quant();
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 		for (i = 0; i < num2; i++)
-			aScrDisp->curLocData->MatrixShutters2[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->Redraw();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		xtClearMessageQueue();
 	}
 	for (i = 0; i < num2; i++) {
-		aScrDisp->curLocData->MatrixShutters2[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->MatrixShutters2[i]->freeData();
 	}
 	delete[] fon_buf;
 #endif
@@ -2755,19 +2714,19 @@ void aciShowLocation(void) {
 	aciAutoSave();
 
 #ifdef _ACI_NO_SHOP_ANIMATION_
-	aciML_D->quant();
-	aciML_D->flush();
+	vangers::legacy::ml_dispatcher()->quant();
+	vangers::legacy::ml_dispatcher()->flush();
 	XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 	XGR_SetPal(iscrPal, 0, 255);
 	XGR_MouseShow();
 	return;
 #endif
 
-	max_timer = aScrDisp->curLocData->numGateShutters;
+	max_timer = vangers::legacy::act_int_dispatcher()->curLocData->numGateShutters;
 
 	if (!max_timer) {
-		aciML_D->quant();
-		aciML_D->flush();
+		vangers::legacy::ml_dispatcher()->quant();
+		vangers::legacy::ml_dispatcher()->flush();
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 		i_evince_pal(iscrPal, 8);
 		XGR_MouseShow();
@@ -2783,13 +2742,13 @@ void aciShowLocation(void) {
 		}
 	*/
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
-	aciML_D->quant();
-	aciML_D->flush(0);
+	vangers::legacy::ml_dispatcher()->quant();
+	vangers::legacy::ml_dispatcher()->flush(0);
 	i_get_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 	// TODO: stalkerg Створки сломаны тут!
 	for (i = 0; i < max_timer; i++)
-		aScrDisp->curLocData->GateShutters[i]->Redraw();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 
 	XGR_Flip();
 	// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
@@ -2810,14 +2769,14 @@ void aciShowLocation(void) {
 	while (timer < max_timer) {
 		timer = 0;
 		for (i = 0; i < max_timer; i++) {
-			timer += aScrDisp->curLocData->GateShutters[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Quant();
 			SlowCDTRACK();
 		}
 
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 		for (i = 0; i < max_timer; i++)
-			aScrDisp->curLocData->GateShutters[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 
 		// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 		XGR_Flip();
@@ -2826,7 +2785,7 @@ void aciShowLocation(void) {
 	}
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->freeData();
 	}
 	delete[] fon_buf;
 
@@ -2849,7 +2808,7 @@ void aciOpenGate(void) {
 #endif
 	SOUND_GATE();
 
-	max_timer = aScrDisp->curLocData->numGateShutters;
+	max_timer = vangers::legacy::act_int_dispatcher()->curLocData->numGateShutters;
 
 	if (!max_timer) {
 		XGR_MouseShow();
@@ -2860,15 +2819,15 @@ void aciOpenGate(void) {
 		XGR_MouseHide();
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->loadData();
-		aScrDisp->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_OPEN);
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_OPEN);
 	}
 
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
 	i_get_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 	for (i = 0; i < max_timer; i++)
-		aScrDisp->curLocData->GateShutters[i]->Redraw();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 
 	// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 
@@ -2876,19 +2835,19 @@ void aciOpenGate(void) {
 	while (timer < max_timer) {
 		timer = 0;
 		for (i = 0; i < max_timer; i++)
-			timer += aScrDisp->curLocData->GateShutters[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Quant();
 
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 		for (i = 0; i < max_timer; i++)
-			aScrDisp->curLocData->GateShutters[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 
 		// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 		xtClearMessageQueue();
 	}
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->freeData();
 	}
 	delete[] fon_buf;
 
@@ -2912,7 +2871,7 @@ void aciHideLocation(void) {
 
 	SOUND_GATE();
 
-	max_timer = aScrDisp->curLocData->numGateShutters;
+	max_timer = vangers::legacy::act_int_dispatcher()->curLocData->numGateShutters;
 
 	if (!max_timer) {
 		XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
@@ -2924,13 +2883,13 @@ void aciHideLocation(void) {
 		XGR_MouseHide();
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->loadData();
-		aScrDisp->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_CLOSE);
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_CLOSE);
 	}
 
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
-	aciML_D->quant();
-	aciML_D->flush();
+	vangers::legacy::ml_dispatcher()->quant();
+	vangers::legacy::ml_dispatcher()->flush();
 	i_get_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 	// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 
@@ -2938,19 +2897,19 @@ void aciHideLocation(void) {
 	while (timer < max_timer) {
 		timer = 0;
 		for (i = 0; i < max_timer; i++)
-			timer += aScrDisp->curLocData->GateShutters[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Quant();
 
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 		for (i = 0; i < max_timer; i++)
-			aScrDisp->curLocData->GateShutters[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 
 		// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 		xtClearMessageQueue();
 	}
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->freeData();
 	}
 	delete[] fon_buf;
 
@@ -2976,7 +2935,7 @@ void aciCloseGate(void) {
 
 	SOUND_GATE();
 
-	max_timer = aScrDisp->curLocData->numGateShutters;
+	max_timer = vangers::legacy::act_int_dispatcher()->curLocData->numGateShutters;
 
 	if (!max_timer) {
 		// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
@@ -2989,8 +2948,8 @@ void aciCloseGate(void) {
 		XGR_MouseHide();
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->loadData();
-		aScrDisp->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_CLOSE);
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_CLOSE);
 	}
 
 	fon_buf = new unsigned char[XGR_MAXX * XGR_MAXY];
@@ -3001,19 +2960,19 @@ void aciCloseGate(void) {
 	while (timer < max_timer) {
 		timer = 0;
 		for (i = 0; i < max_timer; i++)
-			timer += aScrDisp->curLocData->GateShutters[i]->Quant();
+			timer += vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Quant();
 
 		i_put_scrfon(0, 0, XGR_MAXX, XGR_MAXY, fon_buf);
 
 		for (i = 0; i < max_timer; i++)
-			aScrDisp->curLocData->GateShutters[i]->Redraw();
+			vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 
 		// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 		xtClearMessageQueue();
 	}
 
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->freeData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->freeData();
 	}
 	delete[] fon_buf;
 
@@ -3060,25 +3019,25 @@ void iShopForcedExit(void) {
 }
 
 void iLockShop(void) {
-	iScreenObject *p = (iScreenObject *)iScrDisp->curScr->get_object("Button04");
+	iScreenObject *p = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button04");
 	if (p)
 		p->flags |= OBJ_LOCKED;
 }
 
 void iUnlockShop(void) {
-	iScreenObject *p = (iScreenObject *)iScrDisp->curScr->get_object("Button04");
+	iScreenObject *p = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button04");
 	if (p)
 		p->flags &= ~OBJ_LOCKED;
 }
 
 void iLockExit(void) {
-	iScreenObject *p = (iScreenObject *)iScrDisp->curScr->get_object("Button01");
+	iScreenObject *p = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button01");
 	if (p)
 		p->flags |= OBJ_LOCKED;
 }
 
 void iUnlockExit(void) {
-	iScreenObject *p = (iScreenObject *)iScrDisp->curScr->get_object("Button01");
+	iScreenObject *p = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->get_object("Button01");
 	if (p)
 		p->flags &= ~OBJ_LOCKED;
 }
@@ -3093,7 +3052,7 @@ void iSaveData(void) {
 void iLoadData(void) {
 	vangers::settings::apply_settings_to_interface();
 
-	aciAutoRun = iGetOptionValue(iAUTO_ACCELERATION);
+	vangers::legacy::auto_run() = iGetOptionValue(iAUTO_ACCELERATION);
 
 	iHandleExtEvent(iEXT_UPDATE_SOUND_MODE);
 	iHandleExtEvent(iEXT_UPDATE_MUSIC_MODE);
@@ -3111,32 +3070,32 @@ void iLoadData(void) {
 }
 
 void iMS_Movement(int v, int x, int y) {
-	iScrDisp->flags |= MS_MOVED;
+	vangers::legacy::iscreen_dispatcher()->flags |= MS_MOVED;
 
-	iMousePrevX = iMouseX;
-	iMousePrevY = iMouseY;
+	vangers::legacy::mouse_prev_x() = vangers::legacy::mouse_x();
+	vangers::legacy::mouse_prev_y() = vangers::legacy::mouse_y();
 
-	iMouseX = x;
-	iMouseY = y;
+	vangers::legacy::mouse_x() = x;
+	vangers::legacy::mouse_y() = y;
 
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		aMS_Movement(v, x, y);
 }
 
 void iKeyTrap(int k) {
 	if (!iPause) {
-		if (!iScrDisp->ActiveEv) {
-			if (!actIntLog) {
-				iScrDisp->CheckScanCode(k);
+		if (!vangers::legacy::iscreen_dispatcher()->ActiveEv) {
+			if (!vangers::legacy::act_int_log()) {
+				vangers::legacy::iscreen_dispatcher()->CheckScanCode(k);
 			} else {
-				aciML_D->key_trap(k, AML_KEY);
-				aScrDisp->iKeyTrap(k);
+				vangers::legacy::ml_dispatcher()->key_trap(k, AML_KEY);
+				vangers::legacy::act_int_dispatcher()->iKeyTrap(k);
 			}
 
-			if (!(iScrDisp->flags & SD_LOCK_EVENTS)) {
-				if (iLayoutEscaveInputHook == nullptr ||
-					!iLayoutEscaveInputHook(k, iMouseX, iMouseY)) {
-					iScrDisp->curScr->CheckScanCode(k);
+			if (!(vangers::legacy::iscreen_dispatcher()->flags & SD_LOCK_EVENTS)) {
+				if (vangers::legacy::layout_escave_input_hook() == nullptr ||
+					!vangers::legacy::layout_escave_input_hook()(k, vangers::legacy::mouse_x(), vangers::legacy::mouse_y())) {
+					vangers::legacy::iscreen_dispatcher()->curScr->CheckScanCode(k);
 				}
 			}
 		}
@@ -3159,13 +3118,13 @@ static int gamepad_menu_navigation_code(SDL_GamepadButton button) {
 }
 
 static bool gamepad_shop_active() {
-	return actIntLog && aScrDisp && (aScrDisp->flags & AS_ISCREEN_INV_MODE);
+	return vangers::legacy::act_int_log() && vangers::legacy::act_int_dispatcher() && (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE);
 }
 
 static bool gamepad_shop_menu_active() {
 	if (!gamepad_shop_active())
 		return false;
-	fncMenu *menu = aScrDisp->get_imenu(SHOP_ITEMS_MENU_ID);
+	fncMenu *menu = vangers::legacy::act_int_dispatcher()->get_imenu(SHOP_ITEMS_MENU_ID);
 	return menu && (menu->flags & FM_ACTIVE);
 }
 
@@ -3175,7 +3134,7 @@ static int gamepad_shop_back_code() {
 
 static int gamepad_shop_category_code(SDL_GamepadButton button) {
 	int category;
-	switch (iEvLineID) {
+	switch (vangers::legacy::ev_line_id()) {
 	case WEAPONS_MODE:
 	case WEAPONS_LIST_MODE:
 	case CHANGE_2_WEAPONS_MODE:
@@ -3282,7 +3241,7 @@ static void iSetCancelHint(iScreen *screen) {
 	iStringElement *el = (iStringElement *)screen->get_object("CancelHintStr");
 	if (!el)
 		return;
-	if (!HFntTable || el->font < 0 || el->font >= iNumFonts)
+	if (!vangers::legacy::hfont_table() || el->font < 0 || el->font >= vangers::legacy::num_fonts())
 		return;
 	const char *text = (lang() == RUSSIAN) ? "ESC - ОТМЕНА" : "ESC - CANCEL";
 	const std::string encoded = vangers::settings::utf8_to_cp866(text);
@@ -3305,9 +3264,9 @@ static void iShowConnectError(void) {
 }
 
 static void iInitCancelHints(void) {
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Identification screen"));
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Identification screen2"));
-	iSetCancelHint((iScreen *)iScrDisp->get_object("Searching screen"));
+	iSetCancelHint((iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Identification screen"));
+	iSetCancelHint((iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Identification screen2"));
+	iSetCancelHint((iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Searching screen"));
 }
 
 void iHandleExtEvent(int code, int data) {
@@ -3326,7 +3285,7 @@ void iHandleExtEvent(int code, int data) {
 		iServerPort = 2197;
 		break;
 	case iEXT_SELECT_HALL:
-		iCurHall = data;
+		vangers::legacy::cur_hall() = data;
 		iPrepareHallOfFame();
 		break;
 	case iEXT_INIT_PROXY:
@@ -3344,9 +3303,9 @@ void iHandleExtEvent(int code, int data) {
 	}
 	case iEXT_UPDATE_SOUND_MODE:
 		if (!iGetOptionValue(iSOUND_ON)) {
-			EffectInUsePriory = 1;
-			EffectsOn(!iScreenActive);
-			MuteLog = 0;
+			vangers::legacy::effect_in_use_priory() = 1;
+			EffectsOn(!vangers::legacy::screen_active());
+			vangers::legacy::mute_log() = 0;
 		} else {
 			EffectsOff();
 		}
@@ -3365,7 +3324,7 @@ void iHandleExtEvent(int code, int data) {
 		//			mode = xsGetStatusCD();
 		mode = xsGetStatusMusic();
 		if (!iGetOptionValue(iMUSIC_ON)) {
-			MusicON = 1;
+			vangers::legacy::music_on() = 1;
 			if (vangers::legacy::current_world() != -1) {
 				if (mode != XCD_PLAYING) {
 					vangers::legacy::is_main_menu() ? StartCDTRACK() : StartWTRACK();
@@ -3375,10 +3334,10 @@ void iHandleExtEvent(int code, int data) {
 			if (mode == XCD_PLAYING) {
 				StopCDTRACK();
 			}
-			MusicON = 0;
+			vangers::legacy::music_on() = 0;
 		}
 		//			SoundVolumeCD = xsGetVolumeCD();
-		SoundVolumeCD = xsGetVolumeMusic();
+		vangers::legacy::sound_volume_cd() = xsGetVolumeMusic();
 #endif
 		break;
 	case iEXT_UPDATE_MUSIC_VOLUME:
@@ -3388,11 +3347,11 @@ void iHandleExtEvent(int code, int data) {
 			iGetOptionValue(iMUSIC_VOLUME_CUR) * 256 / iGetOptionValue(iMUSIC_VOLUME_MAX)
 		);
 		//			SoundVolumeCD = xsGetVolumeCD();
-		SoundVolumeCD = xsGetVolumeMusic();
+		vangers::legacy::sound_volume_cd() = xsGetVolumeMusic();
 #endif
 		break;
 	case iEXT_UPDATE_SOUND_VOLUME:
-		if (!MuteLog && EffectInUsePriory) {
+		if (!vangers::legacy::mute_log() && vangers::legacy::effect_in_use_priory()) {
 			if (!iGetOptionValue(iSOUND_ON)) {
 				SetSoundVolume(
 					iGetOptionValue(iSOUND_VOLUME_CUR) * 256 / iGetOptionValue(iSOUND_VOLUME_MAX)
@@ -3433,10 +3392,10 @@ void iHandleExtEvent(int code, int data) {
 		iServersListDown();
 		break;
 	case iEXT_SAVE_GAME:
-		if (actIntLog && !iPause && !vangers::legacy::network_on()) {
-			if (!(aScrDisp->flags & AS_INV_MOVE_ITEM)) {
+		if (vangers::legacy::act_int_log() && !iPause && !vangers::legacy::network_on()) {
+			if (!(vangers::legacy::act_int_dispatcher()->flags & AS_INV_MOVE_ITEM)) {
 				iPause = 1;
-				acsScreenID = aScrDisp->curLocData->SaveScreenID;
+				acsScreenID = vangers::legacy::act_int_dispatcher()->curLocData->SaveScreenID;
 			}
 		}
 		break;
@@ -3449,35 +3408,35 @@ void iHandleExtEvent(int code, int data) {
 		iArmConnectCancel();
 		const int configured = is_current_server_configured(
 			iGetOptionValueCHR(iSERVER_NAME),
-			&my_server_data,
+			&vangers::legacy::my_server_data(),
 			&z_my_server_data,
 			vangers::legacy::runtime().network_session
 		);
 		iDisarmConnectCancel();
 		if (configured < 0) {
-			iEvLineID = 100; // cancelled: stay on the connection screen
+			vangers::legacy::ev_line_id() = 100; // cancelled: stay on the connection screen
 			break;
 		}
 		if (configured) {
 			iUpdateOptionValue(iSERVER_NAME);
 			iSetMultiGameParameters();
 			iUpdateMultiGameName();
-			iEvLineID = 3;
+			vangers::legacy::ev_line_id() = 3;
 		} else {
 			iUpdateMultiGameName();
-			iEvLineID = 4;
+			vangers::legacy::ev_line_id() = 4;
 		}
 		// #ifdef ZMOD_BETA
-		vangers::legacy::net_rnd().Init(my_server_data.InitialRND);
+		vangers::legacy::net_rnd().Init(vangers::legacy::my_server_data().InitialRND);
 		// #endif
 		break;
 	}
 	case iEXT_CHECK_END_FLAG:
 		if (iEndGameFlag) {
-			iEvLineID = 1;
+			vangers::legacy::ev_line_id() = 1;
 			iEndGameFlag = 0;
 		} else
-			iEvLineID = 3;
+			vangers::legacy::ev_line_id() = 3;
 		break;
 	case iEXT_CONNECT:
 		iConnect2Server();
@@ -3485,9 +3444,9 @@ void iHandleExtEvent(int code, int data) {
 	case iEXT_FIRST_SEARCH:
 		if (!iFirstServerSearch) {
 			//				  iFirstServerSearch = 1;
-			iEvLineID = 1;
+			vangers::legacy::ev_line_id() = 1;
 		} else
-			iEvLineID = 2;
+			vangers::legacy::ev_line_id() = 2;
 		break;
 	case iEXT_INIT_CONTROL:
 		iInitControlKey(data & 0xFF, (data >> 8) & 0xFF);
@@ -3503,7 +3462,7 @@ void iHandleExtEvent(int code, int data) {
 		iUpdateOptionValue(data);
 		break;
 	case iEXT_SELECT_GAME:
-		iCurMultiGame = data;
+		vangers::legacy::cur_multi_game() = data;
 		iUpdateMultiGameName();
 		break;
 	case iEXT_SEND_CONFIG_DATA: {
@@ -3511,43 +3470,43 @@ void iHandleExtEvent(int code, int data) {
 		iArmConnectCancel();
 		const int sent = send_server_data(
 			iGetOptionValueCHR(iSERVER_NAME),
-			&my_server_data,
+			&vangers::legacy::my_server_data(),
 			&z_my_server_data,
 			vangers::legacy::runtime().network_session
 		);
 		iDisarmConnectCancel();
 		if (sent < 0) {
-			iEvLineID = 100; // cancelled: return to the connection screen
+			vangers::legacy::ev_line_id() = 100; // cancelled: return to the connection screen
 			break;
 		}
 		if (!sent) {
 			iUpdateOptionValue(iSERVER_NAME);
 			iUpdateMultiGameName();
 			iSetMultiGameParameters();
-			iEvLineID = 3;
+			vangers::legacy::ev_line_id() = 3;
 		} else {
 			iUpdateOptionValue(iSERVER_NAME);
 			iUpdateMultiGameName();
-			iEvLineID = 4;
+			vangers::legacy::ev_line_id() = 4;
 		}
 		// #ifdef ZMOD_BETA
-		vangers::legacy::net_rnd().Init(my_server_data.InitialRND);
+		vangers::legacy::net_rnd().Init(vangers::legacy::my_server_data().InitialRND);
 		// #endif
 		break;
 	}
 	case iEXT_CHOOSE_PARAMS_SCREEN:
-		iEvLineID = iCurMultiGame + 1;
+		vangers::legacy::ev_line_id() = vangers::legacy::cur_multi_game() + 1;
 		break;
 	case iEXT_ACTIVATE_CHAT:
-		if (!iChatON) {
-			iScreenChat = 1;
+		if (!vangers::legacy::chat_on()) {
+			vangers::legacy::screen_chat() = 1;
 			iChatInit();
 		}
 		break;
 	case iEXT_DEACTIVATE_CHAT:
-		if (iChatON) {
+		if (vangers::legacy::chat_on()) {
 			iChatFinit();
-			put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+			put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 			// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 		}
 		break;
@@ -3588,7 +3547,7 @@ void iPrepareSaveNames(void) {
 	XBuffer XBufStr;
 	XStream fh(0);
 
-	iScreen *scr = (iScreen *)iScrDisp->get_object("Loading screen");
+	iScreen *scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Loading screen");
 	iScreenObject *obj, *obj1;
 	if (!scr)
 		return;
@@ -3656,7 +3615,7 @@ void iPrepareSaveNames(void) {
 }
 
 void iUpdateServersList() {
-	iEvLineID = 1;
+	vangers::legacy::ev_line_id() = 1;
 	iArmConnectCancel();
 	avaible_servers.find_servers_in_the_internet(iGetOptionValueCHR(iHOST_NAME), iServerPort);
 	const bool cancelled = XSocketWasCancelled();
@@ -3665,12 +3624,12 @@ void iUpdateServersList() {
 	iInitServersList();
 	if (cancelled) {
 		// Return to the connection screen instead of an empty server list.
-		iEvLineID = 101;
+		vangers::legacy::ev_line_id() = 101;
 		return;
 	}
 	if (!network_last_connect_error.empty()) {
 		iShowConnectError();
-		iEvLineID = 101;
+		vangers::legacy::ev_line_id() = 101;
 	}
 }
 
@@ -3682,7 +3641,7 @@ void iInitServersList() {
 	XBuffer XBuf;
 	ServerFindChain *p;
 
-	scr = (iScreen *)iScrDisp->get_object("iSearch server screen");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("iSearch server screen");
 	if (!scr)
 		return;
 
@@ -3745,22 +3704,22 @@ void iConnect2Server(void) {
 		p = p->next;
 	}
 	if (!p)
-		iEvLineID = 1;
+		vangers::legacy::ev_line_id() = 1;
 	else {
 		iArmConnectCancel();
 		const int result = NetInit(p);
 		iDisarmConnectCancel();
 		if (result > 0) {
-			iEvLineID = 2;
+			vangers::legacy::ev_line_id() = 2;
 		} else if (result < 0) {
-			iEvLineID = 100; // cancelled by the user
+			vangers::legacy::ev_line_id() = 100; // cancelled by the user
 		} else {
 			if (!network_last_connect_error.empty()) {
 				iShowConnectError();
 				// Stay on the connection screen so the player can retry.
-				iEvLineID = 100;
+				vangers::legacy::ev_line_id() = 100;
 			} else {
-				iEvLineID = 1; // ordinary connection failure -> Failed screen
+				vangers::legacy::ev_line_id() = 1; // ordinary connection failure -> Failed screen
 			}
 		}
 	}
@@ -3790,7 +3749,7 @@ void iMapShot(void) {
 	fh.open(XBuf.address(), XS_OUT);
 
 	p = new unsigned char[I_RES_X * I_RES_Y];
-	get_buf(iScreenOffs, 0, I_RES_X, I_RES_Y, p);
+	get_buf(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y, p);
 
 	fh < (short)I_RES_X < (short)I_RES_Y;
 	fh.write(p, I_RES_X * I_RES_Y);
@@ -3865,12 +3824,12 @@ void iSoundQuant(int value) {
 
 void iInitControlKey(int id, int num) {
 	// Stalkerg
-	if (iScreenLastInput == SDL_SCANCODE_ESCAPE) {
+	if (vangers::legacy::screen_last_input() == SDL_SCANCODE_ESCAPE) {
 		return;
 	}
 	// std::cout<<"iInitControlKey id:"<<id<<" num:"<<num<<std::endl;
-	iSetControlCode(id, iScreenLastInput, num);
-	iDeleteControl(iScreenLastInput, id * iKEY_OBJECT_SIZE + num);
+	iSetControlCode(id, vangers::legacy::screen_last_input(), num);
+	iDeleteControl(vangers::legacy::screen_last_input(), id * iKEY_OBJECT_SIZE + num);
 }
 
 void iDeleteControlKey(int id, int num) {
@@ -3890,7 +3849,7 @@ void iDeleteControlKey(int id, int num) {
 }
 
 int getWID(void) {
-	return aScrDisp->wMap->world_ptr[aScrDisp->curLocData->WorldID]->uvsID;
+	return vangers::legacy::act_int_dispatcher()->wMap->world_ptr[vangers::legacy::act_int_dispatcher()->curLocData->WorldID]->uvsID;
 }
 
 void iInitKeepOptions(void) {
@@ -3905,14 +3864,14 @@ void iInitKeepOptions(void) {
 		p = (iScreenObject *)iGetObject("Graphics screen", "CleanUpObj");
 		if (p)
 			p->flags &= ~OBJ_LOCKED;
-		KeepON = 1;
+		vangers::legacy::keep_on() = 1;
 	} else {
 		iSetOptionValueCHR(iKEEP_IN_USE, "");
 		iSetOptionValueCHR(iKEEP_CLEAN_UP, "");
 		p = (iScreenObject *)iGetObject("Graphics screen", "CleanUpObj");
 		if (p)
 			p->flags |= OBJ_LOCKED;
-		KeepON = 0;
+		vangers::legacy::keep_on() = 0;
 	}
 }
 
@@ -3923,11 +3882,11 @@ void iKeepCleanUp(void) {
 
 void iCreateServer(void) {
 	if (KDWIN::create_server(iServerPort)) {
-		iEvLineID = 2;
+		vangers::legacy::ev_line_id() = 2;
 		iFirstServerPtr = avaible_servers.first();
 		iCurServer = 0;
 	} else {
-		iEvLineID = 1;
+		vangers::legacy::ev_line_id() = 1;
 	}
 }
 
@@ -4068,16 +4027,16 @@ void iInitStrings(void) {
 #	define iMOVED_OBJ_COUNT 10
 int iMovedObjCount = 0;
 iScreenObject *iGetScreenObj(int x, int y) {
-	iScreenObject *p = (iScreenObject *)iScrDisp->curScr->objList->last;
+	iScreenObject *p = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->objList->last;
 	iMovedObjCount++;
 
 	if (iMovedObjCount < iMOVED_OBJ_COUNT) {
-		return iMovedObj;
+		return vangers::legacy::moved_object();
 	} else {
 		iMovedObjCount = 0;
 
-		if (iMovedObj && iMovedObj->CheckXY(x, y))
-			return iMovedObj;
+		if (vangers::legacy::moved_object() && vangers::legacy::moved_object()->CheckXY(x, y))
+			return vangers::legacy::moved_object();
 		while (p) {
 			if (p->CheckXY(x, y))
 				return p;
@@ -4098,9 +4057,9 @@ void iShowObjCoords(iScreenObject *p) {
 
 	XGR_Rectangle(iMOVED_OBJ_X, iMOVED_OBJ_Y, iMOVED_OBJ_SX, iMOVED_OBJ_SY, 0, 0, XGR_FILLED);
 
-	if (iMovedObj) {
-		x = iMovedObj->PosX - iScreenOffs;
-		y = iMovedObj->PosY;
+	if (vangers::legacy::moved_object()) {
+		x = vangers::legacy::moved_object()->PosX - vangers::legacy::screen_offs();
+		y = vangers::legacy::moved_object()->PosY;
 
 		iResBuf->init();
 		*iResBuf <= x < "\n" <= y;
@@ -4118,28 +4077,28 @@ void iShowObjCoords(iScreenObject *p) {
 }
 
 void iMoveMouseObj(int dx, int dy) {
-	if (!iMovedObj)
+	if (!vangers::legacy::moved_object())
 		return;
 
-	iMovedObj->putfon();
+	vangers::legacy::moved_object()->putfon();
 	iregRender(
-		iMovedObj->PosX,
-		iMovedObj->PosY,
-		iMovedObj->PosX + iMovedObj->SizeX,
-		iMovedObj->PosY + iMovedObj->SizeY
+		vangers::legacy::moved_object()->PosX,
+		vangers::legacy::moved_object()->PosY,
+		vangers::legacy::moved_object()->PosX + vangers::legacy::moved_object()->SizeX,
+		vangers::legacy::moved_object()->PosY + vangers::legacy::moved_object()->SizeY
 	);
-	put_map(iMovedObj->PosX, iMovedObj->PosY, iMovedObj->SizeX, iMovedObj->SizeY);
-	iMovedObj->flush();
+	put_map(vangers::legacy::moved_object()->PosX, vangers::legacy::moved_object()->PosY, vangers::legacy::moved_object()->SizeX, vangers::legacy::moved_object()->SizeY);
+	vangers::legacy::moved_object()->flush();
 
-	iMovedObj->PosX += dx;
-	iMovedObj->PosY += dy;
+	vangers::legacy::moved_object()->PosX += dx;
+	vangers::legacy::moved_object()->PosY += dy;
 
-	iMovedObj->nPosX += dx;
-	iMovedObj->nPosY += dy;
+	vangers::legacy::moved_object()->nPosX += dx;
+	vangers::legacy::moved_object()->nPosY += dy;
 
-	iMovedObj->getfon();
-	iMovedObj->redraw();
-	iMovedObj->flush();
+	vangers::legacy::moved_object()->getfon();
+	vangers::legacy::moved_object()->redraw();
+	vangers::legacy::moved_object()->flush();
 }
 
 int iSummaryLog = 0;
@@ -4155,12 +4114,12 @@ void iWriteScreenSummary(void) {
 		fh.open("screen.txt", XS_OUT | XS_APPEND | XS_NOREPLACE);
 	}
 
-	iScreenObject *p = (iScreenObject *)iScrDisp->curScr->objList->last;
-	fh < "\r\n// ------------ Screen: \"" < iScrDisp->curScr->ID_ptr < "\" ------------\r\n\r\n";
+	iScreenObject *p = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->curScr->objList->last;
+	fh < "\r\n// ------------ Screen: \"" < vangers::legacy::iscreen_dispatcher()->curScr->ID_ptr < "\" ------------\r\n\r\n";
 
 	while (p) {
 		iResBuf->init();
-		*iResBuf < iScrDisp->curScr->ID_ptr < "_" < p->ID_ptr;
+		*iResBuf < vangers::legacy::iscreen_dispatcher()->curScr->ID_ptr < "_" < p->ID_ptr;
 		ptr = iResBuf->address();
 		sz = strlen(ptr);
 		for (i = 0; i < sz; i++) {
@@ -4259,7 +4218,7 @@ void iInitProxyOptions(void) {
 void aciShowLocationPicture(void) {
 	int i, max_timer = 0;
 
-	max_timer = aScrDisp->curLocData->numGateShutters;
+	max_timer = vangers::legacy::act_int_dispatcher()->curLocData->numGateShutters;
 
 	if (!max_timer)
 		return;
@@ -4269,9 +4228,9 @@ void aciShowLocationPicture(void) {
 
 	XGR_Fill(0);
 	for (i = 0; i < max_timer; i++) {
-		aScrDisp->curLocData->GateShutters[i]->loadData();
-		aScrDisp->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_OPEN);
-		aScrDisp->curLocData->GateShutters[i]->Redraw();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->loadData();
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->prepare(ACI_SHUTTER_OPEN);
+		vangers::legacy::act_int_dispatcher()->curLocData->GateShutters[i]->Redraw();
 	}
 	// XGR_Flush(0,0,XGR_MAXX,XGR_MAXY);
 	i_evince_pal(iscrPal, 8);

@@ -456,8 +456,8 @@ void StaticQuant(void) // world animation quant
 	}
 
 	int dy0;
-	y0 = ViewY - TurnSideY;
-	y1 = ViewY + TurnSideY;
+	y0 = vangers::legacy::camera().view_y - TurnSideY;
+	y1 = vangers::legacy::camera().view_y + TurnSideY;
 
 	if (y0 < 0) {
 		dy0 = -y0;
@@ -466,7 +466,7 @@ void StaticQuant(void) // world animation quant
 		if (i > -1) {
 			do {
 				st = DangerSortedData[i];
-				if (abs(getDistX(st->R_curr.x, ViewX)) < TurnSideX)
+				if (abs(getDistX(st->R_curr.x, vangers::legacy::camera().view_x)) < TurnSideX)
 					((DangerDataType *)(st))->Quant();
 				i++;
 			} while (i < DngTableSize && DangerSortedData[i]->R_curr.y < y1);
@@ -478,7 +478,7 @@ void StaticQuant(void) // world animation quant
 		if (i > -1) {
 			do {
 				st = DangerSortedData[i];
-				if (abs(getDistX(st->R_curr.x, ViewX)) < TurnSideX)
+				if (abs(getDistX(st->R_curr.x, vangers::legacy::camera().view_x)) < TurnSideX)
 					((DangerDataType *)(st))->Quant();
 				i++;
 			} while (i < DngTableSize && DangerSortedData[i]->R_curr.y < y1);
@@ -491,7 +491,7 @@ void StaticQuant(void) // world animation quant
 			if (i > -1) {
 				do {
 					st = DangerSortedData[i];
-					if (abs(getDistX(st->R_curr.x, ViewX)) < TurnSideX)
+					if (abs(getDistX(st->R_curr.x, vangers::legacy::camera().view_x)) < TurnSideX)
 						((DangerDataType *)(st))->Quant();
 					i++;
 				} while (i < DngTableSize && DangerSortedData[i]->R_curr.y < y1);
@@ -504,7 +504,7 @@ void StaticQuant(void) // world animation quant
 			if (i > -1) {
 				do {
 					st = DangerSortedData[i];
-					if (abs(getDistX(st->R_curr.x, ViewX)) < TurnSideX)
+					if (abs(getDistX(st->R_curr.x, vangers::legacy::camera().view_x)) < TurnSideX)
 						((DangerDataType *)(st))->Quant();
 					i++;
 				} while (i < DngTableSize && DangerSortedData[i]->R_curr.y < y1);
@@ -515,7 +515,7 @@ void StaticQuant(void) // world animation quant
 			if (i > -1) {
 				do {
 					st = DangerSortedData[i];
-					if (abs(getDistX(st->R_curr.x, ViewX)) < TurnSideX)
+					if (abs(getDistX(st->R_curr.x, vangers::legacy::camera().view_x)) < TurnSideX)
 						((DangerDataType *)(st))->Quant();
 					i++;
 				} while (i < DngTableSize && DangerSortedData[i]->R_curr.y < y1);
@@ -574,7 +574,7 @@ void RestoreBarell(void) {
 	y1 = vMap->downLine - EXPLOSION_BARELL_RADIUS - 5;
 
 	if (y0 > y1) {
-		if (ViewY > y1)
+		if (vangers::legacy::camera().view_y > y1)
 			y1 = TOR_YSIZE - 1;
 		else
 			y0 = 0;
@@ -826,16 +826,16 @@ void LocationEngine::Open(Parser &in) {
 void LocationEngine::SoundEvent(void) {
 	if (!MLLink ||
 		abs(getDistY(
-			YCYCL(MLLink->table[MLLink->cFrame].y0 - MLLink->table[MLLink->cFrame].sy / 2), ViewY
+			YCYCL(MLLink->table[MLLink->cFrame].y0 - MLLink->table[MLLink->cFrame].sy / 2), vangers::legacy::camera().view_y
 		)) > (TurnSideY + MLLink->table[MLLink->cFrame].sy) ||
 		abs(getDistX(
-			XCYCL(MLLink->table[MLLink->cFrame].x0 - MLLink->table[MLLink->cFrame].sx / 2), ViewX
+			XCYCL(MLLink->table[MLLink->cFrame].x0 - MLLink->table[MLLink->cFrame].sx / 2), vangers::legacy::camera().view_x
 		)) > (TurnSideX + MLLink->table[MLLink->cFrame].sx))
 		return;
 	switch (SoundID) {
 	case LOCATION_SOUND_ESCAVE:
-		if (ActD.Active)
-			SOUND_ENTRANCE(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_ENTRANCE(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		break;
 	case LOCATION_SOUND_BRIDGE_THREALL:
 		SOUND_CRASH();
@@ -847,12 +847,12 @@ void LocationEngine::SoundEvent(void) {
 		SOUND_TOGGLE();
 		break;
 	case LOCATION_SOUND_STONE_GLORX:
-		if (ActD.Active)
-			SOUND_TEAR(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_TEAR(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		break;
 	case LOCATION_SOUND_CRYPT:
-		if (ActD.Active)
-			SOUND_HIDEOUT(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_HIDEOUT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		break;
 	case LOCATION_SOUND_IMPULSE:
 		SOUND_KIDPUSH();
@@ -909,11 +909,11 @@ void CyclicEngine::Quant(void) {
 		if (MLLink->isGoFinish()) {
 			if (abs(getDistY(
 					YCYCL(MLLink->table[MLLink->cFrame].y0 - MLLink->table[MLLink->cFrame].sy / 2),
-					ViewY
+					vangers::legacy::camera().view_y
 				)) > (TurnSideY + MLLink->table[MLLink->cFrame].sy) ||
 				abs(getDistX(
 					XCYCL(MLLink->table[MLLink->cFrame].x0 - MLLink->table[MLLink->cFrame].sx / 2),
-					ViewX
+					vangers::legacy::camera().view_x
 				)) > (TurnSideX + MLLink->table[MLLink->cFrame].sx))
 				return;
 			const vangers::core::CyclicTransition transition =
@@ -1003,7 +1003,7 @@ static bool is_live_remote_vanger(GeneralObject *obj) {
 static bool is_remote_player_in_current_world(int client_id) {
 	if (client_id <= 0)
 		return false;
-	GeneralObject *obj = ActD.Tail;
+	GeneralObject *obj = vangers::legacy::action_dispatcher().Tail;
 	while (obj) {
 		if (GET_STATION(obj->NetID) == client_id && is_live_remote_vanger(obj))
 			return true;
@@ -1928,24 +1928,24 @@ void DangerDataType::Quant(void) {
 				if (!RND(100 * vangers::legacy::game_time_coeff()))
 					Enable = 0;
 				else {
-					EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, 0);
-					Time = (EffD.DeformData[1].NumFrame * vangers::legacy::game_time_coeff()) - 1;
+					vangers::legacy::effect_dispatcher().CreateDeform(R_curr, DEFORM_WATER_ONLY, 0);
+					Time = (vangers::legacy::effect_dispatcher().DeformData[1].NumFrame * vangers::legacy::game_time_coeff()) - 1;
 					//						Time = 1 + RND(3);
 				};
 			} else {
 				Time--;
 				if (!(Time % (int)round(4 * vangers::legacy::game_time_coeff()))) {
-					w = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE03));
+					w = (WaterParticleObject *)(vangers::legacy::effect_dispatcher().GetObject(EFF_PARTICLE03));
 					if (w) {
 						w->CreateParticle(30, 5, 1 << 7, radius, 10, 31, 5, R_curr, 1);
-						EffD.ConnectObject(w);
+						vangers::legacy::effect_dispatcher().ConnectObject(w);
 					};
 				};
 			};
 		} else {
 			if (!RND(100 * vangers::legacy::game_time_coeff())) {
-				EffD.CreateDeform(R_curr, DEFORM_WATER_ONLY, 0);
-				Time = (EffD.DeformData[1].NumFrame * vangers::legacy::game_time_coeff()) - 1;
+				vangers::legacy::effect_dispatcher().CreateDeform(R_curr, DEFORM_WATER_ONLY, 0);
+				Time = (vangers::legacy::effect_dispatcher().DeformData[1].NumFrame * vangers::legacy::game_time_coeff()) - 1;
 				//					Time = 1 + RND(3);
 				Enable = 1;
 			};
@@ -1997,7 +1997,7 @@ void DangerDataType::Quant(void) {
 			FireWork(200 * vangers::legacy::game_time_coeff(), PI / 4);
 			break;
 		case WORLD_THREALL:
-			if (!ActD.ThreallDestroy)
+			if (!vangers::legacy::action_dispatcher().ThreallDestroy)
 				FireWork(500 * vangers::legacy::game_time_coeff(), PI / 8);
 			break;
 		case WORLD_ARKONOY:
@@ -2044,7 +2044,7 @@ void DangerDataType::Quant(void) {
 			x = XCYCL(R_curr.x + (CO[a] * r >> 16));
 			y = YCYCL(R_curr.y + (SI[a] * r >> 16));
 			z = FloodLEVEL;
-			EffD.CreateParticleGenerator(
+			vangers::legacy::effect_dispatcher().CreateParticleGenerator(
 				Vector(x, y, z),
 				Vector(R_curr.x, R_curr.y, z),
 				Vector(5 - RND(10), 5 - RND(10), 0),
@@ -2060,14 +2060,14 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 	Vector vCheck;
 	//	FishWarrior* f;
 
-	if (ActD.Active && RND(rFactor) < 5) {
+	if (vangers::legacy::action_dispatcher().Active && RND(rFactor) < 5) {
 		switch (vangers::legacy::current_world()) {
 		case WORLD_THREALL:
 			p = BulletD.CreateBullet();
 			vCheck = Vector(
-						 getDistX(ActD.Active->R_curr.x, R_curr.x),
-						 getDistY(ActD.Active->R_curr.y, R_curr.y),
-						 ActD.Active->R_curr.z - R_curr.z
+						 getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x),
+						 getDistY(vangers::legacy::action_dispatcher().Active->R_curr.y, R_curr.y),
+						 vangers::legacy::action_dispatcher().Active->R_curr.z - R_curr.z
 					 ) *
 					 DBM((Angle >> 1) - (int)(RND(Angle)), Z_AXIS);
 
@@ -2125,15 +2125,15 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 					); // decrease speed
 			}
 
-			if (ActD.Active)
-				SOUND_THUNDER(getDistX(ActD.Active->R_curr.x, R_curr.x))
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_THUNDER(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 			break;
 		case WORLD_ARKONOY:
 			p = BulletD.CreateBullet();
 			vCheck = Vector(
-						 getDistX(ActD.Active->R_curr.x, R_curr.x),
-						 getDistY(ActD.Active->R_curr.y, R_curr.y),
-						 ActD.Active->R_curr.z - R_curr.z
+						 getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x),
+						 getDistY(vangers::legacy::action_dispatcher().Active->R_curr.y, R_curr.y),
+						 vangers::legacy::action_dispatcher().Active->R_curr.z - R_curr.z
 					 ) *
 					 DBM((Angle >> 1) - (int)(RND(Angle)), Z_AXIS);
 			p->Owner = NULL;
@@ -2145,7 +2145,7 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 					Vector(
 						XCYCL(vCheck.x + R_curr.x), YCYCL(vCheck.y + R_curr.y), R_curr.z + vCheck.z
 					),
-					ActD.Active,
+					vangers::legacy::action_dispatcher().Active,
 					&GameBulletData[WD_BULLET_EYE_TERROR]
 				);
 			} else {
@@ -2154,7 +2154,7 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 					Vector(
 						XCYCL(vCheck.x + R_curr.x), YCYCL(vCheck.y + R_curr.y), R_curr.z + vCheck.z
 					),
-					ActD.Active,
+					vangers::legacy::action_dispatcher().Active,
 					&GameBulletData[WD_BULLET_EYE_TERROR],
 					NULL,
 					-3
@@ -2164,9 +2164,9 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 		case WORLD_XPLO:
 			p = BulletD.CreateBullet();
 			vCheck = Vector(
-						 getDistX(ActD.Active->R_curr.x, R_curr.x),
-						 getDistY(ActD.Active->R_curr.y, R_curr.y),
-						 ActD.Active->R_curr.z - R_curr.z
+						 getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x),
+						 getDistY(vangers::legacy::action_dispatcher().Active->R_curr.y, R_curr.y),
+						 vangers::legacy::action_dispatcher().Active->R_curr.z - R_curr.z
 					 ) *
 					 DBM((Angle >> 1) - (int)(RND(Angle)), Z_AXIS);
 			p->Owner = NULL;
@@ -2174,16 +2174,16 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 			p->CreateBullet(
 				Vector(R_curr.x, R_curr.y, radius + R_curr.z),
 				Vector(XCYCL(vCheck.x + R_curr.x), YCYCL(vCheck.y + R_curr.y), R_curr.z + vCheck.z),
-				ActD.Active,
+				vangers::legacy::action_dispatcher().Active,
 				&GameBulletData[WD_BULLET_XPLORATOR]
 			);
 			break;
 		case WORLD_BOOZEENA:
 			p = BulletD.CreateBullet();
 			vCheck = Vector(
-						 getDistX(ActD.Active->R_curr.x, R_curr.x),
-						 getDistY(ActD.Active->R_curr.y, R_curr.y),
-						 ActD.Active->R_curr.z - R_curr.z
+						 getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x),
+						 getDistY(vangers::legacy::action_dispatcher().Active->R_curr.y, R_curr.y),
+						 vangers::legacy::action_dispatcher().Active->R_curr.z - R_curr.z
 					 ) *
 					 DBM((Angle >> 1) - (int)(RND(Angle)), Z_AXIS);
 			p->Owner = NULL;
@@ -2194,8 +2194,8 @@ void DangerDataType::FireWork(int rFactor, int Angle) {
 				NULL,
 				&GameBulletData[WD_BULLET_OTHER]
 			);
-			if (ActD.Active)
-				SOUND_THUNDER(getDistX(ActD.Active->R_curr.x, R_curr.x))
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_THUNDER(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 			break;
 		};
 	};
@@ -2421,9 +2421,9 @@ void TntCreature::Quant(void) {
 					Time = DelayHeight;
 					CurrentHeight++;
 					TntClone->setPhase(CurrentHeight, 0);
-					if (ActD.Active && abs(getDistY(R_curr.y, ViewY)) - (radius << 1) < TurnSideY &&
-						abs(getDistX(R_curr.x, ViewX)) - (radius << 1) < TurnSideX)
-						SOUND_GROW(getDistX(ActD.Active->R_curr.x, R_curr.x))
+					if (vangers::legacy::action_dispatcher().Active && abs(getDistY(R_curr.y, vangers::legacy::camera().view_y)) - (radius << 1) < TurnSideY &&
+						abs(getDistX(R_curr.x, vangers::legacy::camera().view_x)) - (radius << 1) < TurnSideX)
+						SOUND_GROW(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 				} else
 					Time--;
 			} else {
@@ -2445,8 +2445,8 @@ void TntCreature::Quant(void) {
 					break;
 				case 1:
 					if (RND(1000) < 5 &&
-						abs(getDistY(R_curr.y, ViewY)) - (radius << 1) < TurnSideY &&
-						abs(getDistX(R_curr.x, ViewX)) - (radius << 1) < TurnSideX)
+						abs(getDistY(R_curr.y, vangers::legacy::camera().view_y)) - (radius << 1) < TurnSideY &&
+						abs(getDistX(R_curr.x, vangers::legacy::camera().view_x)) - (radius << 1) < TurnSideX)
 						TouchTime = TntLinkDelay;
 					break;
 				};
@@ -2466,11 +2466,11 @@ void TntCreature::Destroy(void) {
 		CurrentHeight = 0;
 		TntClone->setPhase(CurrentHeight, 1);
 		MapD.CreateCrater(R_curr, MAP_POINT_CRATER06, radius + 10);
-		EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL04, NULL, 1 << 8, 0);
+		vangers::legacy::effect_dispatcher().CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL04, NULL, 1 << 8, 0);
 		TouchTime = 0;
 		Time = DestroyDelay;
-		if (ActD.Active)
-			SOUND_BARREL_DESTROY(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_BARREL_DESTROY(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 
 		/*			CurrentHeight = 0;
 					TntClone->setPhase(CurrentHeight,0);
@@ -2509,7 +2509,7 @@ void TntCreature::Destroy(void) {
 				g->Owner = NULL;
 			};
 
-			p = (Object *)(ActD.Tail);
+			p = (Object *)(vangers::legacy::action_dispatcher().Tail);
 			while (p) {
 				if (p->Visibility == VISIBLE) {
 					vCheck = Vector(
@@ -2550,7 +2550,7 @@ void TntCreature::Destroy(void) {
 				g->Owner = NULL;
 			};
 
-			p = (Object *)(ActD.Tail);
+			p = (Object *)(vangers::legacy::action_dispatcher().Tail);
 			while (p) {
 				if (p->Visibility == VISIBLE) {
 					vCheck = Vector(
@@ -2591,7 +2591,7 @@ void TntCreature::Destroy(void) {
 				g->Owner = NULL;
 			};
 
-			p = (Object *)(ActD.Tail);
+			p = (Object *)(vangers::legacy::action_dispatcher().Tail);
 			while (p) {
 				if (p->Visibility == VISIBLE) {
 					vCheck = Vector(
@@ -2736,7 +2736,7 @@ void TntCreature::Touch(GeneralObject *obj) {
 
 void TntCreature::NetEvent(void) {
 	NETWORK_IN_STREAM > NetTime;
-	if (!HideFlag && NetTime > NetGlobalTime)
+	if (!HideFlag && NetTime > vangers::legacy::net_global_time())
 		NetDestroy(0);
 };
 
@@ -2746,7 +2746,7 @@ void TntCreature::NetQuant(bool legacy_static_tick) {
 
 	if (TntClone->NetQuickCheck(R_curr.x, R_curr.y, radius)) {
 		if (HideFlag) {
-			if (NetTime > NetGlobalTime) {
+			if (NetTime > vangers::legacy::net_global_time()) {
 				TntClone->setPhase(0, 1);
 				if (vangers::legacy::current_world() == WORLD_GLORX)
 					ClearBarell(R_curr.x, R_curr.y, radius, 83, R_curr.z);
@@ -2774,7 +2774,7 @@ void TntCreature::NetQuant(bool legacy_static_tick) {
 			if (TouchTime <= 0)
 				NetDestroy();
 		} else {
-			if (NetTime < NetGlobalTime) {
+			if (NetTime < vangers::legacy::net_global_time()) {
 				if (CurrentHeight < MaxHeight) {
 					if (legacy_static_tick) {
 						if (Time <= 0) {
@@ -2824,13 +2824,13 @@ void TntCreature::NetDestroy(int fl) {
 		CurrentHeight = 0;
 		TntClone->setPhase(CurrentHeight, 1);
 		MapD.CreateCrater(R_curr, MAP_POINT_CRATER06, radius + 10);
-		EffD.CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL04, NULL, 1 << 8, 0);
+		vangers::legacy::effect_dispatcher().CreateFireBall(R_curr + Vector(0, 0, 20), DT_FIRE_BALL04, NULL, 1 << 8, 0);
 
 		TouchTime = 0;
 		Time = 0;
-		NetTime = NetGlobalTime + (DestroyDelay * 256 / 15);
-		if (ActD.Active)
-			SOUND_BARREL_DESTROY(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		NetTime = vangers::legacy::net_global_time() + (DestroyDelay * 256 / 15);
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_BARREL_DESTROY(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 
 		if (fl) {
 			NETWORK_OUT_STREAM.update_object(NetID, R_curr.x, R_curr.y);
@@ -2856,7 +2856,7 @@ void TntCreature::NetDestroy(int fl) {
 				g->Owner = NULL;
 			};
 
-			p = (Object *)(ActD.Tail);
+			p = (Object *)(vangers::legacy::action_dispatcher().Tail);
 			while (p) {
 				if (p->Visibility == VISIBLE) {
 					vCheck = Vector(
@@ -2897,7 +2897,7 @@ void TntCreature::NetDestroy(int fl) {
 				g->Owner = NULL;
 			};
 
-			p = (Object *)(ActD.Tail);
+			p = (Object *)(vangers::legacy::action_dispatcher().Tail);
 			while (p) {
 				if (p->Visibility == VISIBLE) {
 					vCheck = Vector(
@@ -2938,7 +2938,7 @@ void TntCreature::NetDestroy(int fl) {
 				g->Owner = NULL;
 			};
 
-			p = (Object *)(ActD.Tail);
+			p = (Object *)(vangers::legacy::action_dispatcher().Tail);
 			while (p) {
 				if (p->Visibility == VISIBLE) {
 					vCheck = Vector(
@@ -3028,12 +3028,12 @@ void TntStaticObject::Touch(GeneralObject *obj) {
 
 		//		EffD.CreateExplosion(R_curr,EFF_EXPLOSION01,0,3 << 14,0);
 		//		EffD.CreateFireBall(R_curr,DT_FIRE_BALL04,NULL,1 << 10,0);
-		EffD.CreateFireBall(R_curr, DT_FIRE_BALL04, NULL, 1 << 8, 0);
+		vangers::legacy::effect_dispatcher().CreateFireBall(R_curr, DT_FIRE_BALL04, NULL, 1 << 8, 0);
 
 		MapD.CreateCrater(R_curr, DestroyType, TNT_CRATER_RADIUS);
 		Enable = 0;
 		r = radius * 4;
-		p = (ActionUnit *)(ActD.Tail);
+		p = (ActionUnit *)(vangers::legacy::action_dispatcher().Tail);
 		while (p) {
 			if (p->Visibility == VISIBLE) {
 				vDir.y = getDistY(p->R_curr.y, R_curr.y);

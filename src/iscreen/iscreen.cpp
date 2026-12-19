@@ -30,25 +30,15 @@
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
 #ifdef _LEGACY_VS_DEBUG
-extern int iBoundsLog;
 #endif
 
-extern int iMouseX;
-extern int iMouseY;
 
-extern int actIntLog;
-extern actIntDispatcher *aScrDisp;
-extern unsigned char *aciCurColorScheme;
 
 extern const char *AVInotFound;
 
-extern int iFrameFlag;
 
-extern iScreenOption **iScrOpt;
 
 extern XBuffer *iResBuf;
-extern const char *iVideoPath;
-extern const char *iVideoPathDefault;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
@@ -189,8 +179,6 @@ void map_rectangle(int x, int y, int sx, int sy, int col);
 
 #define iAVI_NULL_LEV 12
 
-iScreenDispatcher *iScrDisp = nullptr;
-iScreenEventCommand *CurEvComm;
 
 char *iMemHeap;
 unsigned iHeapOffs = 0;
@@ -198,24 +186,16 @@ unsigned iHeapSize = 0;
 
 char *BackupStr;
 
-int iScreenOffs = 0;
-int iScreenOffsDelta = 0;
-int iScreenTargetOffs = 0;
-bool (*iLayoutEscaveInputHook)(int code, int x, int y) = nullptr;
-int iScreenLastInput = 0;
 
-int aciCurCredits06 = 0;
 
-int EventFlag = 0;
 
-int iEvLineID = 0;
 
 int getCurIScreenId() {
-	return iScrDisp == nullptr || iScrDisp->curScr == nullptr ? 0 : iScrDisp->curScr->ID;
+	return vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr ? 0 : vangers::legacy::iscreen_dispatcher()->curScr->ID;
 }
 
 int getCurIScreenX() {
-	return iScrDisp == nullptr || iScrDisp->curScr == nullptr ? 0 : iScrDisp->curScr->ScreenOffs;
+	return vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr ? 0 : vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs;
 }
 
 iListElement::iListElement(void) {
@@ -803,13 +783,13 @@ void iAVIElement::load(void) {
 		flags &= ~AVI_STOPPED;
 
 		iResBuf->init();
-		*iResBuf < iVideoPathDefault < avi_name;
+		*iResBuf < vangers::legacy::video_path_default() < avi_name;
 
 		if (!AVIopen(
 				iResBuf->address(), AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE, 0, &data
 			)) {
 			iResBuf->init();
-			*iResBuf < iVideoPath < avi_name;
+			*iResBuf < vangers::legacy::video_path() < avi_name;
 			if (!AVIopen(
 					iResBuf->address(),
 					AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
@@ -817,7 +797,7 @@ void iAVIElement::load(void) {
 					&data
 				)) {
 				iResBuf->init();
-				*iResBuf < iVideoPath < iEMPTY_AVI;
+				*iResBuf < vangers::legacy::video_path() < iEMPTY_AVI;
 				if (!AVIopen(
 						iResBuf->address(),
 						AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
@@ -1444,7 +1424,7 @@ void iScreenObject::init(void) {
 		}
 		if (!p->SizeY) {
 			if (p->type == I_STRING_ELEM)
-				p->SizeY = HFntTable[((iStringElement *)p)->font]->SizeY;
+				p->SizeY = vangers::legacy::hfont_table()[((iStringElement *)p)->font]->SizeY;
 			else {
 				if (p->type == I_SCROLLER_ELEM) {
 					switch (((iScrollerElement *)p)->dir) {
@@ -1469,7 +1449,7 @@ void iScreenObject::init(void) {
 		}
 		if (p->type == I_AVI_ELEM) {
 			iResBuf->init();
-			*iResBuf < iVideoPathDefault < ((iAVIElement *)p)->avi_name;
+			*iResBuf < vangers::legacy::video_path_default() < ((iAVIElement *)p)->avi_name;
 			if (!AVIopen(
 					iResBuf->address(),
 					AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
@@ -1477,7 +1457,7 @@ void iScreenObject::init(void) {
 					&(((iAVIElement *)p)->data)
 				)) {
 				iResBuf->init();
-				*iResBuf < iVideoPath < ((iAVIElement *)p)->avi_name;
+				*iResBuf < vangers::legacy::video_path() < ((iAVIElement *)p)->avi_name;
 				if (!AVIopen(
 						iResBuf->address(),
 						AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
@@ -1485,7 +1465,7 @@ void iScreenObject::init(void) {
 						&(((iAVIElement *)p)->data)
 					)) {
 					iResBuf->init();
-					*iResBuf < iVideoPath < iEMPTY_AVI;
+					*iResBuf < vangers::legacy::video_path() < iEMPTY_AVI;
 					if (!AVIopen(
 							iResBuf->address(),
 							AVI_NOTIMER | AVI_NODRAW | AVI_LOOPING | AVI_NOPALETTE,
@@ -1627,7 +1607,7 @@ void iScreenObject::init(void) {
 void iScreenObject::flush(void) {
 	int x0, x1, sx;
 	if (FlushX == -1) {
-		x0 = PosX - iScreenOffs;
+		x0 = PosX - vangers::legacy::screen_offs();
 		x1 = x0 + SizeX;
 
 		if (x0 < 0)
@@ -1640,7 +1620,7 @@ void iScreenObject::flush(void) {
 		if (sx > 0)
 			XGR_Flush(x0, PosY, sx, SizeY);
 	} else {
-		x0 = FlushX - iScreenOffs;
+		x0 = FlushX - vangers::legacy::screen_offs();
 		x1 = x0 + FlushSX;
 
 		if (x0 < 0)
@@ -1750,7 +1730,7 @@ iListElement *iScreenDispatcher::get_object(const char *p) {
 void iScreen::add_object(iScreenObject *p) {
 	iObjID *id;
 	iListElement *obj;
-	if (iScrDisp->check_id((char *)p->ID_ptr.c_str()))
+	if (vangers::legacy::iscreen_dispatcher()->check_id((char *)p->ID_ptr.c_str()))
 		ErrH.Abort("Duplicate object ID...", XERR_USER, 0, p->ID_ptr.c_str());
 
 	if (check_id((char *)p->ID_ptr.c_str())) {
@@ -1792,22 +1772,22 @@ void iScreen::HandleEvent(iScreenEvent *ev) {
 	if (!(ev->flags & EV_ACTIVE)) {
 		ev->flags |= EV_ACTIVE;
 		ev->cur_time = 0;
-		iScrDisp->ActiveEv = ev;
+		vangers::legacy::iscreen_dispatcher()->ActiveEv = ev;
 		SOUND_SELECT();
 	}
 }
 
 bool iScreen::HandlePrimaryAction(iScreenObject *target) {
-	if (!target || iScrDisp->ActiveEv)
+	if (!target || vangers::legacy::iscreen_dispatcher()->ActiveEv)
 		return false;
 
 	iScreenEvent *event = (iScreenEvent *)target->EventList->last;
-	while (event && !iScrDisp->ActiveEv) {
+	while (event && !vangers::legacy::iscreen_dispatcher()->ActiveEv) {
 		if (bool(target->flags & OBJ_LOCKED) == bool(event->flags & EV_IF_LOCKED) &&
 			(!(event->flags & EV_IF_SELECTED) || target->flags & OBJ_SELECTED) &&
 			(!(event->flags & EV_IF_NOT_SELECTED) || !(target->flags & OBJ_SELECTED))) {
 			iListElement *code = event->codes->last;
-			while (code && !iScrDisp->ActiveEv) {
+			while (code && !vangers::legacy::iscreen_dispatcher()->ActiveEv) {
 				if (((iScanCode *)code)->code == iMOUSE_LEFT_PRESS_CODE)
 					HandleEvent(event);
 				code = code->prev;
@@ -1816,7 +1796,7 @@ bool iScreen::HandlePrimaryAction(iScreenObject *target) {
 		event = (iScreenEvent *)event->prev;
 	}
 
-	return iScrDisp->ActiveEv != NULL;
+	return vangers::legacy::iscreen_dispatcher()->ActiveEv != NULL;
 }
 
 static bool has_primary_mouse_action(iScreenObject *obj) {
@@ -1842,7 +1822,7 @@ static bool is_focused_object(iScreenObject *obj) {
 }
 
 static void move_cursor_to_focus(iScreenObject *obj) {
-	int x = obj->PosX + obj->SizeX / 2 - iScreenOffs;
+	int x = obj->PosX + obj->SizeX / 2 - vangers::legacy::screen_offs();
 	int y = obj->PosY + obj->SizeY / 2;
 	if (x < 0)
 		x = 0;
@@ -1865,17 +1845,17 @@ void iScreen::CheckScanCode(int sc) {
 
 	if (sc < 0) {
 		mouse_sc = 1;
-		x = iMouseX + iScreenOffs;
-		y = iMouseY;
+		x = vangers::legacy::mouse_x() + vangers::legacy::screen_offs();
+		y = vangers::legacy::mouse_y();
 	}
 
-	const bool focused_confirmation = !actIntLog && !mouse_sc &&
+	const bool focused_confirmation = !vangers::legacy::act_int_log() && !mouse_sc &&
 									  (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_SPACE) &&
 									  is_focused_object(curObj);
 
 	obj = (iScreenObject *)objList->last;
 	while (obj) {
-		if (!iScrDisp->ActiveEv) {
+		if (!vangers::legacy::iscreen_dispatcher()->ActiveEv) {
 			if ((!focused_confirmation || obj == curObj) && (!mouse_sc || obj->CheckXY(x, y))) {
 				p = (iScreenEvent *)obj->EventList->last;
 				while (p) {
@@ -1895,7 +1875,7 @@ void iScreen::CheckScanCode(int sc) {
 		obj = (iScreenObject *)obj->prev;
 	}
 
-	if (!iScrDisp->ActiveEv) {
+	if (!vangers::legacy::iscreen_dispatcher()->ActiveEv) {
 		p = (iScreenEvent *)EventList->last;
 		while (p) {
 			cd = p->codes->last;
@@ -1920,24 +1900,24 @@ void iScreen::CheckScanCode(int sc) {
 
 	// A focused object without an explicit keyboard action uses its existing
 	// primary mouse action for keyboard and gamepad confirmation.
-	if (!iScrDisp->ActiveEv && !mouse_sc && is_focused_object(curObj) &&
+	if (!vangers::legacy::iscreen_dispatcher()->ActiveEv && !mouse_sc && is_focused_object(curObj) &&
 		(sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_SPACE)) {
 		if (selected_scroller)
 			selected_scroller->keyboard_delta = 1;
 		HandlePrimaryAction(curObj);
-		if (!iScrDisp->ActiveEv && selected_scroller)
+		if (!vangers::legacy::iscreen_dispatcher()->ActiveEv && selected_scroller)
 			selected_scroller->keyboard_delta = 0;
 	}
 
 	// Left/right changes a focused option in place. Scrollers retain their
 	// existing event, including the setting-specific update callback.
-	if (!iScrDisp->ActiveEv && !mouse_sc && is_focused_object(curObj) &&
+	if (!vangers::legacy::iscreen_dispatcher()->ActiveEv && !mouse_sc && is_focused_object(curObj) &&
 		(sc == SDL_SCANCODE_LEFT || sc == SDL_SCANCODE_RIGHT) &&
 		(selected_scroller || curObj->flags & OBJ_TRIGGER)) {
 		if (selected_scroller)
 			selected_scroller->keyboard_delta = sc == SDL_SCANCODE_LEFT ? -1 : 1;
 		HandlePrimaryAction(curObj);
-		if (!iScrDisp->ActiveEv && selected_scroller)
+		if (!vangers::legacy::iscreen_dispatcher()->ActiveEv && selected_scroller)
 			selected_scroller->keyboard_delta = 0;
 	}
 
@@ -1946,7 +1926,7 @@ void iScreen::CheckScanCode(int sc) {
 	// advances to the nearest row first, while horizontal navigation stays in
 	// the current row first. Wrap at the edge so every options screen can be
 	// traversed cyclically.
-	if (!iScrDisp->ActiveEv && !mouse_sc && is_focused_object(curObj) &&
+	if (!vangers::legacy::iscreen_dispatcher()->ActiveEv && !mouse_sc && is_focused_object(curObj) &&
 		(sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_LEFT ||
 			sc == SDL_SCANCODE_RIGHT || sc == SDL_SCANCODE_TAB)) {
 		const int navigation_sc = sc == SDL_SCANCODE_TAB ? SDL_SCANCODE_DOWN : sc;
@@ -2037,12 +2017,12 @@ void iScreen::CheckScanCode(int sc) {
 		if (next_obj) {
 			curObj->flags &= ~OBJ_SELECTED;
 			curObj->curHeightScale = curObj->flags & OBJ_SELECTABLE ? I_UNSELECT_SCALE : 256;
-			iScrDisp->set_obj_redraw(curObj);
+			vangers::legacy::iscreen_dispatcher()->set_obj_redraw(curObj);
 
 			curObj = next_obj;
 			curObj->flags |= OBJ_SELECTED;
 			curObj->curHeightScale = 256;
-			iScrDisp->set_obj_redraw(curObj);
+			vangers::legacy::iscreen_dispatcher()->set_obj_redraw(curObj);
 			if (!(curObj->flags & OBJ_SELECTABLE))
 				move_cursor_to_focus(curObj);
 			SOUND_SELECT();
@@ -2076,9 +2056,9 @@ void iScreen::prepare(void) {
 	}
 	XGR_MouseSetPromptData(promptData);
 	XGR_MouseObj.PromptDeltaX = ScreenOffs;
-	if (actIntLog)
+	if (vangers::legacy::act_int_log())
 		XGR_MouseObj.PromptColor =
-			aciCurColorScheme[FM_SELECT_START] | (aciCurColorScheme[FM_SELECT_SIZE] << 16);
+			vangers::legacy::cur_color_scheme()[FM_SELECT_START] | (vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE] << 16);
 }
 
 void iScreenDispatcher::HandleEvent(iScreenEvent *ev) {
@@ -2106,8 +2086,8 @@ void iScreenDispatcher::CheckScanCode(int sc) {
 
 	if (sc < 0) {
 		mouse_sc = 1;
-		x = iMouseX + iScreenOffs;
-		y = iMouseY;
+		x = vangers::legacy::mouse_x() + vangers::legacy::screen_offs();
+		y = vangers::legacy::mouse_y();
 	}
 
 	if (!(curScr->flags & iSCR_BLOCK_GLOBAL_OBJ)) {
@@ -2218,16 +2198,16 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 
 	cm = (iScreenEventCommand *)p->CommSeq->last;
 	while (cm) {
-		if (!(p->flags & EV_MULTI_LINE) || !cm->LineID || cm->LineID == iEvLineID) {
+		if (!(p->flags & EV_MULTI_LINE) || !cm->LineID || cm->LineID == vangers::legacy::ev_line_id()) {
 			if (cm->time + cm->start_time == p->cur_time + 1) {
-				EventFlag = cm->EvType;
-				CurEvComm = cm;
+				vangers::legacy::event_flag() = cm->EvType;
+				vangers::legacy::current_event_command() = cm;
 			}
 			if (cm->start_time == p->cur_time) {
-				EventFlag = cm->EvType;
-				CurEvComm = cm;
+				vangers::legacy::event_flag() = cm->EvType;
+				vangers::legacy::current_event_command() = cm;
 				i_preExtQuant();
-				EventFlag = 0;
+				vangers::legacy::event_flag() = 0;
 			}
 
 			if (cm->start_time == p->cur_time) {
@@ -2245,7 +2225,7 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					break;
 				case EV_RESET_TEXTS:
 					curText = NULL;
-					iEvLineID = iTEXT_NORMAL;
+					vangers::legacy::ev_line_id() = iTEXT_NORMAL;
 					break;
 				case EV_NEXT_TEXT:
 					if (copy_text_next((iScreen *)cm->obj, cm->value))
@@ -2328,7 +2308,7 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					break;
 				case EV_EXT_SCREEN_JUMP:
 					curScr->free_data();
-					curScr = iScrDisp->get_ext_screen(cm->pvalue);
+					curScr = vangers::legacy::iscreen_dispatcher()->get_ext_screen(cm->pvalue);
 					if (!curScr)
 						ErrH.Abort("Can't find screen...", XERR_USER, 0, cm->pvalue);
 
@@ -2410,8 +2390,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 							scl->scale_delta = -512 / cm->time;
 						else
 							scl->scale_delta = 0;
-					} else if (scl->check_xy(iMouseX + iScreenOffs, iMouseY)) {
-						scl->change_val(iMouseX + iScreenOffs, iMouseY);
+					} else if (scl->check_xy(vangers::legacy::mouse_x() + vangers::legacy::screen_offs(), vangers::legacy::mouse_y())) {
+						scl->change_val(vangers::legacy::mouse_x() + vangers::legacy::screen_offs(), vangers::legacy::mouse_y());
 						scl->scale_delta =
 							(scl->Value > scl->prevValue) ? 512 / cm->time : -512 / cm->time;
 					} else {
@@ -2494,7 +2474,7 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					aci_SendEvent((cm->value & 0xFFFF) + ACI_MAX_EVENT, (cm->value >> 16) & 0xFFFF);
 					break;
 				case EV_SET_LINE_ID:
-					iEvLineID = cm->value;
+					vangers::legacy::ev_line_id() = cm->value;
 					break;
 				case EV_END_EVENT:
 					p->cur_time = p->time;
@@ -2592,9 +2572,9 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					set_scr_redraw(curScr);
 					break;
 				case EV_EXIT:
-					if (!actIntLog || (aScrDisp->curMatrix || !cm->value)) {
-						iScrDisp->flags |= SD_EXIT;
-						iScrDisp->ret_val = cm->value;
+					if (!vangers::legacy::act_int_log() || (vangers::legacy::act_int_dispatcher()->curMatrix || !cm->value)) {
+						vangers::legacy::iscreen_dispatcher()->flags |= SD_EXIT;
+						vangers::legacy::iscreen_dispatcher()->ret_val = cm->value;
 					}
 					break;
 				case EV_CHANGE_SCROLLER:
@@ -2655,7 +2635,7 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 void iScreenDispatcher::free_mem(void) {
 	iScreenObject *obj;
 
-	if (!actIntLog) {
+	if (!vangers::legacy::act_int_log()) {
 		obj = (iScreenObject *)ObjHeap->last;
 		while (obj) {
 			obj->free_data();
@@ -2673,7 +2653,7 @@ void iScreenDispatcher::alloc_mem(void) {
 
 	_iALLOC_HEAP_(I_MEM_HEAP_SIZE, char);
 
-	if (!actIntLog) {
+	if (!vangers::legacy::act_int_log()) {
 		obj = (iScreenObject *)ObjHeap->last;
 		while (obj) {
 			obj->load_data();
@@ -2852,7 +2832,7 @@ void iScreen::init(void) {
 			if (ec->objType != I_ABSENT) {
 				p = get_object(ec->tmp_objID);
 				if (!p)
-					p = iScrDisp->get_object(ec->tmp_objID);
+					p = vangers::legacy::iscreen_dispatcher()->get_object(ec->tmp_objID);
 				if (!p)
 					ErrH.Abort("Can't find object...", XERR_USER, 0, ec->tmp_objID);
 				ec->obj = p;
@@ -2870,7 +2850,7 @@ void iScreen::init(void) {
 				if (ec->objType != I_ABSENT) {
 					p = get_object(ec->tmp_objID);
 					if (!p)
-						p = iScrDisp->get_object(ec->tmp_objID);
+						p = vangers::legacy::iscreen_dispatcher()->get_object(ec->tmp_objID);
 					if (!p)
 						ErrH.Abort("Can't find object...", XERR_USER, 0, ec->tmp_objID);
 					ec->obj = p;
@@ -3204,7 +3184,7 @@ void iScreenDispatcher::input_string_quant(void) {
 	switch (ActiveEl->type) {
 	case I_STRING_ELEM:
 		ptr = (unsigned char *)(((iStringElement *)ActiveEl)->string);
-		hfnt = HFntTable[(((iStringElement *)ActiveEl)->font)];
+		hfnt = vangers::legacy::hfont_table()[(((iStringElement *)ActiveEl)->font)];
 		break;
 	case I_S_STRING_ELEM:
 		ptr = (unsigned char *)(((iS_StringElement *)ActiveEl)->string);
@@ -3300,7 +3280,7 @@ void iScreenDispatcher::input_string_quant(void) {
 					flags |= SD_FINISH_INPUT;
 					init_flag = 1;
 					redraw_flag = 1;
-					iScreenLastInput = k;
+					vangers::legacy::screen_last_input() = k;
 					SDL_StopTextInput(XGR_Obj.get_window());
 					break;
 				default:
@@ -3312,7 +3292,7 @@ void iScreenDispatcher::input_string_quant(void) {
 							flags |= SD_FINISH_INPUT;
 							init_flag = 1;
 							redraw_flag = 1;
-							iScreenLastInput = k;
+							vangers::legacy::screen_last_input() = k;
 							SDL_StopTextInput(XGR_Obj.get_window());
 						}
 					}
@@ -3325,7 +3305,7 @@ void iScreenDispatcher::input_string_quant(void) {
 		obj = (iScreenObject *)ActiveEl->owner;
 		obj->flags |= OBJ_REINIT;
 	} else {
-		if (iFrameFlag) {
+		if (vangers::legacy::frame_flag()) {
 			sz = strlen((char *)ptr);
 			if (ptr[sz - 1] == ' ')
 				ptr[sz - 1] = '_';
@@ -3347,59 +3327,59 @@ void iScreenDispatcher::input_string_quant(void) {
 			drwObjHeap->connect((iListElement *)tmp);
 		}
 	}
-	iFrameFlag = 0;
+	vangers::legacy::frame_flag() = 0;
 }
 
 void iScreenDispatcher::move_screen(int val, int time) {
 	int i;
 
-	iScreenOffsDelta = val / time;
-	iScreenTargetOffs = iScreenOffs + val;
+	vangers::legacy::screen_offs_delta() = val / time;
+	vangers::legacy::screen_target_offs() = vangers::legacy::screen_offs() + val;
 
 	XGR_MouseHide();
 
 	for (i = 0; i < time; i++) {
-		iScreenOffs += iScreenOffsDelta;
+		vangers::legacy::screen_offs() += vangers::legacy::screen_offs_delta();
 		if (i == time - 1) {
-			iScreenOffs = iScreenTargetOffs;
-			iScreenOffsDelta = 0;
+			vangers::legacy::screen_offs() = vangers::legacy::screen_target_offs();
+			vangers::legacy::screen_offs_delta() = 0;
 		}
-		put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+		put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 		// XGR_Flush(0,0,I_RES_X,I_RES_Y);
 		xtClearMessageQueue();
 	}
 	XGR_MouseShow();
-	XGR_MouseObj.PromptDeltaX = iScreenOffs;
+	XGR_MouseObj.PromptDeltaX = vangers::legacy::screen_offs();
 }
 
 void iScreenDispatcher::aci_move_screen(int val, int time) {
 	int i;
 
-	iScreenOffsDelta = val / time;
-	iScreenTargetOffs = iScreenOffs + val;
+	vangers::legacy::screen_offs_delta() = val / time;
+	vangers::legacy::screen_target_offs() = vangers::legacy::screen_offs() + val;
 
 	XGR_MouseHide();
-	if (actIntLog) {
-		aScrDisp->flags &= ~AS_FULL_REDRAW;
-		aScrDisp->flags &= ~AS_FULL_FLUSH;
-		aScrDisp->i_redraw();
+	if (vangers::legacy::act_int_log()) {
+		vangers::legacy::act_int_dispatcher()->flags &= ~AS_FULL_REDRAW;
+		vangers::legacy::act_int_dispatcher()->flags &= ~AS_FULL_FLUSH;
+		vangers::legacy::act_int_dispatcher()->i_redraw();
 		redraw_quant();
-		aScrDisp->flags &= ~AS_FULL_REDRAW;
-		aScrDisp->flags &= ~AS_FULL_FLUSH;
-		aScrDisp->i_redraw();
-		aScrDisp->i_flush();
+		vangers::legacy::act_int_dispatcher()->flags &= ~AS_FULL_REDRAW;
+		vangers::legacy::act_int_dispatcher()->flags &= ~AS_FULL_FLUSH;
+		vangers::legacy::act_int_dispatcher()->i_redraw();
+		vangers::legacy::act_int_dispatcher()->i_flush();
 	}
 	for (i = 0; i < time; i++) {
-		iScreenOffs += iScreenOffsDelta;
-		put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+		vangers::legacy::screen_offs() += vangers::legacy::screen_offs_delta();
+		put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 		if (i == time - 1) {
-			iScreenOffs = iScreenTargetOffs;
-			iScreenOffsDelta = 0;
+			vangers::legacy::screen_offs() = vangers::legacy::screen_target_offs();
+			vangers::legacy::screen_offs_delta() = 0;
 		}
 		XGR_Flush(0, 0, I_RES_X, I_RES_Y);
 	}
 	XGR_MouseShow();
-	XGR_MouseObj.PromptDeltaX = iScreenOffs;
+	XGR_MouseObj.PromptDeltaX = vangers::legacy::screen_offs();
 }
 
 void iScreenDispatcher::hide_screen(iScreen *p) {
@@ -3452,13 +3432,13 @@ void iScreenDispatcher::set_obj_redraw(iScreenObject *p) {
 
 void iScreenDispatcher::move2screen(iScreen *p, int time) {
 	iScreen *cp = curScr;
-	int delta = p->ScreenOffs - iScreenOffs;
+	int delta = p->ScreenOffs - vangers::legacy::screen_offs();
 
 	curScr = p;
 	if (p != cp)
 		p->load_data();
 
-	if (actIntLog) {
+	if (vangers::legacy::act_int_log()) {
 		aci_setMatrixBorder();
 		aci_setScMatrixBorder();
 	}
@@ -3489,7 +3469,7 @@ void iScreenDispatcher::move2screen(iScreen *p, int time) {
 		flags |= (SD_GETFON | SD_END_GETFON);
 		redraw_quant();
 
-		if (actIntLog)
+		if (vangers::legacy::act_int_log())
 			aci_move_screen(delta, time);
 		else
 			move_screen(delta, time);
@@ -3604,7 +3584,7 @@ int iAVIElement::check_visible(void) {
 	iScreenObject *obj;
 	obj = (iScreenObject *)owner;
 	scr = (iScreen *)obj->owner;
-	if (iScreenOffs != scr->ScreenOffs)
+	if (vangers::legacy::screen_offs() != scr->ScreenOffs)
 		return 0;
 	return 1;
 }
@@ -3645,14 +3625,14 @@ void iScreenDispatcher::unlock_events(void) {
 }
 
 void iScreenDispatcher::key_trap(int sc) {
-	if (!actIntLog)
+	if (!vangers::legacy::act_int_log())
 		CheckScanCode(sc);
 	curScr->CheckScanCode(sc);
 }
 
 void iStringElement::init_size(void) {
 	SizeX = iStrLen((unsigned char *)string, font, space);
-	SizeY = HFntTable[font]->SizeY;
+	SizeY = vangers::legacy::hfont_table()[font]->SizeY;
 }
 
 void iS_StringElement::init_size(void) {

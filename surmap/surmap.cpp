@@ -1,3 +1,4 @@
+#include "../src/legacy/legacy_state.h"
 #include "../src/global.h"
 
 // #define SCREENSHOT
@@ -47,9 +48,6 @@ extern int RenderingLayer;
 extern int MLstatus;
 extern int MLvisi;
 extern int LayerStatus;
-extern int ViewX;
-extern int ViewY;
-extern int SlopeAngle;
 extern int height_of_object;
 extern int thickness_of_object;
 
@@ -126,7 +124,6 @@ int Quit;
 int debugging;
 XBuffer dbuf;
 
-unsigned char *palbuf, *palbufA, *palbufC, *palbufOrg;
 sqFont sysfont;
 int *SI;
 int *CO;
@@ -247,7 +244,7 @@ int xtInitApplication(void) {
 	Track.load(0);
 
 	sqInit(256 - 8);
-	sqSetPalette((char *)palbuf);
+	sqSetPalette((char *)vangers::legacy::palbuf());
 
 	KeyTrapObj = sqScr;
 	sqScr->draw();
@@ -258,7 +255,7 @@ int xtInitApplication(void) {
 	xtRegisterRuntimeObject(surmapObj);
 
 	//	XGR_MouseShow();
-	XGR_SetPal(palbuf, 0, 256);
+	XGR_SetPal(vangers::legacy::palbuf(), 0, 256);
 	return RTO_SURMAP_ID;
 }
 
@@ -301,23 +298,23 @@ void restore(void) {
 
 void PalettePrepare(void) {
 	int first = 0;
-	if (!palbufC) {
+	if (!vangers::legacy::palbuf_c()) {
 		first = 1;
-		palbufC = new unsigned char[768];
-		palbufA = new unsigned char[768];
-		palbufOrg = new unsigned char[768];
-		palbuf = palbufA;
-		memset(palbuf, 0, 768);
+		vangers::legacy::palbuf_c() = new unsigned char[768];
+		vangers::legacy::palbuf_a() = new unsigned char[768];
+		vangers::legacy::palbuf_org() = new unsigned char[768];
+		vangers::legacy::palbuf() = vangers::legacy::palbuf_a();
+		memset(vangers::legacy::palbuf(), 0, 768);
 		for (int i = 0; i < 64; i++) {
-			palbuf[(i + 1) * 3 + 0] = i;
-			palbuf[(i + 1) * 3 + 1] = i;
-			palbuf[(i + 1) * 3 + 2] = i;
+			vangers::legacy::palbuf()[(i + 1) * 3 + 0] = i;
+			vangers::legacy::palbuf()[(i + 1) * 3 + 1] = i;
+			vangers::legacy::palbuf()[(i + 1) * 3 + 2] = i;
 		}
 	}
 
 	XStream fpal(GetTargetName(vMap->paletteName), XS_IN);
-	fpal.read(palbufC, 768);
-	palbufC[0] = palbufC[1] = palbufC[2] = 0;
+	fpal.read(vangers::legacy::palbuf_c(), 768);
+	vangers::legacy::palbuf_c()[0] = vangers::legacy::palbuf_c()[1] = vangers::legacy::palbuf_c()[2] = 0;
 	//	palbufC[3*BEGCOLOR[1]] = palbufC[3*BEGCOLOR[1] + 1] = palbufC[3*BEGCOLOR[1] + 2] = 1;
 	fpal.close();
 	/*
@@ -337,16 +334,16 @@ void PalettePrepare(void) {
 	*/
 
 	for (int i = 0; i < TERRAIN_MAX; i++) {
-		palbufC[3 * BEGCOLOR[i] + 0] >>= 1;
-		palbufC[3 * BEGCOLOR[i] + 1] >>= 1;
-		palbufC[3 * BEGCOLOR[i] + 2] >>= 1;
+		vangers::legacy::palbuf_c()[3 * BEGCOLOR[i] + 0] >>= 1;
+		vangers::legacy::palbuf_c()[3 * BEGCOLOR[i] + 1] >>= 1;
+		vangers::legacy::palbuf_c()[3 * BEGCOLOR[i] + 2] >>= 1;
 	}
 
-	palbuf = palbufC;
-	memcpy(palbufOrg, palbuf, 768);
+	vangers::legacy::palbuf() = vangers::legacy::palbuf_c();
+	memcpy(vangers::legacy::palbuf_org(), vangers::legacy::palbuf(), 768);
 
 #ifdef _LEGACY_VS_DEBUG
-	memcpy(RGBpal, palbuf, 768);
+	memcpy(RGBpal, vangers::legacy::palbuf(), 768);
 //	XStream fp("pals",XS_OUT);
 //	for(int i = 0;i < 128;i++){
 //		if(!(i%16)) fp < "\r\n";
@@ -364,8 +361,8 @@ void PalettePrepare(void) {
 //		}
 #endif
 	if (!first) {
-		sqSetPalette((char *)palbuf);
-		XGR_SetPal(palbuf, 0, 256);
+		sqSetPalette((char *)vangers::legacy::palbuf());
+		XGR_SetPal(vangers::legacy::palbuf(), 0, 256);
 	}
 }
 
@@ -514,15 +511,15 @@ void photo(void) {
 	XStream ff(buf.GetBuf(), XS_OUT);
 	ff < (short)SX < (short)SY;
 
-	vMap->change(ViewY - SY / 2, ViewY + SY / 2);
+	vMap->change(vangers::legacy::camera().view_y - SY / 2, vangers::legacy::camera().view_y + SY / 2);
 
 	uchar *line = new uchar[SX], *p;
 
 	register int i, j, sx, sy = SY;
-	for (j = YCYCL(ViewY - SY / 2); sy--; j = YCYCL(j + 1)) {
+	for (j = YCYCL(vangers::legacy::camera().view_y - SY / 2); sy--; j = YCYCL(j + 1)) {
 		p = line;
 		sx = SX;
-		for (i = XCYCL(ViewX - SX / 2); sx--; i = XCYCL(i + 1))
+		for (i = XCYCL(vangers::legacy::camera().view_x - SX / 2); sx--; i = XCYCL(i + 1))
 			*p++ = *(vMap->lineTcolor[j] + i);
 		ff.write(line, SX);
 	}
@@ -664,7 +661,7 @@ void iGameMap::keytrap(int key) {
 			break;
 		}
 		if (ShowVoxel) {
-			TurnAngle += 32;
+			vangers::legacy::camera().turn_angle += 32;
 			break;
 		}
 		if (TrackBuild == SET_HEIGHT) {
@@ -679,7 +676,7 @@ void iGameMap::keytrap(int key) {
 			break;
 		}
 		if (ShowVoxel) {
-			TurnAngle -= 32;
+			vangers::legacy::camera().turn_angle -= 32;
 			break;
 		}
 		if (TrackBuild == SET_HEIGHT) {
@@ -691,7 +688,7 @@ void iGameMap::keytrap(int key) {
 		break;
 	case SDLK_UP:
 		if (ShowVoxel) {
-			SlopeAngle += 16;
+			vangers::legacy::camera().slope_angle += 16;
 			break;
 		}
 		if (TrackBuild == SET_HEIGHT || TrackBuild == SET_HEIGHT_NODE) {
@@ -703,7 +700,7 @@ void iGameMap::keytrap(int key) {
 		break;
 	case SDLK_DOWN:
 		if (ShowVoxel) {
-			SlopeAngle -= 16;
+			vangers::legacy::camera().slope_angle -= 16;
 			break;
 		}
 		if (TrackBuild == SET_HEIGHT || TrackBuild == SET_HEIGHT_NODE) {
@@ -1034,8 +1031,8 @@ void iGameMap::draw(int self) {
 	//	if(ShowVoxel)
 	//		vMap -> draw_voxel(TurnAngle,SlopeAngle,TurnSecX,CX,CY,xc,yc,xside,yside);
 	//	else
-	if (TurnAngle)
-		vMap->turning(TurnSecX, TurnAngle, CX, CY, xc, yc, xside, yside);
+	if (vangers::legacy::camera().turn_angle)
+		vMap->turning(TurnSecX, vangers::legacy::camera().turn_angle, CX, CY, xc, yc, xside, yside);
 	else {
 		vMap->scaling(TurnSecX, CX, CY, xc, yc, xside, yside);
 		if (GridLog && TurnSecX == xsize) {
@@ -1063,12 +1060,12 @@ void iGameMap::draw(int self) {
 	}
 
 	if (TrackStatus)
-		TurnAngle = 0;
+		vangers::legacy::camera().turn_angle = 0;
 	else
-		TurnAngle = rPI(TurnAngle + TurnD);
+		vangers::legacy::camera().turn_angle = rPI(vangers::legacy::camera().turn_angle + TurnD);
 
-	ViewX = CX;
-	ViewY = CY;
+	vangers::legacy::camera().view_x = CX;
+	vangers::legacy::camera().view_y = CY;
 	view_shape();
 
 	if (prmFlag & PRM_INFO) {
@@ -1202,13 +1199,13 @@ void iGameMap::message(int code, sqElem *object) {
 		if (object == knobAlt) {
 			ColorShow = 1 - ColorShow;
 			if (ColorShow) {
-				palbuf = palbufC;
+				vangers::legacy::palbuf() = vangers::legacy::palbuf_c();
 				memcpy(knobAlt->text + 1, "COL", 3);
 			} else {
 				memcpy(knobAlt->text + 1, "ALT", 3);
-				palbuf = palbufA;
+				vangers::legacy::palbuf() = vangers::legacy::palbuf_a();
 			}
-			XGR_SetPal(palbuf, 0, 250);
+			XGR_SetPal(vangers::legacy::palbuf(), 0, 250);
 			sqE->put(E_MUFLER, E_COMMON, 0, 0);
 		}
 		if (object == knobRender)
@@ -1268,12 +1265,12 @@ void iGameMap::reset(void) {
 	CY = preCY;
 
 	DX = DY = 0;
-	TurnAngle = 0;
+	vangers::legacy::camera().turn_angle = 0;
 	TurnD = 0;
 	TurnSecX = xsize;
 	prmFlag = PRM_INFO;
 	FirstDraw = 1;
-	ViewY = CY;
+	vangers::legacy::camera().view_y = CY;
 
 	if (MAP_POWER_Y <= MAX_MAP_IN_MEMORY_POWER)
 		vMap->accept(0, V_SIZE - 1);

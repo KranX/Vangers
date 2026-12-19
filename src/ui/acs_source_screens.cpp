@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/acs_source_screens.h"
 
 #include "global.h"
@@ -15,7 +16,6 @@
 #include <utility>
 
 struct actIntDispatcher;
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -57,8 +57,8 @@ bool LoadSourceAcsScreens(std::string *error) {
 		// which only shifts screen resources. Shift the source-built objects
 		// too so the pre-layout native draw is already centered and does not
 		// leave an unshifted copy under the layout frame.
-		if (screen->ID == ACS_PAUSE_SCREEN1 && aScrDisp != nullptr &&
-			(aScrDisp->flags & AS_ISCREEN) == 0) {
+		if (screen->ID == ACS_PAUSE_SCREEN1 && vangers::legacy::act_int_dispatcher() != nullptr &&
+			(vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) == 0) {
 			const int dx = (XGR_MAXX - 640) / 2;
 			const int dy = (XGR_MAXY - 480) / 2;
 			for (auto *object = static_cast<aciScreenObject *>(screen->objList->fPtr);
@@ -70,7 +70,7 @@ bool LoadSourceAcsScreens(std::string *error) {
 		}
 		dispatcher->AddScreen(screen);
 	}
-	acsScrD = dispatcher.release();
+	vangers::legacy::screen_dispatcher() = dispatcher.release();
 	return true;
 }
 

@@ -248,20 +248,6 @@ struct aciPromptData {
 	~aciPromptData(void);
 };
 
-extern int aciCurEnergy;
-extern int aciMaxEnergy;
-extern int aciMaxArmor;
-extern int aciCurArmor;
-extern int aciPickupItems;
-extern int aciPickupDevices;
-
-extern int aciRacingFlag;
-extern char *aciCurRaceType;
-extern char *aciCurRaceInfo;
-extern int aciGamerColor;
-
-extern const char *aci_curLocationName;
-
 void aciSendEvent2actint(int code, actintItemData *p, int data = 0);
 void aciSendEvent2itmdsp(int code, actintItemData *p, int data = 0);
 char getObjectPosition(int &x, int &y);
@@ -334,9 +320,6 @@ enum GameOverStatus {
 	GAME_OVER_ABORT,
 	GAME_OVER_NETWORK
 };
-
-extern int GameOverID;
-extern char *GameOverText;
 
 void XpeditionOFF(int type);
 void FakeOfMight(void);

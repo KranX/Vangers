@@ -16,7 +16,6 @@ void ZIP_expand(char* trg,ulong trgsize,char* src,ulong srcsize);*/
 
 /* --------------------------- DEFINITION SECTION --------------------------- */
 
-int aciCurCredits04 = 0;
 int aciXData = 0x8383;
 
 aciCHTreeElement::aciCHTreeElement(void) {

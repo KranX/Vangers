@@ -77,12 +77,10 @@ int AUTOMATIC_WORLD_INDEX = WORLD_NECROSS;
 
 extern iGameMap *curGMap;
 extern int frame;
-extern uchar *palbufOrg;
 extern uchar *FireColorTable;
 extern int multi_analysis;
 extern int multi_draw;
 extern int RAM16;
-extern int aciKeyboardLocked;
 
 extern int aciWorldIndex;
 
@@ -241,7 +239,7 @@ static int CheckLiveVangerPointer(VangerUnit *p) {
 	if (!p)
 		return 0;
 
-	n = ActD.Tail;
+	n = vangers::legacy::action_dispatcher().Tail;
 	while (n) {
 		if (n == (GeneralObject *)p) {
 			if (n->ID != ID_VANGER)
@@ -341,10 +339,6 @@ void DrawCircle(int x, int y, int R, int color);
 
 int ChangeEnergy, ChangeArmor;
 
-CompasObject CompasObj;
-
-extern int aciCurJumpCount;
-extern int aciMaxJumpCount;
 
 const int FLY_DEVICE_DEFAULT = 22;
 const int MOLE_DEVICE_DEFAULT = 23;
@@ -368,7 +362,6 @@ Vector vInsectTarget;
 
 extern int aciProtractorEvent;
 extern int aciMechMessiahEvent;
-extern int uvsKronActive;
 
 extern int MAX_TABUTASK;
 
@@ -399,8 +392,6 @@ int TotalVangerSpeed;
 
 extern int max_jump_power;
 
-extern int aciCurLuck;
-extern int aciCurDominance;
 
 int aiStatusLastEscave, aiStatusEscaveEmpty;
 int aiStatusPodishCount, aiStatusIncubatorCount;
@@ -426,7 +417,7 @@ void aOutText32clip(int x, int y, int color, void *text, int font, int hspace, i
 
 void FIRE_ALL_WEAPONS() {
 	// TODO(amdmi3): this should handle both ctrl's actually
-	ActD.keyhandler(SDL_SCANCODE_RCTRL);
+	vangers::legacy::action_dispatcher().keyhandler(SDL_SCANCODE_RCTRL);
 }
 
 char CheckAddLink(LinkType *l, BranchType *b, int s) {
@@ -690,12 +681,12 @@ void ActionUnit::InitEnvironment(void) {
 		Visibility = VISIBLE;
 		return;
 	};
-	int xt = getDistX(R_curr.x, ViewX);
-	int yt = getDistY(R_curr.y, ViewY);
+	int xt = getDistX(R_curr.x, vangers::legacy::camera().view_x);
+	int yt = getDistY(R_curr.y, vangers::legacy::camera().view_y);
 	if (vangers::legacy::depth_show()) {
 		double xx = A_g2s.a[0] * xt + A_g2s.a[1] * yt;
 		double yy = A_g2s.a[3] * xt + A_g2s.a[4] * yt;
-		double zz = A_g2s.a[6] * xt + A_g2s.a[7] * yt + ViewZ;
+		double zz = A_g2s.a[6] * xt + A_g2s.a[7] * yt + vangers::legacy::camera().view_z;
 		if (zz <= 0) {
 			Visibility = UNVISIBLE;
 			return;
@@ -708,7 +699,7 @@ void ActionUnit::InitEnvironment(void) {
 		else
 			Visibility = UNVISIBLE;
 		return;
-	} else if (TurnAngle) {
+	} else if (vangers::legacy::camera().turn_angle) {
 		int xx = round(A_g2s.a[0] * xt + A_g2s.a[1] * yt);
 		yt = round(A_g2s.a[3] * xt + A_g2s.a[4] * yt);
 		xt = xx;
@@ -745,7 +736,7 @@ void ActionUnit::CreateActionUnit(
 	Angle = _angle;
 	Status = _status;
 	nModel = nmodel;
-	Object::operator=(ModelD.ActiveModel(nModel));
+	Object::operator=(vangers::legacy::model_dispatcher().ActiveModel(nModel));
 	cycleTor(R_curr.x, R_curr.y);
 
 	PrevVisibility = UNVISIBLE;
@@ -784,7 +775,7 @@ void ActionUnit::CreateActionUnit(
 	ActionHideMoveAccumY = 0.0;
 	DeltaTraction = 128;
 
-	wProcess = &(EffD.DeformData[MECHOS_WATER_WAVE]);
+	wProcess = &(vangers::legacy::effect_dispatcher().DeformData[MECHOS_WATER_WAVE]);
 	WavePhase = 0;
 
 	MoleInProcess = 0;
@@ -987,9 +978,9 @@ void ActionUnit::DrawQuant(void) {
 void ActionUnit::Touch(GeneralObject *obj) {};
 
 void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
-	if (ActD.Active && Visibility == VISIBLE) {
+	if (vangers::legacy::action_dispatcher().Active && Visibility == VISIBLE) {
 		if (p)
-			SOUND_HIT(getDistX(ActD.Active->R_curr.x, R_curr.x))
+			SOUND_HIT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 		else {
 			if (Status & SOBJ_ACTIVE)
 				SOUND_DAMAGE()
@@ -1007,9 +998,9 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 	Energy = damage.energy;
 
 	if (pa > 0 && Armor <= 0 && p && vangers::legacy::network_on() && p->ID == ID_VANGER) {
-		switch (my_server_data.GameType) {
+		switch (vangers::legacy::my_server_data().GameType) {
 		case VAN_WAR:
-			if (!(my_server_data.Van_War.TeamMode) ||
+			if (!(vangers::legacy::my_server_data().Van_War.TeamMode) ||
 				((VangerUnit *)(p))->uvsPoint->Pmechos->color != uvsPoint->Pmechos->color)
 				NetDestroyID = GET_STATION(p->NetID);
 			break;
@@ -1017,7 +1008,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 			NetDestroyID = GET_STATION(p->NetID);
 			break;
 		case MECHOSOMA:
-			if (!(my_server_data.Mechosoma.TeamMode) ||
+			if (!(vangers::legacy::my_server_data().Mechosoma.TeamMode) ||
 				((VangerUnit *)(p))->uvsPoint->Pmechos->color != uvsPoint->Pmechos->color)
 				NetDestroyID = GET_STATION(p->NetID);
 			break;
@@ -1087,7 +1078,7 @@ void VangerUnit::BulletCollision(int pow, GeneralObject *p) {
 
 			if (Armor <= 0 && pa > 0) {
 				PlayerDestroyFlag = 1;
-				GamerResult.vanger_kill++;
+				vangers::legacy::gamer_result().vanger_kill++;
 				uvsPoint->KillStatic();
 			};
 		};
@@ -1110,9 +1101,9 @@ void VangerUnit::DestroyCollision(int l_16, Object *p) {
 	if (pa > 0 && Armor <= 0 && p) {
 		// NetDestroyID = GET_STATION(p->NetID);
 		if (vangers::legacy::network_on() && p->ID == ID_VANGER) {
-			switch (my_server_data.GameType) {
+			switch (vangers::legacy::my_server_data().GameType) {
 			case VAN_WAR:
-				if (!(my_server_data.Van_War.TeamMode) ||
+				if (!(vangers::legacy::my_server_data().Van_War.TeamMode) ||
 					((VangerUnit *)(p))->uvsPoint->Pmechos->color != uvsPoint->Pmechos->color)
 					NetDestroyID = GET_STATION(p->NetID);
 				break;
@@ -1120,7 +1111,7 @@ void VangerUnit::DestroyCollision(int l_16, Object *p) {
 				NetDestroyID = GET_STATION(p->NetID);
 				break;
 			case MECHOSOMA:
-				if (!(my_server_data.Mechosoma.TeamMode) ||
+				if (!(vangers::legacy::my_server_data().Mechosoma.TeamMode) ||
 					((VangerUnit *)(p))->uvsPoint->Pmechos->color != uvsPoint->Pmechos->color)
 					NetDestroyID = GET_STATION(p->NetID);
 				break;
@@ -1129,7 +1120,7 @@ void VangerUnit::DestroyCollision(int l_16, Object *p) {
 
 		if (p->Status & SOBJ_ACTIVE) {
 			PlayerDestroyFlag = 1;
-			GamerResult.vanger_kill++;
+			vangers::legacy::gamer_result().vanger_kill++;
 			uvsPoint->KillStatic();
 		};
 	};
@@ -1211,7 +1202,7 @@ void VangerUnit::Destroy(void) {
 					else if (destroy_effect.placement ==
 							 vangers::core::DestroyEffectPlacement::Down)
 						pos = R_curr + vDown;
-					EffD.CreateExplosion(
+					vangers::legacy::effect_dispatcher().CreateExplosion(
 						pos,
 						destroy_effect.effect == 3 ? EFF_EXPLOSION03 : EFF_EXPLOSION01,
 						this,
@@ -1226,15 +1217,15 @@ void VangerUnit::Destroy(void) {
 					create_destroy_explosion();
 					break;
 				case 3:
-					if (ActD.Active)
-						SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
+					if (vangers::legacy::action_dispatcher().Active)
+						SOUND_EXPLOSION(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 					else
 						SOUND_EXPLOSION(0)
 					create_destroy_explosion();
 					break;
 				case 4:
-					if (ActD.Active)
-						SOUND_BACK_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
+					if (vangers::legacy::action_dispatcher().Active)
+						SOUND_BACK_EXPLOSION(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 					else
 						SOUND_BACK_EXPLOSION(0)
 					break;
@@ -1275,7 +1266,7 @@ void VangerUnit::Destroy(void) {
 				const vangers::core::WaterDestroyEffectPlan water =
 					vangers::core::PlanWaterDestroyEffect(DestroyPhase);
 				if (water.particles) {
-					wp = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE04));
+					wp = (WaterParticleObject *)(vangers::legacy::effect_dispatcher().GetObject(EFF_PARTICLE04));
 					if (wp) {
 						wp->CreateParticle(
 							20,
@@ -1291,11 +1282,11 @@ void VangerUnit::Destroy(void) {
 								R_curr.z
 							)
 						);
-						EffD.ConnectObject(wp);
+						vangers::legacy::effect_dispatcher().ConnectObject(wp);
 					};
 				}
 				if (water.deform) {
-					EffD.CreateDeform(
+					vangers::legacy::effect_dispatcher().CreateDeform(
 						R_curr + Vector(
 									 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
 									 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
@@ -1309,8 +1300,8 @@ void VangerUnit::Destroy(void) {
 					Explosion(64, nModel);
 				if (water.environment)
 					DestroyEnvironment();
-				if (water.explosion && ActD.Active)
-					SOUND_EXPLOSION(getDistX(ActD.Active->R_curr.x, R_curr.x))
+				if (water.explosion && vangers::legacy::action_dispatcher().Active)
+					SOUND_EXPLOSION(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 				if (vangers::core::WaterDestroyCrater(
 						(dynamic_state & (GROUND_COLLISION | WHEELS_TOUCH)) != 0,
 						water.particles ? static_cast<int>(RND(15)) : 0
@@ -1324,21 +1315,21 @@ void VangerUnit::Destroy(void) {
 		if (Status & SOBJ_ACTIVE) {
 			if (vangers::legacy::network_on()) {
 				NetStatisticUpdate(NET_STATISTICS_DEATH);
-				send_player_body(my_player_body);
+				send_player_body(vangers::legacy::my_player_body());
 
 				ExternalMode = EXTERNAL_MODE_EARTH_PREPARE;
 				ExternalTime = 10 * vangers::legacy::game_time_coeff();
-				PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+				vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 
-				switch (my_server_data.GameType) {
+				switch (vangers::legacy::my_server_data().GameType) {
 				case MECHOSOMA:
 					ChangeWorldConstraction = vangers::legacy::current_world();
 					break;
 				case VAN_WAR:
-					if (my_server_data.Van_War.Nascency == -1)
+					if (vangers::legacy::my_server_data().Van_War.Nascency == -1)
 						ChangeWorldConstraction = RND(3);
 					else
-						ChangeWorldConstraction = my_server_data.Van_War.Nascency;
+						ChangeWorldConstraction = vangers::legacy::my_server_data().Van_War.Nascency;
 					break;
 				case PASSEMBLOSS:
 					if (vangers::legacy::network_on() && NetworkGameModeActive())
@@ -1362,15 +1353,15 @@ void VangerUnit::Destroy(void) {
 				switch_analysis(0);
 			} else {
 				if (GetStuffObject(this, ACI_SPUMMY) /* && CurrentWorld < MAIN_WORLD_MAX - 1*/) {
-					ActD.SpummyRunner = 1;
-					GamerResult.earth_unable = 1;
+					vangers::legacy::action_dispatcher().SpummyRunner = 1;
+					vangers::legacy::gamer_result().earth_unable = 1;
 					//					if(CurrentWorld != WORLD_FOSTRAL)
 					ChangeWorldConstraction = WORLD_FOSTRAL;
 
 					ExternalMode = EXTERNAL_MODE_LIGHT;
 					ExternalTime = 3 * vangers::legacy::game_time_coeff();
 					//			StartHidePassage(ExternalTime);
-					PalCD.Set(CPAL_PASSAGE_TO, ExternalTime);
+					vangers::legacy::pal_constructor().Set(CPAL_PASSAGE_TO, ExternalTime);
 					ExternalLock = 1;
 					ExternalDraw = 0;
 					ExternalObject = NULL;
@@ -1379,7 +1370,7 @@ void VangerUnit::Destroy(void) {
 					Status |= SOBJ_DISCONNECT;
 					//					ObjectDestroy(this);
 					uvsPoint->destroy(PlayerDestroyFlag);
-					GameOverID = GAME_OVER_EXPLOSION;
+					vangers::legacy::game_over_id() = GAME_OVER_EXPLOSION;
 					vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 				};
 			};
@@ -2815,8 +2806,8 @@ void ActionDispatcher::Close(void) {
 		p = (VangerUnit *)Tail;
 		while (p) {
 			if (p->Status & SOBJ_ACTIVE) {
-				my_player_body.NetID = 0;
-				send_player_body(my_player_body);
+				vangers::legacy::my_player_body().NetID = 0;
+				send_player_body(vangers::legacy::my_player_body());
 				NETWORK_OUT_STREAM.delete_object(p->NetID);
 				NETWORK_OUT_STREAM.end_body();
 				NETWORK_OUT_STREAM.delete_object(p->ShellNetID);
@@ -2858,7 +2849,6 @@ void ActionDispatcher::Close(void) {
 };
 
 extern int view_lock;
-extern int aciTextEndFlag;
 char *dgGetThreallPhrase(void);
 XBuffer RaceTxtBuff(1024);
 
@@ -2929,7 +2919,7 @@ void ActionDispatcher::Quant(void) {
 		StuffObject *s;
 
 		WorldSeedNum = 0;
-		aciRacingFlag = 0;
+		vangers::legacy::racing_flag() = 0;
 		BigZek = NULL;
 
 		if (Active && Active->uvsPoint->Pworld &&
@@ -2937,14 +2927,14 @@ void ActionDispatcher::Quant(void) {
 			if (vangers::legacy::network_on()) {
 				drop_log = 0;
 				RaceTxtBuff.init();
-				aciRacingFlag = 1;
-				switch (my_server_data.GameType) {
+				vangers::legacy::racing_flag() = 1;
+				switch (vangers::legacy::my_server_data().GameType) {
 				case VAN_WAR:
-					strcpy(aciCurRaceType, "VWR");
-					if (my_server_data.Van_War.TeamMode) {
+					strcpy(vangers::legacy::cur_race_type(), "VWR");
+					if (vangers::legacy::my_server_data().Van_War.TeamMode) {
 						memset(n_score, 0, sizeof(int) * 10);
 						memset(c_score, 0, sizeof(int) * 10);
-						pd = players_list.first();
+						pd = vangers::legacy::players_list().first();
 						while (pd) {
 							if (pd->status == GAMING_STATUS) {
 								n_score[pd->body.color] += pd->body.kills - pd->body.deaths;
@@ -2955,34 +2945,34 @@ void ActionDispatcher::Quant(void) {
 						n_position = 1;
 						n_total = 10;
 						for (i = 0; i < 10; i++) {
-							if (n_score[i] >= my_server_data.Van_War.MaxKills)
+							if (n_score[i] >= vangers::legacy::my_server_data().Van_War.MaxKills)
 								drop_log = 1;
-							if (i != my_player_body.color) {
-								if (n_score[i] > n_score[my_player_body.color]) {
+							if (i != vangers::legacy::my_player_body().color) {
+								if (n_score[i] > n_score[vangers::legacy::my_player_body().color]) {
 									n_position++;
 								} else {
-									if (n_score[i] == n_score[my_player_body.color] &&
-										c_score[i] > c_score[my_player_body.color])
+									if (n_score[i] == n_score[vangers::legacy::my_player_body().color] &&
+										c_score[i] > c_score[vangers::legacy::my_player_body().color])
 										n_position++;
 								};
 							};
 						};
 						RaceTxtBuff <= n_position < " TEAM";
 					} else {
-						pd = players_list.first();
+						pd = vangers::legacy::players_list().first();
 						n_position = 1;
 						n_total = 0;
-						n_current = my_player_body.kills - my_player_body.deaths;
+						n_current = vangers::legacy::my_player_body().kills - vangers::legacy::my_player_body().deaths;
 						while (pd) {
 							if (pd->status == GAMING_STATUS) {
-								if (pd->body.kills >= my_server_data.Van_War.MaxKills)
+								if (pd->body.kills >= vangers::legacy::my_server_data().Van_War.MaxKills)
 									drop_log = 1;
 								if (pd->client_ID != vangers::legacy::global_station()) {
 									if ((pd->body.kills - pd->body.deaths) > n_current)
 										n_position++;
 									else {
 										if ((pd->body.kills - pd->body.deaths) == n_current &&
-											pd->body.beebos > my_player_body.beebos)
+											pd->body.beebos > vangers::legacy::my_player_body().beebos)
 											n_position++;
 									};
 								};
@@ -2993,14 +2983,14 @@ void ActionDispatcher::Quant(void) {
 						RaceTxtBuff <= n_position < "|" <= n_total;
 					};
 
-					if (age_of_current_game() >= my_server_data.Van_War.MaxTime * 60 || drop_log) {
-						GameOverID = GAME_OVER_NETWORK;
-						ActD.Active->Status |= SOBJ_DISCONNECT;
+					if (age_of_current_game() >= vangers::legacy::my_server_data().Van_War.MaxTime * 60 || drop_log) {
+						vangers::legacy::game_over_id() = GAME_OVER_NETWORK;
+						vangers::legacy::action_dispatcher().Active->Status |= SOBJ_DISCONNECT;
 						vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 					};
 					break;
 				case PASSEMBLOSS: {
-					strcpy(aciCurRaceType, "PMB");
+					strcpy(vangers::legacy::cur_race_type(), "PMB");
 					Vector mod_target;
 					const bool mod_race = vangers::legacy::network_on() && NetworkGameModeActive();
 					const bool has_mod_target =
@@ -3018,10 +3008,10 @@ void ActionDispatcher::Quant(void) {
 							: (UsedCheckNum < GloryPlaceNum
 								   ? GloryPlaceData[UsedCheckNum].R_curr
 								   : Vector());
-					pd = players_list.first();
+					pd = vangers::legacy::players_list().first();
 					n_position = 1;
 					n_total = 0;
-					n_current = my_player_body.PassemblossStat.CheckpointLighting;
+					n_current = vangers::legacy::my_player_body().PassemblossStat.CheckpointLighting;
 					while (pd) {
 						if (pd->status == GAMING_STATUS) {
 							if (pd->client_ID != vangers::legacy::global_station()) {
@@ -3030,17 +3020,17 @@ void ActionDispatcher::Quant(void) {
 								else {
 									if (pd->body.PassemblossStat.CheckpointLighting == n_current) {
 										if (pd->body.PassemblossStat.MaxTime <
-											my_player_body.PassemblossStat.MaxTime)
+											vangers::legacy::my_player_body().PassemblossStat.MaxTime)
 											n_position++;
 										else {
 											if (pd->body.PassemblossStat.MaxTime ==
-													my_player_body.PassemblossStat.MaxTime &&
+													vangers::legacy::my_player_body().PassemblossStat.MaxTime &&
 												checkpoint_valid) {
 												if (pd->body.world == vangers::legacy::current_world()) {
 													if (checkpoint_world == vangers::legacy::current_world()) {
 														if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 															if (abs(pd->y - checkpoint_position.y) <
-																abs(ActD.Active->R_curr.y -
+																abs(vangers::legacy::action_dispatcher().Active->R_curr.y -
 																	checkpoint_position.y))
 																n_position++;
 														} else {
@@ -3048,7 +3038,7 @@ void ActionDispatcher::Quant(void) {
 																	pd->y, checkpoint_position.y
 																)) <
 																abs(getDistY(
-																	ActD.Active->R_curr.y,
+																	vangers::legacy::action_dispatcher().Active->R_curr.y,
 																	checkpoint_position.y
 																)))
 																n_position++;
@@ -3060,7 +3050,7 @@ void ActionDispatcher::Quant(void) {
 														if (pass) {
 															if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 																if (abs(pd->y - pass->pos_y) <
-																	abs(ActD.Active->R_curr.y -
+																	abs(vangers::legacy::action_dispatcher().Active->R_curr.y -
 																		pass->pos_y))
 																	n_position++;
 															} else {
@@ -3068,7 +3058,7 @@ void ActionDispatcher::Quant(void) {
 																		getDistY(pd->y, pass->pos_y)
 																	) <
 																	abs(getDistY(
-																		ActD.Active->R_curr.y,
+																		vangers::legacy::action_dispatcher().Active->R_curr.y,
 																		pass->pos_y
 																	)))
 																	n_position++;
@@ -3097,12 +3087,12 @@ void ActionDispatcher::Quant(void) {
 					break;
 				}
 				case MECHOSOMA:
-					strcpy(aciCurRaceType, "MHS");
-					if (my_server_data.Mechosoma.TeamMode) {
+					strcpy(vangers::legacy::cur_race_type(), "MHS");
+					if (vangers::legacy::my_server_data().Mechosoma.TeamMode) {
 						memset(n_score, 0, sizeof(int) * 10);
 						memset(c_score, 0, sizeof(int) * 10);
 						memset(n2_score, 0, sizeof(int) * 10);
-						pd = players_list.first();
+						pd = vangers::legacy::players_list().first();
 						while (pd) {
 							if (pd->status == GAMING_STATUS) {
 								n_score[pd->body.color] += pd->body.MechosomaStat.ItemCount1;
@@ -3115,35 +3105,35 @@ void ActionDispatcher::Quant(void) {
 						n_position = 1;
 						n_total = 10;
 						for (i = 0; i < 10; i++) {
-							if (i != my_player_body.color) {
+							if (i != vangers::legacy::my_player_body().color) {
 								if ((n_score[i] + n2_score[i]) >
-									(n_score[my_player_body.color] +
-										n2_score[my_player_body.color])) {
+									(n_score[vangers::legacy::my_player_body().color] +
+										n2_score[vangers::legacy::my_player_body().color])) {
 									n_position++;
 								} else {
 									if ((n_score[i] + n2_score[i]) ==
-											(n_score[my_player_body.color] +
-												n2_score[my_player_body.color]) &&
-										c_score[i] > c_score[my_player_body.color])
+											(n_score[vangers::legacy::my_player_body().color] +
+												n2_score[vangers::legacy::my_player_body().color]) &&
+										c_score[i] > c_score[vangers::legacy::my_player_body().color])
 										n_position++;
 								};
 							};
 						};
 						RaceTxtBuff <= n_position < " TEAM";
-						if (n_score[my_player_body.color] >=
-								my_server_data.Mechosoma.ProductQuantity1 &&
-							n2_score[my_player_body.color] >=
-								my_server_data.Mechosoma.ProductQuantity2) {
-							GameOverID = GAME_OVER_NETWORK;
-							ActD.Active->Status |= SOBJ_DISCONNECT;
+						if (n_score[vangers::legacy::my_player_body().color] >=
+								vangers::legacy::my_server_data().Mechosoma.ProductQuantity1 &&
+							n2_score[vangers::legacy::my_player_body().color] >=
+								vangers::legacy::my_server_data().Mechosoma.ProductQuantity2) {
+							vangers::legacy::game_over_id() = GAME_OVER_NETWORK;
+							vangers::legacy::action_dispatcher().Active->Status |= SOBJ_DISCONNECT;
 							vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 						};
 					} else {
-						pd = players_list.first();
+						pd = vangers::legacy::players_list().first();
 						n_position = 1;
 						n_total = 0;
-						n_current = my_player_body.MechosomaStat.ItemCount1 +
-									my_player_body.MechosomaStat.ItemCount2;
+						n_current = vangers::legacy::my_player_body().MechosomaStat.ItemCount1 +
+									vangers::legacy::my_player_body().MechosomaStat.ItemCount2;
 						while (pd) {
 							if (pd->status == GAMING_STATUS) {
 								if (pd->client_ID != vangers::legacy::global_station()) {
@@ -3154,13 +3144,13 @@ void ActionDispatcher::Quant(void) {
 										if ((pd->body.MechosomaStat.ItemCount1 +
 												pd->body.MechosomaStat.ItemCount2) == n_current) {
 											if (pd->body.MechosomaStat.MinTransitTime <
-												my_player_body.MechosomaStat.MinTransitTime)
+												vangers::legacy::my_player_body().MechosomaStat.MinTransitTime)
 												n_position++;
 											else {
 												if (pd->body.MechosomaStat.MinTransitTime ==
-														my_player_body.MechosomaStat
+														vangers::legacy::my_player_body().MechosomaStat
 															.MinTransitTime &&
-													pd->body.beebos > my_player_body.beebos)
+													pd->body.beebos > vangers::legacy::my_player_body().beebos)
 													n_position++;
 											};
 										};
@@ -3174,15 +3164,15 @@ void ActionDispatcher::Quant(void) {
 					};
 					break;
 				};
-				strcpy(aciCurRaceInfo, RaceTxtBuff.GetBuf());
+				strcpy(vangers::legacy::cur_race_info(), RaceTxtBuff.GetBuf());
 			} else {
 				switch (vangers::legacy::current_world()) {
 				case WORLD_FOSTRAL:
-					if (uvsCurrentCycle == 1 && Active->VangerRaceStatus == VANGER_RACE_ELR) {
+					if (vangers::legacy::current_cycle() == 1 && Active->VangerRaceStatus == VANGER_RACE_ELR) {
 						RaceTxtBuff.init();
 						my = 1;
 						i = uvsGameRaceFinish();
-						p = (VangerUnit *)(ActD.Tail);
+						p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 						while (p) {
 							if (p->VangerRaceStatus == VANGER_RACE_ELR) {
 								if (p != Active && p->R_curr.y > Active->R_curr.y)
@@ -3191,15 +3181,15 @@ void ActionDispatcher::Quant(void) {
 							};
 							p = (VangerUnit *)(p->NextTypeList);
 						};
-						strcpy(aciCurRaceType, "ELR");
+						strcpy(vangers::legacy::cur_race_type(), "ELR");
 						RaceTxtBuff <= (my + uvsGameRaceFinish()) < "|" <=
 							/*uvsGameRaceNumber()*/ i;
-						strcpy(aciCurRaceInfo, RaceTxtBuff.GetBuf());
-						aciRacingFlag = 1;
+						strcpy(vangers::legacy::cur_race_info(), RaceTxtBuff.GetBuf());
+						vangers::legacy::racing_flag() = 1;
 					};
 					break;
 				case WORLD_GLORX:
-					if (uvsCurrentCycle == 1) {
+					if (vangers::legacy::current_cycle() == 1) {
 						Active->VangerRaceStatus = VANGER_RACE_PPS;
 						RaceTxtBuff.init();
 						my = 0;
@@ -3210,8 +3200,8 @@ void ActionDispatcher::Quant(void) {
 							s = (StuffObject *)(s->NextTypeList);
 						};
 						WorldSeedNum = my;
-						strcpy(aciCurRaceType, "PPS");
-						aciRacingFlag = 1;
+						strcpy(vangers::legacy::cur_race_type(), "PPS");
+						vangers::legacy::racing_flag() = 1;
 						i = 0;
 						s = (StuffObject *)(Active->DeviceData);
 						while (s) {
@@ -3220,9 +3210,9 @@ void ActionDispatcher::Quant(void) {
 							s = (StuffObject *)(s->NextDeviceList);
 						};
 						RaceTxtBuff <= my < "|" <= i;
-						strcpy(aciCurRaceInfo, RaceTxtBuff.GetBuf());
+						strcpy(vangers::legacy::cur_race_info(), RaceTxtBuff.GetBuf());
 					} else {
-						if (uvsCurrentCycle == 2) {
+						if (vangers::legacy::current_cycle() == 2) {
 							Active->VangerRaceStatus = VANGER_RACE_KRW;
 							RaceTxtBuff.init();
 							my = 0;
@@ -3233,8 +3223,8 @@ void ActionDispatcher::Quant(void) {
 								s = (StuffObject *)(s->NextTypeList);
 							};
 							WorldSeedNum = my;
-							strcpy(aciCurRaceType, "KRW");
-							aciRacingFlag = 1;
+							strcpy(vangers::legacy::cur_race_type(), "KRW");
+							vangers::legacy::racing_flag() = 1;
 							i = 0;
 							s = (StuffObject *)(Active->DeviceData);
 							while (s) {
@@ -3243,15 +3233,15 @@ void ActionDispatcher::Quant(void) {
 								s = (StuffObject *)(s->NextDeviceList);
 							};
 							RaceTxtBuff <= my < "|" <= i;
-							strcpy(aciCurRaceInfo, RaceTxtBuff.GetBuf());
+							strcpy(vangers::legacy::cur_race_info(), RaceTxtBuff.GetBuf());
 						};
 					};
 					break;
 				case WORLD_NECROSS:
-					if (uvsCurrentCycle == 1) {
+					if (vangers::legacy::current_cycle() == 1) {
 						i = 0;
 						RaceTxtBuff.init();
-						p = (VangerUnit *)(ActD.Tail);
+						p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 						while (p) {
 							//						if(p->uvsPoint->status ==
 							// UVS_VANGER_STATUS::RACE_HUNTER){
@@ -3272,11 +3262,11 @@ void ActionDispatcher::Quant(void) {
 						};
 
 						if (BigZek) {
-							strcpy(aciCurRaceType, "ZKL");
+							strcpy(vangers::legacy::cur_race_type(), "ZKL");
 							if (BigZek->Owner) {
 								BigZek->Owner->VangerRaceStatus = VANGER_RACE_ZLP;
 								my = 1;
-								p = (VangerUnit *)(ActD.Tail);
+								p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 								while (p) {
 									if (p->VangerRaceStatus == VANGER_RACE_ZLP) {
 										if (p != BigZek->Owner &&
@@ -3291,7 +3281,7 @@ void ActionDispatcher::Quant(void) {
 								//									RaceTxtBuff < "?|" <=
 								// uvsGameRaceNumber();
 								my = 1;
-								p = (VangerUnit *)(ActD.Tail);
+								p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 								while (p) {
 									if (p->VangerRaceStatus == VANGER_RACE_ZLP) {
 										if (p->R_curr.y > BigZek->R_curr.y)
@@ -3302,8 +3292,8 @@ void ActionDispatcher::Quant(void) {
 								};
 								RaceTxtBuff <= my < "?|" <= /*uvsGameRaceNumber()*/ i;
 							};
-							aciRacingFlag = 1;
-							strcpy(aciCurRaceInfo, RaceTxtBuff.GetBuf());
+							vangers::legacy::racing_flag() = 1;
+							strcpy(vangers::legacy::cur_race_info(), RaceTxtBuff.GetBuf());
 						};
 					};
 					break;
@@ -3312,27 +3302,27 @@ void ActionDispatcher::Quant(void) {
 		};
 		aciUpdateCurCredits(aiGetHotBug());
 		//		aciCurCredits = HotBug;
-		aciMaxEnergy = (Active->MaxEnergy >> 16) + 1;
-		aciMaxArmor = (Active->MaxArmor >> 16) + 1;
-		aciCurEnergy = Active->Energy >> 16;
-		aciCurArmor = Active->Armor >> 16;
+		vangers::legacy::max_energy() = (Active->MaxEnergy >> 16) + 1;
+		vangers::legacy::max_armor() = (Active->MaxArmor >> 16) + 1;
+		vangers::legacy::cur_energy() = Active->Energy >> 16;
+		vangers::legacy::cur_armor() = Active->Armor >> 16;
 
-		aiCutLuck = GamerResult.luck + GamerResult.add_luck;
-		aiCutDominance = GamerResult.dominance + GamerResult.add_dominance;
-		if (aiCutLuck > 100)
-			aiCutLuck = 100;
-		else if (aiCutLuck < 0)
-			aiCutLuck = 0;
-		if (aiCutDominance > 100)
-			aiCutDominance = 100;
-		else if (aiCutDominance < -100)
-			aiCutDominance = -100;
+		vangers::legacy::ai_cut_luck() = vangers::legacy::gamer_result().luck + vangers::legacy::gamer_result().add_luck;
+		vangers::legacy::ai_cut_dominance() = vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance;
+		if (vangers::legacy::ai_cut_luck() > 100)
+			vangers::legacy::ai_cut_luck() = 100;
+		else if (vangers::legacy::ai_cut_luck() < 0)
+			vangers::legacy::ai_cut_luck() = 0;
+		if (vangers::legacy::ai_cut_dominance() > 100)
+			vangers::legacy::ai_cut_dominance() = 100;
+		else if (vangers::legacy::ai_cut_dominance() < -100)
+			vangers::legacy::ai_cut_dominance() = -100;
 
-		aciCurLuck = aiCutLuck;
-		aciCurDominance = aiCutDominance;
+		vangers::legacy::cur_luck() = vangers::legacy::ai_cut_luck();
+		vangers::legacy::cur_dominance() = vangers::legacy::ai_cut_dominance();
 
-		aciCurJumpCount = Active->PassageCount;
-		aciMaxJumpCount = Active->MaxPassageCount + 1;
+		vangers::legacy::cur_jump_count() = Active->PassageCount;
+		vangers::legacy::max_jump_count() = Active->MaxPassageCount + 1;
 
 		Active->InitEnvironment();
 		Active->Quant();
@@ -3344,7 +3334,7 @@ void ActionDispatcher::Quant(void) {
 		//		};
 	};
 
-	ActD.CameraQuant();
+	vangers::legacy::action_dispatcher().CameraQuant();
 
 	if (Active && Active->ID == ID_VANGER)
 		Active->update_coord(1);
@@ -3378,8 +3368,8 @@ void ActionDispatcher::Quant(void) {
 		while (p) {
 			if (p->Status & SOBJ_DISCONNECT) {
 				if (p->Status & SOBJ_ACTIVE) {
-					my_player_body.NetID = 0;
-					send_player_body(my_player_body);
+					vangers::legacy::my_player_body().NetID = 0;
+					send_player_body(vangers::legacy::my_player_body());
 					NETWORK_OUT_STREAM.delete_object(p->NetID);
 					NETWORK_OUT_STREAM.end_body();
 					NETWORK_OUT_STREAM.delete_object(p->ShellNetID);
@@ -3417,8 +3407,8 @@ void ActionDispatcher::Quant(void) {
 	PromptQuant();
 
 	if (ThreallMessageProcess) {
-		if (aciTextEndFlag) {
-			aciTextEndFlag = 0;
+		if (vangers::legacy::text_end_flag()) {
+			vangers::legacy::text_end_flag() = 0;
 			ThreallText = dgGetThreallPhrase();
 			if (ThreallText)
 				aciPrepareText(ThreallText);
@@ -3505,7 +3495,7 @@ int InsectUnit::test_objects_collision() {
 	int log = 0;
 	BaseObject *p;
 
-	p = (BaseObject *)(ActD.Tail);
+	p = (BaseObject *)(vangers::legacy::action_dispatcher().Tail);
 	while (p && p != this) {
 		if (p->Visibility == VISIBLE)
 			log += test_object_to_baseobject(p);
@@ -3550,7 +3540,7 @@ int VangerUnit::test_objects_collision() {
 	//	if(mole_on || SensorEnable) return 0;
 
 	if (!mole_on && !SensorEnable) {
-		p = (BaseObject *)(ActD.Tail);
+		p = (BaseObject *)(vangers::legacy::action_dispatcher().Tail);
 		while (p && p != this) {
 			if (p->Visibility == VISIBLE)
 				log += test_object_to_baseobject(p);
@@ -3612,7 +3602,7 @@ int VangerUnit::test_objects_collision() {
 		p = (BaseObject *)(p->NextTypeList);
 	};
 
-	p = (BaseObject *)(InsectD.Tail);
+	p = (BaseObject *)(vangers::legacy::insect_dispatcher().Tail);
 	while (p) {
 		if (p->Visibility == VISIBLE)
 			log += test_object_to_baseobject(p);
@@ -3654,16 +3644,16 @@ int VangerUnit::test_objects_collision() {
 			switch (closest_field_object->Type) {
 			case DangerTypeList::FASTSAND:
 			case DangerTypeList::SWAMP:
-				if (ActD.Active)
-					SOUND_SWAMP(getDistX(ActD.Active->R_curr.x, R_curr.x))
+				if (vangers::legacy::action_dispatcher().Active)
+					SOUND_SWAMP(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 				if (!(closest_field_object->TabuUse)) {
 					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::SWAMP, 1);
 					closest_field_object->TabuUse = 1;
 				};
 				break;
 			case DangerTypeList::WHIRLPOOL:
-				if (ActD.Active)
-					SOUND_SWAMP(getDistX(ActD.Active->R_curr.x, R_curr.x))
+				if (vangers::legacy::action_dispatcher().Active)
+					SOUND_SWAMP(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 				if (!(closest_field_object->TabuUse)) {
 					uvsCheckKronIventTabuTask(UVS_KRON_EVENT::WHIRLPOOL, 1);
 					closest_field_object->TabuUse = 1;
@@ -3687,7 +3677,7 @@ void ActionDispatcher::keyhandler(int key) {
 };
 
 void ActionDispatcher::DeleteUnit(ActionUnit *p) {
-	GameD.DisconnectBaseList(p);
+	vangers::legacy::game_dispatcher().DisconnectBaseList(p);
 	DisconnectTypeList(p);
 	p->Storage->Deactive(p);
 };
@@ -3710,51 +3700,6 @@ VangerUnit *ActionDispatcher::GetNextVanger(ActionUnit *p) {
 #define MAX_ZOOM_16 320
 #define MIN_ZOOM 128
 
-double camera_mi;
-double camera_miz;
-double camera_mit;
-double camera_mii;
-double camera_mis;
-
-double camera_drag;
-double camera_dragz;
-double camera_dragt;
-double camera_dragi;
-double camera_drags;
-
-double camera_vz_min;
-double camera_vt_min;
-double camera_vs_min;
-
-int camera_turn_impulse = Pi;
-
-int camera_zmin = 400;
-int camera_slope_min = 0;
-int camera_zmax = 800;
-double camera_vmax = 20;
-
-double camera_x = 0;
-double camera_vx = 0;
-double camera_y = 0;
-double camera_vy = 0;
-double camera_z = 0;
-double camera_vz = 0;
-double camera_t = 0;
-double camera_vt = 0;
-double camera_vi = 0;
-double camera_s = 0;
-double camera_vs = 0;
-double camera_vibration_x = 0;
-double camera_vibration_y = 0;
-int stop_camera = 0;
-int camera_moving_log = 0;
-int camera_X_prev;
-int camera_Y_prev;
-
-int camera_moving_xy_enable = 0;
-int camera_moving_z_enable = 0;
-int camera_slope_enable = 0;
-int camera_rotate_enable = 0;
 
 int time_vibration = 0;
 int max_time_vibration;
@@ -3766,165 +3711,165 @@ void start_vibration() {
 	time_vibration = 1;
 }
 void camera_reset() {
-	camera_x = 0;
-	camera_vx = 0;
-	camera_y = 0;
-	camera_vy = 0;
-	camera_z = 0;
-	camera_vz = 0;
-	camera_t = 0;
-	camera_vt = 0;
-	camera_vi = 0;
-	camera_s = 0;
-	camera_vs = 0;
-	camera_vibration_x = 0;
-	camera_vibration_y = 0;
+	vangers::legacy::camera().x = 0;
+	vangers::legacy::camera().vx = 0;
+	vangers::legacy::camera().y = 0;
+	vangers::legacy::camera().vy = 0;
+	vangers::legacy::camera().z = 0;
+	vangers::legacy::camera().vz = 0;
+	vangers::legacy::camera().t = 0;
+	vangers::legacy::camera().vt = 0;
+	vangers::legacy::camera().vi = 0;
+	vangers::legacy::camera().s = 0;
+	vangers::legacy::camera().vs = 0;
+	vangers::legacy::camera().vibration_x = 0;
+	vangers::legacy::camera().vibration_y = 0;
 
-	camera_moving_log = 0;
+	vangers::legacy::camera().moving_log = 0;
 
-	camera_moving_xy_enable = camera_moving_z_enable = iGetOptionValue(iCAMERA_SCALE);
-	camera_slope_enable = iGetOptionValue(iCAMERA_SLOPE);
-	camera_rotate_enable = iGetOptionValue(iCAMERA_TURN);
+	vangers::legacy::camera().moving_xy_enable = vangers::legacy::camera().moving_z_enable = iGetOptionValue(iCAMERA_SCALE);
+	vangers::legacy::camera().slope_enable = iGetOptionValue(iCAMERA_SLOPE);
+	vangers::legacy::camera().rotate_enable = iGetOptionValue(iCAMERA_TURN);
 }
 
 void camera_quant(int X, int Y, int Turn, double V_abs) {
-	if (stop_camera)
+	if (vangers::legacy::camera().stop)
 		return;
 
 	int t, dx, dy;
 
-	if (!camera_moving_xy_enable) {
-		ViewX = X;
-		ViewY = Y;
+	if (!vangers::legacy::camera().moving_xy_enable) {
+		vangers::legacy::camera().view_x = X;
+		vangers::legacy::camera().view_y = Y;
 	}
-	dx = getDistX(X, ViewX);
-	dy = getDistY(Y, ViewY);
+	dx = getDistX(X, vangers::legacy::camera().view_x);
+	dy = getDistY(Y, vangers::legacy::camera().view_y);
 	if (dx > 400 || dy > 400) {
-		ViewX = X;
-		ViewY = Y;
+		vangers::legacy::camera().view_x = X;
+		vangers::legacy::camera().view_y = Y;
 	} else {
-		camera_vx += (double)dx * camera_mi * XTCORE_FRAME_NORMAL;
-		camera_vx *= camera_drag;
-		camera_x += camera_vx * XTCORE_FRAME_NORMAL;
-		ViewX += (t = round(camera_x));
-		camera_x -= t;
+		vangers::legacy::camera().vx += (double)dx * vangers::legacy::camera().mi * XTCORE_FRAME_NORMAL;
+		vangers::legacy::camera().vx *= vangers::legacy::camera().drag;
+		vangers::legacy::camera().x += vangers::legacy::camera().vx * XTCORE_FRAME_NORMAL;
+		vangers::legacy::camera().view_x += (t = round(vangers::legacy::camera().x));
+		vangers::legacy::camera().x -= t;
 
-		camera_vy += (double)dy * camera_mi * XTCORE_FRAME_NORMAL;
-		camera_vy *= camera_drag;
-		camera_y += camera_vy * XTCORE_FRAME_NORMAL;
-		ViewY += (t = round(camera_y));
-		camera_y -= t;
+		vangers::legacy::camera().vy += (double)dy * vangers::legacy::camera().mi * XTCORE_FRAME_NORMAL;
+		vangers::legacy::camera().vy *= vangers::legacy::camera().drag;
+		vangers::legacy::camera().y += vangers::legacy::camera().vy * XTCORE_FRAME_NORMAL;
+		vangers::legacy::camera().view_y += (t = round(vangers::legacy::camera().y));
+		vangers::legacy::camera().y -= t;
 	}
 	if (time_vibration) {
 		static int phase_vibration;
 		double k = A_vibration * exp(-alpha_vibration * time_vibration);
 		double vibration_t = oscillar_vibration * (time_vibration + phase_vibration);
-		camera_vibration_x += (k * sin(1.276 * vibration_t) + .8 * sin(2.878 * vibration_t) +
+		vangers::legacy::camera().vibration_x += (k * sin(1.276 * vibration_t) + .8 * sin(2.878 * vibration_t) +
 								  0.3 * sin(23.876 * vibration_t)) *
 							  XTCORE_FRAME_NORMAL;
-		ViewX += (t = round(camera_vibration_x));
-		camera_vibration_x -= t;
-		camera_vibration_y += (k * sin(0.981 * vibration_t) + .8 * sin(2.98 * vibration_t) +
+		vangers::legacy::camera().view_x += (t = round(vangers::legacy::camera().vibration_x));
+		vangers::legacy::camera().vibration_x -= t;
+		vangers::legacy::camera().vibration_y += (k * sin(0.981 * vibration_t) + .8 * sin(2.98 * vibration_t) +
 								  0.3 * sin(20.82 * vibration_t)) *
 							  XTCORE_FRAME_NORMAL;
-		ViewY += (t = round(camera_vibration_y));
-		camera_vibration_y -= t;
+		vangers::legacy::camera().view_y += (t = round(vangers::legacy::camera().vibration_y));
+		vangers::legacy::camera().vibration_y -= t;
 		if (time_vibration++ > max_time_vibration) {
 			time_vibration = 0;
 			phase_vibration = realRND(1367339);
 		}
 	}
 
-	camera_X_prev = X;
-	camera_Y_prev = Y;
+	vangers::legacy::camera().x_prev = X;
+	vangers::legacy::camera().y_prev = Y;
 
 	int TurnSecX_old = TurnSecX;
 	int z;
-	if (camera_moving_z_enable) {
-		auto v = V_abs < camera_vmax ? V_abs : camera_vmax;
+	if (vangers::legacy::camera().moving_z_enable) {
+		auto v = V_abs < vangers::legacy::camera().vmax ? V_abs : vangers::legacy::camera().vmax;
 		auto z_max = curGMap->xsize * 1.38;
 
-		z = camera_zmin + (z_max - camera_zmin) * v / camera_vmax;
+		z = vangers::legacy::camera().zmin + (z_max - vangers::legacy::camera().zmin) * v / vangers::legacy::camera().vmax;
 	} else {
-		z = camera_zmin;
+		z = vangers::legacy::camera().zmin;
 	}
 
-	camera_vz += (double)(z - TurnSecX) * camera_miz * XTCORE_FRAME_NORMAL;
+	vangers::legacy::camera().vz += (double)(z - TurnSecX) * vangers::legacy::camera().miz * XTCORE_FRAME_NORMAL;
 	// camera_vz -= camera_vz*camera_dragz;
-	camera_vz *= camera_dragz * pow(0.97, camera_vz_min / (fabs(camera_vz) + 1e-10));
-	camera_z += camera_vz * XTCORE_FRAME_NORMAL;
-	TurnSecX += (t = round(camera_z));
-	camera_z -= t;
+	vangers::legacy::camera().vz *= vangers::legacy::camera().dragz * pow(0.97, vangers::legacy::camera().vz_min / (fabs(vangers::legacy::camera().vz) + 1e-10));
+	vangers::legacy::camera().z += vangers::legacy::camera().vz * XTCORE_FRAME_NORMAL;
+	TurnSecX += (t = round(vangers::legacy::camera().z));
+	vangers::legacy::camera().z -= t;
 	if (TurnSecX > (t = curGMap->xsize * (RAM16 ? MAX_ZOOM_16 : MAX_ZOOM) >> 8))
 		TurnSecX = t;
 	if (TurnSecX < (t = curGMap->xsize * MIN_ZOOM >> 8))
 		TurnSecX = t;
-	if (RAM16 && (SlopeAngle || TurnAngle) && TurnSecX > curGMap->xsize)
+	if (RAM16 && (vangers::legacy::camera().slope_angle || vangers::legacy::camera().turn_angle) && TurnSecX > curGMap->xsize)
 		TurnSecX = TurnSecX_old;
 	if (abs(TurnSecX - curGMap->xsize) < 4 && abs(z - curGMap->xsize) < 4)
 		TurnSecX = curGMap->xsize;
 
-	int s = camera_slope_enable
-				? (V_abs < camera_vmax
-						  ? camera_slope_min + (-SLOPE_MAX - camera_slope_min) * V_abs / camera_vmax
+	int s = vangers::legacy::camera().slope_enable
+				? (V_abs < vangers::legacy::camera().vmax
+						  ? vangers::legacy::camera().slope_min + (-SLOPE_MAX - vangers::legacy::camera().slope_min) * V_abs / vangers::legacy::camera().vmax
 						  : -SLOPE_MAX)
-				: camera_slope_min;
-	camera_vs += (double)(s - SlopeAngle) * camera_mis * XTCORE_FRAME_NORMAL;
-	camera_vs *= camera_drags * pow(0.97, camera_vs_min / (fabs(camera_vs) + 1e-10));
-	camera_s += camera_vs;
-	SlopeAngle += (t = round(camera_s));
-	if (SlopeAngle < -SLOPE_MAX)
-		SlopeAngle = -SLOPE_MAX;
-	camera_s -= t;
-	if (RAM16 && (TurnSecX > curGMap->xsize || TurnAngle) && SlopeAngle)
-		SlopeAngle = 0;
-	if (abs(DistPi(SlopeAngle, 0)) < 8)
-		SlopeAngle = 0;
+				: vangers::legacy::camera().slope_min;
+	vangers::legacy::camera().vs += (double)(s - vangers::legacy::camera().slope_angle) * vangers::legacy::camera().mis * XTCORE_FRAME_NORMAL;
+	vangers::legacy::camera().vs *= vangers::legacy::camera().drags * pow(0.97, vangers::legacy::camera().vs_min / (fabs(vangers::legacy::camera().vs) + 1e-10));
+	vangers::legacy::camera().s += vangers::legacy::camera().vs;
+	vangers::legacy::camera().slope_angle += (t = round(vangers::legacy::camera().s));
+	if (vangers::legacy::camera().slope_angle < -SLOPE_MAX)
+		vangers::legacy::camera().slope_angle = -SLOPE_MAX;
+	vangers::legacy::camera().s -= t;
+	if (RAM16 && (TurnSecX > curGMap->xsize || vangers::legacy::camera().turn_angle) && vangers::legacy::camera().slope_angle)
+		vangers::legacy::camera().slope_angle = 0;
+	if (abs(DistPi(vangers::legacy::camera().slope_angle, 0)) < 8)
+		vangers::legacy::camera().slope_angle = 0;
 
-	camera_vt += (double)DistPi(camera_rotate_enable ? Turn : 0, TurnAngle) * camera_mit *
+	vangers::legacy::camera().vt += (double)DistPi(vangers::legacy::camera().rotate_enable ? Turn : 0, vangers::legacy::camera().turn_angle) * vangers::legacy::camera().mit *
 				 XTCORE_FRAME_NORMAL;
-	camera_vt *= camera_dragt * pow(0.97, camera_vt_min / (fabs(camera_vt) + 1e-10));
-	camera_vi *= camera_dragi * pow(0.97, camera_vt_min / (fabs(camera_vi) + 1e-10));
-	camera_t += camera_vt + camera_vi;
-	TurnAngle += (t = round(camera_t));
-	camera_t -= t;
-	if (RAM16 && (TurnSecX > curGMap->xsize || SlopeAngle) && TurnAngle)
-		TurnAngle = 0;
-	if (abs(DistPi(TurnAngle, 0)) < 8)
-		TurnAngle = 0;
+	vangers::legacy::camera().vt *= vangers::legacy::camera().dragt * pow(0.97, vangers::legacy::camera().vt_min / (fabs(vangers::legacy::camera().vt) + 1e-10));
+	vangers::legacy::camera().vi *= vangers::legacy::camera().dragi * pow(0.97, vangers::legacy::camera().vt_min / (fabs(vangers::legacy::camera().vi) + 1e-10));
+	vangers::legacy::camera().t += vangers::legacy::camera().vt + vangers::legacy::camera().vi;
+	vangers::legacy::camera().turn_angle += (t = round(vangers::legacy::camera().t));
+	vangers::legacy::camera().t -= t;
+	if (RAM16 && (TurnSecX > curGMap->xsize || vangers::legacy::camera().slope_angle) && vangers::legacy::camera().turn_angle)
+		vangers::legacy::camera().turn_angle = 0;
+	if (abs(DistPi(vangers::legacy::camera().turn_angle, 0)) < 8)
+		vangers::legacy::camera().turn_angle = 0;
 
 	calc_view_factors();
 }
 
 void camera_impulse(int amplitude_8) {
-	camera_vt += (camera_turn_impulse - (int)RND(2 * camera_turn_impulse)) * amplitude_8 >> 8;
+	vangers::legacy::camera().vt += (vangers::legacy::camera().turn_impulse - (int)RND(2 * vangers::legacy::camera().turn_impulse)) * amplitude_8 >> 8;
 }
 void camera_quant() {
 	int t, t2;
-	camera_x += camera_vx * XTCORE_FRAME_NORMAL;
-	ViewX += (t = round(camera_x));
-	camera_x -= t;
+	vangers::legacy::camera().x += vangers::legacy::camera().vx * XTCORE_FRAME_NORMAL;
+	vangers::legacy::camera().view_x += (t = round(vangers::legacy::camera().x));
+	vangers::legacy::camera().x -= t;
 
-	camera_y += camera_vy * XTCORE_FRAME_NORMAL;
-	ViewY += (t = round(camera_y));
-	camera_y -= t;
+	vangers::legacy::camera().y += vangers::legacy::camera().vy * XTCORE_FRAME_NORMAL;
+	vangers::legacy::camera().view_y += (t = round(vangers::legacy::camera().y));
+	vangers::legacy::camera().y -= t;
 
-	camera_z += camera_vz * XTCORE_FRAME_NORMAL;
-	TurnSecX += (t = round(camera_z));
+	vangers::legacy::camera().z += vangers::legacy::camera().vz * XTCORE_FRAME_NORMAL;
+	TurnSecX += (t = round(vangers::legacy::camera().z));
 	if (TurnSecX < MIN_ZOOM) {
 		TurnSecX = MIN_ZOOM;
 	}
-	camera_z -= t;
+	vangers::legacy::camera().z -= t;
 
-	camera_s += camera_vs * XTCORE_FRAME_NORMAL;
-	SlopeAngle += t = round(camera_s);
-	if (SlopeAngle < -SLOPE_MAX)
-		SlopeAngle = -SLOPE_MAX;
-	camera_s -= t;
+	vangers::legacy::camera().s += vangers::legacy::camera().vs * XTCORE_FRAME_NORMAL;
+	vangers::legacy::camera().slope_angle += t = round(vangers::legacy::camera().s);
+	if (vangers::legacy::camera().slope_angle < -SLOPE_MAX)
+		vangers::legacy::camera().slope_angle = -SLOPE_MAX;
+	vangers::legacy::camera().s -= t;
 
-	camera_t += camera_vt * XTCORE_FRAME_NORMAL;
-	TurnAngle += t = round(camera_t);
-	camera_t -= t;
+	vangers::legacy::camera().t += vangers::legacy::camera().vt * XTCORE_FRAME_NORMAL;
+	vangers::legacy::camera().turn_angle += t = round(vangers::legacy::camera().t);
+	vangers::legacy::camera().t -= t;
 
 	calc_view_factors();
 }
@@ -3932,24 +3877,24 @@ void camera_quant() {
 void camera_direct(int X, int Y, int zoom, int Turn, int Slope, int num_frames) {
 	// Where zoom is between  MIN_ZOOM and MAX_ZOOM
 	double time = (double)num_frames * XTCORE_FRAME_NORMAL;
-	camera_moving_log = num_frames;
-	camera_vx = (double)getDistX(X, ViewX) / time;
-	camera_vy = (double)getDistY(Y, ViewY) / time;
+	vangers::legacy::camera().moving_log = num_frames;
+	vangers::legacy::camera().vx = (double)getDistX(X, vangers::legacy::camera().view_x) / time;
+	vangers::legacy::camera().vy = (double)getDistY(Y, vangers::legacy::camera().view_y) / time;
 
-	camera_vz = (double)((curGMap->xsize * zoom >> 8) - TurnSecX) / time;
+	vangers::legacy::camera().vz = (double)((curGMap->xsize * zoom >> 8) - TurnSecX) / time;
 
-	camera_vs = (double)(-Slope - SlopeAngle) / time;
+	vangers::legacy::camera().vs = (double)(-Slope - vangers::legacy::camera().slope_angle) / time;
 
-	camera_vt += (double)DistPi(Turn, TurnAngle) / time;
+	vangers::legacy::camera().vt += (double)DistPi(Turn, vangers::legacy::camera().turn_angle) / time;
 }
 
 extern int NewWorldX;
 extern int NewWorldY;
 // extern XStream fout;
 void ActionDispatcher::CameraQuant(void) {
-	if (camera_moving_log-- > 0) {
+	if (vangers::legacy::camera().moving_log-- > 0) {
 		camera_quant();
-		if (!camera_moving_log)
+		if (!vangers::legacy::camera().moving_log)
 			camera_reset();
 		//		fout < "camera_quant(): " <= ViewX < "\t" <= ViewY < "\n";
 		return;
@@ -3974,11 +3919,11 @@ void InsectUnit::CreateInsect(void) {
 	HideMoveAccumY = 0.0;
 	Target = R_curr +
 			 Vector(INSECT_RADIUS - RND(INSECT_RADIUS2), INSECT_RADIUS - RND(INSECT_RADIUS2), 0);
-	const unsigned gold_roll = RND(InsectD.NumInsect[2] * INSECT_PRICE_DATA[2]);
-	const unsigned middle_roll = gold_roll ? RND(InsectD.NumInsect[1] * INSECT_PRICE_DATA[1]) : 0;
+	const unsigned gold_roll = RND(vangers::legacy::insect_dispatcher().NumInsect[2] * INSECT_PRICE_DATA[2]);
+	const unsigned middle_roll = gold_roll ? RND(vangers::legacy::insect_dispatcher().NumInsect[1] * INSECT_PRICE_DATA[1]) : 0;
 	BeebType =
 		vangers::core::PlanInsectType(static_cast<int>(gold_roll), static_cast<int>(middle_roll));
-	InsectD.NumInsect[BeebType]++;
+	vangers::legacy::insect_dispatcher().NumInsect[BeebType]++;
 	switch (BeebType) {
 	case 0:
 		set_body_color(COLORS_IDS::MATERIAL_1);
@@ -4008,8 +3953,8 @@ void InsectUnit::Quant(void) {
 		vDirect.z = 0;
 
 		if (vInsectTarget.y == -1) {
-			if (ActD.Active)
-				Target = ActD.Active->R_curr;
+			if (vangers::legacy::action_dispatcher().Active)
+				Target = vangers::legacy::action_dispatcher().Active->R_curr;
 			else
 				Target = R_curr;
 		} else
@@ -4068,7 +4013,7 @@ void InsectUnit::InitEnvironment(void) {
 	//	if(Visibility != VISIBLE) return;
 
 	if (vInsectTarget.y == -1) {
-		p = (ActionUnit *)(ActD.Tail);
+		p = (ActionUnit *)(vangers::legacy::action_dispatcher().Tail);
 		while (p) {
 			dy = getDistY(R_curr.y, p->R_curr.y);
 			if (abs(dy) < ViewRadius) {
@@ -4089,7 +4034,7 @@ void InsectUnit::InitEnvironment(void) {
 			p = (ActionUnit *)(p->NextTypeList);
 		};
 
-		p = (ActionUnit *)(InsectD.Tail);
+		p = (ActionUnit *)(vangers::legacy::insect_dispatcher().Tail);
 		while (p) {
 			if (p != this /* && p->Visibility == VISIBLE*/) {
 				dy = getDistY(R_curr.y, p->R_curr.y);
@@ -4124,15 +4069,15 @@ void InsectUnit::Touch(GeneralObject *p) {
 			(p->Status & SOBJ_ACTIVE) != 0, BeebType, INSECT_PRICE_DATA[BeebType]
 		);
 		if (touch.reward) {
-			SOUND_BEEB_DEATH(getDistX(ActD.Active->R_curr.x, R_curr.x));
+			SOUND_BEEB_DEATH(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 			aiPutHotBug(aiGetHotBug() + touch.hot_bug_delta);
 			if (touch.gold_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::GOLD_BEEB, 1);
 			else if (touch.beeb_event)
 				uvsCheckKronIventTabuTask(UVS_KRON_EVENT::BEEB, 1);
 			if (vangers::legacy::network_on()) {
-				my_player_body.beebos = aiGetHotBug();
-				send_player_body(my_player_body);
+				vangers::legacy::my_player_body().beebos = aiGetHotBug();
+				send_player_body(vangers::legacy::my_player_body());
 			};
 		};
 		MapD.CreateCrater(R_curr, MAP_POINT_CRATER03, Angle);
@@ -4194,10 +4139,10 @@ void VangerUnit::DrawQuant(void) {
 						ChargeWeapon(this, ACI_MACHOTINE_GUN_HEAVY, 1);
 						UseOxigenResource();
 						if (Speed) {
-							p = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE03));
+							p = (WaterParticleObject *)(vangers::legacy::effect_dispatcher().GetObject(EFF_PARTICLE03));
 							if (p) {
 								p->CreateParticle(30, 5, 1 << 7, radius, 5, 28, 5, R_curr);
-								EffD.ConnectObject(p);
+								vangers::legacy::effect_dispatcher().ConnectObject(p);
 							};
 						};
 					};
@@ -4210,10 +4155,10 @@ void VangerUnit::DrawQuant(void) {
 						BulletCollision(Energy / 20, NULL);
 				} else {
 					if (Speed) {
-						p = (WaterParticleObject *)(EffD.GetObject(EFF_PARTICLE03));
+						p = (WaterParticleObject *)(vangers::legacy::effect_dispatcher().GetObject(EFF_PARTICLE03));
 						if (p) {
 							p->CreateParticle(30, 5, 1 << 7, radius, 5, 28, 5, R_curr);
-							EffD.ConnectObject(p);
+							vangers::legacy::effect_dispatcher().ConnectObject(p);
 						};
 					};
 				};
@@ -4225,7 +4170,7 @@ void VangerUnit::DrawQuant(void) {
 	int cclx, ccly, ccrx, ccry, ccm;
 
 	if (vangers::legacy::network_on() && (Status & SOBJ_AUTOMAT)) {
-		pl = players_list.first();
+		pl = vangers::legacy::players_list().first();
 		while (pl) {
 			if (uvsPoint == ((uvsVanger *)(pl->uvsPoint)) && pl->name) {
 				ccm = XGR_Obj.ClipMode;
@@ -4470,7 +4415,6 @@ void VangerUnit::StartMoleProcess(void) {
 	MoleTrailValid = 0;
 };
 
-extern int uvsGamerWaitGame;
 
 void VangerUnit::Quant(void) {
 	int cX[4], cY[4];
@@ -4531,17 +4475,17 @@ void VangerUnit::Quant(void) {
 				VangerRaceStatus = VANGER_RACE_ZLP;
 			break;
 		case ACI_PROTRACTOR:
-			ActD.pfActive = this;
+			vangers::legacy::action_dispatcher().pfActive = this;
 			break;
 		case ACI_MECHANIC_MESSIAH:
-			ActD.mfActive = this;
+			vangers::legacy::action_dispatcher().mfActive = this;
 			break;
 		};
 		p = p->NextDeviceList;
 	};
 
-	if ((Status & SOBJ_ACTIVE) && vangers::legacy::current_world() == WORLD_NECROSS && uvsCurrentCycle == 1 &&
-		uvsGamerWaitGame)
+	if ((Status & SOBJ_ACTIVE) && vangers::legacy::current_world() == WORLD_NECROSS && vangers::legacy::current_cycle() == 1 &&
+		vangers::legacy::gamer_wait_game())
 		VangerRaceStatus = VANGER_RACE_ZLP;
 
 	if (uvsPoint->status == UVS_VANGER_STATUS::RACE_HUNTER)
@@ -4550,48 +4494,48 @@ void VangerUnit::Quant(void) {
 	TrackUnit::Quant();
 
 	if (Status & SOBJ_ACTIVE) {
-		switch (ActD.FlyTaskEnable) {
+		switch (vangers::legacy::action_dispatcher().FlyTaskEnable) {
 		case 0:
-			if (ActD.FlyTaskDirect) {
-				if (R_curr.y >= ActD.FlyTaskFirstY) {
+			if (vangers::legacy::action_dispatcher().FlyTaskDirect) {
+				if (R_curr.y >= vangers::legacy::action_dispatcher().FlyTaskFirstY) {
 					if (!(dynamic_state & TOUCH_OF_GROUND))
-						ActD.FlyTaskEnable = 1;
+						vangers::legacy::action_dispatcher().FlyTaskEnable = 1;
 					else
-						ActD.FlyTaskEnable = 2;
+						vangers::legacy::action_dispatcher().FlyTaskEnable = 2;
 				};
 			} else {
-				if (R_curr.y <= ActD.FlyTaskFirstY) {
+				if (R_curr.y <= vangers::legacy::action_dispatcher().FlyTaskFirstY) {
 					if (!(dynamic_state & TOUCH_OF_GROUND))
-						ActD.FlyTaskEnable = 1;
+						vangers::legacy::action_dispatcher().FlyTaskEnable = 1;
 					else
-						ActD.FlyTaskEnable = 2;
+						vangers::legacy::action_dispatcher().FlyTaskEnable = 2;
 				};
 			};
 			break;
 		case 1:
 			if (dynamic_state & TOUCH_OF_GROUND)
-				ActD.FlyTaskEnable = 2;
+				vangers::legacy::action_dispatcher().FlyTaskEnable = 2;
 			else {
-				if (ActD.FlyTaskDirect) {
-					if (R_curr.y > ActD.FlyTaskLastY) {
+				if (vangers::legacy::action_dispatcher().FlyTaskDirect) {
+					if (R_curr.y > vangers::legacy::action_dispatcher().FlyTaskLastY) {
 						uvsCheckKronIventTabuTask(UVS_KRON_EVENT::FLY_ONLINE, 0);
-						ActD.FlyTaskEnable = 2;
+						vangers::legacy::action_dispatcher().FlyTaskEnable = 2;
 					};
 				} else {
-					if (R_curr.y < ActD.FlyTaskLastY) {
+					if (R_curr.y < vangers::legacy::action_dispatcher().FlyTaskLastY) {
 						uvsCheckKronIventTabuTask(UVS_KRON_EVENT::FLY_ONLINE, 0);
-						ActD.FlyTaskEnable = 2;
+						vangers::legacy::action_dispatcher().FlyTaskEnable = 2;
 					};
 				};
 			};
 			break;
 		case 2:
-			if (ActD.FlyTaskDirect) {
-				if (R_curr.y <= ActD.FlyTaskFirstY)
-					ActD.FlyTaskEnable = 0;
+			if (vangers::legacy::action_dispatcher().FlyTaskDirect) {
+				if (R_curr.y <= vangers::legacy::action_dispatcher().FlyTaskFirstY)
+					vangers::legacy::action_dispatcher().FlyTaskEnable = 0;
 			} else {
-				if (R_curr.y >= ActD.FlyTaskFirstY)
-					ActD.FlyTaskEnable = 0;
+				if (R_curr.y >= vangers::legacy::action_dispatcher().FlyTaskFirstY)
+					vangers::legacy::action_dispatcher().FlyTaskEnable = 0;
 			};
 			break;
 		};
@@ -4714,8 +4658,8 @@ void VangerUnit::Quant(void) {
 			if (aciWorldIndex != -1) {
 				if (!(Status & SOBJ_AUTOMAT)) {
 					// stalkerg here we create effects to switch world
-					uvsPoint->Pworld = WorldTable[aciWorldIndex];
-					EffD.CreateRingOfLord(
+					uvsPoint->Pworld = vangers::legacy::world_table()[aciWorldIndex];
+					vangers::legacy::effect_dispatcher().CreateRingOfLord(
 						EFF_PARTICLE06,
 						R_curr + Vector(0, 0, 80),
 						radius * 2,
@@ -4732,11 +4676,11 @@ void VangerUnit::Quant(void) {
 					ExternalMode = EXTERNAL_MODE_FREE_IN;
 					ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 					CreateParticleRotor(R_curr, 83);
-					PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+					vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 					ExternalDraw = 0;
 					switch_analysis(1);
 					StopCDTRACK();
-					NetFunction83Time = NetGlobalTime;
+					NetFunction83Time = vangers::legacy::net_global_time();
 					ShellUpdateFlag = 1;
 				};
 				aciWorldIndex = -1;
@@ -4751,10 +4695,10 @@ void VangerUnit::Quant(void) {
 					vSetVangerFlag = aciTeleportEvent - TELEPORT_ESCAVE_ID;
 					//			Go2Universe();
 					//			Status |= SOBJ_DISCONNECT;
-					PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+					vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 					switch_analysis(1);
 					for (i = 0; i < 5; i++)
-						EffD.CreateParticleGenerator(
+						vangers::legacy::effect_dispatcher().CreateParticleGenerator(
 							R_curr, R_curr, Vector(5, 0, 0) * DBM((int)(RND(PI * 2)), Z_AXIS)
 						);
 					SOUND_BOOT_START();
@@ -4762,8 +4706,8 @@ void VangerUnit::Quant(void) {
 				aciTeleportEvent = 0;
 			};
 
-			if (ExternalMode == EXTERNAL_MODE_NORMAL && ActD.PassageTouchEnable > 0)
-				ActD.PassageTouchEnable--;
+			if (ExternalMode == EXTERNAL_MODE_NORMAL && vangers::legacy::action_dispatcher().PassageTouchEnable > 0)
+				vangers::legacy::action_dispatcher().PassageTouchEnable--;
 
 			TerrainQuant();
 
@@ -4832,13 +4776,13 @@ void VangerUnit::Quant(void) {
 	};
 
 	if (!vangers::legacy::network_on() && vangers::legacy::current_world() == WORLD_KHOX && ExternalMode == EXTERNAL_MODE_NORMAL &&
-		!PalIterLock && PalCD.PalEnable) {
+		!PalIterLock && vangers::legacy::pal_constructor().PalEnable) {
 		if (KhoxPoison < 0) {
 			UseOxigenResource();
 		} else {
 			for (i = 0; i < 128 * 3; i++)
-				palbufOrg[i] = palbuf[i] =
-					(uchar)(KhoxPoison * (int)(palbufSrc[i]) / MaxKhoxPoison);
+				vangers::legacy::palbuf_org()[i] = vangers::legacy::palbuf()[i] =
+					(uchar)(KhoxPoison * (int)(vangers::legacy::palbuf_src()[i]) / MaxKhoxPoison);
 			if (CheckPointCount < MAX_KHOX_CHECKPOINT)
 				KhoxPoison -= 3 << 6;
 		};
@@ -4851,7 +4795,7 @@ void VangerUnit::Quant(void) {
 	if (vangers::legacy::network_on() && (Status & SOBJ_ACTIVE)) {
 		// Content modes finish the race directly from the relay chain; do not
 		// route the player through the legacy post-checkpoint passage.
-		if (!NetworkGameModeActive() && my_server_data.GameType == PASSEMBLOSS &&
+		if (!NetworkGameModeActive() && vangers::legacy::my_server_data().GameType == PASSEMBLOSS &&
 			NetworkGameModeCheckpointCount() == 0 && UsedCheckNum >= GloryPlaceNum &&
 			ExternalMode == EXTERNAL_MODE_NORMAL) {
 			ExternalLock = 1;
@@ -4860,11 +4804,11 @@ void VangerUnit::Quant(void) {
 			ExternalMode = EXTERNAL_MODE_FREE_IN;
 			ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 			CreateParticleRotor(R_curr, 83);
-			PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+			vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 			ExternalDraw = 0;
 			switch_analysis(1);
 			StopCDTRACK();
-			NetFunction83Time = NetGlobalTime;
+			NetFunction83Time = vangers::legacy::net_global_time();
 			ShellUpdateFlag = 1;
 		};
 
@@ -4988,7 +4932,7 @@ void VangerUnit::ShellUpdate(void) {
 
 		NETWORK_OUT_STREAM < (unsigned char)(t);*/
 
-	NetFunction = (ActD.NetFunctionProtractor | ActD.NetFunctionMessiah);
+	NetFunction = (vangers::legacy::action_dispatcher().NetFunctionProtractor | vangers::legacy::action_dispatcher().NetFunctionMessiah);
 	NETWORK_OUT_STREAM < (unsigned char)(NetFunction);
 
 	t = (unsigned char)vangers::core::PackVangerShellStatus(Energy, MaxEnergy, Armor, MaxArmor);
@@ -5229,8 +5173,8 @@ void VangerUnit::InitEnvironment(void) {
 									this,
 									Speed
 								);
-								if (ActD.Active)
-									SOUND_RAFFA_SHOT(getDistX(ActD.Active->R_curr.x, R_curr.x));
+								if (vangers::legacy::action_dispatcher().Active)
+									SOUND_RAFFA_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 							};
 						} else {
 							s = NULL;
@@ -5262,7 +5206,7 @@ void VangerUnit::InitEnvironment(void) {
 
 				switch (vangers::legacy::current_world()) {
 				case WORLD_HMOK:
-					if (ActD.hMokKeyEnable && i > -1) {
+					if (vangers::legacy::action_dispatcher().hMokKeyEnable && i > -1) {
 						do {
 							st = SensorSortedData[i];
 							if (st->Enable) {
@@ -5318,7 +5262,7 @@ void VangerUnit::InitEnvironment(void) {
 					};
 					break;
 				case WORLD_XPLO:
-					ActD.SpobsEntrance = 0;
+					vangers::legacy::action_dispatcher().SpobsEntrance = 0;
 					if (i > -1) {
 						do {
 							st = SensorSortedData[i];
@@ -5330,13 +5274,13 @@ void VangerUnit::InitEnvironment(void) {
 										R_curr.z < ((SensorDataType *)(st))->z1 + radius) {
 										if (!strcmp(((SensorDataType *)(st))->Name, "SpotDoor1") ||
 											!strcmp(((SensorDataType *)(st))->Name, "SpotDoor2")) {
-											if (ActD.XploKeyEnable) {
+											if (vangers::legacy::action_dispatcher().XploKeyEnable) {
 												vCheck.y = getDistY(st->R_curr.y, R_curr.y);
 												if ((vCheck.x * vCheck.x + vCheck.y * vCheck.y) <
 													l * l) {
 													st->Touch(this);
 													TouchSensor((SensorDataType *)st);
-													ActD.SpobsEntrance = 1;
+													vangers::legacy::action_dispatcher().SpobsEntrance = 1;
 												};
 											};
 											aiMessageQueue.Send(
@@ -5344,8 +5288,8 @@ void VangerUnit::InitEnvironment(void) {
 											); // aiMessageData[AI_MESSAGE_SPOBS].Send(Speed);
 										} else {
 											if (strcmp(((SensorDataType *)(st))->Name, "Spot1") ||
-												(!(ActD.FunctionSpobsDestroyActive) &&
-													!(ActD.SpobsDestroy) && ActD.XploKeyEnable)) {
+												(!(vangers::legacy::action_dispatcher().FunctionSpobsDestroyActive) &&
+													!(vangers::legacy::action_dispatcher().SpobsDestroy) && vangers::legacy::action_dispatcher().XploKeyEnable)) {
 												vCheck.y = getDistY(st->R_curr.y, R_curr.y);
 												if ((vCheck.x * vCheck.x + vCheck.y * vCheck.y) <
 													l * l) {
@@ -5366,20 +5310,20 @@ void VangerUnit::InitEnvironment(void) {
 						} while (i < SnsTableSize && SensorSortedData[i]->R_curr.y < y1);
 					};
 
-					if (ActD.SpobsEntrance) {
-						if (!ActD.CameraModifier) {
+					if (vangers::legacy::action_dispatcher().SpobsEntrance) {
+						if (!vangers::legacy::action_dispatcher().CameraModifier) {
 							camera_direct(1650, 820, 1 << 8, 0, 0, 20 * vangers::legacy::game_time_coeff());
-							ActD.CameraModifier = 20 * vangers::legacy::game_time_coeff();
+							vangers::legacy::action_dispatcher().CameraModifier = 20 * vangers::legacy::game_time_coeff();
 						} else {
-							if (ActD.CameraModifier == 1) {
+							if (vangers::legacy::action_dispatcher().CameraModifier == 1) {
 								camera_direct(1650, 820, 1 << 8, 0, 0, 1 * vangers::legacy::game_time_coeff());
 							} else
-								ActD.CameraModifier--;
+								vangers::legacy::action_dispatcher().CameraModifier--;
 						};
 					} else {
-						if (ActD.CameraModifier) {
+						if (vangers::legacy::action_dispatcher().CameraModifier) {
 							camera_direct(R_curr.x, R_curr.y, 1 << 8, 0, 0, 20 * vangers::legacy::game_time_coeff());
-							ActD.CameraModifier = 0;
+							vangers::legacy::action_dispatcher().CameraModifier = 0;
 						};
 					};
 					break;
@@ -5394,9 +5338,9 @@ void VangerUnit::InitEnvironment(void) {
 									if (R_curr.z > ((SensorDataType *)(st))->z0 - radius &&
 										R_curr.z < ((SensorDataType *)(st))->z1 + radius) {
 										if (!strcmp(((SensorDataType *)(st))->Name, "SIGN")) {
-											if (!vangers::legacy::network_on() && ActD.Active &&
-												ActD.Active->ExternalMode == EXTERNAL_MODE_NORMAL &&
-												ActD.Active->ExternalDraw && !ActD.ThreallDestroy) {
+											if (!vangers::legacy::network_on() && vangers::legacy::action_dispatcher().Active &&
+												vangers::legacy::action_dispatcher().Active->ExternalMode == EXTERNAL_MODE_NORMAL &&
+												vangers::legacy::action_dispatcher().Active->ExternalDraw && !vangers::legacy::action_dispatcher().ThreallDestroy) {
 												vCheck.y = getDistY(st->R_curr.y, R_curr.y);
 												if ((vCheck.x * vCheck.x + vCheck.y * vCheck.y) <
 													l * l) {
@@ -5524,7 +5468,7 @@ void VangerUnit::InitEnvironment(void) {
 		};
 	} else {
 		if (Visibility == VISIBLE) {
-			ActD.NumVisibleVanger++;
+			vangers::legacy::action_dispatcher().NumVisibleVanger++;
 
 			y0 = R_curr.y - radius - MAX_SENSOR_RADIUS;
 			y1 = R_curr.y + radius + MAX_SENSOR_RADIUS;
@@ -5702,8 +5646,8 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 	case SensorTypeList::SPOT:
 	case SensorTypeList::TRAP:
 	case SensorTypeList::TRAIN:
-		if (ActD.PassageTouchEnable)
-			ActD.PassageTouchEnable = MAX_PASSAGE_DELAY * vangers::legacy::game_time_coeff();
+		if (vangers::legacy::action_dispatcher().PassageTouchEnable)
+			vangers::legacy::action_dispatcher().PassageTouchEnable = MAX_PASSAGE_DELAY * vangers::legacy::game_time_coeff();
 		if (!BeebonationFlag) {
 			if (ExternalSensor) {
 				if (ExternalSensor == ExternalObject && ExternalObject != p)
@@ -5862,7 +5806,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 					d = (DoorEngine *)(p->Owner);
 					const int roll = d->Luck > 0 ? static_cast<int>(RND(d->Luck)) : 0;
 					switch (vangers::core::PlanSensorLuck(
-						false, d->Luck, roll, aiCutLuck, d->Mode == EngineModeList::OPEN
+						false, d->Luck, roll, vangers::legacy::ai_cut_luck(), d->Mode == EngineModeList::OPEN
 					)) {
 					case vangers::core::SensorLuckOutcome::ToggleDoor:
 						DoorFlag = 0;
@@ -5884,7 +5828,7 @@ void VangerUnit::TouchSensor(SensorDataType *p) {
 						t = (TiristorEngine *)(p->Owner);
 						const int roll = t->Luck > 0 ? static_cast<int>(RND(t->Luck)) : 0;
 						switch (vangers::core::PlanSensorLuck(
-							true, t->Luck, roll, aiCutLuck, t->Mode == EngineModeList::OPEN
+							true, t->Luck, roll, vangers::legacy::ai_cut_luck(), t->Mode == EngineModeList::OPEN
 						)) {
 						case vangers::core::SensorLuckOutcome::OpenTiristor:
 							if (t->Mode != EngineModeList::OPEN)
@@ -5999,7 +5943,7 @@ void VangerUnit::SensorQuant(void) {
 									ExternalTime + 1
 								);
 								//									StartHidePassage(ExternalTime);
-								PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+								vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 							};
 						} else
 							ExternalTime = 0;
@@ -6014,7 +5958,7 @@ void VangerUnit::SensorQuant(void) {
 							((PassageEngine *)(ExternalSensor->Owner))->uvsPort->Pworld->gIndex,
 							((PassageEngine *)(ExternalSensor->Owner))->uvsPort->Poutput->gIndex
 						)) {
-						if (!ActD.PassageTouchEnable) {
+						if (!vangers::legacy::action_dispatcher().PassageTouchEnable) {
 							PassageCount--;
 							aciSendEvent2actint(ACI_LOCK_INTERFACE, NULL);
 							ExternalMode = EXTERNAL_MODE_PASS_IN;
@@ -6031,7 +5975,7 @@ void VangerUnit::SensorQuant(void) {
 										0,
 										ExternalTime + 1
 									);
-									PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+									vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 								};
 							} else
 								ExternalTime = 0;
@@ -6041,7 +5985,7 @@ void VangerUnit::SensorQuant(void) {
 							switch_analysis(1);
 							StopCDTRACK();
 
-							NetFunction83Time = NetGlobalTime;
+							NetFunction83Time = vangers::legacy::net_global_time();
 							ShellUpdateFlag = 1;
 							if (vangers::legacy::current_world() == WORLD_ARKONOY &&
 								(PowerFlag & VANGER_POWER_RUFFA_GUN))
@@ -6072,7 +6016,7 @@ void VangerUnit::SensorQuant(void) {
 				switch_analysis(1);
 				break;
 			case SensorTypeList::EARTH_PASSAGE:
-				if (GamerResult.earth_unable && aciCurJumpCount > 0) {
+				if (vangers::legacy::gamer_result().earth_unable && vangers::legacy::cur_jump_count() > 0) {
 					ExternalMode = EXTERNAL_MODE_EARTH_IN;
 					aciSendEvent2actint(ACI_LOCK_INTERFACE, NULL);
 					if (Visibility == VISIBLE) {
@@ -6087,7 +6031,7 @@ void VangerUnit::SensorQuant(void) {
 								0,
 								ExternalTime + 1
 							);
-							PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+							vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 							//						StartHidePassage(ExternalTime);
 						};
 					} else
@@ -6256,8 +6200,8 @@ void VangerUnit::SensorQuant(void) {
 		break;
 	case EXTERNAL_MODE_PASS_OUT:
 		ExternalTime--;
-		if (Visibility == VISIBLE && ActD.Active)
-			SOUND_PASSAGE(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (Visibility == VISIBLE && vangers::legacy::action_dispatcher().Active)
+			SOUND_PASSAGE(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		if (ExternalTime <= 0) {
 			ExternalMode = EXTERNAL_MODE_NORMAL;
 			ExternalLock = 0;
@@ -6270,8 +6214,8 @@ void VangerUnit::SensorQuant(void) {
 		break;
 	case EXTERNAL_MODE_PASS_IMPULSE:
 		ExternalTime--;
-		if (Visibility == VISIBLE && ActD.Active)
-			SOUND_PASSAGE(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (Visibility == VISIBLE && vangers::legacy::action_dispatcher().Active)
+			SOUND_PASSAGE(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		if (ExternalTime == EXTERNAL_IMPULSE_TIME) {
 			ExternalDraw = 1;
 			switch_analysis(0);
@@ -6350,7 +6294,7 @@ void VangerUnit::SensorQuant(void) {
 		ExternalTime--;
 		if (ExternalTime <= 0) {
 			ExternalTime = 10 * vangers::legacy::game_time_coeff();
-			PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+			vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 			ExternalMode = EXTERNAL_MODE_EARTH_PREPARE;
 		};
 		break;
@@ -6358,10 +6302,10 @@ void VangerUnit::SensorQuant(void) {
 		ExternalTime--;
 		if (ExternalTime <= 0) {
 			ExternalTime = 5 * vangers::legacy::game_time_coeff();
-			PalCD.Set(CPAL_PASSAGE_FROM, ExternalTime);
+			vangers::legacy::pal_constructor().Set(CPAL_PASSAGE_FROM, ExternalTime);
 			ExternalMode = EXTERNAL_MODE_DARK;
 			for (i = 0; i < 5; i++)
-				EffD.CreateParticleGenerator(
+				vangers::legacy::effect_dispatcher().CreateParticleGenerator(
 					R_curr, R_curr, Vector(5, 0, 0) * DBM((int)(RND(PI * 2)), Z_AXIS)
 				);
 		};
@@ -6372,7 +6316,7 @@ void VangerUnit::SensorQuant(void) {
 			ExternalMode = EXTERNAL_MODE_NORMAL;
 			ExternalLock = 0;
 			if (ChangeWorldConstraction != -1 && ChangeWorldConstraction != vangers::legacy::current_world()) {
-				uvsPoint->Pworld = WorldTable[ChangeWorldConstraction];
+				uvsPoint->Pworld = vangers::legacy::world_table()[ChangeWorldConstraction];
 				uvsPoint->Pescave = uvsPoint->Pworld->escT[0];
 				uvsPoint->Pspot = NULL;
 				uvsPoint->Event(UVS_EVENT::GO_NEW_ESCAVE);
@@ -6395,11 +6339,11 @@ void VangerUnit::SensorQuant(void) {
 	case EXTERNAL_MODE_PASS_IN:
 		ExternalTime--;
 
-		if (Visibility == VISIBLE && ActD.Active) {
-			SOUND_PASSAGE(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (Visibility == VISIBLE && vangers::legacy::action_dispatcher().Active) {
+			SOUND_PASSAGE(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		}
 		if (should_emit_passing_wave(ExternalTime)) {
-			EffD.CreateDeform(
+			vangers::legacy::effect_dispatcher().CreateDeform(
 				ExternalObject->R_curr + Vector(
 											 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
 											 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
@@ -6452,7 +6396,7 @@ void VangerUnit::SensorQuant(void) {
 			ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
 			CreateParticleRotor(R_curr, 83);
 			//				StartHidePassage(ExternalTime);
-			PalCD.Set(CPAL_HIDE_PASSAGE, ExternalTime);
+			vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ExternalTime);
 			//				ExternalLock = 1;
 			ExternalDraw = 0;
 			//				ExternalObject = NULL;
@@ -6461,23 +6405,23 @@ void VangerUnit::SensorQuant(void) {
 		break;
 	case EXTERNAL_MODE_FREE_IN:
 		ExternalTime--;
-		if (Visibility == VISIBLE && ActD.Active)
-			SOUND_PASSAGE(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (Visibility == VISIBLE && vangers::legacy::action_dispatcher().Active)
+			SOUND_PASSAGE(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		if (ExternalTime <= 0) {
 			ExternalMode = EXTERNAL_MODE_NORMAL;
 			ExternalLock = 0;
 			Go2Universe();
 
 			if (vangers::legacy::network_on() && !NetworkGameModeActive() &&
-				my_server_data.GameType == PASSEMBLOSS &&
+				vangers::legacy::my_server_data().GameType == PASSEMBLOSS &&
 				NetworkGameModeCheckpointCount() == 0 && UsedCheckNum >= GloryPlaceNum) {
-				GameOverID = GAME_OVER_NETWORK;
+				vangers::legacy::game_over_id() = GAME_OVER_NETWORK;
 				Status |= SOBJ_DISCONNECT;
 				vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
 			} else {
 				uvsPoint->Event(UVS_EVENT::GO_NEW_WORLD);
-				NewWorldX = ViewX;
-				NewWorldY = ViewY;
+				NewWorldX = vangers::legacy::camera().view_x;
+				NewWorldY = vangers::legacy::camera().view_y;
 				Status |= SOBJ_DISCONNECT;
 				ChangeArmor = Armor;
 				ChangeEnergy = Energy;
@@ -6485,10 +6429,10 @@ void VangerUnit::SensorQuant(void) {
 		};
 		break;
 	case EXTERNAL_MODE_EARTH_IN:
-		if (Visibility == VISIBLE && ActD.Active)
-			SOUND_PASSAGE(getDistX(ActD.Active->R_curr.x, R_curr.x));
+		if (Visibility == VISIBLE && vangers::legacy::action_dispatcher().Active)
+			SOUND_PASSAGE(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		if (should_emit_passing_wave(ExternalTime))
-			EffD.CreateDeform(
+			vangers::legacy::effect_dispatcher().CreateDeform(
 				R_curr + Vector(
 							 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
 							 PASSING_WAVE_RADIUS - realRND(PASSING_WAVE_RADIUS2),
@@ -6506,19 +6450,19 @@ void VangerUnit::SensorQuant(void) {
 			uvsPoint->Ppassage = NULL;
 			Go2Universe();
 
-			if (ActD.LuckyFunction)
-				GameOverID = GAME_OVER_LUCKY;
+			if (vangers::legacy::action_dispatcher().LuckyFunction)
+				vangers::legacy::game_over_id() = GAME_OVER_LUCKY;
 			else {
-				if (ActD.ThreallDestroy) {
-					if (ActD.SpobsDestroy)
-						GameOverID = GAME_OVER_ALL_LOCKED;
+				if (vangers::legacy::action_dispatcher().ThreallDestroy) {
+					if (vangers::legacy::action_dispatcher().SpobsDestroy)
+						vangers::legacy::game_over_id() = GAME_OVER_ALL_LOCKED;
 					else
-						GameOverID = GAME_OVER_INFERNAL_LOCKED;
+						vangers::legacy::game_over_id() = GAME_OVER_INFERNAL_LOCKED;
 				} else {
-					if (ActD.SpobsDestroy)
-						GameOverID = GAME_OVER_SPOBS_LOCKED;
+					if (vangers::legacy::action_dispatcher().SpobsDestroy)
+						vangers::legacy::game_over_id() = GAME_OVER_SPOBS_LOCKED;
 					else
-						GameOverID = GAME_OVER_LUCKY;
+						vangers::legacy::game_over_id() = GAME_OVER_LUCKY;
 				};
 			};
 			//				if(!NetworkON) uvsPoint -> destroy(PlayerDestroyFlag);
@@ -6872,12 +6816,12 @@ void VangerUnit::CreateVangerUnit(void) {
 	if (Status & SOBJ_ACTIVE) {
 		aciUpdateCurCredits(aiGetHotBug());
 		//		aciCurCredits = ActD.HotBug;
-		aciMaxEnergy = (MaxEnergy >> 16) + 1;
-		aciMaxArmor = (MaxArmor >> 16) + 1;
-		aciCurEnergy = Energy >> 16;
-		aciCurArmor = Armor >> 16;
-		aciCurJumpCount = PassageCount;
-		aciMaxJumpCount = MaxPassageCount + 1;
+		vangers::legacy::max_energy() = (MaxEnergy >> 16) + 1;
+		vangers::legacy::max_armor() = (MaxArmor >> 16) + 1;
+		vangers::legacy::cur_energy() = Energy >> 16;
+		vangers::legacy::cur_armor() = Armor >> 16;
+		vangers::legacy::cur_jump_count() = PassageCount;
+		vangers::legacy::max_jump_count() = MaxPassageCount + 1;
 	};
 
 	InitAI();
@@ -6909,12 +6853,12 @@ void VangerUnit::AddFree(void) {
 			ExternalDraw = 1;
 			switch_analysis(1);
 			vSetVangerFlag = -1;
-			PalCD.Set(CPAL_SHOW_PASSAGE, ExternalTime);
+			vangers::legacy::pal_constructor().Set(CPAL_SHOW_PASSAGE, ExternalTime);
 			for (i = 0; i < 5; i++) {
 				vCheck = Vector(300, 0, 0) * DBM((int)(RND(PI * 2)), Z_AXIS);
 				vCheck += R_curr;
 				cycleTor(vCheck.x, vCheck.y);
-				EffD.CreateParticleGenerator(
+				vangers::legacy::effect_dispatcher().CreateParticleGenerator(
 					vCheck,
 					R_curr,
 					Vector(5, 0, 0) * DBM((int)(RND(PI * 2)), Z_AXIS),
@@ -6932,7 +6876,7 @@ void VangerUnit::AddFree(void) {
 			switch_analysis(1);
 			CreateParticleMechos(R_curr, 500);
 			if (!vangers::legacy::network_on() || !PalIterLock)
-				PalCD.Set(CPAL_SHOW_PASSAGE, ExternalTime);
+				vangers::legacy::pal_constructor().Set(CPAL_SHOW_PASSAGE, ExternalTime);
 			if (ChangeArmor != -1 && ChangeEnergy != -1) {
 				Energy = ChangeEnergy;
 				Armor = ChangeArmor;
@@ -6941,7 +6885,7 @@ void VangerUnit::AddFree(void) {
 		};
 	} else {
 		if (vangers::legacy::network_on() && Visibility == VISIBLE && pNetPlayer &&
-			GetDistTime(NetGlobalTime, pNetPlayer->body.BirthTime) <
+			GetDistTime(vangers::legacy::net_global_time(), pNetPlayer->body.BirthTime) <
 				256 * 5 + 256 * (ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff()) / 20) {
 			ExternalMode = EXTERNAL_MODE_PASS_OUT;
 			ExternalObject = NULL;
@@ -6971,8 +6915,8 @@ void VangerUnit::AddPassage(SensorDataType *p) {
 		ExternalDraw = 0;
 		switch_analysis(1);
 		CreateParticleMechos(ExternalObject->R_curr, 500);
-		ActD.PassageTouchEnable = MAX_PASSAGE_DELAY * vangers::legacy::game_time_coeff();
-		PalCD.Set(CPAL_SHOW_PASSAGE, ExternalTime);
+		vangers::legacy::action_dispatcher().PassageTouchEnable = MAX_PASSAGE_DELAY * vangers::legacy::game_time_coeff();
+		vangers::legacy::pal_constructor().Set(CPAL_SHOW_PASSAGE, ExternalTime);
 		camera_direct(R_curr.x, R_curr.y, 1 << 8, 0, 0, ExternalTime + 1);
 		if (ChangeArmor != -1 && ChangeEnergy != -1) {
 			Energy = ChangeEnergy;
@@ -6981,7 +6925,7 @@ void VangerUnit::AddPassage(SensorDataType *p) {
 	} else {
 		if (vangers::legacy::network_on()) {
 			if (Visibility == VISIBLE && pNetPlayer &&
-				GetDistTime(NetGlobalTime, pNetPlayer->body.BirthTime) <
+				GetDistTime(vangers::legacy::net_global_time(), pNetPlayer->body.BirthTime) <
 					256 * 5 + 256 * (ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff()) / 20) {
 				ExternalMode = EXTERNAL_MODE_PASS_OUT;
 				ExternalObject = p;
@@ -7084,7 +7028,6 @@ void VangerUnit::AddSpot(SensorDataType *p) {
 	//		SOUND_ENTRANCE();
 };
 
-extern int preViewY;
 
 VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 	VangerUnit *n;
@@ -7107,15 +7050,15 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 	//	if(!(p->Pmechos))
 	//		ErrH.Abort("Add pMechos Error");
 
-	n = (VangerUnit *)(ActD.GetObject(ACTION_VANGER));
+	n = (VangerUnit *)(vangers::legacy::action_dispatcher().GetObject(ACTION_VANGER));
 	if (n) {
 		n->CreateUnitType(p);
 		if (Human) {
 			if (GeneralMapReload) {
 				if (GeneralLoadReleaseFlag)
 					vMap->release();
-				ViewX = x;
-				preViewY = ViewY = y;
+				vangers::legacy::camera().view_x = x;
+				vangers::legacy::camera().pre_view_y = vangers::legacy::camera().view_y = y;
 				vMap->reload(vangers::legacy::current_world());
 				GeneralMapReload = 0;
 #ifndef NEW_TNT
@@ -7125,14 +7068,14 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 			};
 			MLCheckQuant();
 
-			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
+			vangers::legacy::action_dispatcher().CreateActive(n);
+			NumHumanModel = vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(
 				NumHumanModel, SOBJ_ACTIVE, Vector(x, y, 128), 0, SET_3D_DIRECT_PLACE
 			);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
+				vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				Vector(x, y, 128),
 				0,
@@ -7150,7 +7093,7 @@ VangerUnit *addVanger(uvsVanger *p, int x, int y, int Human) {
 		} else
 			n->AddFree();
 
-		ActD.ConnectObject(n);
+		vangers::legacy::action_dispatcher().ConnectObject(n);
 	};
 	return n;
 };
@@ -7176,18 +7119,18 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 	//	if(!(p->Pmechos))
 	//		ErrH.Abort("Add pMechos Error");
 
-	n = (VangerUnit *)(ActD.GetObject(ACTION_VANGER));
+	n = (VangerUnit *)(vangers::legacy::action_dispatcher().GetObject(ACTION_VANGER));
 	if (n) {
 		n->CreateUnitType(p);
 		s = ((origin->unitPtr).PassageT)->ActionLink;
 
 		if (Human) {
-			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
+			vangers::legacy::action_dispatcher().CreateActive(n);
+			NumHumanModel = vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, 0, SET_3D_DIRECT_PLACE);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
+				vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				0,
@@ -7211,7 +7154,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 		//			if(Human) n->NetCreateVanger(origin,NULL,NULL);
 		//			else n->NetCreateSlave();
 		//		};
-		ActD.ConnectObject(n);
+		vangers::legacy::action_dispatcher().ConnectObject(n);
 	};
 	return n;
 };
@@ -7219,10 +7162,10 @@ VangerUnit *addVanger(uvsVanger *p, uvsPassage *origin, int Human) {
 int iGetOptionValue(int id);
 void ActionDispatcher::PromptChangeCycle(void) {
 	if (vangers::legacy::current_world() == WORLD_FOSTRAL && Active && PromptChangeCycleCount < 7 &&
-		!(WorldTable[WORLD_GLORX]->GamerVisit)) {
+		!(vangers::legacy::world_table()[WORLD_GLORX]->GamerVisit)) {
 		if (iGetOptionValue(6) || vangers::legacy::network_on())
 			return;
-		switch (uvsCurrentCycle) {
+		switch (vangers::legacy::current_cycle()) {
 		case 0:
 			//				aiMessageData[AI_MESSAGE_20].Send(0,0xff,0);
 			aiMessageQueue.Send(AI_MESSAGE_20, 0, 0xff, 0);
@@ -7257,13 +7200,13 @@ void ActionDispatcher::PromptQuant(void) {
 	if (iGetOptionValue(6))
 		return;
 	if (!vangers::legacy::network_on() && Active) {
-		if (Active->Armor < Active->MaxArmor / 2 && ConTimer.sec == 0 && (ConTimer.min & 1))
+		if (Active->Armor < Active->MaxArmor / 2 && vangers::legacy::con_timer().sec == 0 && (vangers::legacy::con_timer().min & 1))
 			aiMessageQueue.Send(AI_MESSAGE_LOW_ARMOR, 0, 0xff, 0);
 
 		switch (vangers::legacy::current_world()) {
 		case WORLD_GLORX:
-			if (Active->VangerRaceStatus == VANGER_RACE_NONE && !(ConTimer.min % 30) &&
-				ConTimer.sec == 0 && !aciWorldLinkExist(WORLD_GLORX, WORLD_NECROSS, 0)) {
+			if (Active->VangerRaceStatus == VANGER_RACE_NONE && !(vangers::legacy::con_timer().min % 30) &&
+				vangers::legacy::con_timer().sec == 0 && !aciWorldLinkExist(WORLD_GLORX, WORLD_NECROSS, 0)) {
 				switch (dgD->bStatus) {
 				case 0:
 					aiMessageQueue.Send(AI_MESSAGE_GLORX_MOVE_RUB, 0, 0xff, 0);
@@ -7275,16 +7218,16 @@ void ActionDispatcher::PromptQuant(void) {
 			};
 			break;
 		case WORLD_NECROSS:
-			if (Active->VangerRaceStatus == VANGER_RACE_NONE && ConTimer.min == 0 &&
-				ConTimer.sec == 0 && !aciWorldLinkExist(WORLD_GLORX, WORLD_XPLO, 0))
+			if (Active->VangerRaceStatus == VANGER_RACE_NONE && vangers::legacy::con_timer().min == 0 &&
+				vangers::legacy::con_timer().sec == 0 && !aciWorldLinkExist(WORLD_GLORX, WORLD_XPLO, 0))
 				aiMessageQueue.Send(AI_MESSAGE_NECROSS_MOVE, 0, 0xff, 0);
 			break;
 		case WORLD_FOSTRAL:
 			if (Active->VangerRaceStatus == VANGER_RACE_NONE &&
-				!WorldTable[WORLD_GLORX]->GamerVisit) {
+				!vangers::legacy::world_table()[WORLD_GLORX]->GamerVisit) {
 				if (PromptCurrentWay) {
 					if (PromptIncubatorFreeVisit < 3 && PromptIncubatorCount < 3) {
-						if (!(ConTimer.min % 3) && ConTimer.sec == 0 &&
+						if (!(vangers::legacy::con_timer().min % 3) && vangers::legacy::con_timer().sec == 0 &&
 							!GetStuffObject(Active, ACI_NYMBOS)) {
 							PromptIncubatorCount++;
 							aiMessageQueue.Send(
@@ -7320,16 +7263,16 @@ void ActionDispatcher::PromptQuant(void) {
 
 					if (PromptIncubatorFreeVisit < 2 &&
 						(PromptIncubatorCount > 2 || GetStuffObject(Active, ACI_NYMBOS)) &&
-						!(ConTimer.min % 30) //  show every 30 minutes (1.5 min real)
-						&& ConTimer.sec == 0 &&
-						ConTimer.counter < 36000) { // do not show message if an 10 game hour(30 min
+						!(vangers::legacy::con_timer().min % 30) //  show every 30 minutes (1.5 min real)
+						&& vangers::legacy::con_timer().sec == 0 &&
+						vangers::legacy::con_timer().counter < 36000) { // do not show message if an 10 game hour(30 min
 													// real) has passed
 						aiMessageQueue.Send(AI_MESSAGE_CAMERA_HELP, 0, 0xff, 0);
 						return;
 					}
 				} else {
 					if (PromptPodishFreeVisit < 3 && PromptPodishCount < 3) {
-						if (!(ConTimer.min % 3) && ConTimer.sec == 0 &&
+						if (!(vangers::legacy::con_timer().min % 3) && vangers::legacy::con_timer().sec == 0 &&
 							!GetStuffObject(Active, ACI_PHLEGMA)) {
 							PromptPodishCount++;
 							aiMessageQueue.Send(
@@ -7363,7 +7306,7 @@ void ActionDispatcher::PromptQuant(void) {
 					};
 				};
 
-				if (ConTimer.min == 0 && ConTimer.sec == 0) {
+				if (vangers::legacy::con_timer().min == 0 && vangers::legacy::con_timer().sec == 0) {
 					if (aciWorldLinkExist(WORLD_FOSTRAL, WORLD_GLORX)) {
 						aiMessageQueue.Send(
 							AI_MESSAGE_GLORX_WAY, 0, 0xff, 0
@@ -7376,8 +7319,8 @@ void ActionDispatcher::PromptQuant(void) {
 							aciRefreshTargetsMenu();
 						};
 					} else {
-						if (uvsCurrentCycle == 0) {
-							if (GamerResult.game_elr_result < 150) {
+						if (vangers::legacy::current_cycle() == 0) {
+							if (vangers::legacy::gamer_result().game_elr_result < 150) {
 								aiMessageQueue.Send(
 									AI_MESSAGE_ELR_LOW, 0, 0xff, 0
 								); // aiMessageData[AI_MESSAGE_ELR_LOW].Send(0,0xff,0);
@@ -7389,7 +7332,7 @@ void ActionDispatcher::PromptQuant(void) {
 									aciRefreshTargetsMenu();
 								};
 							} else {
-								if (GamerResult.game_elr_result < 250) {
+								if (vangers::legacy::gamer_result().game_elr_result < 250) {
 									aiMessageQueue.Send(
 										AI_MESSAGE_ELR_HI, 0, 0xff, 0
 									); // aiMessageData[AI_MESSAGE_ELR_HI].Send(0,0xff,0);
@@ -7433,15 +7376,15 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 	//	if(!(p->Pmechos))
 	//		ErrH.Abort("Add pMechos Error");
 
-	n = (VangerUnit *)(ActD.GetObject(ACTION_VANGER));
+	n = (VangerUnit *)(vangers::legacy::action_dispatcher().GetObject(ACTION_VANGER));
 	if (n) {
 		s = origin->unitPtr.EnterT->GetCenter();
 		if (Human) {
 			if (GeneralMapReload) {
 				if (GeneralLoadReleaseFlag)
 					vMap->release();
-				ViewX = s->R_curr.x;
-				preViewY = ViewY = s->R_curr.y;
+				vangers::legacy::camera().view_x = s->R_curr.x;
+				vangers::legacy::camera().pre_view_y = vangers::legacy::camera().view_y = s->R_curr.y;
 				vMap->reload(vangers::legacy::current_world());
 				GeneralMapReload = 0;
 #ifndef NEW_TNT
@@ -7460,12 +7403,12 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 			ang = RND(PI * 2);
 
 		if (Human) {
-			ActD.CreateActive(n);
-			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
+			vangers::legacy::action_dispatcher().CreateActive(n);
+			NumHumanModel = vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, ang, SET_3D_DIRECT_PLACE);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
+				vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				ang,
@@ -7475,7 +7418,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 		n->CreateTrackUnit();
 		n->CreateVangerUnit();
 		n->AddEscave(s);
-		ActD.ConnectObject(n);
+		vangers::legacy::action_dispatcher().ConnectObject(n);
 		if (vangers::legacy::network_on()) {
 			if (Human)
 				n->NetCreateVanger(NULL, origin, NULL);
@@ -7484,7 +7427,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsEscave *origin, int Human) {
 		};
 
 		if (Human)
-			ActD.PromptInit(1);
+			vangers::legacy::action_dispatcher().PromptInit(1);
 	};
 	return n;
 };
@@ -7510,7 +7453,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 	//	if(!(p->Pmechos))
 	//		ErrH.Abort("Add pMechos Error");
 
-	n = (VangerUnit *)(ActD.GetObject(ACTION_VANGER));
+	n = (VangerUnit *)(vangers::legacy::action_dispatcher().GetObject(ACTION_VANGER));
 	if (n) {
 		s = ((origin->unitPtr).EnterT)->GetCenter();
 		if (Human) {
@@ -7518,8 +7461,8 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 				if (GeneralLoadReleaseFlag)
 					vMap->release();
 
-				ViewX = s->R_curr.x;
-				preViewY = ViewY = s->R_curr.y;
+				vangers::legacy::camera().view_x = s->R_curr.x;
+				vangers::legacy::camera().pre_view_y = vangers::legacy::camera().view_y = s->R_curr.y;
 				vMap->reload(vangers::legacy::current_world());
 				GeneralMapReload = 0;
 
@@ -7535,12 +7478,12 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 		n->CreateUnitType(p);
 
 		if (Human) {
-			NumHumanModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
+			NumHumanModel = vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type));
 			n->CreateActionUnit(NumHumanModel, SOBJ_ACTIVE, s->R_curr, 0, SET_3D_DIRECT_PLACE);
-			ActD.CreateActive(n);
+			vangers::legacy::action_dispatcher().CreateActive(n);
 		} else
 			n->CreateActionUnit(
-				ModelD.FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
+				vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(p->Pmechos->type)),
 				SOBJ_AUTOMAT,
 				s->R_curr,
 				0,
@@ -7550,7 +7493,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 		n->CreateTrackUnit();
 		n->CreateVangerUnit();
 		n->AddSpot(s);
-		ActD.ConnectObject(n);
+		vangers::legacy::action_dispatcher().ConnectObject(n);
 		if (vangers::legacy::network_on()) {
 			if (Human)
 				n->NetCreateVanger(NULL, NULL, origin);
@@ -7558,7 +7501,7 @@ VangerUnit *addVanger(uvsVanger *p, uvsSpot *origin, int Human) {
 				n->NetCreateSlave();
 		};
 		if (Human)
-			ActD.PromptInit(0);
+			vangers::legacy::action_dispatcher().PromptInit(0);
 	};
 	return n;
 };
@@ -7567,7 +7510,7 @@ extern VangerUnit *actCurrentViewObject;
 void uvsChangeCycle(void);
 
 void VangerUnit::NewKeyHandler(void) {
-	if (aciKeyboardLocked)
+	if (vangers::legacy::keyboard_locked())
 		return;
 
 	Vector vCheck;
@@ -7581,12 +7524,12 @@ void VangerUnit::NewKeyHandler(void) {
 	if (iKeyPressed(iKEY_USE_GLUEK)) {
 		p = GetStuffObject(this, ACI_GLUEK);
 		if (p) {
-			ActD.Active->RestoreGluekArmor();
+			vangers::legacy::action_dispatcher().Active->RestoreGluekArmor();
 			ObjectDestroy(p);
-			(ActD.Active)->CheckOutDevice(p);
-			ActD.CheckDevice(p);
+			(vangers::legacy::action_dispatcher().Active)->CheckOutDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			p->Storage->Deactive(p);
-			(ActD.Active)->DelDevice(p);
+			(vangers::legacy::action_dispatcher().Active)->DelDevice(p);
 			aciSendEvent2actint(ACI_DROP_ITEM, &(p->ActIntBuffer));
 		};
 	};
@@ -7597,7 +7540,7 @@ void VangerUnit::NewKeyHandler(void) {
 			n = GetStuffObject(this, ACI_RADAR_DEVICE);
 			if (n) {
 				for (i = 0; i < MAX_ACTIVE_SLOT; i++) {
-					if (ActD.Slot[i] == n)
+					if (vangers::legacy::action_dispatcher().Slot[i] == n)
 						break;
 				};
 				if (i == MAX_ACTIVE_SLOT)
@@ -7609,19 +7552,19 @@ void VangerUnit::NewKeyHandler(void) {
 
 	if (iKeyPressed(iKEY_OPEN)) {
 		if (!ThreallMessageProcess) {
-			if (ActD.DoorEnable) {
+			if (vangers::legacy::action_dispatcher().DoorEnable) {
 				DoorFlag = 1;
-				ActD.DoorEnable = 0;
+				vangers::legacy::action_dispatcher().DoorEnable = 0;
 			};
 		};
 	} else
-		ActD.DoorEnable = 1;
+		vangers::legacy::action_dispatcher().DoorEnable = 1;
 
 	if (iKeyPressed(iKEY_FIRE_WEAPON4))
-		ActD.ActiveAllTerminator();
+		vangers::legacy::action_dispatcher().ActiveAllTerminator();
 
 	if (iKeyPressed(iKEY_FIRE_WEAPON1)) {
-		ActD.ActiveSlot(0);
+		vangers::legacy::action_dispatcher().ActiveSlot(0);
 #ifdef UNIT_DEBUG_VIEW
 		//		DBGCHECK;
 		//		uvsChangeCycle();
@@ -7658,7 +7601,7 @@ void VangerUnit::NewKeyHandler(void) {
 	};
 
 	if (iKeyPressed(iKEY_FIRE_WEAPON2)) {
-		ActD.ActiveSlot(1);
+		vangers::legacy::action_dispatcher().ActiveSlot(1);
 #ifdef UNIT_DEBUG_VIEW
 //		if(NumPromptTest <= 0) NumPromptTest = aiNumMessage - 1;
 //		else NumPromptTest--;
@@ -7692,7 +7635,7 @@ void VangerUnit::NewKeyHandler(void) {
 	};
 
 	if (iKeyPressed(iKEY_FIRE_WEAPON3)) {
-		ActD.ActiveSlot(2);
+		vangers::legacy::action_dispatcher().ActiveSlot(2);
 #ifdef UNIT_DEBUG_VIEW
 //		aciWorldIndex = WORLD_NECROSS;
 //		aiMessageQueue.Send(1,Speed,1,0);
@@ -7719,8 +7662,8 @@ void VangerUnit::NewKeyHandler(void) {
 					this,
 					Speed
 				);
-				if (ActD.Active)
-					SOUND_RAFFA_SHOT(getDistX(ActD.Active->R_curr.x, R_curr.x));
+				if (vangers::legacy::action_dispatcher().Active)
+					SOUND_RAFFA_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 
 				if (vangers::legacy::network_on()) {
 					NetRuffaGunTime = GLOBAL_CLOCK();
@@ -7728,12 +7671,12 @@ void VangerUnit::NewKeyHandler(void) {
 				};
 			};
 		} else {
-			ActD.ActiveAllSlots();
+			vangers::legacy::action_dispatcher().ActiveAllSlots();
 		};
 	};
 
 	if (iKeyPressed(iKEY_CHANGE_TARGET))
-		ActD.ChangeLocator();
+		vangers::legacy::action_dispatcher().ChangeLocator();
 
 	if ((Status & SOBJ_ACTIVE) && (Status & SOBJ_AUTOMAT) &&
 		(iKeyPressed(iKEY_TURN_WHEELS_LEFT) || iKeyPressed(iKEY_TURN_WHEELS_RIGHT) ||
@@ -7755,16 +7698,16 @@ void VangerUnit::keyhandler(int key) {
 	switch (key) {
 	case SDL_SCANCODE_1:
 		DbgCheckEnable ^= 1;
-		ActD.ActiveSlot(0);
+		vangers::legacy::action_dispatcher().ActiveSlot(0);
 		break;
 	case SDL_SCANCODE_2:
-		ActD.ActiveSlot(1);
+		vangers::legacy::action_dispatcher().ActiveSlot(1);
 		break;
 	case SDL_SCANCODE_3:
-		ActD.ActiveSlot(2);
+		vangers::legacy::action_dispatcher().ActiveSlot(2);
 		break;
 	case SDL_SCANCODE_4:
-		ActD.ActiveSlot(3);
+		vangers::legacy::action_dispatcher().ActiveSlot(3);
 		break;
 	case SDL_SCANCODE_LCTRL:
 	case SDL_SCANCODE_RCTRL:
@@ -7783,14 +7726,14 @@ void VangerUnit::keyhandler(int key) {
 					this,
 					Speed
 				);
-				if (ActD.Active)
-					SOUND_MACHOTINE_SHOT(getDistX(ActD.Active->R_curr.x, R_curr.x));
+				if (vangers::legacy::action_dispatcher().Active)
+					SOUND_MACHOTINE_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 			};
 		} else
-			ActD.ActiveAllSlots();
+			vangers::legacy::action_dispatcher().ActiveAllSlots();
 		break;
 	case SDL_SCANCODE_TAB:
-		ActD.ChangeLocator();
+		vangers::legacy::action_dispatcher().ChangeLocator();
 		break;
 	case SDL_SCANCODE_SPACE:
 		DoorFlag = 1;
@@ -7806,16 +7749,16 @@ void VangerUnit::keyhandler(int key) {
 		mod = SDL_GetModState();
 		if (!(mod & SDL_KMOD_CTRL)) {
 			if (!(mod & SDL_KMOD_SHIFT)) {
-				if (++NumHumanModel >= ModelD.MaxModel)
+				if (++NumHumanModel >= vangers::legacy::model_dispatcher().MaxModel)
 					NumHumanModel = 0;
 			} else {
 				if (--NumHumanModel < 0)
-					NumHumanModel = ModelD.MaxModel - 1;
+					NumHumanModel = vangers::legacy::model_dispatcher().MaxModel - 1;
 			}
 			models[i_model] = NumHumanModel;
 		} else
 			NumHumanModel = models[i_model = 1 - i_model];
-		Object::operator=(ModelD.ActiveModel(NumHumanModel));
+		Object::operator=(vangers::legacy::model_dispatcher().ActiveModel(NumHumanModel));
 		cycleTor(R_curr.x, R_curr.y);
 		set_active(1);
 		set_3D(SET_3D_TO_THE_UPPER_LEVEL, R_curr.x, R_curr.y, R_curr.z, 0, -Angle, Speed);
@@ -7836,7 +7779,7 @@ void VangerUnit::CreateParticleMechos(const Vector &v, int r, int _type) {
 		COLORS_VALUE_TABLE[COLORS_IDS::BODY * 2] = body_color_offset;
 		COLORS_VALUE_TABLE[COLORS_IDS::BODY * 2 + 1] = body_color_shift;
 
-		p = (TargetParticleObject *)(EffD.GetObject(EFF_PARTICLE02));
+		p = (TargetParticleObject *)(vangers::legacy::effect_dispatcher().GetObject(EFF_PARTICLE02));
 		if (p) {
 			a = RND(PI * 2);
 			da = 8 * PI / model->num_poly;
@@ -7873,7 +7816,7 @@ void VangerUnit::CreateParticleMechos(const Vector &v, int r, int _type) {
 				}
 				a = rPI(a + da);
 			};
-			EffD.ConnectObject(p);
+			vangers::legacy::effect_dispatcher().ConnectObject(p);
 		};
 	};
 };
@@ -7887,7 +7830,7 @@ void VangerUnit::CreateParticleRotor(const Vector &v, int r) {
 		COLORS_VALUE_TABLE[COLORS_IDS::BODY * 2] = body_color_offset;
 		COLORS_VALUE_TABLE[COLORS_IDS::BODY * 2 + 1] = body_color_shift;
 
-		p = (TargetParticleObject *)(EffD.GetObject(EFF_PARTICLE02));
+		p = (TargetParticleObject *)(vangers::legacy::effect_dispatcher().GetObject(EFF_PARTICLE02));
 		if (p) {
 			p->CreateParticle(v, ROTOR_PROCESS_LIFE_TIME, 1);
 
@@ -7922,7 +7865,7 @@ void VangerUnit::CreateParticleRotor(const Vector &v, int r) {
 				);
 			}
 
-			EffD.ConnectObject(p);
+			vangers::legacy::effect_dispatcher().ConnectObject(p);
 		};
 	};
 };
@@ -8036,7 +7979,7 @@ void uvsUnitType::CreateUnitType(uvsVanger *p) {
 	uvsPoint = p;
 	uvsPoint->Ppassage = NULL;
 
-	sc = uvsMechosTable[p->Pmechos->type];
+	sc = vangers::legacy::mechos_table()[p->Pmechos->type];
 	uvsMaxSpeed = sc->MaxSpeed;
 	MaxArmor = sc->MaxArmor << 16;
 	MaxEnergy = sc->MaxEnergy << 16;
@@ -8223,7 +8166,7 @@ void VangerUnit::Go2Universe(void) {
 					ObjectDestroy(p);
 					if (p->uvsDeviceType == UVS_ITEM_TYPE::SECTOR) {
 						CheckOutDevice(p);
-						ActD.CheckDevice(p);
+						vangers::legacy::action_dispatcher().CheckDevice(p);
 						aciRemoveItem(&(p->ActIntBuffer));
 					} else {
 						g = new uvsItem(p->uvsDeviceType);
@@ -8251,7 +8194,7 @@ void VangerUnit::Go2Universe(void) {
 				n->addItem(g, 1);
 			} else {
 				i = 1;
-				l = (VangerUnit *)(ActD.Tail);
+				l = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 				while (l) {
 					if (l->uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE) {
 						if (i == vSetVangerFlag)
@@ -8269,13 +8212,13 @@ void VangerUnit::Go2Universe(void) {
 			};
 		} else {
 			if (ChangeWorldConstraction != -1) {
-				if (ActD.SpummyRunner) {
+				if (vangers::legacy::action_dispatcher().SpummyRunner) {
 					p = DeviceData;
 					while (p) {
 						pp = p->NextDeviceList;
 						ObjectDestroy(p);
 						CheckOutDevice(p);
-						ActD.CheckDevice(p);
+						vangers::legacy::action_dispatcher().CheckDevice(p);
 						aciRemoveItem(&(p->ActIntBuffer));
 						p->Storage->Deactive(p);
 						DelDevice(p);
@@ -8465,7 +8408,7 @@ void VangerUnit::Go2World(void) {
 						);
 						ObjectDestroy(p);
 						CheckOutDevice(p);
-						ActD.CheckDevice(p);
+						vangers::legacy::action_dispatcher().CheckDevice(p);
 						p->Storage->Deactive(p);
 						DelDevice(p);
 					};
@@ -8508,7 +8451,7 @@ char VangerUnit::CheckInDevice(StuffObject *p) {
 
 	vangers::core::DeviceInstallState state;
 	state.is_protractor = p->uvsDeviceType == UVS_ITEM_TYPE::PROTRACTOR;
-	state.threall_destroy = ActD.ThreallDestroy;
+	state.threall_destroy = vangers::legacy::action_dispatcher().ThreallDestroy;
 	state.is_seed_device =
 		p->uvsDeviceType == UVS_ITEM_TYPE::KERNOBOO || p->uvsDeviceType == UVS_ITEM_TYPE::PIPETKA;
 	state.armor = Armor;
@@ -8675,10 +8618,10 @@ void VangerUnit::CheckOutDevice(StuffObject *p) {
 		}
 		break;
 	case vangers::core::DeviceDetachEffect::ClearProtractor:
-		ActD.ClearProtractor();
+		vangers::legacy::action_dispatcher().ClearProtractor();
 		break;
 	case vangers::core::DeviceDetachEffect::ClearMessiah:
-		ActD.ClearMessiah();
+		vangers::legacy::action_dispatcher().ClearMessiah();
 		break;
 	case vangers::core::DeviceDetachEffect::DisableAutomatics:
 		Status &= ~SOBJ_AUTOMAT;
@@ -8766,7 +8709,7 @@ void VangerUnit::ItemQuant(void) {
 								ObjectDestroy(p);
 								if (Status & SOBJ_ACTIVE) {
 									aciSendEvent2actint(ACI_DROP_ITEM, &(p->ActIntBuffer));
-									ActD.CheckDevice(p);
+									vangers::legacy::action_dispatcher().CheckDevice(p);
 								};
 								CheckOutDevice(p);
 								p->Storage->Deactive(p);
@@ -8810,7 +8753,7 @@ void VangerUnit::ItemQuant(void) {
 						ObjectDestroy(p);
 						if (Status & SOBJ_ACTIVE) {
 							aciSendEvent2actint(ACI_DROP_ITEM, &(p->ActIntBuffer));
-							ActD.CheckDevice(p);
+							vangers::legacy::action_dispatcher().CheckDevice(p);
 						};
 						CheckOutDevice(p);
 						p->Storage->Deactive(p);
@@ -8838,11 +8781,11 @@ void BunchEvent(int type) {
 	case BUNCH_CHANGE_CYCLE:
 		if (vangers::legacy::current_world() >= MAIN_WORLD_MAX - 1)
 			return;
-		vangers::legacy::world_pal_current() = uvsCurrentCycle;
+		vangers::legacy::world_pal_current() = vangers::legacy::current_cycle();
 		if (vangers::legacy::world_pal_current() >= vangers::legacy::world_pal_num())
 			vangers::legacy::world_pal_current() = 0;
 		//			StartSetColor(100,WorldPalData[WorldPalCurrent]);
-		PalCD.Set(CPAL_CHANGE_CYCLE, bunch_cycle_palette_ticks(), vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()]);
+		vangers::legacy::pal_constructor().Set(CPAL_CHANGE_CYCLE, bunch_cycle_palette_ticks(), vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()]);
 		p = FarmerD.Tail;
 		while (p) {
 			//				if(p->ID != ID_SKYFARMER)
@@ -8850,7 +8793,7 @@ void BunchEvent(int type) {
 			((SkyFarmerObject *)(p))->skyfarmer_end();
 			p = p->NextTypeList;
 		};
-		ActD.PromptChangeCycle();
+		vangers::legacy::action_dispatcher().PromptChangeCycle();
 		break;
 	};
 };
@@ -9065,8 +9008,8 @@ ret:
 }
 
 void aciActionEvent(void) {
-	if (ActD.Active)
-		ActD.Active->DoorFlag = 1;
+	if (vangers::legacy::action_dispatcher().Active)
+		vangers::legacy::action_dispatcher().Active->DoorFlag = 1;
 };
 
 void ActionDispatcher::CreateActive(VangerUnit *p) {
@@ -9078,16 +9021,16 @@ void ActionDispatcher::CreateActive(VangerUnit *p) {
 	aiPutHotBug(aciGetCurCredits());
 	//	HotBug = aciCurCredits;
 
-	aiCutLuck = GamerResult.luck + GamerResult.add_luck;
-	aiCutDominance = GamerResult.dominance + GamerResult.add_dominance;
-	if (aiCutLuck > 100)
-		aiCutLuck = 100;
-	else if (aiCutLuck < 0)
-		aiCutLuck = 0;
-	if (aiCutDominance > 100)
-		aiCutDominance = 100;
-	else if (aiCutDominance < -100)
-		aiCutDominance = -100;
+	vangers::legacy::ai_cut_luck() = vangers::legacy::gamer_result().luck + vangers::legacy::gamer_result().add_luck;
+	vangers::legacy::ai_cut_dominance() = vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance;
+	if (vangers::legacy::ai_cut_luck() > 100)
+		vangers::legacy::ai_cut_luck() = 100;
+	else if (vangers::legacy::ai_cut_luck() < 0)
+		vangers::legacy::ai_cut_luck() = 0;
+	if (vangers::legacy::ai_cut_dominance() > 100)
+		vangers::legacy::ai_cut_dominance() = 100;
+	else if (vangers::legacy::ai_cut_dominance() < -100)
+		vangers::legacy::ai_cut_dominance() = -100;
 
 	for (i = 0; i < MAX_ACTIVE_SLOT; i++)
 		Slot[i] = NULL;
@@ -9147,15 +9090,15 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 	char *name_to;
 	StuffObject *dev;
 	VangerUnit *active;
-	if (ActD.Active) {
-		active = (VangerUnit *)(ActD.Active);
+	if (vangers::legacy::action_dispatcher().Active) {
+		active = (VangerUnit *)(vangers::legacy::action_dispatcher().Active);
 		switch (code) {
 		case ACI_DROP_ITEM:
 			dev = resolve_stuff_owner(active, p);
 			if (!dev)
 				break;
 			active->CheckOutDevice(dev);
-			ActD.CheckDevice(dev);
+			vangers::legacy::action_dispatcher().CheckDevice(dev);
 			dev->DeviceOut(active->R_curr + Vector(0, 0, active->radius * 3));
 			break;
 		case ACI_ACTIVATE_ITEM:
@@ -9202,7 +9145,7 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 				active->RestoreGluekArmor();
 				ObjectDestroy(dev);
 				active->CheckOutDevice(dev);
-				ActD.CheckDevice(dev);
+				vangers::legacy::action_dispatcher().CheckDevice(dev);
 				dev->Storage->Deactive(dev);
 				active->DelDevice(dev);
 				aciSendEvent2actint(ACI_DROP_ITEM, p);
@@ -9220,7 +9163,7 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 				};
 				MapD.CreateAcidSpot(active->R_curr, 40, 60, 0, -16, 40);
 				active->CheckOutDevice(dev);
-				ActD.CheckDevice(dev);
+				vangers::legacy::action_dispatcher().CheckDevice(dev);
 				dev->Storage->Deactive(dev);
 				active->DelDevice(dev);
 				aciSendEvent2actint(ACI_DROP_ITEM, p);
@@ -9231,7 +9174,7 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 				if (!dev)
 					break;
 				p->flags |= ACI_ACTIVE;
-				ActD.SlotIn(data, dev);
+				vangers::legacy::action_dispatcher().SlotIn(data, dev);
 				break;
 			};
 			break;
@@ -9240,7 +9183,7 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 			if (!dev)
 				break;
 			p->flags &= ~ACI_ACTIVE;
-			ActD.SlotOut(dev);
+			vangers::legacy::action_dispatcher().SlotOut(dev);
 			break;
 		case ACI_SHOW_ITEM_TEXT:
 			if (p->type == ACI_TABUTASK_SUCCESSFUL) {
@@ -9282,7 +9225,7 @@ void ActionDispatcher::SlotIn(int n, StuffObject *p) {
 	switch (p->StuffType) {
 	case DEVICE_ID_GUN:
 		Active->GunSlotData[n].OpenGun((GunDevice *)(p));
-		if (uvsKronActive && !GameD.FirstQuant)
+		if (vangers::legacy::kron_active() && !vangers::legacy::game_dispatcher().FirstQuant)
 			uvsCheckKronIventTabuTask(UVS_KRON_EVENT::WEAPON_ON, 1);
 		break;
 	};
@@ -9399,13 +9342,11 @@ void uvsUnitType::AddOxigenResource(void) {
 	OxigenQuant = 0;
 	if (OxigenResource < MaxOxigenResource - 10) {
 		OxigenResource += 10;
-		if (ActD.Active->Status & SOBJ_ACTIVE)
-			ActD.DrawResourceValue = OxigenResource;
+		if (vangers::legacy::action_dispatcher().Active->Status & SOBJ_ACTIVE)
+			vangers::legacy::action_dispatcher().DrawResourceValue = OxigenResource;
 	};
 };
 
-extern int aciCurDvcResource;
-extern int aciMaxDvcResource;
 
 void aOutStr(int x, int y, int font, int color, unsigned char *str, int space);
 
@@ -9446,15 +9387,15 @@ void ActionDispatcher::DrawResource(void) {
 	};
 
 	if (Active) {
-		aciMaxDvcResource = 1;
-		aciCurDvcResource = 0;
+		vangers::legacy::max_dvc_resource() = 1;
+		vangers::legacy::cur_dvc_resource() = 0;
 
 		for (i = 0; i < MAX_ACTIVE_SLOT; i++) {
 			if (Slot[i] && (Slot[i]->ActIntBuffer.type == ACI_COPTE_RIG ||
 							   Slot[i]->ActIntBuffer.type == ACI_CROT_RIG ||
 							   Slot[i]->ActIntBuffer.type == ACI_CUTTE_RIG)) {
-				aciCurDvcResource = Slot[i]->ActIntBuffer.data1;
-				aciMaxDvcResource = uvsItemTable[Slot[i]->uvsDeviceType]->param2 + 1;
+				vangers::legacy::cur_dvc_resource() = Slot[i]->ActIntBuffer.data1;
+				vangers::legacy::max_dvc_resource() = vangers::legacy::item_table()[Slot[i]->uvsDeviceType]->param2 + 1;
 				break;
 			};
 		};
@@ -9465,16 +9406,16 @@ void ActionDispatcher::DrawResource(void) {
 
 	if (SkyQuakeEnable2) {
 		SkyQuakeEnable2 = SkyQuake2.quant(5);
-		if (!SkyQuakeEnable2 && FunctionSpobsDestroyActive && ActD.Active) {
+		if (!SkyQuakeEnable2 && FunctionSpobsDestroyActive && vangers::legacy::action_dispatcher().Active) {
 			SkyQuake2.set(
-				ActD.Active->R_scr.x, ActD.Active->R_scr.y, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA
+				vangers::legacy::action_dispatcher().Active->R_scr.x, vangers::legacy::action_dispatcher().Active->R_scr.y, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA
 			);
 			SkyQuakeEnable2 = 1;
 		};
 	};
 
 	if (SkyQuakeEnable3) {
-		SkyQuake3.set(ScreenCX, ScreenCY, PALLADIUM_RADIUS, PALLADIUM_RADIUS);
+		SkyQuake3.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, PALLADIUM_RADIUS, PALLADIUM_RADIUS);
 		SkyQuakeEnable3 = SkyQuake3.quant(5);
 	};
 
@@ -9507,8 +9448,8 @@ void uvsUnitType::UseOxigenResource(void) {
 	OxigenQuant = 0;
 	if (OxigenResource > 0) {
 		OxigenResource--;
-		if (ActD.Active && ActD.Active->Status & SOBJ_ACTIVE)
-			ActD.DrawResourceValue = OxigenResource;
+		if (vangers::legacy::action_dispatcher().Active && vangers::legacy::action_dispatcher().Active->Status & SOBJ_ACTIVE)
+			vangers::legacy::action_dispatcher().DrawResourceValue = OxigenResource;
 	} else {
 		Armor = 0;
 		Energy = 0;
@@ -9630,13 +9571,13 @@ void ClearTabutaskTarget(void) {
 	CompasTargetType *p;
 	CompasTargetType *pp;
 
-	p = CompasObj.TargetData;
+	p = vangers::legacy::compas_object().TargetData;
 	while (p) {
 		pp = p->Next;
 		if (p->ID == CMP_OBJECT_VANGER) {
-			if (p == CompasObj.TargetData)
+			if (p == vangers::legacy::compas_object().TargetData)
 				SelectCompasTarget(NULL);
-			CompasObj.DeleteTarget(p);
+			vangers::legacy::compas_object().DeleteTarget(p);
 			r_log = 1;
 		};
 		p = pp;
@@ -9649,13 +9590,13 @@ void ClearPhantomTarget(int id) {
 	CompasTargetType *p;
 	CompasTargetType *pp;
 
-	p = CompasObj.TargetData;
+	p = vangers::legacy::compas_object().TargetData;
 	while (p) {
 		pp = p->Next;
 		if (p->ID == CMP_OBJECT_PHANTOM && (p->Data).ID == id) {
-			if (CompasObj.CurrentTarget == p)
+			if (vangers::legacy::compas_object().CurrentTarget == p)
 				SelectCompasTarget(NULL);
-			CompasObj.DeleteTarget(p);
+			vangers::legacy::compas_object().DeleteTarget(p);
 			aciRefreshTargetsMenu();
 			return;
 		};
@@ -9665,19 +9606,19 @@ void ClearPhantomTarget(int id) {
 
 void AddPhantomTarget(PlayerData *n) {
 	CompasTargetType *p;
-	p = CompasObj.TargetData;
+	p = vangers::legacy::compas_object().TargetData;
 	while (p) {
 		if (p->ID == CMP_OBJECT_PHANTOM && (p->Data).ID == n->client_ID)
 			break;
 		p = p->Next;
 	};
 	if (!p)
-		CompasObj.AddTarget(CMP_OBJECT_PHANTOM, UnitOrderType(n->client_ID), NULL, n->name);
+		vangers::legacy::compas_object().AddTarget(CMP_OBJECT_PHANTOM, UnitOrderType(n->client_ID), NULL, n->name);
 };
 
 void CreateArtefactTarget(StuffObject *n) {
 	CompasTargetType *p;
-	p = CompasObj.TargetData;
+	p = vangers::legacy::compas_object().TargetData;
 	while (p) {
 		if (p->ID == CMP_OBJECT_ITEM && (p->Data).StuffT == n)
 			break;
@@ -9688,39 +9629,39 @@ void CreateArtefactTarget(StuffObject *n) {
 		if (lang() == RUSSIAN) {
 			switch (n->ActIntBuffer.type) {
 			case ACI_PROTRACTOR:
-				CompasObj.AddTarget(
+				vangers::legacy::compas_object().AddTarget(
 					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rProtractorCompasTarget
 				);
 				break;
 			case ACI_MECHANIC_MESSIAH:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rMessiahCompasTarget);
+				vangers::legacy::compas_object().AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rMessiahCompasTarget);
 				break;
 			case ACI_FUNCTION83:
-				CompasObj.AddTarget(
+				vangers::legacy::compas_object().AddTarget(
 					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rFunction83CompasTarget
 				);
 				break;
 			case ACI_SPUMMY:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rSpummyCompasTarget);
+				vangers::legacy::compas_object().AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rSpummyCompasTarget);
 				break;
 			};
 		} else {
 			switch (n->ActIntBuffer.type) {
 			case ACI_PROTRACTOR:
-				CompasObj.AddTarget(
+				vangers::legacy::compas_object().AddTarget(
 					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, ProtractorCompasTarget
 				);
 				break;
 			case ACI_MECHANIC_MESSIAH:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, MessiahCompasTarget);
+				vangers::legacy::compas_object().AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, MessiahCompasTarget);
 				break;
 			case ACI_FUNCTION83:
-				CompasObj.AddTarget(
+				vangers::legacy::compas_object().AddTarget(
 					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, Function83CompasTarget
 				);
 				break;
 			case ACI_SPUMMY:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, SpummyCompasTarget);
+				vangers::legacy::compas_object().AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, SpummyCompasTarget);
 				break;
 			};
 		};
@@ -9729,12 +9670,12 @@ void CreateArtefactTarget(StuffObject *n) {
 
 void DeleteArtefactTarget(StuffObject *n) {
 	CompasTargetType *p;
-	p = CompasObj.TargetData;
+	p = vangers::legacy::compas_object().TargetData;
 	while (p) {
 		if (p->ID == CMP_OBJECT_ITEM && (p->Data).StuffT == n) {
-			if (CompasObj.CurrentTarget == p)
+			if (vangers::legacy::compas_object().CurrentTarget == p)
 				SelectCompasTarget(NULL);
-			CompasObj.DeleteTarget(p);
+			vangers::legacy::compas_object().DeleteTarget(p);
 			aciRefreshTargetsMenu();
 			return;
 		};
@@ -9752,7 +9693,7 @@ void CreateTabutaskTarget(void) {
 			switch (TabuTable[i]->target) {
 			case UVS_TARGET::VANGER:
 				c.TargetT = TabuTable[i]->Ptarget;
-				n = CompasObj.TargetData;
+				n = vangers::legacy::compas_object().TargetData;
 				while (n) {
 					if (n->ID == CMP_OBJECT_VANGER) {
 						if (n->Data.TargetT == c.TargetT)
@@ -9767,7 +9708,7 @@ void CreateTabutaskTarget(void) {
 					else
 						RaceTxtBuff < TaskCompasTarget <= i;
 
-					CompasObj.AddTarget(
+					vangers::legacy::compas_object().AddTarget(
 						CMP_OBJECT_VANGER, UnitOrderType(c), NULL, RaceTxtBuff.GetBuf()
 					);
 					SelectCompasTarget(RaceTxtBuff.GetBuf());
@@ -9798,7 +9739,7 @@ void CreatePhantomTarget(void) {
 			}
 		}
 		target_found = 1;
-	} else if (my_server_data.GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
+	} else if (vangers::legacy::my_server_data().GameType == PASSEMBLOSS && UsedCheckNum < GloryPlaceNum) {
 		if (GloryPlaceData[UsedCheckNum].World == vangers::legacy::current_world()) {
 			target.x = GloryPlaceData[UsedCheckNum].R_curr.x;
 			target.y = GloryPlaceData[UsedCheckNum].R_curr.y;
@@ -9818,7 +9759,7 @@ void CreatePhantomTarget(void) {
 	if (!target_found)
 		return;
 
-	n = CompasObj.TargetData;
+	n = vangers::legacy::compas_object().TargetData;
 	while (n) {
 		if (n->ID == CMP_OBJECT_VECTOR) {
 			(n->Data).vT.x = target.x;
@@ -9831,7 +9772,7 @@ void CreatePhantomTarget(void) {
 
 	if (!n) {
 		if (lang() == RUSSIAN) {
-			CompasObj.AddTarget(
+			vangers::legacy::compas_object().AddTarget(
 				CMP_OBJECT_VECTOR,
 				UnitOrderType(target.x, target.y, target.z),
 				NULL,
@@ -9839,7 +9780,7 @@ void CreatePhantomTarget(void) {
 			);
 			SelectCompasTarget(rCheckPointCompasTarget);
 		} else {
-			CompasObj.AddTarget(
+			vangers::legacy::compas_object().AddTarget(
 				CMP_OBJECT_VECTOR,
 				UnitOrderType(target.x, target.y, target.z),
 				NULL,
@@ -9861,15 +9802,15 @@ void CompasObject::Quant(void) {
 	uvsPassage *pass;
 	int dx, dy;
 
-	if (!CurrentTarget || !ActD.Active || ActD.Active->ExternalMode != EXTERNAL_MODE_NORMAL ||
-		!(ActD.Active->ExternalDraw))
+	if (!CurrentTarget || !vangers::legacy::action_dispatcher().Active || vangers::legacy::action_dispatcher().Active->ExternalMode != EXTERNAL_MODE_NORMAL ||
+		!(vangers::legacy::action_dispatcher().Active->ExternalDraw))
 		return;
 
 	RaceTxtBuff.init();
 	switch (CurrentTarget->ID) {
 	case CMP_OBJECT_ESCAVE:
 	case CMP_OBJECT_SPOT:
-		R_curr = (((CurrentTarget->Data).EnterT)->GetEnterCenter(ActD.Active->R_curr)->ActionLink)
+		R_curr = (((CurrentTarget->Data).EnterT)->GetEnterCenter(vangers::legacy::action_dispatcher().Active->R_curr)->ActionLink)
 					 ->R_curr;
 		break;
 	case CMP_OBJECT_PASSAGE:
@@ -9879,7 +9820,7 @@ void CompasObject::Quant(void) {
 		R_curr = ((CurrentTarget->Data).SensorT)->R_curr;
 		break;
 	case CMP_OBJECT_PHANTOM:
-		p = players_list.first();
+		p = vangers::legacy::players_list().first();
 		while (p) {
 			if ((CurrentTarget->Data).ID == p->client_ID) {
 				R_curr.x = p->x;
@@ -9930,7 +9871,7 @@ void CompasObject::Quant(void) {
 				RaceTxtBuff < "C : ";
 			else
 				RaceTxtBuff < "P : ";
-		} else if (vangers::legacy::network_on() && my_server_data.GameType == PASSEMBLOSS &&
+		} else if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == PASSEMBLOSS &&
 				   UsedCheckNum < GloryPlaceNum) {
 			if (GloryPlaceData[UsedCheckNum].World == vangers::legacy::current_world())
 				RaceTxtBuff < "C : ";
@@ -9957,7 +9898,7 @@ void CompasObject::Quant(void) {
 			vMove = vMove * (MAX_COMPAS_SPEED * XTCORE_FRAME_NORMAL / d);
 	};
 
-	v = (Vector(ActD.Active->Speed, 0, 0) * ActD.Active->RotMat) * XTCORE_FRAME_NORMAL;
+	v = (Vector(vangers::legacy::action_dispatcher().Active->Speed, 0, 0) * vangers::legacy::action_dispatcher().Active->RotMat) * XTCORE_FRAME_NORMAL;
 	x = XCYCL(x + vMove.x + v.x);
 	y = YCYCL(y + vMove.y + v.y);
 
@@ -9982,8 +9923,8 @@ void CompasObject::Quant(void) {
 		vMove.y = 0;
 	};
 
-	EffD.FireBallData[2].Show2(tx, ty, FrameCount);
-	EffD.FireBallData[2].CheckOut(FrameCount);
+	vangers::legacy::effect_dispatcher().FireBallData[2].Show2(tx, ty, FrameCount);
+	vangers::legacy::effect_dispatcher().FireBallData[2].CheckOut(FrameCount);
 
 	S2G(tx, ty, x, y);
 
@@ -9997,20 +9938,20 @@ void CompasObject::Quant(void) {
 	ccry = XGR_Obj.clipBottom;
 	XGR_SetClip(UcutLeft, VcutUp, UcutRight, VcutDown);
 
-	if (ActD.Active) {
-		dx = getDistX(R_curr.x, ActD.Active->R_curr.x);
+	if (vangers::legacy::action_dispatcher().Active) {
+		dx = getDistX(R_curr.x, vangers::legacy::action_dispatcher().Active->R_curr.x);
 		if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1)
-			dy = R_curr.y - ActD.Active->R_curr.y;
+			dy = R_curr.y - vangers::legacy::action_dispatcher().Active->R_curr.y;
 		else
-			dy = getDistY(R_curr.y, ActD.Active->R_curr.y);
+			dy = getDistY(R_curr.y, vangers::legacy::action_dispatcher().Active->R_curr.y);
 	} else {
 		dx = 0;
 		dy = 0;
 	};
 
 	RaceTxtBuff <= (int)(sqrt(dx * (double)dx + dy * (double)dy)) / 100;
-	dx = ((ScreenCX - tx) * (int)(strlen(RaceTxtBuff.address())) * 10 + 32) / (int)(curGMap->xside);
-	dy = ((ScreenCY - ty) * 18 + 32) / (int)(curGMap->yside);
+	dx = ((vangers::legacy::camera().screen_cx - tx) * (int)(strlen(RaceTxtBuff.address())) * 10 + 32) / (int)(curGMap->xside);
+	dy = ((vangers::legacy::camera().screen_cy - ty) * 18 + 32) / (int)(curGMap->yside);
 	aOutText32clip(tx + dx, ty + dy, 165 | (2 << 16), RaceTxtBuff.address(), 0, 0, 0);
 	/*	if(ty < ScreenCY){
 			if(tx < ScreenCX)
@@ -10088,42 +10029,42 @@ void CompasObject::DeleteTarget(CompasTargetType *p) {
 void AddTarget2Compas(int type, void *point, const char *head) {
 	switch (type) {
 	case CMP_TARGET_ESCAVE:
-		CompasObj.AddTarget(type, (uvsEscave *)(NULL), (char *)(point), head);
+		vangers::legacy::compas_object().AddTarget(type, (uvsEscave *)(NULL), (char *)(point), head);
 		break;
 	case CMP_TARGET_SPOT:
-		CompasObj.AddTarget(type, (uvsSpot *)(NULL), (char *)(point), head);
+		vangers::legacy::compas_object().AddTarget(type, (uvsSpot *)(NULL), (char *)(point), head);
 		break;
 	case CMP_TARGET_PASSAGE:
-		CompasObj.AddTarget(type, (uvsPassage *)(NULL), (char *)(point), head);
+		vangers::legacy::compas_object().AddTarget(type, (uvsPassage *)(NULL), (char *)(point), head);
 		break;
 	case CMP_TARGET_SENSOR:
-		CompasObj.AddTarget(type, (ActionUnit *)(NULL), (char *)(point), head);
+		vangers::legacy::compas_object().AddTarget(type, (ActionUnit *)(NULL), (char *)(point), head);
 		break;
 	};
 };
 
 void SelectCompasTarget(const char *n) {
 	CompasTargetType *p;
-	if (ActD.Active)
-		ActD.Active->aiResolveFind.ClearResolve();
+	if (vangers::legacy::action_dispatcher().Active)
+		vangers::legacy::action_dispatcher().Active->aiResolveFind.ClearResolve();
 	if (!n) {
-		CompasObj.CurrentTarget = NULL;
+		vangers::legacy::compas_object().CurrentTarget = NULL;
 		return;
 	};
-	p = CompasObj.TargetData;
+	p = vangers::legacy::compas_object().TargetData;
 	while (p) {
 		if (!strcmp(n, p->aciName)) {
-			CompasObj.CurrentTarget = p;
+			vangers::legacy::compas_object().CurrentTarget = p;
 			return;
 		};
 		p = p->Next;
 	};
-	CompasObj.CurrentTarget = NULL;
+	vangers::legacy::compas_object().CurrentTarget = NULL;
 };
 
 char *GetCompasTarget(void) {
-	if (CompasObj.CurrentTarget) {
-		return CompasObj.CurrentTarget->aciName;
+	if (vangers::legacy::compas_object().CurrentTarget) {
+		return vangers::legacy::compas_object().CurrentTarget->aciName;
 	};
 	return NULL;
 };
@@ -10263,63 +10204,63 @@ void VangerFunctionType::Init(int _ID, Vector _vR, int _Time, int _External) {
 	} else {
 		switch (ID) {
 		case PROTRACTOR_OPEN_SPODS:
-			ActD.SignEngine->set(vR, 4);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 4);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case PROTRACTOR_SCALE_UP:
-			ActD.SignEngine->set(vR, 6);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 6);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case PROTRACTOR_SCALE_DOWN:
-			ActD.SignEngine->set(vR, 6);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 6);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case MECHANIC_BEEB_NATION:
-			if (ActD.mfActive == ActD.Active) {
-				SkyQuake.set(ScreenCX, ScreenCY, 200, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+			if (vangers::legacy::action_dispatcher().mfActive == vangers::legacy::action_dispatcher().Active) {
+				SkyQuake.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 200, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 				SkyQuakeEnable = 1;
 			};
 			SOUND_MESSIAH();
 			break;
 		case MECHANIC_UNVISIBLE:
-			if (ActD.mfActive == ActD.Active) {
-				SkyQuake.set(ScreenCX, ScreenCY, 80, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+			if (vangers::legacy::action_dispatcher().mfActive == vangers::legacy::action_dispatcher().Active) {
+				SkyQuake.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 80, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 				SkyQuakeEnable = 1;
 			};
 			SOUND_MESSIAH();
 			break;
 		case MECHANIC_FIRE_GARDEN:
-			if (ActD.mfActive == ActD.Active) {
-				SkyQuake.set(ScreenCX, ScreenCY, 50, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+			if (vangers::legacy::action_dispatcher().mfActive == vangers::legacy::action_dispatcher().Active) {
+				SkyQuake.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 50, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 				SkyQuakeEnable = 1;
 			};
 			SOUND_MESSIAH();
 			break;
 		case MECHANIC_ITEM_FALL:
-			if (ActD.mfActive == ActD.Active) {
-				SkyQuake.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+			if (vangers::legacy::action_dispatcher().mfActive == vangers::legacy::action_dispatcher().Active) {
+				SkyQuake.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 				SkyQuakeEnable = 1;
 			};
 			SOUND_MESSIAH();
 			break;
 		case PROTRACTOR_BEEBOS_DANCE:
-			ActD.SignEngine->set(vR, 7);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 7);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case PROTRACTOR_MOLERIZATOR:
-			ActD.SignEngine->set(vR, 9);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 9);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case PROTRACTOR_PALLADIUM:
-			ActD.SignEngine->set(vR, 3);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 3);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case PROTRACTOR_PREPASSAGE:
-			ActD.SignEngine->set(vR, 5);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 5);
 			SOUND_PROCTRACTOR_START()
 			break;
 		case PROTRACTOR_JESTEROID:
-			ActD.SignEngine->set(vR, 8);
+			vangers::legacy::action_dispatcher().SignEngine->set(vR, 8);
 			SOUND_PROCTRACTOR_START()
 			break;
 		};
@@ -10370,8 +10311,8 @@ int ActionDispatcher::NewFunction(int id, int tp) {
 			if (p->ID > PROTRACTOR_PREPASSAGE && p->ID <= id)
 				p->Time = 0;
 			if (p->ID == tp) {
-				if (ActD.mfActive == ActD.Active) {
-					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+				if (vangers::legacy::action_dispatcher().mfActive == vangers::legacy::action_dispatcher().Active) {
+					SkyQuake2.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 					SkyQuakeEnable2 = 1;
 				};
 				return 0;
@@ -10418,49 +10359,49 @@ void VangerFunctionType::Quant(void) {
 			SOUND_PR_BARRIER();
 			SkyQuakeEnable3 = 0;
 		}
-		if (plan.clear_molerizator && ActD.pfActive) {
-			ActD.pfActive->Molerizator = 0;
-			ActD.pfActive->LastMole = 256;
+		if (plan.clear_molerizator && vangers::legacy::action_dispatcher().pfActive) {
+			vangers::legacy::action_dispatcher().pfActive->Molerizator = 0;
+			vangers::legacy::action_dispatcher().pfActive->LastMole = 256;
 		}
 		if (plan.restore_scale) {
-			if (ActD.pfActive)
-				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size;
+			if (vangers::legacy::action_dispatcher().pfActive)
+				vangers::legacy::action_dispatcher().pfActive->scale_size = vangers::legacy::action_dispatcher().pfActive->original_scale_size;
 			SOUND_PR_RESIZE();
 		}
 		if (plan.normal_draw) {
-			if (ActD.mfActive)
-				((VangerUnit *)(ActD.mfActive))->set_draw_mode(NORMAL_DRAW_MODE);
+			if (vangers::legacy::action_dispatcher().mfActive)
+				((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_draw_mode(NORMAL_DRAW_MODE);
 			SOUND_MES_CLOAK();
 		}
 		if (plan.restore_external_draw) {
 			SOUND_PR_FUNCTION_STOP();
-			if (ActD.pfActive) {
-				((VangerUnit *)(ActD.pfActive))->ExternalDraw = 1;
-				ActD.pfActive->switch_analysis(0);
+			if (vangers::legacy::action_dispatcher().pfActive) {
+				((VangerUnit *)(vangers::legacy::action_dispatcher().pfActive))->ExternalDraw = 1;
+				vangers::legacy::action_dispatcher().pfActive->switch_analysis(0);
 			};
 		}
 		if (plan.unconvert_beeb) {
-			if (ActD.mfActive) {
-				((VangerUnit *)(ActD.mfActive))->convert_to_beeb(NULL);
-				ActD.mfActive->BeebonationFlag = 0;
+			if (vangers::legacy::action_dispatcher().mfActive) {
+				((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->convert_to_beeb(NULL);
+				vangers::legacy::action_dispatcher().mfActive->BeebonationFlag = 0;
 			};
 			SOUND_MES_BEEBSOSPY();
 		}
 		if (plan.clear_insect_target)
 			vInsectTarget = Vector(-1, -1, -1);
-		if (plan.enable_xplo && !ActD.SpobsDestroy)
-			ActD.XploKeyEnable = 1;
-		if (plan.drop_devices && ActD.mfActive) {
+		if (plan.enable_xplo && !vangers::legacy::action_dispatcher().SpobsDestroy)
+			vangers::legacy::action_dispatcher().XploKeyEnable = 1;
+		if (plan.drop_devices && vangers::legacy::action_dispatcher().mfActive) {
 			if (vangers::legacy::network_on()) {
-				g = (VangerUnit *)(ActD.Tail);
+				g = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 				while (g) {
-					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive &&
+					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != vangers::legacy::action_dispatcher().mfActive &&
 						(g->Status & SOBJ_ACTIVE)) {
 						l = g->DeviceData;
 						while (l) {
 							ll = (StuffObject *)(l->NextDeviceList);
 							g->CheckOutDevice(l);
-							ActD.CheckDevice(l);
+							vangers::legacy::action_dispatcher().CheckDevice(l);
 							aciRemoveItem(&(l->ActIntBuffer));
 							l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
 							l = ll;
@@ -10469,15 +10410,15 @@ void VangerFunctionType::Quant(void) {
 					g = (VangerUnit *)(g->NextTypeList);
 				};
 			} else {
-				g = (VangerUnit *)(ActD.Tail);
+				g = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 				while (g) {
-					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != ActD.mfActive) {
+					if (g->Visibility == VISIBLE && g->ID == ID_VANGER && g != vangers::legacy::action_dispatcher().mfActive) {
 						l = g->DeviceData;
 						while (l) {
 							ll = (StuffObject *)(l->NextDeviceList);
 							g->CheckOutDevice(l);
 							if (g->Status & SOBJ_ACTIVE) {
-								ActD.CheckDevice(l);
+								vangers::legacy::action_dispatcher().CheckDevice(l);
 								aciRemoveItem(&(l->ActIntBuffer));
 							};
 							l->DeviceOut(g->R_curr + Vector(0, 0, g->radius * 4));
@@ -10509,7 +10450,7 @@ void VangerFunctionType::Quant(void) {
 		const bool unvisible = ID == MECHANIC_UNVISIBLE;
 		const bool fire_garden = ID == MECHANIC_FIRE_GARDEN;
 		const bool palladium = ID == PROTRACTOR_PALLADIUM;
-		const bool fire_garden_step = fire_garden && ActD.mfActive && !before_sky_quake_delay
+		const bool fire_garden_step = fire_garden && vangers::legacy::action_dispatcher().mfActive && !before_sky_quake_delay
 										  ? fire_garden_spawn_legacy_step(Time)
 										  : false;
 		const vangers::core::FunctionActiveMotionPlan motion =
@@ -10520,12 +10461,12 @@ void VangerFunctionType::Quant(void) {
 				scale_down_id,
 				beebos_dance,
 				prepassage,
-				ActD.pfActive != NULL,
+				vangers::legacy::action_dispatcher().pfActive != NULL,
 				after_signator,
 				at_signator,
 				Time < LifeTime - (2 * vangers::legacy::game_time_coeff()),
-				ActD.pfActive != NULL && ActD.pfActive->mole_on,
-				ActD.pfActive ? ActD.pfActive->R_curr.z : 0
+				vangers::legacy::action_dispatcher().pfActive != NULL && vangers::legacy::action_dispatcher().pfActive->mole_on,
+				vangers::legacy::action_dispatcher().pfActive ? vangers::legacy::action_dispatcher().pfActive->R_curr.z : 0
 			);
 		const vangers::core::FunctionActiveMechanicsPlan mechanics =
 			vangers::core::PlanFunctionActiveMechanics(
@@ -10534,8 +10475,8 @@ void VangerFunctionType::Quant(void) {
 				unvisible,
 				fire_garden,
 				palladium,
-				ActD.mfActive != NULL || ActD.pfActive != NULL,
-				ActD.mfActive == ActD.Active,
+				vangers::legacy::action_dispatcher().mfActive != NULL || vangers::legacy::action_dispatcher().pfActive != NULL,
+				vangers::legacy::action_dispatcher().mfActive == vangers::legacy::action_dispatcher().Active,
 				at_sky_quake,
 				at_sky_quake_delay,
 				before_sky_quake_delay,
@@ -10544,39 +10485,39 @@ void VangerFunctionType::Quant(void) {
 			);
 		switch (ID) {
 		case PROTRACTOR_JESTEROID:
-			if (motion.jesteroid_impulse && ActD.pfActive) {
+			if (motion.jesteroid_impulse && vangers::legacy::action_dispatcher().pfActive) {
 				if (motion.jesteroid_upward)
-					ActD.pfActive->continuous_impulse(Vector(0, 0, 64), RND(25), 0);
+					vangers::legacy::action_dispatcher().pfActive->continuous_impulse(Vector(0, 0, 64), RND(25), 0);
 				else
-					ActD.pfActive->continuous_impulse(Vector(0, 0, 0), 1, RND(50));
-				SoundFlag |= SoundCopterig;
+					vangers::legacy::action_dispatcher().pfActive->continuous_impulse(Vector(0, 0, 0), 1, RND(50));
+				vangers::legacy::sound_flag() |= SoundCopterig;
 			};
 			break;
 		case PROTRACTOR_MOLERIZATOR:
-			if (ActD.pfActive) {
+			if (vangers::legacy::action_dispatcher().pfActive) {
 				if (motion.molerizator_hold) {
-					ActD.pfActive->Molerizator = 1;
+					vangers::legacy::action_dispatcher().pfActive->Molerizator = 1;
 					if (motion.molerizator_place) {
-						ActD.pfActive->set_3D(
+						vangers::legacy::action_dispatcher().pfActive->set_3D(
 							SET_3D_DIRECT_PLACE,
 							vR.x,
 							vR.y,
 							-32,
 							0,
-							-((VangerUnit *)(ActD.pfActive))->Angle,
+							-((VangerUnit *)(vangers::legacy::action_dispatcher().pfActive))->Angle,
 							0
 						);
-						SoundFlag |= SoundCrotrig;
+						vangers::legacy::sound_flag() |= SoundCrotrig;
 					};
 				};
 				if (motion.molerizator_start) {
-					ActD.pfActive->set_3D(
+					vangers::legacy::action_dispatcher().pfActive->set_3D(
 						SET_3D_DIRECT_PLACE,
 						vR.x,
 						vR.y,
 						-32,
 						0,
-						-((VangerUnit *)(ActD.pfActive))->Angle,
+						-((VangerUnit *)(vangers::legacy::action_dispatcher().pfActive))->Angle,
 						0
 					);
 					for (i = 0; i < MOLERIZATOR_NUM; i++)
@@ -10588,93 +10529,93 @@ void VangerFunctionType::Quant(void) {
 							),
 							MAP_DUST_PROCESS
 						);
-					ActD.pfActive->StartMoleProcess();
-					ActD.pfActive->Molerizator = 1;
+					vangers::legacy::action_dispatcher().pfActive->StartMoleProcess();
+					vangers::legacy::action_dispatcher().pfActive->Molerizator = 1;
 				};
 			};
 			break;
 		case PROTRACTOR_SCALE_UP:
-			if (motion.scale_up && ActD.pfActive) {
-				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size * 2;
+			if (motion.scale_up && vangers::legacy::action_dispatcher().pfActive) {
+				vangers::legacy::action_dispatcher().pfActive->scale_size = vangers::legacy::action_dispatcher().pfActive->original_scale_size * 2;
 				SOUND_PR_RESIZE();
 			};
 			break;
 		case PROTRACTOR_SCALE_DOWN:
-			if (motion.scale_down && ActD.pfActive) {
-				ActD.pfActive->scale_size = ActD.pfActive->original_scale_size / 2;
+			if (motion.scale_down && vangers::legacy::action_dispatcher().pfActive) {
+				vangers::legacy::action_dispatcher().pfActive->scale_size = vangers::legacy::action_dispatcher().pfActive->original_scale_size / 2;
 				SOUND_PR_RESIZE();
 			};
 			break;
 		case PROTRACTOR_BEEBOS_DANCE:
-			if (motion.beebos_target && ActD.pfActive)
+			if (motion.beebos_target && vangers::legacy::action_dispatcher().pfActive)
 				vInsectTarget = vR;
 			break;
 		case PROTRACTOR_PREPASSAGE:
-			if (motion.prepassage_start && ActD.pfActive) {
+			if (motion.prepassage_start && vangers::legacy::action_dispatcher().pfActive) {
 				SOUND_PR_FUNCTION_START();
-				((VangerUnit *)(ActD.pfActive))->ExternalDraw = 0;
-				ActD.pfActive->switch_analysis(1);
-				ActD.pfActive->CreateParticleMechos(
-					ActD.pfActive->R_curr,
+				((VangerUnit *)(vangers::legacy::action_dispatcher().pfActive))->ExternalDraw = 0;
+				vangers::legacy::action_dispatcher().pfActive->switch_analysis(1);
+				vangers::legacy::action_dispatcher().pfActive->CreateParticleMechos(
+					vangers::legacy::action_dispatcher().pfActive->R_curr,
 					300,
 					(LifeTime - (SIGNATOR_DELAY * vangers::legacy::game_time_coeff())) / vangers::legacy::game_time_coeff()
 				);
 			};
 			break;
 		case MECHANIC_ITEM_FALL:
-			if (mechanics.item_fall_quake && ActD.mfActive) {
-				SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+			if (mechanics.item_fall_quake && vangers::legacy::action_dispatcher().mfActive) {
+				SkyQuake2.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 				SkyQuakeEnable2 = 1;
 			};
 			break;
 		case MECHANIC_BEEB_NATION:
-			if (ActD.mfActive) {
+			if (vangers::legacy::action_dispatcher().mfActive) {
 				if (mechanics.beeb_nation_quake) {
-					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+					SkyQuake2.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 					SkyQuakeEnable2 = 1;
 				};
 				if (mechanics.beeb_nation_convert) {
 					SOUND_MES_BEEBSOSPY();
-					ActD.mfActive->BeebonationFlag = 1;
-					((VangerUnit *)(ActD.mfActive))
-						->convert_to_beeb(&(ModelD.ActiveModel(ModelD.FindModel("Bug"))));
+					vangers::legacy::action_dispatcher().mfActive->BeebonationFlag = 1;
+					((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))
+						->convert_to_beeb(&(vangers::legacy::model_dispatcher().ActiveModel(vangers::legacy::model_dispatcher().FindModel("Bug"))));
 					vangers::core::BeebBodyColor beeb_color;
 					if (vangers::core::BeebBodyColorFromMechos(
-							((VangerUnit *)(ActD.mfActive))->uvsPoint->Pmechos->color, &beeb_color
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->uvsPoint->Pmechos->color, &beeb_color
 						)) {
 						switch (beeb_color) {
 						case vangers::core::BeebBodyColor::Green:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_GREEN);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::BODY_GREEN);
 							break;
 						case vangers::core::BeebBodyColor::Red:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_RED);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::BODY_RED);
 							break;
 						case vangers::core::BeebBodyColor::Blue:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_BLUE);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::BODY_BLUE);
 							break;
 						case vangers::core::BeebBodyColor::Yellow:
-							((VangerUnit *)(ActD.mfActive))
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))
 								->set_body_color(COLORS_IDS::BODY_YELLOW);
 							break;
 						case vangers::core::BeebBodyColor::Crimson:
-							((VangerUnit *)(ActD.mfActive))
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))
 								->set_body_color(COLORS_IDS::BODY_CRIMSON);
 							break;
 						case vangers::core::BeebBodyColor::Gray:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::BODY_GRAY);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::BODY_GRAY);
 							break;
 						case vangers::core::BeebBodyColor::Rotten:
-							((VangerUnit *)(ActD.mfActive))
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))
 								->set_body_color(COLORS_IDS::ROTTEN_ITEM);
 							break;
 						case vangers::core::BeebBodyColor::Material3:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_3);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::MATERIAL_3);
 							break;
 						case vangers::core::BeebBodyColor::Material1:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_1);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::MATERIAL_1);
 							break;
 						case vangers::core::BeebBodyColor::Material0:
-							((VangerUnit *)(ActD.mfActive))->set_body_color(COLORS_IDS::MATERIAL_0);
+							((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_body_color(COLORS_IDS::MATERIAL_0);
 							break;
 						};
 					};
@@ -10682,34 +10623,34 @@ void VangerFunctionType::Quant(void) {
 			};
 			break;
 		case MECHANIC_UNVISIBLE:
-			if (ActD.mfActive) {
+			if (vangers::legacy::action_dispatcher().mfActive) {
 				if (mechanics.unvisible_quake) {
-					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+					SkyQuake2.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 					SkyQuakeEnable2 = 1;
 				};
 				if (mechanics.unvisible_cloak) {
 					SOUND_MES_CLOAK();
-					((VangerUnit *)(ActD.mfActive))->set_draw_mode(TRANSPARENCY_DRAW_MODE);
-					ObjectDestroy(ActD.mfActive, 0);
+					((VangerUnit *)(vangers::legacy::action_dispatcher().mfActive))->set_draw_mode(TRANSPARENCY_DRAW_MODE);
+					ObjectDestroy(vangers::legacy::action_dispatcher().mfActive, 0);
 				};
 			};
 			break;
 		case MECHANIC_FIRE_GARDEN:
-			if (ActD.mfActive) {
+			if (vangers::legacy::action_dispatcher().mfActive) {
 				if (mechanics.fire_garden_quake) {
-					SkyQuake2.set(ScreenCX, ScreenCY, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
+					SkyQuake2.set(vangers::legacy::camera().screen_cx, vangers::legacy::camera().screen_cy, 20, SKY_QUAKE_RADIUS, SKY_QUAKE_DELTA);
 					SkyQuakeEnable2 = 1;
 				};
 				if (mechanics.fire_garden_spawn) {
 					SOUND_MES_FIRE();
 					a = 2 * PI * Time / (LifeTime - (SKY_QUAKE_DELAY * vangers::legacy::game_time_coeff()));
 					n = BulletD.CreateBullet();
-					vCheck = Vector(ActD.mfActive->radius * 4, 0, 0) * DBM(a, Z_AXIS);
-					vCheck += ActD.mfActive->R_curr;
+					vCheck = Vector(vangers::legacy::action_dispatcher().mfActive->radius * 4, 0, 0) * DBM(a, Z_AXIS);
+					vCheck += vangers::legacy::action_dispatcher().mfActive->R_curr;
 					cycleTor(vCheck.x, vCheck.y);
 
-					vTrack = Vector(ActD.mfActive->radius * 3, 0, 0) * DBM(a, Z_AXIS);
-					vTrack += ActD.mfActive->R_curr;
+					vTrack = Vector(vangers::legacy::action_dispatcher().mfActive->radius * 3, 0, 0) * DBM(a, Z_AXIS);
+					vTrack += vangers::legacy::action_dispatcher().mfActive->R_curr;
 					cycleTor(vTrack.x, vTrack.y);
 					n->CreateBullet(
 						vTrack, vCheck, NULL, &GameBulletData[WD_BULLET_FIRE_GARDEN], NULL
@@ -10718,11 +10659,11 @@ void VangerFunctionType::Quant(void) {
 			};
 			break;
 		case PROTRACTOR_PALLADIUM:
-			if (ActD.pfActive) {
-				vR = ActD.pfActive->R_curr;
+			if (vangers::legacy::action_dispatcher().pfActive) {
+				vR = vangers::legacy::action_dispatcher().pfActive->R_curr;
 				if (mechanics.palladium_start) {
 					SOUND_PR_BARRIER();
-					if (ActD.pfActive == ActD.Active) {
+					if (vangers::legacy::action_dispatcher().pfActive == vangers::legacy::action_dispatcher().Active) {
 						SkyQuakeEnable3 = 1;
 					};
 				};
@@ -10733,7 +10674,7 @@ void VangerFunctionType::Quant(void) {
 };
 
 void VangerUnit::SetMechos(int n) {
-	Object::operator=(ModelD.ActiveModel(n));
+	Object::operator=(vangers::legacy::model_dispatcher().ActiveModel(n));
 	set_active(1);
 	set_3D(SET_3D_CHOOSE_LEVEL, R_curr.x, R_curr.y, R_curr.z, 0, -Angle, Speed);
 };
@@ -10770,7 +10711,7 @@ void ActionDispatcher::FunctionQuant(void) {
 			if (NetFunctionProtractor != ch) {
 				if (ch & 64) {
 					aciProtractorEvent = (ch & 7) + 1;
-					if (GetDistTime(NetGlobalTime, pfActive->NetProtractorFunctionTime) >
+					if (GetDistTime(vangers::legacy::net_global_time(), pfActive->NetProtractorFunctionTime) >
 						256 * SIGNATOR_DELAY / 20)
 						p_flag = 1;
 				} else
@@ -10784,7 +10725,7 @@ void ActionDispatcher::FunctionQuant(void) {
 			if (NetFunctionMessiah != ch) {
 				if (ch & 128) {
 					aciMechMessiahEvent = ((ch >> 3) & 7) + 1;
-					if (GetDistTime(NetGlobalTime, mfActive->NetMessiahFunctionTime) >
+					if (GetDistTime(vangers::legacy::net_global_time(), mfActive->NetMessiahFunctionTime) >
 						256 * (SKY_QUAKE_DELAY * vangers::legacy::game_time_coeff()) / 20)
 						m_flag = 1;
 				} else
@@ -10801,18 +10742,18 @@ void ActionDispatcher::FunctionQuant(void) {
 		FunctionThreallDestroyActive--;
 
 	if (FunctionThreallDestroyActive > 0) {
-		if (ActD.Active) {
+		if (vangers::legacy::action_dispatcher().Active) {
 			if (!ProtractorLight)
 				ProtractorLight = MapD.CreateLight(
-					ActD.Active->R_curr.x,
-					ActD.Active->R_curr.y,
+					vangers::legacy::action_dispatcher().Active->R_curr.x,
+					vangers::legacy::action_dispatcher().Active->R_curr.y,
 					512,
-					ActD.Active->radius * 2,
+					vangers::legacy::action_dispatcher().Active->radius * 2,
 					63,
 					LIGHT_TYPE::DYNAMIC
 				);
 			else
-				ProtractorLight->set_position(ActD.Active->R_curr.x, ActD.Active->R_curr.y, 512);
+				ProtractorLight->set_position(vangers::legacy::action_dispatcher().Active->R_curr.x, vangers::legacy::action_dispatcher().Active->R_curr.y, 512);
 		};
 	} else {
 		if (ProtractorLight) {
@@ -10899,7 +10840,7 @@ void ActionDispatcher::FunctionQuant(void) {
 					NetFunctionProtractor &= ~64;
 				NetFunctionProtractor |= (aciProtractorEvent - 1) & 7;
 				pfActive->ShellUpdateFlag = 1;
-				pfActive->NetProtractorFunctionTime = NetGlobalTime;
+				pfActive->NetProtractorFunctionTime = vangers::legacy::net_global_time();
 			};
 		};
 		aciProtractorEvent = 0;
@@ -10954,10 +10895,10 @@ void ActionDispatcher::FunctionQuant(void) {
 			case ACI_MECH_MESSIAH_EVENT6:
 				if (!vangers::legacy::network_on()) {
 					FunctionSpobsDestroyActive = game_over_event_ticks();
-					if (ActD.Active) {
+					if (vangers::legacy::action_dispatcher().Active) {
 						SkyQuake2.set(
-							ActD.Active->R_scr.x,
-							ActD.Active->R_scr.y,
+							vangers::legacy::action_dispatcher().Active->R_scr.x,
+							vangers::legacy::action_dispatcher().Active->R_scr.y,
 							20,
 							SKY_QUAKE_RADIUS,
 							SKY_QUAKE_DELTA
@@ -10977,7 +10918,7 @@ void ActionDispatcher::FunctionQuant(void) {
 					NetFunctionMessiah &= ~128;
 				NetFunctionMessiah |= ((aciMechMessiahEvent - 1) & 7) << 3;
 				mfActive->ShellUpdateFlag = 1;
-				mfActive->NetMessiahFunctionTime = NetGlobalTime;
+				mfActive->NetMessiahFunctionTime = vangers::legacy::net_global_time();
 			};
 		};
 		aciMechMessiahEvent = 0;
@@ -11068,12 +11009,12 @@ void InsectList::Init(void) {
 		NumInsect[i] = 0;
 
 	if (vangers::legacy::current_world() != WORLD_KHOX && vangers::legacy::current_world() != WORLD_HMOK && vangers::legacy::current_world() != WORLD_WEEXOW &&
-		!uvsCurrentWorldUnable) {
+		!vangers::legacy::current_world_unable()) {
 		Data = new InsectUnit[MAX_INSECT_UNIT];
 		for (i = 0; i < MAX_INSECT_UNIT; i++) {
 			Data[i].Init();
 			Data[i].CreateActionUnit(
-				ModelD.FindModel("Bug"),
+				vangers::legacy::model_dispatcher().FindModel("Bug"),
 				SOBJ_AUTOMAT,
 				Vector(RND(clip_mask_x), RND(clip_mask_y), -1),
 				0,
@@ -11130,9 +11071,9 @@ int ChargeWeapon(VangerUnit *p, int ind, int sign) {
 	while (n) {
 		if (n->ActIntBuffer.type == ind) {
 			if (sign > 0) {
-				if (n->ActIntBuffer.data1 < uvsItemTable[n->uvsDeviceType]->param2) {
+				if (n->ActIntBuffer.data1 < vangers::legacy::item_table()[n->uvsDeviceType]->param2) {
 					c_log = 1;
-					n->ActIntBuffer.data1 = uvsItemTable[n->uvsDeviceType]->param2;
+					n->ActIntBuffer.data1 = vangers::legacy::item_table()[n->uvsDeviceType]->param2;
 				};
 			} else {
 				if (n->ActIntBuffer.data1 > 0) {
@@ -11190,9 +11131,9 @@ int ChargeDevice(VangerUnit *p, int ind, int sign) {
 		while (n) {
 			if (n->ActIntBuffer.type == ind) {
 				if (sign > 0) {
-					if (n->ActIntBuffer.data1 < uvsItemTable[n->uvsDeviceType]->param2) {
+					if (n->ActIntBuffer.data1 < vangers::legacy::item_table()[n->uvsDeviceType]->param2) {
 						c_log = 1;
-						n->ActIntBuffer.data1 = uvsItemTable[n->uvsDeviceType]->param2;
+						n->ActIntBuffer.data1 = vangers::legacy::item_table()[n->uvsDeviceType]->param2;
 						n->ActIntBuffer.type = uvsSetItemType(
 							n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1
 						);
@@ -11232,9 +11173,9 @@ int ChargeDevice(VangerUnit *p, int ind, int sign) {
 		while (n) {
 			if (n->ActIntBuffer.type == ind) {
 				if (sign > 0) {
-					if (n->ActIntBuffer.data1 < uvsItemTable[n->uvsDeviceType]->param2) {
+					if (n->ActIntBuffer.data1 < vangers::legacy::item_table()[n->uvsDeviceType]->param2) {
 						c_log = 1;
-						n->ActIntBuffer.data1 = uvsItemTable[n->uvsDeviceType]->param2;
+						n->ActIntBuffer.data1 = vangers::legacy::item_table()[n->uvsDeviceType]->param2;
 						n->ActIntBuffer.type = uvsSetItemType(
 							n->uvsDeviceType, n->ActIntBuffer.data0, n->ActIntBuffer.data1
 						);
@@ -11298,7 +11239,7 @@ void GunSlot::OpenGun(GunDevice *p) {
 	ControlFlag = 0;
 	TargetObject = NULL;
 	aiTargetObject = NULL;
-	Owner->lay_to_slot(nSlot, &ModelD.ActiveModel(p->ModelID));
+	Owner->lay_to_slot(nSlot, &vangers::legacy::model_dispatcher().ActiveModel(p->ModelID));
 	ItemData->ActIntBuffer.slot = nSlot;
 
 	StuffNetID = ItemData->NetDeviceID;
@@ -11364,7 +11305,7 @@ void GunSlot::NetStuffQuant(void) {
 				ControlFlag = 0;
 				TargetObject = NULL;
 				aiTargetObject = NULL;
-				Owner->lay_to_slot(nSlot, &ModelD.ActiveModel(p->ModelID));
+				Owner->lay_to_slot(nSlot, &vangers::legacy::model_dispatcher().ActiveModel(p->ModelID));
 				ItemData->ActIntBuffer.slot = nSlot;
 				FireCount = NetFireCount;
 			};
@@ -11396,9 +11337,9 @@ void GunSlot::NetEvent(unsigned int time) {
 	NETWORK_IN_STREAM > t;
 
 	if (Owner && Owner->Visibility == VISIBLE && !(Owner->Status & SOBJ_WAIT_CONFIRMATION) &&
-		GetDistTime(NetGlobalTime, time) < 5 * 256) {
+		GetDistTime(vangers::legacy::net_global_time(), time) < 5 * 256) {
 		if (t)
-			aiTargetObject = ActD.GetNetObject(t);
+			aiTargetObject = vangers::legacy::action_dispatcher().GetNetObject(t);
 		else
 			aiTargetObject = NULL;
 	} else {
@@ -11416,12 +11357,12 @@ void NetSlotEvent(int type, int id) {
 	if (type == UPDATE_OBJECT) {
 		NETWORK_IN_STREAM > t;
 		NETWORK_IN_STREAM > ch;
-		p = (VangerUnit *)(ActD.GetNetObject(t));
+		p = (VangerUnit *)(vangers::legacy::action_dispatcher().GetNetObject(t));
 		if (p) {
 			p->GunSlotData[ch].NetID = id;
 			p->GunSlotData[ch].NetEvent(NETWORK_IN_STREAM.current_time());
 		} else {
-			n = players_list.first();
+			n = vangers::legacy::players_list().first();
 			while (n) {
 				if (n->client_ID == NETWORK_IN_STREAM.current_creator()) {
 					n->SlotNetID[ch] = id;
@@ -11448,8 +11389,8 @@ void GunSlot::NetUpdate(void) {
 	NETWORK_OUT_STREAM < (uchar)(TableIndex);
 	NETWORK_OUT_STREAM < (int)(StuffNetID);
 	NETWORK_OUT_STREAM < (int)(FireCount);
-	if (ActD.LocatorPoint)
-		NETWORK_OUT_STREAM < (int)(ActD.LocatorPoint->NetID);
+	if (vangers::legacy::action_dispatcher().LocatorPoint)
+		NETWORK_OUT_STREAM < (int)(vangers::legacy::action_dispatcher().LocatorPoint->NetID);
 	else {
 		if (TargetObject)
 			NETWORK_OUT_STREAM < (int)(TargetObject->NetID);
@@ -11463,7 +11404,7 @@ static GeneralObject *SelectGunTarget(GeneralObject *owner) {
 	std::vector<GeneralObject *> objects;
 	std::vector<vangers::core::TargetCandidate> candidates;
 
-	GeneralObject *p = ActD.Tail;
+	GeneralObject *p = vangers::legacy::action_dispatcher().Tail;
 	while (p) {
 		objects.push_back(p);
 		vangers::core::TargetCandidate candidate;
@@ -11505,8 +11446,8 @@ void GunSlot::Fire(void) {
 			if (vangers::legacy::network_on())
 				NetUpdate();
 
-			if (ActD.Active)
-				SOUND_MACHOTINE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_MACHOTINE_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		};
 		break;
 	case ACI_GHORB_GEAR_LIGHT:
@@ -11515,8 +11456,8 @@ void GunSlot::Fire(void) {
 			ItemData->ActIntBuffer.data1--;
 			if (vangers::legacy::network_on())
 				NetUpdate();
-			if (ActD.Active)
-				SOUND_GHORB_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_GHORB_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		};
 		break;
 	case ACI_GHORB_GEAR_HEAVY:
@@ -11525,8 +11466,8 @@ void GunSlot::Fire(void) {
 			ItemData->ActIntBuffer.data1--;
 			if (vangers::legacy::network_on())
 				NetUpdate();
-			if (ActD.Active)
-				SOUND_GHORB_BIG_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_GHORB_BIG_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		};
 		break;
 	case ACI_SPEETLE_SYSTEM_LIGHT:
@@ -11548,8 +11489,8 @@ void GunSlot::Fire(void) {
 			ItemData->ActIntBuffer.data1--;
 			if (vangers::legacy::network_on())
 				NetUpdate();
-			if (ActD.Active)
-				SOUND_SPEETLE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_SPEETLE_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		} else {
 			ControlFlag = 0;
 			if (ammo_action == vangers::core::GunAmmoAction::ReloadPrimary) {
@@ -11582,14 +11523,14 @@ void GunSlot::Fire(void) {
 			GunStatus = GUN_FIRE;
 			if (vangers::legacy::network_on()) {
 				NetUpdate();
-				my_player_body.beebos = aiGetHotBug();
-				send_player_body(my_player_body);
+				vangers::legacy::my_player_body().beebos = aiGetHotBug();
+				send_player_body(vangers::legacy::my_player_body());
 			};
 		} else {
 			GunStatus = GUN_FIRE;
 		}
-		if (ActD.Active)
-			SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_BEEBBANOZA_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		break;
 	}
 	case ACI_CRUSTEST_CANNON: {
@@ -11602,8 +11543,8 @@ void GunSlot::Fire(void) {
 			ItemData->ActIntBuffer.data1--;
 			if (vangers::legacy::network_on())
 				NetUpdate();
-			if (ActD.Active)
-				SOUND_CRUSTEST_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_CRUSTEST_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		} else if (ammo_action == vangers::core::GunAmmoAction::ReloadPrimary) {
 			l = GetStuffObject(Owner, ACI_CRUSTEST_CANNON_AMMO);
 			if (l) {
@@ -11627,8 +11568,8 @@ void GunSlot::Fire(void) {
 			ItemData->ActIntBuffer.data1--;
 			if (vangers::legacy::network_on())
 				NetUpdate();
-			if (ActD.Active)
-				SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_TERMINATOR_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 
 			if (ItemData->ActIntBuffer.data1 <= 0) {
 				l = Owner->DeviceData;
@@ -11666,8 +11607,8 @@ void GunSlot::Fire(void) {
 		if (vangers::legacy::network_on())
 			NetUpdate();
 
-		if (ActD.Active)
-			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_TERMINATOR_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 
 		if (ItemData->ActIntBuffer.data1 <= 0) {
 			l = Owner->DeviceData;
@@ -11698,22 +11639,22 @@ void GunSlot::Fire(void) {
 		};
 		break;
 	case ACI_EMPTY_AMPUTATOR:
-		if (ActD.Active)
-			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_TERMINATOR_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		GunStatus = GUN_FIRE;
 		if (vangers::legacy::network_on())
 			NetUpdate();
 		break;
 	case ACI_EMPTY_DEGRADATOR:
-		if (ActD.Active)
-			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_TERMINATOR_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		GunStatus = GUN_FIRE;
 		if (vangers::legacy::network_on())
 			NetUpdate();
 		break;
 	case ACI_EMPTY_MECHOSCOPE:
-		if (ActD.Active)
-			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+		if (vangers::legacy::action_dispatcher().Active)
+			SOUND_TERMINATOR_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 		GunStatus = GUN_FIRE;
 		if (vangers::legacy::network_on())
 			NetUpdate();
@@ -11732,29 +11673,29 @@ void GunSlot::RemoteFire(void) {
 	TargetObject = NULL;
 	GunStatus = GUN_FIRE;
 
-	if (ActD.Active) {
+	if (vangers::legacy::action_dispatcher().Active) {
 		switch (ItemData->ActIntBuffer.type) {
 		case ACI_MACHOTINE_GUN_HEAVY:
 		case ACI_MACHOTINE_GUN_LIGHT:
-			SOUND_MACHOTINE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			SOUND_MACHOTINE_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 			break;
 		case ACI_GHORB_GEAR_LIGHT:
 		case ACI_GHORB_GEAR_HEAVY:
-			SOUND_GHORB_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			SOUND_GHORB_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 			break;
 		case ACI_SPEETLE_SYSTEM_LIGHT:
 		case ACI_SPEETLE_SYSTEM_HEAVY:
-			SOUND_SPEETLE_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			SOUND_SPEETLE_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 			break;
 		case ACI_BEEBBANOZA_BLOCKADE:
-			SOUND_BEEBBANOZA_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			SOUND_BEEBBANOZA_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 			break;
 		case ACI_CRUSTEST_CANNON:
-			SOUND_CRUSTEST_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			SOUND_CRUSTEST_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 			break;
 		case ACI_TERMINATOR2:
 		case ACI_TERMINATOR:
-			SOUND_TERMINATOR_SHOT(getDistX(ActD.Active->R_curr.x, Owner->R_curr.x));
+			SOUND_TERMINATOR_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, Owner->R_curr.x));
 			break;
 		};
 	};
@@ -11771,7 +11712,7 @@ void GunSlot::Quant(void) {
 		if (GunStatus == GUN_FIRE) {
 			ItemData->Time = pData->LifeTime;
 			if (Owner->Status & SOBJ_ACTIVE) {
-				ActD.CheckDevice(ItemData);
+				vangers::legacy::action_dispatcher().CheckDevice(ItemData);
 				Owner->CheckOutDevice(ItemData);
 				aciRemoveItem(&(ItemData->ActIntBuffer));
 				//					aciSendEvent2actint(ACI_DROP_ITEM,&(ItemData->ActIntBuffer));
@@ -11793,11 +11734,11 @@ void GunSlot::Quant(void) {
 		case GUN_FIRE:
 			switch (vangers::core::SelectGunTargetSource(
 				(Owner->Status & SOBJ_ACTIVE) != 0,
-				ActD.LocatorPoint != NULL,
+				vangers::legacy::action_dispatcher().LocatorPoint != NULL,
 				aiTargetObject != NULL
 			)) {
 			case vangers::core::GunTargetSource::Locator:
-				TargetObject = ActD.LocatorPoint;
+				TargetObject = vangers::legacy::action_dispatcher().LocatorPoint;
 				break;
 			case vangers::core::GunTargetSource::Ai:
 				TargetObject = aiTargetObject;
@@ -12147,14 +12088,14 @@ void VangerUnit::ResolveGenerator(void) {
 		q = SeedNum;
 		s = DeviceData;
 		SeedNum = 0;
-		if (uvsCurrentCycle == 1) { // Election of Castaways
+		if (vangers::legacy::current_cycle() == 1) { // Election of Castaways
 			while (s) {
 				if (s->ActIntBuffer.type == ACI_PIPETKA)
 					SeedNum += s->ActIntBuffer.data1;
 				s = s->NextDeviceList;
 			};
 		} else {
-			if (uvsCurrentCycle == 2) { // Heroism
+			if (vangers::legacy::current_cycle() == 2) { // Heroism
 				while (s) {
 					if (s->ActIntBuffer.type == ACI_KERNOBOO)
 						SeedNum += s->ActIntBuffer.data1;
@@ -12164,7 +12105,7 @@ void VangerUnit::ResolveGenerator(void) {
 		};
 
 		const vangers::core::FarmerSeedPlan seed_plan = vangers::core::PlanFarmerSeed(
-			SeedNum, FarmerD.Num == 0, ActD.WorldSeedNum, MaxSeed, q, uvsCurrentCycle != 0
+			SeedNum, FarmerD.Num == 0, vangers::legacy::action_dispatcher().WorldSeedNum, MaxSeed, q, vangers::legacy::current_cycle() != 0
 		);
 		SeedNum = seed_plan.seed;
 
@@ -12188,7 +12129,7 @@ void VangerUnit::ResolveGenerator(void) {
 			n = (aiUnitEvent *)(n->Next);
 		};
 
-		v = (VangerUnit *)(ActD.Tail);
+		v = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 		vCheck.z = 0;
 
 		while (v) {
@@ -12387,27 +12328,27 @@ void VangerUnit::ResolveGenerator(void) {
 };
 
 void VangerUnit::GamerOrderInit(void) {
-	if (!CompasObj.CurrentTarget) {
-		CompasObj.CurrentTarget = CompasObj.TargetData;
+	if (!vangers::legacy::compas_object().CurrentTarget) {
+		vangers::legacy::compas_object().CurrentTarget = vangers::legacy::compas_object().TargetData;
 		aciRefreshTargetsMenu();
 	};
 	// stalkerg
-	if (!CompasObj.CurrentTarget) {
+	if (!vangers::legacy::compas_object().CurrentTarget) {
 		return;
 	}
 	// stalkerg тут падает если ты включил Пилот и уже подобрал спумию
-	switch (CompasObj.CurrentTarget->ID) {
+	switch (vangers::legacy::compas_object().CurrentTarget->ID) {
 	case CMP_OBJECT_ESCAVE:
 	case CMP_OBJECT_SPOT:
-		AddFindResolve(UNIT_ORDER_ENTER, CompasObj.CurrentTarget->Data)->Time =
+		AddFindResolve(UNIT_ORDER_ENTER, vangers::legacy::compas_object().CurrentTarget->Data)->Time =
 			way_recalc_arm_next_quant(MaxWayCount);
 		break;
 	case CMP_OBJECT_PASSAGE:
-		AddFindResolve(UNIT_ORDER_PASSAGE, CompasObj.CurrentTarget->Data)->Time =
+		AddFindResolve(UNIT_ORDER_PASSAGE, vangers::legacy::compas_object().CurrentTarget->Data)->Time =
 			way_recalc_arm_next_quant(MaxWayCount);
 		break;
 	case CMP_OBJECT_SENSOR:
-		AddFindResolve(UNIT_ORDER_SENSOR, CompasObj.CurrentTarget->Data)->Time =
+		AddFindResolve(UNIT_ORDER_SENSOR, vangers::legacy::compas_object().CurrentTarget->Data)->Time =
 			way_recalc_arm_next_quant(MaxWayCount);
 		break;
 	};
@@ -12445,10 +12386,10 @@ void VangerUnit::MainOrderInit(void) {
 				way_recalc_arm_next_quant(MaxWayCount);
 			break;
 		case UVS_TARGET::VANGER:
-			if (ActD.Active) {
-				(p = AddFindResolve(UNIT_ORDER_VANGER, ActD.Active))->Time =
+			if (vangers::legacy::action_dispatcher().Active) {
+				(p = AddFindResolve(UNIT_ORDER_VANGER, vangers::legacy::action_dispatcher().Active))->Time =
 					way_recalc_arm_next_quant(MaxWayCount);
-				aiResolveAttack.AddResolve(UNIT_ORDER_VANGER, ActD.Active);
+				aiResolveAttack.AddResolve(UNIT_ORDER_VANGER, vangers::legacy::action_dispatcher().Active);
 			} else
 				(p = AddFindResolve(
 					 UNIT_ORDER_VECTOR,
@@ -13407,7 +13348,7 @@ void VangerUnit::InitAI(void) {
 
 	const bool raffa_gun = (PowerFlag & VANGER_POWER_RUFFA_GUN) != 0;
 	const bool glorx_cycle =
-		vangers::legacy::current_world() == WORLD_GLORX && (uvsCurrentCycle == 1 || uvsCurrentCycle == 2);
+		vangers::legacy::current_world() == WORLD_GLORX && (vangers::legacy::current_cycle() == 1 || vangers::legacy::current_cycle() == 2);
 	const bool special_shape = uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE ||
 							   uvsPoint->shape == UVS_VANGER_SHAPE::GAMER ||
 							   uvsPoint->shape == UVS_VANGER_SHAPE::KILLER ||
@@ -13416,7 +13357,7 @@ void VangerUnit::InitAI(void) {
 		!special_shape && !raffa_gun && ai_status == core::AiStatus::Other && glorx_cycle;
 	const bool farmer_roll_zero = farmer_candidate ? (RND(3) == 0) : false;
 	const core::AiProfile ai_profile = core::ChooseAiProfile(
-		uvsPoint->shape, raffa_gun, ai_status, glorx_cycle, uvsCurrentCycle == 1, farmer_roll_zero
+		uvsPoint->shape, raffa_gun, ai_status, glorx_cycle, vangers::legacy::current_cycle() == 1, farmer_roll_zero
 	);
 
 	aiVangerRadius = ai_profile.vanger_radius;
@@ -13637,15 +13578,15 @@ time_t MinKillTime;
 time_t MaxKillTime;
 
 void NetStatisticInit(void) {
-	my_player_body.kills = 0;
-	my_player_body.deaths = 0;
+	vangers::legacy::my_player_body().kills = 0;
+	vangers::legacy::my_player_body().deaths = 0;
 
-	switch (my_server_data.GameType) {
+	switch (vangers::legacy::my_server_data().GameType) {
 	case VAN_WAR:
-		my_player_body.VanVarStat.MaxLiveTime = 0;
-		my_player_body.VanVarStat.MinLiveTime = 0;
-		my_player_body.VanVarStat.KillFreq = 0;
-		my_player_body.VanVarStat.DeathFreq = 0;
+		vangers::legacy::my_player_body().VanVarStat.MaxLiveTime = 0;
+		vangers::legacy::my_player_body().VanVarStat.MinLiveTime = 0;
+		vangers::legacy::my_player_body().VanVarStat.KillFreq = 0;
+		vangers::legacy::my_player_body().VanVarStat.DeathFreq = 0;
 
 		MinLifeTime = 0;
 		MaxLifeTime = 0;
@@ -13653,18 +13594,18 @@ void NetStatisticInit(void) {
 		MaxKillTime = 0;
 		break;
 	case PASSEMBLOSS:
-		my_player_body.PassemblossStat.TotalTime = 0;
-		my_player_body.PassemblossStat.MinTime = 0;
-		my_player_body.PassemblossStat.MaxTime = 0;
-		my_player_body.PassemblossStat.CheckpointLighting = 0;
+		vangers::legacy::my_player_body().PassemblossStat.TotalTime = 0;
+		vangers::legacy::my_player_body().PassemblossStat.MinTime = 0;
+		vangers::legacy::my_player_body().PassemblossStat.MaxTime = 0;
+		vangers::legacy::my_player_body().PassemblossStat.CheckpointLighting = 0;
 		break;
 	case MECHOSOMA:
-		my_player_body.MechosomaStat.ItemCount1 = 0;
-		my_player_body.MechosomaStat.ItemCount2 = 0;
-		my_player_body.MechosomaStat.MaxTransitTime = 0;
-		my_player_body.MechosomaStat.MinTransitTime = 0;
-		my_player_body.MechosomaStat.SneakCount = 0;
-		my_player_body.MechosomaStat.LostCount = 0;
+		vangers::legacy::my_player_body().MechosomaStat.ItemCount1 = 0;
+		vangers::legacy::my_player_body().MechosomaStat.ItemCount2 = 0;
+		vangers::legacy::my_player_body().MechosomaStat.MaxTransitTime = 0;
+		vangers::legacy::my_player_body().MechosomaStat.MinTransitTime = 0;
+		vangers::legacy::my_player_body().MechosomaStat.SneakCount = 0;
+		vangers::legacy::my_player_body().MechosomaStat.LostCount = 0;
 		break;
 	};
 };
@@ -13677,11 +13618,11 @@ void NetStatisticGameStart(void) {
 void NetStatisticUpdate(int id) {
 	time_t t, d;
 	time(&t);
-	switch (my_server_data.GameType) {
+	switch (vangers::legacy::my_server_data().GameType) {
 	case VAN_WAR:
 		switch (id) {
 		case NET_STATISTICS_KILL:
-			my_player_body.kills++;
+			vangers::legacy::my_player_body().kills++;
 			d = labs((long)(t - PrevKillTime));
 			if (MinKillTime == 0 || MinKillTime > d)
 				MinKillTime = d;
@@ -13689,12 +13630,12 @@ void NetStatisticUpdate(int id) {
 				MaxKillTime = d;
 			PrevKillTime = t;
 			if (MinKillTime == MaxKillTime)
-				my_player_body.VanVarStat.KillFreq = MaxKillTime;
+				vangers::legacy::my_player_body().VanVarStat.KillFreq = MaxKillTime;
 			else
-				my_player_body.VanVarStat.KillFreq = (MaxKillTime - MinKillTime) / 2;
+				vangers::legacy::my_player_body().VanVarStat.KillFreq = (MaxKillTime - MinKillTime) / 2;
 			break;
 		case NET_STATISTICS_DEATH:
-			my_player_body.deaths++;
+			vangers::legacy::my_player_body().deaths++;
 			d = labs((long)(t - PrevLifeTime));
 			if (MinLifeTime == 0 || MinLifeTime > d)
 				MinLifeTime = d;
@@ -13702,27 +13643,27 @@ void NetStatisticUpdate(int id) {
 				MaxLifeTime = d;
 			PrevLifeTime = t;
 			if (MinLifeTime == MaxLifeTime)
-				my_player_body.VanVarStat.DeathFreq = MaxLifeTime;
+				vangers::legacy::my_player_body().VanVarStat.DeathFreq = MaxLifeTime;
 			else
-				my_player_body.VanVarStat.DeathFreq = (MaxLifeTime - MinLifeTime) / 2;
+				vangers::legacy::my_player_body().VanVarStat.DeathFreq = (MaxLifeTime - MinLifeTime) / 2;
 			break;
 		};
 		break;
 	case PASSEMBLOSS:
 		switch (id) {
 		case NET_STATISTICS_KILL:
-			my_player_body.kills++;
+			vangers::legacy::my_player_body().kills++;
 			break;
 		case NET_STATISTICS_DEATH:
-			my_player_body.deaths++;
+			vangers::legacy::my_player_body().deaths++;
 			break;
 		case NET_STATISTICS_CHECKPOINT:
-			my_player_body.PassemblossStat.CheckpointLighting = UsedCheckNum;
-			my_player_body.PassemblossStat.MaxTime = labs((long)(t - StartGameTime));
+			vangers::legacy::my_player_body().PassemblossStat.CheckpointLighting = UsedCheckNum;
+			vangers::legacy::my_player_body().PassemblossStat.MaxTime = labs((long)(t - StartGameTime));
 			break;
 		case NET_STATISTICS_END_RACE:
-			my_player_body.PassemblossStat.CheckpointLighting = UsedCheckNum;
-			my_player_body.PassemblossStat.TotalTime = my_player_body.PassemblossStat.MaxTime =
+			vangers::legacy::my_player_body().PassemblossStat.CheckpointLighting = UsedCheckNum;
+			vangers::legacy::my_player_body().PassemblossStat.TotalTime = vangers::legacy::my_player_body().PassemblossStat.MaxTime =
 				labs((long)(t - StartGameTime));
 			break;
 		};
@@ -13730,14 +13671,14 @@ void NetStatisticUpdate(int id) {
 	case MECHOSOMA:
 		switch (id) {
 		case NET_STATISTICS_KILL:
-			my_player_body.kills++;
+			vangers::legacy::my_player_body().kills++;
 			break;
 		case NET_STATISTICS_DEATH:
-			my_player_body.deaths++;
+			vangers::legacy::my_player_body().deaths++;
 			break;
 		case NET_STATISTICS_CHECKPOINT:
 		case NET_STATISTICS_END_RACE:
-			my_player_body.MechosomaStat.MinTransitTime = labs((long)(t - StartGameTime));
+			vangers::legacy::my_player_body().MechosomaStat.MinTransitTime = labs((long)(t - StartGameTime));
 			break;
 		};
 		break;
@@ -13796,7 +13737,7 @@ void VangerUnit::DestroyEnvironment(void) {
 
 	Vector vCheck;
 	int d;
-	p = (VangerUnit *)(ActD.Tail);
+	p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 	int ml;
 	ml = 5 * radius;
 	while (p) {
@@ -13842,10 +13783,10 @@ int VangerUnit::UsingCopterig(int decr_8) {
 			if (Status & SOBJ_AUTOMAT)
 				return 0;
 			for (i = 0; i < MAX_ACTIVE_SLOT; i++) {
-				if (ActD.Slot[i] && ActD.Slot[i]->ActIntBuffer.type == ACI_COPTE_RIG) {
+				if (vangers::legacy::action_dispatcher().Slot[i] && vangers::legacy::action_dispatcher().Slot[i]->ActIntBuffer.type == ACI_COPTE_RIG) {
 					if (!decr_8)
 						return 1;
-					p = ActD.Slot[i];
+					p = vangers::legacy::action_dispatcher().Slot[i];
 					if (p->ActIntBuffer.data1 <= 0) {
 						p->ActIntBuffer.data1 = 0;
 						p->ActIntBuffer.type = uvsSetItemType(
@@ -13899,10 +13840,10 @@ int VangerUnit::UsingCrotrig(int decr_8) {
 			if (Status & SOBJ_AUTOMAT)
 				return 0;
 			for (i = 0; i < MAX_ACTIVE_SLOT; i++) {
-				if (ActD.Slot[i] && ActD.Slot[i]->ActIntBuffer.type == ACI_CROT_RIG) {
+				if (vangers::legacy::action_dispatcher().Slot[i] && vangers::legacy::action_dispatcher().Slot[i]->ActIntBuffer.type == ACI_CROT_RIG) {
 					if (!decr_8)
 						return 1;
-					p = ActD.Slot[i];
+					p = vangers::legacy::action_dispatcher().Slot[i];
 					if (p->ActIntBuffer.data1 <= 0) {
 						p->ActIntBuffer.data1 = 0;
 						p->ActIntBuffer.type = uvsSetItemType(
@@ -13946,10 +13887,10 @@ int VangerUnit::UsingCutterig(int decr_8) {
 			if (Status & SOBJ_AUTOMAT)
 				return 0;
 			for (i = 0; i < MAX_ACTIVE_SLOT; i++) {
-				if (ActD.Slot[i] && ActD.Slot[i]->ActIntBuffer.type == ACI_CUTTE_RIG) {
+				if (vangers::legacy::action_dispatcher().Slot[i] && vangers::legacy::action_dispatcher().Slot[i]->ActIntBuffer.type == ACI_CUTTE_RIG) {
 					if (!decr_8)
 						return 1;
-					p = ActD.Slot[i];
+					p = vangers::legacy::action_dispatcher().Slot[i];
 					if (p->ActIntBuffer.data1 <= 0) {
 						p->ActIntBuffer.data1 = 0;
 						p->ActIntBuffer.type = uvsSetItemType(
@@ -13998,31 +13939,31 @@ void VangerUnit::NetCreateVanger(uvsPassage *pp, uvsEscave *pe, uvsSpot *ps) {
 	ShellUpdate();
 	NETWORK_OUT_STREAM.end_body();
 
-	my_player_body.beebos = aiGetHotBug();
-	my_player_body.world = vangers::legacy::current_world();
-	my_player_body.NetID = NetID;
-	my_player_body.BirthTime = GLOBAL_CLOCK();
-	my_player_body.CarIndex = uvsPoint->Pmechos->type;
-	my_player_body.color = uvsPoint->Pmechos->color;
+	vangers::legacy::my_player_body().beebos = aiGetHotBug();
+	vangers::legacy::my_player_body().world = vangers::legacy::current_world();
+	vangers::legacy::my_player_body().NetID = NetID;
+	vangers::legacy::my_player_body().BirthTime = GLOBAL_CLOCK();
+	vangers::legacy::my_player_body().CarIndex = uvsPoint->Pmechos->type;
+	vangers::legacy::my_player_body().color = uvsPoint->Pmechos->color;
 	if (!pp && !pe && !ps) {
-		my_player_body.Data0 = R_curr.x;
-		my_player_body.Data1 = R_curr.y;
+		vangers::legacy::my_player_body().Data0 = R_curr.x;
+		vangers::legacy::my_player_body().Data1 = R_curr.y;
 	} else {
 		if (pp)
-			my_player_body.Data0 = pp->Poutput->gIndex;
+			vangers::legacy::my_player_body().Data0 = pp->Poutput->gIndex;
 		else
-			my_player_body.Data0 = -1;
+			vangers::legacy::my_player_body().Data0 = -1;
 
 		if (pe)
-			my_player_body.Data1 = pe->TabuTaskID;
+			vangers::legacy::my_player_body().Data1 = pe->TabuTaskID;
 		else {
 			if (ps)
-				my_player_body.Data1 = ps->TabuTaskID;
+				vangers::legacy::my_player_body().Data1 = ps->TabuTaskID;
 			else
-				my_player_body.Data1 = -1;
+				vangers::legacy::my_player_body().Data1 = -1;
 		};
 	};
-	send_player_body(my_player_body);
+	send_player_body(vangers::legacy::my_player_body());
 };
 
 void VangerUnit::NetCreateSlave(void) {
@@ -14055,7 +13996,7 @@ void CheckPlayerList(void) {
 	PlayerData *p;
 	VangerUnit *v;
 
-	p = players_list.first();
+	p = vangers::legacy::players_list().first();
 	while (p) {
 		if (p->client_ID != vangers::legacy::global_station() && p->name) {
 			if (p->status == GAMING_STATUS) {
@@ -14090,12 +14031,12 @@ void CheckPlayerList(void) {
 				if (p->status == INITIAL_STATUS &&
 					(p->world || p->body.world || p->body.NetID || p->body.CarIndex != 255))
 					request_total_players_data_list_query_async();
-				if (ActD.Active)
-					ActD.Active->pNetPlayer = p;
+				if (vangers::legacy::action_dispatcher().Active)
+					vangers::legacy::action_dispatcher().Active->pNetPlayer = p;
 			};
 		} else {
-			if (ActD.Active)
-				ActD.Active->pNetPlayer = p;
+			if (vangers::legacy::action_dispatcher().Active)
+				vangers::legacy::action_dispatcher().Active->pNetPlayer = p;
 		};
 		p = (PlayerData *)p->next;
 	};
@@ -14120,24 +14061,24 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 			if (vangers::legacy::network_on() && !(n->Status & SOBJ_ACTIVE) && ((VangerUnit *)(n))->pNetPlayer)
 				ClearPhantomTarget(((VangerUnit *)(n))->pNetPlayer->client_ID);
 
-			if (n == ActD.Active)
-				ActD.Active = NULL;
-			if (n == ActD.pfActive)
-				ActD.pfActive = NULL;
-			if (n == ActD.mfActive)
-				ActD.mfActive = NULL;
+			if (n == vangers::legacy::action_dispatcher().Active)
+				vangers::legacy::action_dispatcher().Active = NULL;
+			if (n == vangers::legacy::action_dispatcher().pfActive)
+				vangers::legacy::action_dispatcher().pfActive = NULL;
+			if (n == vangers::legacy::action_dispatcher().mfActive)
+				vangers::legacy::action_dispatcher().mfActive = NULL;
 
 			if (actCurrentViewObject == n) {
 				actCurrentViewObject = (VangerUnit *)(actCurrentViewObject->NextTypeList);
 				if (!actCurrentViewObject)
-					actCurrentViewObject = (VangerUnit *)(ActD.Tail);
+					actCurrentViewObject = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 			};
 
-			if (((VangerUnit *)(n))->aiActionID == AI_ACTION_BRAKE && ActD.Active &&
-				!(ActD.Active->Status & SOBJ_DISCONNECT)) {
+			if (((VangerUnit *)(n))->aiActionID == AI_ACTION_BRAKE && vangers::legacy::action_dispatcher().Active &&
+				!(vangers::legacy::action_dispatcher().Active->Status & SOBJ_DISCONNECT)) {
 				aciClearTeleportMenu();
 				i = TELEPORT_ESCAVE_ID + 1;
-				p = (VangerUnit *)(ActD.Tail);
+				p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 				while (p) {
 					if (p->uvsPoint->shape == UVS_VANGER_SHAPE::GAMER_SLAVE) {
 						aciAddTeleportMenuItem(
@@ -14181,7 +14122,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 			};
 		};
 
-		p = (VangerUnit *)(ActD.Tail);
+		p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 		while (p) {
 			p->VangerDestroyHandler(n);
 			p = (VangerUnit *)(p->NextTypeList);
@@ -14215,7 +14156,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 			};
 		};
 
-		p = (VangerUnit *)(ActD.Tail);
+		p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 		while (p) {
 			p->StuffDestroyHandler(n);
 			p = (VangerUnit *)(p->NextTypeList);
@@ -14224,7 +14165,7 @@ void ObjectDestroy(GeneralObject *n, int mode) {
 };
 
 int FuckOFFinWater(void) {
-	if (ActD.Active && (ActD.Active->dynamic_state & TOUCH_OF_WATER))
+	if (vangers::legacy::action_dispatcher().Active && (vangers::legacy::action_dispatcher().Active->dynamic_state & TOUCH_OF_WATER))
 		return 1;
 	return 0;
 };
@@ -14484,7 +14425,7 @@ void VangerUnit::CalcAiFactor(VangerUnit *p, int time) {
 
 	if (p->VangerRaceStatus != VANGER_RACE_NONE && (p->Status & SOBJ_ACTIVE)) {
 		aiResolveFactor[AI_FACTOR_ATTACK] += aiRacerAttack;
-		if (vangers::legacy::current_world() == WORLD_NECROSS && ActD.BigZek && p == ActD.BigZek->Owner)
+		if (vangers::legacy::current_world() == WORLD_NECROSS && vangers::legacy::action_dispatcher().BigZek && p == vangers::legacy::action_dispatcher().BigZek->Owner)
 			time = aiFindLevel;
 	};
 
@@ -14504,8 +14445,8 @@ void VangerUnit::CalcAiFactor(VangerUnit *p, int time) {
 		};
 	} else {
 		aiResolveFactor[AI_FACTOR_ATTACK] +=
-			aiDominanceAttack * (float)(aiCutDominance) / (float)(100.0);
-		aiResolveFactor[AI_FACTOR_RUN] += aiDominanceRun * (float)(aiCutDominance) / (float)(100.0);
+			aiDominanceAttack * (float)(vangers::legacy::ai_cut_dominance()) / (float)(100.0);
+		aiResolveFactor[AI_FACTOR_RUN] += aiDominanceRun * (float)(vangers::legacy::ai_cut_dominance()) / (float)(100.0);
 	};
 
 #ifdef SAVE_AI_STATUS
@@ -14851,29 +14792,29 @@ void aiFactorType::FactorOpen(aiFactorType *in) {
 };
 
 void addInfernalsKill2Protractor(void) {
-	ActD.ThreallDestroyActive = 1;
+	vangers::legacy::action_dispatcher().ThreallDestroyActive = 1;
 	aciActivateItemFunction(ACI_PROTRACTOR, ACI_PROTRACTOR_EVENT8);
 };
 
 void addSpectorsKill2Messiah(void) {
-	ActD.SpobsDestroyActive = 1;
+	vangers::legacy::action_dispatcher().SpobsDestroyActive = 1;
 	aciActivateItemFunction(ACI_MECHANIC_MESSIAH, ACI_MECH_MESSIAH_EVENT6);
 };
 
 int getSpobsState(void) {
-	if (ActD.SpobsDestroy == 0)
+	if (vangers::legacy::action_dispatcher().SpobsDestroy == 0)
 		return 1;
 	return 0;
 };
 
 int getThreallState(void) {
-	if (ActD.ThreallDestroy == 0)
+	if (vangers::legacy::action_dispatcher().ThreallDestroy == 0)
 		return 1;
 	return 0;
 };
 
 int isSpummyDeath(void) {
-	return ActD.SpummyRunner;
+	return vangers::legacy::action_dispatcher().SpummyRunner;
 };
 
 void InsectUnit::HideAction(void) {
@@ -14963,12 +14904,12 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 		NETWORK_IN_STREAM > ch;
 		if (ch != NetDestroyID && vangers::legacy::global_station() == ch) {
 			NetStatisticUpdate(NET_STATISTICS_KILL);
-			if (my_server_data.GameType == VAN_WAR) {
-				aiPutHotBug(aiGetHotBug() + uvsMechosTable[uvsPoint->Pmechos->type]->price);
+			if (vangers::legacy::my_server_data().GameType == VAN_WAR) {
+				aiPutHotBug(aiGetHotBug() + vangers::legacy::mechos_table()[uvsPoint->Pmechos->type]->price);
 				//					ActD.HotBug += uvsMechosTable[uvsPoint->Pmechos->type]->price;
-				my_player_body.beebos = aiGetHotBug();
+				vangers::legacy::my_player_body().beebos = aiGetHotBug();
 			};
-			send_player_body(my_player_body);
+			send_player_body(vangers::legacy::my_player_body());
 		};
 		NetDestroyID = ch;
 
@@ -14979,25 +14920,25 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 				VangerChanger = NULL;
 				VangerChangerCount = 0;
 			} else {
-				if (ActD.Active && vangers::legacy::global_station() == ch) {
-					VangerChanger = ActD.Active;
-					MechosChangerType = ActD.Active->uvsPoint->Pmechos->type;
+				if (vangers::legacy::action_dispatcher().Active && vangers::legacy::global_station() == ch) {
+					VangerChanger = vangers::legacy::action_dispatcher().Active;
+					MechosChangerType = vangers::legacy::action_dispatcher().Active->uvsPoint->Pmechos->type;
 					VangerChangerCount = 3;
-					vChangerPosition = ActD.Active->R_curr;
-					VangerChangerAngle = ActD.Active->Angle;
-					VangerChangerArmor = ActD.Active->Armor;
-					VangerChangerEnergy = ActD.Active->Energy;
+					vChangerPosition = vangers::legacy::action_dispatcher().Active->R_curr;
+					VangerChangerAngle = vangers::legacy::action_dispatcher().Active->Angle;
+					VangerChangerArmor = vangers::legacy::action_dispatcher().Active->Armor;
+					VangerChangerEnergy = vangers::legacy::action_dispatcher().Active->Energy;
 
-					if (!(ActD.Active->VangerChanger)) {
-						ActD.Active->ShellUpdateFlag = 1;
-						ActD.Active->NetChanger = GET_STATION(NetID);
-						ActD.Active->VangerChanger = this;
-						ActD.Active->MechosChangerType = uvsPoint->Pmechos->type;
-						ActD.Active->VangerChangerCount = 3;
-						ActD.Active->vChangerPosition = R_curr;
-						ActD.Active->VangerChangerAngle = Angle;
-						ActD.Active->VangerChangerArmor = Armor;
-						ActD.Active->VangerChangerEnergy = Energy;
+					if (!(vangers::legacy::action_dispatcher().Active->VangerChanger)) {
+						vangers::legacy::action_dispatcher().Active->ShellUpdateFlag = 1;
+						vangers::legacy::action_dispatcher().Active->NetChanger = GET_STATION(NetID);
+						vangers::legacy::action_dispatcher().Active->VangerChanger = this;
+						vangers::legacy::action_dispatcher().Active->MechosChangerType = uvsPoint->Pmechos->type;
+						vangers::legacy::action_dispatcher().Active->VangerChangerCount = 3;
+						vangers::legacy::action_dispatcher().Active->vChangerPosition = R_curr;
+						vangers::legacy::action_dispatcher().Active->VangerChangerAngle = Angle;
+						vangers::legacy::action_dispatcher().Active->VangerChangerArmor = Armor;
+						vangers::legacy::action_dispatcher().Active->VangerChangerEnergy = Energy;
 					};
 				};
 			};
@@ -15006,7 +14947,7 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 		NetChanger = ch;
 		NETWORK_IN_STREAM > NetRuffaGunTime;
 		if (!(Status & SOBJ_WAIT_CONFIRMATION) && Visibility == VISIBLE &&
-			GetDistTime(NetGlobalTime, NetRuffaGunTime) < 5 * 256 &&
+			GetDistTime(vangers::legacy::net_global_time(), NetRuffaGunTime) < 5 * 256 &&
 			RuffaGunTime >= ruffa_gun_wait_ticks()) {
 			RuffaGunTime = 0;
 			g = BulletD.CreateBullet();
@@ -15019,15 +14960,15 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 				this,
 				Speed
 			);
-			if (ActD.Active)
-				SOUND_MACHOTINE_SHOT(getDistX(ActD.Active->R_curr.x, R_curr.x));
+			if (vangers::legacy::action_dispatcher().Active)
+				SOUND_MACHOTINE_SHOT(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x));
 		};
 		NETWORK_IN_STREAM > NetProtractorFunctionTime;
 		NETWORK_IN_STREAM > NetMessiahFunctionTime;
 		NETWORK_IN_STREAM > NetFunction83Time;
 
 		if (NetFunction83Time != PrevNetFunction83Time &&
-			GetDistTime(NetGlobalTime, NetFunction83Time) < 256 * ROTOR_PROCESS_LIFE_TIME / 20) {
+			GetDistTime(vangers::legacy::net_global_time(), NetFunction83Time) < 256 * ROTOR_PROCESS_LIFE_TIME / 20) {
 			CreateParticleRotor(R_curr, 83);
 			ExternalDraw = 0;
 			switch_analysis(1);
@@ -15043,7 +14984,7 @@ void VangerUnit::ShellNetEvent(int type, int id, int creator, int time, int x, i
 void ActionDispatcher::ShellNetEvent(int type, int id) {
 	VangerUnit *p;
 
-	p = (VangerUnit *)(ActD.Tail);
+	p = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 	while (p) {
 		if (p->ShellNetID == id) {
 			if (p->Status & (SOBJ_DISCONNECT | SOBJ_ACTIVE)) {
@@ -15217,10 +15158,10 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 		if (vangers::legacy::network_on())
 			p->ActIntBuffer.data1 = RND(p->ActIntBuffer.data1);
 		else
-			p->ActIntBuffer.data1 = RND(aiCutLuck) * p->ActIntBuffer.data1 / 100;
+			p->ActIntBuffer.data1 = RND(vangers::legacy::ai_cut_luck()) * p->ActIntBuffer.data1 / 100;
 		CheckOutDevice(p);
 		if (Status & SOBJ_ACTIVE) {
-			ActD.CheckDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			aciRemoveItem(&(p->ActIntBuffer));
 		};
 		p->DeviceOut(R_curr + Vector(0, 0, radius * 4));
@@ -15231,10 +15172,10 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 		if (vangers::legacy::network_on())
 			p->ActIntBuffer.data1 = RND(p->ActIntBuffer.data1);
 		else
-			p->ActIntBuffer.data1 = RND(aiCutLuck) * p->ActIntBuffer.data1 / 100;
+			p->ActIntBuffer.data1 = RND(vangers::legacy::ai_cut_luck()) * p->ActIntBuffer.data1 / 100;
 		CheckOutDevice(p);
 		if (Status & SOBJ_ACTIVE) {
-			ActD.CheckDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			aciRemoveItem(&(p->ActIntBuffer));
 		};
 		p->ActIntBuffer.type =
@@ -15250,10 +15191,10 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 			if (vangers::legacy::network_on())
 				p->ActIntBuffer.data1 = 1 + RND(p->ActIntBuffer.data1 - 1);
 			else
-				p->ActIntBuffer.data1 = 1 + RND(aiCutLuck) * (p->ActIntBuffer.data1 - 1) / 100;
+				p->ActIntBuffer.data1 = 1 + RND(vangers::legacy::ai_cut_luck()) * (p->ActIntBuffer.data1 - 1) / 100;
 			CheckOutDevice(p);
 			if (Status & SOBJ_ACTIVE) {
-				ActD.CheckDevice(p);
+				vangers::legacy::action_dispatcher().CheckDevice(p);
 				aciRemoveItem(&(p->ActIntBuffer));
 			};
 			p->DeviceOut(R_curr + Vector(0, 0, radius * 4));
@@ -15261,7 +15202,7 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 			ObjectDestroy(p);
 			CheckOutDevice(p);
 			if (Status & SOBJ_ACTIVE) {
-				ActD.CheckDevice(p);
+				vangers::legacy::action_dispatcher().CheckDevice(p);
 				aciRemoveItem(&(p->ActIntBuffer));
 			};
 			p->Storage->Deactive(p);
@@ -15278,7 +15219,7 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 		ObjectDestroy(p);
 		CheckOutDevice(p);
 		if (Status & SOBJ_ACTIVE) {
-			ActD.CheckDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			//				aciSendEvent2actint(ACI_DROP_ITEM,&(p->ActIntBuffer));
 			aciRemoveItem(&(p->ActIntBuffer));
 		};
@@ -15288,7 +15229,7 @@ void VangerUnit::DischargeItem(StuffObject *p) {
 	default:
 		CheckOutDevice(p);
 		if (Status & SOBJ_ACTIVE) {
-			ActD.CheckDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			//				aciSendEvent2actint(ACI_DROP_ITEM,&(p->ActIntBuffer));
 			aciRemoveItem(&(p->ActIntBuffer));
 		};
@@ -15337,7 +15278,7 @@ void VangerUnit::DestroyItem(StuffObject *p) {
 	case ACI_TABUTASK_SUCCESSFUL:
 		CheckOutDevice(p);
 		if (Status & SOBJ_ACTIVE) {
-			ActD.CheckDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			//				aciSendEvent2actint(ACI_DROP_ITEM,&(p->ActIntBuffer));
 			aciRemoveItem(&(p->ActIntBuffer));
 		};
@@ -15347,7 +15288,7 @@ void VangerUnit::DestroyItem(StuffObject *p) {
 		ObjectDestroy(p);
 		CheckOutDevice(p);
 		if (Status & SOBJ_ACTIVE) {
-			ActD.CheckDevice(p);
+			vangers::legacy::action_dispatcher().CheckDevice(p);
 			//				aciSendEvent2actint(ACI_DROP_ITEM,&(p->ActIntBuffer));
 			aciRemoveItem(&(p->ActIntBuffer));
 		};
@@ -15366,7 +15307,7 @@ void VangerUnit::DestroyItem(StuffObject *p) {
 				ObjectDestroy(p);
 				CheckOutDevice(p);
 				if (Status & SOBJ_ACTIVE) {
-					ActD.CheckDevice(p);
+					vangers::legacy::action_dispatcher().CheckDevice(p);
 					//					aciSendEvent2actint(ACI_DROP_ITEM,&(p->ActIntBuffer));
 					aciRemoveItem(&(p->ActIntBuffer));
 				};
@@ -15375,11 +15316,11 @@ void VangerUnit::DestroyItem(StuffObject *p) {
 			} else
 				DischargeItem(p);
 		} else {
-			if (RND(aiCutLuck) < 30) {
+			if (RND(vangers::legacy::ai_cut_luck()) < 30) {
 				ObjectDestroy(p);
 				CheckOutDevice(p);
 				if (Status & SOBJ_ACTIVE) {
-					ActD.CheckDevice(p);
+					vangers::legacy::action_dispatcher().CheckDevice(p);
 					//					aciSendEvent2actint(ACI_DROP_ITEM,&(p->ActIntBuffer));
 					aciRemoveItem(&(p->ActIntBuffer));
 				};
@@ -15393,51 +15334,51 @@ void VangerUnit::DestroyItem(StuffObject *p) {
 };
 
 void FakeOfMight(void) {
-	if (uvsKronActive && ActD.Active) {
-		ActD.Active->Armor = ActD.Active->MaxArmor;
-		ActD.Active->Energy = ActD.Active->MaxEnergy;
+	if (vangers::legacy::kron_active() && vangers::legacy::action_dispatcher().Active) {
+		vangers::legacy::action_dispatcher().Active->Armor = vangers::legacy::action_dispatcher().Active->MaxArmor;
+		vangers::legacy::action_dispatcher().Active->Energy = vangers::legacy::action_dispatcher().Active->MaxEnergy;
 	};
 };
 
 void XpeditionOFF(int type) // Finish the game!
 {
-	if (uvsKronActive && ActD.Active) {
-		ActD.Active->ExternalMode = EXTERNAL_MODE_EARTH_IN;
+	if (vangers::legacy::kron_active() && vangers::legacy::action_dispatcher().Active) {
+		vangers::legacy::action_dispatcher().Active->ExternalMode = EXTERNAL_MODE_EARTH_IN;
 		aciSendEvent2actint(ACI_LOCK_INTERFACE, NULL);
-		ActD.Active->ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
-		ActD.Active->CreateParticleRotor(ActD.Active->R_curr, ActD.Active->radius);
+		vangers::legacy::action_dispatcher().Active->ExternalTime = ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff();
+		vangers::legacy::action_dispatcher().Active->CreateParticleRotor(vangers::legacy::action_dispatcher().Active->R_curr, vangers::legacy::action_dispatcher().Active->radius);
 		camera_direct(
-			ActD.Active->R_curr.x,
-			ActD.Active->R_curr.y,
+			vangers::legacy::action_dispatcher().Active->R_curr.x,
+			vangers::legacy::action_dispatcher().Active->R_curr.y,
 			1 << 7,
 			0,
 			0,
 			(ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff()) + 1
 		);
-		PalCD.Set(CPAL_HIDE_PASSAGE, ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff());
-		ActD.Active->ExternalLock = 1;
-		ActD.Active->ExternalDraw = 0;
-		ActD.Active->ExternalObject = NULL;
-		ActD.Active->switch_analysis(1);
+		vangers::legacy::pal_constructor().Set(CPAL_HIDE_PASSAGE, ROTOR_PROCESS_LIFE_TIME * vangers::legacy::game_time_coeff());
+		vangers::legacy::action_dispatcher().Active->ExternalLock = 1;
+		vangers::legacy::action_dispatcher().Active->ExternalDraw = 0;
+		vangers::legacy::action_dispatcher().Active->ExternalObject = NULL;
+		vangers::legacy::action_dispatcher().Active->switch_analysis(1);
 		StopCDTRACK();
 
 		switch (type) {
 		case GAME_OVER_INFERNAL_LOCKED:
-			ActD.ThreallDestroy = 1;
-			ActD.SpobsDestroy = 0;
+			vangers::legacy::action_dispatcher().ThreallDestroy = 1;
+			vangers::legacy::action_dispatcher().SpobsDestroy = 0;
 			break;
 		case GAME_OVER_SPOBS_LOCKED:
-			ActD.ThreallDestroy = 0;
-			ActD.SpobsDestroy = 1;
+			vangers::legacy::action_dispatcher().ThreallDestroy = 0;
+			vangers::legacy::action_dispatcher().SpobsDestroy = 1;
 			break;
 		case GAME_OVER_ALL_LOCKED:
-			ActD.ThreallDestroy = 1;
-			ActD.SpobsDestroy = 1;
+			vangers::legacy::action_dispatcher().ThreallDestroy = 1;
+			vangers::legacy::action_dispatcher().SpobsDestroy = 1;
 			break;
 		case GAME_OVER_LUCKY:
-			ActD.LuckyFunction = 1;
-			ActD.ThreallDestroy = 0;
-			ActD.SpobsDestroy = 0;
+			vangers::legacy::action_dispatcher().LuckyFunction = 1;
+			vangers::legacy::action_dispatcher().ThreallDestroy = 0;
+			vangers::legacy::action_dispatcher().SpobsDestroy = 0;
 			break;
 		};
 	};
@@ -15455,7 +15396,7 @@ void NetworkGetStart(char *name, int &x, int &y) {
 	for (i = 0; i < NETWORK_NUM_ESCAVE; i++) {
 		if (!strcmp(name, NetworkEscaveName[i])) {
 			t = -1;
-			for (j = ActD.NetEnterOffset + 1; j < SnsTableSize; j++) {
+			for (j = vangers::legacy::action_dispatcher().NetEnterOffset + 1; j < SnsTableSize; j++) {
 				if (SensorObjectData[j]->SensorType == SensorTypeList::PLAYER_BIRTH &&
 					SensorObjectData[j]->data5 == i) {
 					t = j;
@@ -15467,14 +15408,14 @@ void NetworkGetStart(char *name, int &x, int &y) {
 				for (j = 0; j < SnsTableSize; j++) {
 					if (SensorObjectData[j]->SensorType == SensorTypeList::PLAYER_BIRTH &&
 						SensorObjectData[j]->data5 == i) {
-						ActD.NetEnterOffset = j;
+						vangers::legacy::action_dispatcher().NetEnterOffset = j;
 						x = SensorObjectData[j]->R_curr.x;
 						y = SensorObjectData[j]->R_curr.y;
 						return;
 					};
 				};
 			} else {
-				ActD.NetEnterOffset = t;
+				vangers::legacy::action_dispatcher().NetEnterOffset = t;
 				x = SensorObjectData[t]->R_curr.x;
 				y = SensorObjectData[t]->R_curr.y;
 				return;
@@ -15521,7 +15462,7 @@ void VangerUnit::OutCarNator(void) {
 			g = new uvsItem(p->uvsDeviceType);
 			if (Status & SOBJ_ACTIVE) {
 				aciGetItemCoords(&(p->ActIntBuffer), g->pos_x, g->pos_y);
-				ActD.CheckDevice(p);
+				vangers::legacy::action_dispatcher().CheckDevice(p);
 				aciRemoveItem(&(p->ActIntBuffer));
 			};
 			g->param1 = p->ActIntBuffer.data0;
@@ -15584,7 +15525,7 @@ void VangerUnit::ChangeVangerProcess(void) {
 			ObjectDestroy(p);
 			CheckOutDevice(p);
 			if (Status & SOBJ_ACTIVE) {
-				ActD.CheckDevice(p);
+				vangers::legacy::action_dispatcher().CheckDevice(p);
 				aciRemoveItem(&(p->ActIntBuffer));
 			};
 			p->Storage->Deactive(p);
@@ -15610,14 +15551,14 @@ void VangerUnit::ChangeVangerProcess(void) {
 	} else {
 		if (Status & SOBJ_ACTIVE) {
 			uvsPoint->Pmechos->type = MechosChangerType;
-			uvsPoint->Pmechos->color = my_player_body.color;
+			uvsPoint->Pmechos->color = vangers::legacy::my_player_body().color;
 		} else {
 			uvsPoint->Pmechos->type = pNetPlayer->body.CarIndex;
 			uvsPoint->Pmechos->color = pNetPlayer->body.color;
 		};
 	};
 
-	sc = uvsMechosTable[uvsPoint->Pmechos->type];
+	sc = vangers::legacy::mechos_table()[uvsPoint->Pmechos->type];
 	uvsMaxSpeed = sc->MaxSpeed;
 	MaxArmor = sc->MaxArmor << 16;
 	MaxEnergy = sc->MaxEnergy << 16;
@@ -15693,8 +15634,8 @@ void VangerUnit::ChangeVangerProcess(void) {
 		Angle = VangerChangerAngle;
 	};
 
-	nModel = ModelD.FindModel(vangers::uvs::LiveMechModelName(uvsPoint->Pmechos->type));
-	Object::operator=(ModelD.ActiveModel(nModel));
+	nModel = vangers::legacy::model_dispatcher().FindModel(vangers::uvs::LiveMechModelName(uvsPoint->Pmechos->type));
+	Object::operator=(vangers::legacy::model_dispatcher().ActiveModel(nModel));
 	if (Status & SOBJ_ACTIVE)
 		set_active(1);
 	else
@@ -15829,8 +15770,8 @@ void VangerUnit::ChangeVangerProcess(void) {
 		if (Status & SOBJ_ACTIVE) {
 			aciPrepareMenus();
 			InCarNator();
-			my_player_body.CarIndex = uvsPoint->Pmechos->type;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().CarIndex = uvsPoint->Pmechos->type;
+			send_player_body(vangers::legacy::my_player_body());
 		};
 	} else {
 		if (Status & SOBJ_ACTIVE)
@@ -15848,12 +15789,12 @@ void VangerUnit::ChangeVangerProcess(void) {
 	if (Status & SOBJ_ACTIVE) {
 		aciUpdateCurCredits(aiGetHotBug());
 		//		aciCurCredits = ActD.HotBug;
-		aciMaxEnergy = (MaxEnergy >> 16) + 1;
-		aciMaxArmor = (MaxArmor >> 16) + 1;
-		aciCurEnergy = Energy >> 16;
-		aciCurArmor = Armor >> 16;
-		aciCurJumpCount = PassageCount;
-		aciMaxJumpCount = MaxPassageCount + 1;
+		vangers::legacy::max_energy() = (MaxEnergy >> 16) + 1;
+		vangers::legacy::max_armor() = (MaxArmor >> 16) + 1;
+		vangers::legacy::cur_energy() = Energy >> 16;
+		vangers::legacy::cur_armor() = Armor >> 16;
+		vangers::legacy::cur_jump_count() = PassageCount;
+		vangers::legacy::max_jump_count() = MaxPassageCount + 1;
 	};
 
 	InitAI();
@@ -15872,7 +15813,7 @@ void NetCheckRemovePlayer(PlayerData *p) {
 	VangerUnit *v;
 	NetCheckRemoveLocationOwner(p->client_ID);
 	if (p->uvsPoint) {
-		v = (VangerUnit *)(ActD.Tail);
+		v = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 		while (v) {
 			if (v->pNetPlayer == p) {
 				ClearPhantomTarget(p->client_ID);
@@ -15882,13 +15823,13 @@ void NetCheckRemovePlayer(PlayerData *p) {
 		};
 	};
 
-	if (uvsKronActive && ActD.Active && p->name) {
+	if (vangers::legacy::kron_active() && vangers::legacy::action_dispatcher().Active && p->name) {
 		RaceTxtBuff.init();
 
-		switch (my_server_data.GameType) {
+		switch (vangers::legacy::my_server_data().GameType) {
 		case MECHOSOMA:
-			if (p->body.MechosomaStat.ItemCount1 >= my_server_data.Mechosoma.ProductQuantity1 &&
-				p->body.MechosomaStat.ItemCount2 >= my_server_data.Mechosoma.ProductQuantity2) {
+			if (p->body.MechosomaStat.ItemCount1 >= vangers::legacy::my_server_data().Mechosoma.ProductQuantity1 &&
+				p->body.MechosomaStat.ItemCount2 >= vangers::legacy::my_server_data().Mechosoma.ProductQuantity2) {
 				RaceTxtBuff < p->name;
 				if (lang() == RUSSIAN)
 					RaceTxtBuff < rPlayerWinnerSecondMessage;
@@ -15934,7 +15875,7 @@ void NetCheckRemovePlayer(PlayerData *p) {
 		case PASSEMBLOSS:
 			if (!NetworkGameModeActive() &&
 				p->body.PassemblossStat.CheckpointLighting >=
-					my_server_data.Passembloss.CheckpointsNumber) {
+					vangers::legacy::my_server_data().Passembloss.CheckpointsNumber) {
 				RaceTxtBuff < p->name;
 				if (lang() == RUSSIAN)
 					RaceTxtBuff < rPlayerWinnerSecondMessage;

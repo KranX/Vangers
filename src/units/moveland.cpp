@@ -83,7 +83,6 @@ char *win32_findfirst(const char *mask) {
 
 /* ----------------------------- EXTERN SECTION ---------------------------- */
 extern int frame;
-extern int ViewX, ViewY;
 extern iGameMap *curGMap;
 extern int MLstatus, MLprocess;
 extern std::string path_to_world;
@@ -340,8 +339,8 @@ void LocalMapProcess::Quant(void) {
 			DrawMechosWheelDown(t->x0, t->y0, t->x1, t->y1, 8, 3, -1, t->track_nx, t->track_ny, 3);
 	};
 
-	if (ActD.Active && aciGroundPressingEnabled)
-		ActD.Active->ground_pressing();
+	if (vangers::legacy::action_dispatcher().Active && aciGroundPressingEnabled)
+		vangers::legacy::action_dispatcher().Active->ground_pressing();
 
 	DollyPoint.make_catch_dolly();
 
@@ -1765,8 +1764,8 @@ void MLCheckQuant(void) {
 }
 
 char MobileLocation::GetVisible(void) {
-	if (abs(getDistX(x0 + dx, ViewX)) - altSx < TurnSideX &&
-		abs(getDistY(y0 + dy, ViewY)) - altSy < TurnSideY)
+	if (abs(getDistX(x0 + dx, vangers::legacy::camera().view_x)) - altSx < TurnSideX &&
+		abs(getDistY(y0 + dy, vangers::legacy::camera().view_y)) - altSy < TurnSideY)
 		return 1;
 	else
 		return 0;
@@ -3674,7 +3673,7 @@ int LandSlideLine(int x0, int y0, int z0, int x1, int delta) {
 					*pf = *pf0 = f1;
 
 					if (RND(5000) < 5)
-						EffD.CreateFireBall(
+						vangers::legacy::effect_dispatcher().CreateFireBall(
 							Vector(XCYCL(x0 + i), y0, z0 + 20), DT_FIRE_BALL05, NULL, 1 << 8, 0
 						);
 
@@ -4906,7 +4905,7 @@ void LandSlideType::makeLittelNoise(void) {
 
 			if (dast) {
 				if (Time < firtst_time && Time > end_time && dast > (size << 2) && RND(2))
-					EffD.CreateFireBall(
+					vangers::legacy::effect_dispatcher().CreateFireBall(
 						Vector(XCYCL(xc + (size >> 1)), yc + (size >> 1), 200),
 						DT_FIRE_BALL05,
 						NULL,
@@ -4914,7 +4913,7 @@ void LandSlideType::makeLittelNoise(void) {
 						0
 					); // 4 <<1
 				else if (Time < (77 * vangers::legacy::game_time_coeff()) && Time > firtst_time && !RND(8))
-					EffD.CreateFireBall(
+					vangers::legacy::effect_dispatcher().CreateFireBall(
 						Vector(XCYCL(xc + (size >> 1)), yc + (size >> 1), 200),
 						DT_FIRE_BALL05,
 						NULL,
@@ -4970,8 +4969,8 @@ void MapLandHole::Quant(void) {
 			Mode = 1;
 		else
 			cRadius++;
-		if (cRadius == 0 && ActD.Active)
-			SOUND_TEAR(getDistX(ActD.Active->R_curr.x, R_curr.x))
+		if (cRadius == 0 && vangers::legacy::action_dispatcher().Active)
+			SOUND_TEAR(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 		break;
 	case 1:
 		if (Time > LifeTime * vangers::legacy::game_time_coeff())
@@ -4981,8 +4980,8 @@ void MapLandHole::Quant(void) {
 		break;
 	case 2:
 		MapCircleProcess(R_curr.x, R_curr.y, R_curr.z, (int)round(cRadius / vangers::legacy::game_time_coeff()), 0, 2);
-		if (cRadius == maxRadius && ActD.Active)
-			SOUND_TEAR(getDistX(ActD.Active->R_curr.x, R_curr.x))
+		if (cRadius == maxRadius && vangers::legacy::action_dispatcher().Active)
+			SOUND_TEAR(getDistX(vangers::legacy::action_dispatcher().Active->R_curr.x, R_curr.x))
 		RadialRender(R_curr.x, R_curr.y, (int)round(cRadius / vangers::legacy::game_time_coeff()) + 1);
 		if (cRadius <= 0)
 			Status |= SOBJ_DISCONNECT;
@@ -5038,8 +5037,8 @@ int MobileLocation::NetQuickCheck(int x83, int y83, int r83) {
 	uchar **lt = vMap->lineT;
 	int j, y;
 
-	if (abs(getDistX(x83, ViewX)) - r83 < TurnSideX &&
-		abs(getDistY(y83, ViewY)) - r83 < TurnSideY && lt[YCYCL(y83 - r83)] &&
+	if (abs(getDistX(x83, vangers::legacy::camera().view_x)) - r83 < TurnSideX &&
+		abs(getDistY(y83, vangers::legacy::camera().view_y)) - r83 < TurnSideY && lt[YCYCL(y83 - r83)] &&
 		lt[YCYCL(y83 + r83)]) {
 		for (j = 0, y = YCYCL(y0 + dy); j < altSy; j++, y = YCYCL(y + 1))
 			if (!lt[y])

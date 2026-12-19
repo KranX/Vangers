@@ -1,10 +1,22 @@
 #include "legacy_state.h"
+#include <iostream>
+#include "../uvs/univang.h"
 
 namespace vangers::legacy {
 
 LegacyRuntime &runtime() {
 	static LegacyRuntime state;
 	return state;
+}
+
+uvsGamerResult &gamer_result() {
+	static uvsGamerResult result;
+	return result;
+}
+
+uvsContimer &con_timer() {
+	static uvsContimer timer;
+	return timer;
 }
 
 } // namespace vangers::legacy

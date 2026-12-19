@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_button_source.h"
 
 #include <toml.hpp>
@@ -18,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -160,12 +160,12 @@ bool BuildButtonSource(
 
 iList *ButtonList(const std::string &name) {
 	if (name == "int") {
-		return aScrDisp->intButtons;
+		return vangers::legacy::act_int_dispatcher()->intButtons;
 	}
 	if (name == "inv") {
-		return aScrDisp->invButtons;
+		return vangers::legacy::act_int_dispatcher()->invButtons;
 	}
-	return aScrDisp->infButtons;
+	return vangers::legacy::act_int_dispatcher()->infButtons;
 }
 
 aButton *BuildButton(const ButtonSource &source) {
@@ -188,7 +188,7 @@ aButton *BuildButton(const ButtonSource &source) {
 }
 
 bool CreateButtons(const std::vector<ButtonSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	std::set<std::pair<std::string, int>> keys;
@@ -208,7 +208,7 @@ bool CreateButtons(const std::vector<ButtonSource> &sources, std::string *error)
 } // namespace
 
 bool LoadSourceActIntButtons(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

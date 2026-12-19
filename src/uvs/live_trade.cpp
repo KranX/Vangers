@@ -53,8 +53,8 @@ void UnlinkActInt(uvsActInt *&head, uvsActInt *entry) {
 }
 
 bool ValidItemType(int item_type) noexcept {
-	return item_type >= 0 && item_type < MAX_ITEM_TYPE && uvsItemTable != nullptr &&
-		   uvsItemTable[item_type] != nullptr;
+	return item_type >= 0 && item_type < vangers::legacy::max_item_type() && vangers::legacy::item_table() != nullptr &&
+		   vangers::legacy::item_table()[item_type] != nullptr;
 }
 
 void CollectMatching(uvsActInt *head, int item_type, int count, std::vector<uvsActInt *> *matches) {
@@ -74,7 +74,7 @@ void CollectUsedSlots(uvsActInt *head, int used[4]) {
 		if (!ValidItemType(item_type)) {
 			continue;
 		}
-		const int size = uvsItemTable[item_type]->size;
+		const int size = vangers::legacy::item_table()[item_type]->size;
 		if (size >= 0 && size < 4) {
 			++used[size];
 		}
@@ -99,13 +99,13 @@ int CountMechs(uvsActInt *head) {
 }
 
 bool BuyFits(int mech_type, uvsActInt *player_items, int item_size, int count) {
-	if (mech_type < 0 || mech_type >= MAX_MECHOS_TYPE || uvsMechosTable == nullptr ||
-		uvsMechosTable[mech_type] == nullptr) {
+	if (mech_type < 0 || mech_type >= vangers::legacy::max_mechos_type() || vangers::legacy::mechos_table() == nullptr ||
+		vangers::legacy::mechos_table()[mech_type] == nullptr) {
 		return false;
 	}
 	int used[4];
 	CollectUsedSlots(player_items, used);
-	return FitsItemBox(uvsMechosTable[mech_type]->box, used, item_size, count);
+	return FitsItemBox(vangers::legacy::mechos_table()[mech_type]->box, used, item_size, count);
 }
 
 } // namespace
@@ -142,7 +142,7 @@ bool BuyItems(
 		return false;
 	}
 
-	if (!BuyFits(mech_type, player_items, uvsItemTable[item_type]->size, count)) {
+	if (!BuyFits(mech_type, player_items, vangers::legacy::item_table()[item_type]->size, count)) {
 		if (error != nullptr) {
 			*error = "the live mech has no room for these items";
 		}

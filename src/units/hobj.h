@@ -172,7 +172,6 @@ void GeneralTableOpen(void);
 void OpenCyclicPal(void);
 void CloseCyclicPal(void);
 
-extern GameObjectDispatcher GameD;
 
 int compare(BaseObject *p, BaseObject *n);
 
@@ -264,13 +263,12 @@ int CheckStartJump(Object *p);
 void GeneralSystemLoad(XStream &in);
 void GeneralSystemSave(XStream &out);
 
-extern uchar *palbufSrc;
 // extern int WorldBulletNum;
 
 extern int GameBulletNum;
 
-#define NETWORK_IN_STREAM events_in
-#define NETWORK_OUT_STREAM events_out
+#define NETWORK_IN_STREAM vangers::legacy::events_in()
+#define NETWORK_OUT_STREAM vangers::legacy::events_out()
 
 int GetMasterID(int x, int y, int radius);
 
@@ -440,12 +438,10 @@ struct PalConstructor {
 void NetworkWorldOpen(void);
 void NetworkWorldClose(void);
 
-extern PalConstructor PalCD;
 void ClearNetwork(void);
 
 extern int MaxOxigenBar;
 
-extern int VangerLuck;
 
 void InitProtoCrypt(void);
 void FreeProtoCrypt(void);
@@ -457,17 +453,14 @@ extern int ChangeWorldConstraction;
 extern int ChangeWorldSkipQuant;
 // #define ITEM_LOG
 
-extern unsigned int NetGlobalTime;
 int check_dynamics_locals();
 
 #define CHECK_SICHER_CRASH(s)                                                                    \
 	{                                                                                            \
-		if (check_dynamics_locals() || aciCurArmor > aciMaxArmor || aciCurEnergy > aciMaxEnergy) \
+		if (check_dynamics_locals() || vangers::legacy::cur_armor() > vangers::legacy::max_armor() || vangers::legacy::cur_energy() > vangers::legacy::max_energy()) \
 			ErrH.Abort(s);                                                                       \
 	}
 
-extern int aiCutLuck;
-extern int aiCutDominance;
 
 void NetworkSetLocation(int id);
 

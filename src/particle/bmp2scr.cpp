@@ -575,7 +575,7 @@ void smart_putspr_f(
 	int XsizeS = ScaleXsize;
 	int YsizeS = ScaleXsize * YsizeB / XsizeB;
 	if (vangers::legacy::depth_show())
-		YsizeS = round(YsizeS * Cos(SlopeAngle));
+		YsizeS = round(YsizeS * Cos(vangers::legacy::camera().slope_angle));
 	int bKx, bKy;
 	int X = Xcenter - XsizeS / 2;
 	int Y = Ycenter - YsizeS / 2;
@@ -620,16 +620,16 @@ void smart_putspr_f(
 		return;
 	}
 
-	int x = X - ScreenCX;
-	int y = Y - ScreenCY;
+	int x = X - vangers::legacy::camera().screen_cx;
+	int y = Y - vangers::legacy::camera().screen_cy;
 
 	if (!vangers::legacy::depth_show()) {
 		draw_k_xscr_x = cosTurnInv;
 		draw_k_xscr_y = -sinTurnInv;
 		int k_yscr_x = sinTurnInv;
 		int k_yscr_y = cosTurnInv;
-		int tfx = (ViewX << 16) + (x * cosTurnInv + y * sinTurnInv) + (1 << 15);
-		int tfy = (ViewY << 16) + (-x * sinTurnInv + y * cosTurnInv) + (1 << 15);
+		int tfx = (vangers::legacy::camera().view_x << 16) + (x * cosTurnInv + y * sinTurnInv) + (1 << 15);
+		int tfy = (vangers::legacy::camera().view_y << 16) + (-x * sinTurnInv + y * cosTurnInv) + (1 << 15);
 		while (YsizeS-- > 0) {
 			transparency_line_f(XsizeS, data + (by >> 15) * XsizeB, bx, bKx, tfx, tfy);
 			by += bKy;
@@ -639,8 +639,8 @@ void smart_putspr_f(
 		}
 	} else {
 		int fx, fy;
-		int cx = ViewX << 16;
-		int cy = ViewY << 16;
+		int cx = vangers::legacy::camera().view_x << 16;
+		int cy = vangers::legacy::camera().view_y << 16;
 
 		double al = Ha * x + Va * y;
 		double bl = Hb * x + Vb * y;

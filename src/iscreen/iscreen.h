@@ -916,34 +916,20 @@ void iInitS_Text(
 	int null_level = I_LEVEL
 );
 
-extern int iScreenOffs;
-extern int iScreenOffsDelta;
-extern int iScreenTargetOffs;
 
-extern const char *iVideoPath;
-extern const char *iVideoPathDefault;
 
 // #define SCREENSHOT
 
 extern int logShot;
 void shotMake(int pal);
 
-extern HFont **HFntTable;
-extern int iNumFonts;
 
-extern iScreenFont **iScrFontTable;
-extern iScreenEventCommand *CurEvComm;
-extern int EventFlag;
-extern int iAbortGameFlag;
-extern int iAbortGameMode;
-extern iScreenDispatcher *iScrDisp;
 
 // Optional live-layout hook for the escave chrome. When set, the layout
 // renderer gets first refusal on mouse presses; returning true means it
 // already forwarded the event to the matching legacy object.
-extern bool (*iLayoutEscaveInputHook)(int code, int x, int y);
 
-#define iScrExitCode iScrDisp->ret_val
+#define iScrExitCode vangers::legacy::iscreen_dispatcher()->ret_val
 
 void iInit(void);
 void iQuantFirst(void);

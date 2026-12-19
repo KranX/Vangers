@@ -1,3 +1,4 @@
+#include "../src/legacy/legacy_state.h"
 #include "../src/global.h"
 
 #include "3d_shape.h"
@@ -272,20 +273,20 @@ void view_shape() {
 #endif
 }
 void Model::draw_big() {
-	int x = getDistX(x_off, ViewX);
-	int y = getDistY(y_off, ViewY);
+	int x = getDistX(x_off, vangers::legacy::camera().view_x);
+	int y = getDistY(y_off, vangers::legacy::camera().view_y);
 	if (DepthShow) {
 		DBV R(x, y, 0);
 		R *= A_g2s;
 		CentrX = round(R.x);
 		CentrY = round(R.y);
-		CentrZ = ViewZ + round(R.z);
+		CentrZ = vangers::legacy::camera().view_z + round(R.z);
 	} else {
-		float co = Cos(TurnAngle);
-		float si = Sin(TurnAngle);
+		float co = Cos(vangers::legacy::camera().turn_angle);
+		float si = Sin(vangers::legacy::camera().turn_angle);
 		CentrX = round(x * co - y * si);
 		CentrY = round(x * si + y * co);
-		CentrZ = ViewZ;
+		CentrZ = vangers::legacy::camera().view_z;
 	}
 
 	A_convert =
@@ -335,8 +336,8 @@ void Vertex::convert_big() {
 	//		  zz = 1;
 	//	  xscr = (turned.x + CentrX)*focus/(zz) + ScreenCX;
 	//	  yscr = (turned.y + CentrY)*focus/(zz) + ScreenCY;
-	xscr = turned.x + CentrX + ScreenCX;
-	yscr = turned.y + CentrY + ScreenCY;
+	xscr = turned.x + CentrX + vangers::legacy::camera().screen_cx;
+	yscr = turned.y + CentrY + vangers::legacy::camera().screen_cy;
 }
 void Polygon::draw_gouraud_big() {
 #ifdef COMPACT_3D

@@ -231,32 +231,32 @@ std::uint32_t ActorId(const uvsVanger *vanger) {
 }
 
 void CollectInventory(const uvsVanger *vanger, vangers::core::ActorState *actor) {
-	if (uvsItemTable == nullptr) {
+	if (vangers::legacy::item_table() == nullptr) {
 		return;
 	}
 	for (listElem *element = vanger->Pitem; element != nullptr; element = element->next) {
 		const uvsItem *item = static_cast<const uvsItem *>(element);
-		if (item->type < 0 || item->type >= MAX_ITEM_TYPE || uvsItemTable[item->type] == nullptr ||
-			uvsItemTable[item->type]->name == nullptr) {
+		if (item->type < 0 || item->type >= vangers::legacy::max_item_type() || vangers::legacy::item_table()[item->type] == nullptr ||
+			vangers::legacy::item_table()[item->type]->name == nullptr) {
 			continue;
 		}
-		const std::string name = uvsItemTable[item->type]->name;
+		const std::string name = vangers::legacy::item_table()[item->type]->name;
 		actor->inventory.Add(name, 1);
 		actor->items.push_back(vangers::core::ItemInstance{name, item->param1, item->param2});
 	}
 }
 
 void CollectActIntInventory(uvsActInt *head, vangers::core::ActorState *actor) {
-	if (uvsItemTable == nullptr) {
+	if (vangers::legacy::item_table() == nullptr) {
 		return;
 	}
 	for (uvsActInt *entry = head; entry != nullptr; entry = static_cast<uvsActInt *>(entry->next)) {
 		const int type = ActInt_to_Item(entry->type);
-		if (type < 0 || type >= MAX_ITEM_TYPE || uvsItemTable[type] == nullptr ||
-			uvsItemTable[type]->name == nullptr) {
+		if (type < 0 || type >= vangers::legacy::max_item_type() || vangers::legacy::item_table()[type] == nullptr ||
+			vangers::legacy::item_table()[type]->name == nullptr) {
 			continue;
 		}
-		const std::string name = uvsItemTable[type]->name;
+		const std::string name = vangers::legacy::item_table()[type]->name;
 		actor->inventory.Add(name, 1);
 		actor->items.push_back(vangers::core::ItemInstance{name, entry->param1, entry->param2});
 	}
@@ -293,9 +293,9 @@ vangers::core::ActorState MakeActor(
 	} else if (vanger->Pmechos != nullptr) {
 		mech_type = vanger->Pmechos->type;
 	}
-	if (mech_type >= 0 && mech_type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
-		uvsMechosTable[mech_type] != nullptr && uvsMechosTable[mech_type]->name != nullptr) {
-		actor.name = uvsMechosTable[mech_type]->name;
+	if (mech_type >= 0 && mech_type < vangers::legacy::max_mechos_type() && vangers::legacy::mechos_table() != nullptr &&
+		vangers::legacy::mechos_table()[mech_type] != nullptr && vangers::legacy::mechos_table()[mech_type]->name != nullptr) {
+		actor.name = vangers::legacy::mechos_table()[mech_type]->name;
 	}
 	actor.mech_type = mech_type;
 
@@ -313,9 +313,9 @@ vangers::core::ActorState MakeActor(
 	actor.credits = vanger == vangers::legacy::gamer() ? aciGetCurCredits() : 0;
 	const auto unit_state = unit_states.find(vanger);
 	ApplyUnitState(unit_state != unit_states.end() ? &unit_state->second : nullptr, &actor);
-	if (mech_type >= 0 && mech_type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
-		uvsMechosTable[mech_type] != nullptr) {
-		const uvsMechosType *mech = uvsMechosTable[mech_type];
+	if (mech_type >= 0 && mech_type < vangers::legacy::max_mechos_type() && vangers::legacy::mechos_table() != nullptr &&
+		vangers::legacy::mechos_table()[mech_type] != nullptr) {
+		const uvsMechosType *mech = vangers::legacy::mechos_table()[mech_type];
 		if (actor.max_armor == 0) {
 			actor.max_armor = mech->MaxArmor;
 		}
@@ -327,7 +327,7 @@ vangers::core::ActorState MakeActor(
 		}
 	}
 	if (shop_mode) {
-		CollectActIntInventory(GGamer, &actor);
+		CollectActIntInventory(vangers::legacy::g_gamer(), &actor);
 	} else {
 		CollectInventory(vanger, &actor);
 	}
@@ -392,27 +392,27 @@ vangers::script::LiveShop CollectShop() {
 		}
 	}
 
-	if (uvsItemTable == nullptr) {
+	if (vangers::legacy::item_table() == nullptr) {
 		return shop;
 	}
 	std::unordered_map<std::string, int> item_counts;
-	for (uvsActInt *entry = GItem; entry != nullptr;
+	for (uvsActInt *entry = vangers::legacy::g_item(); entry != nullptr;
 		entry = static_cast<uvsActInt *>(entry->next)) {
 		const int type = ActInt_to_Item(entry->type);
-		if (type < 0 || type >= MAX_ITEM_TYPE || uvsItemTable[type] == nullptr ||
-			uvsItemTable[type]->name == nullptr) {
+		if (type < 0 || type >= vangers::legacy::max_item_type() || vangers::legacy::item_table()[type] == nullptr ||
+			vangers::legacy::item_table()[type]->name == nullptr) {
 			continue;
 		}
 		shop.items.push_back(
 			vangers::script::LiveShopItem{
-				uvsItemTable[type]->name,
+				vangers::legacy::item_table()[type]->name,
 				entry->price,
 				entry->sell_price,
 				entry->param1,
 				entry->param2,
 			}
 		);
-		++item_counts[uvsItemTable[type]->name];
+		++item_counts[vangers::legacy::item_table()[type]->name];
 	}
 	for (vangers::script::LiveShopItem &item : shop.items) {
 		const auto found = item_counts.find(item.name);
@@ -446,8 +446,8 @@ vangers::script::LiveShop CollectShop() {
 			}
 		}
 	};
-	collect_mechs(GMechos, false);
-	collect_mechs(GGamerMechos, true);
+	collect_mechs(vangers::legacy::g_mechos(), false);
+	collect_mechs(vangers::legacy::g_gamer_mechos(), true);
 
 	auto fill_stock = [](std::vector<vangers::script::LiveShopMech> &mechs) {
 		std::unordered_map<std::string, int> counts;
@@ -711,9 +711,9 @@ class GamePhysicalSink: public vangers::script::LivePhysicalSink {
 					request.item_name = item->name;
 				}
 			}
-			if (!request.item_name.empty() && uvsItemTable != nullptr) {
-				for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
-					const uvsItemType *item = uvsItemTable[index];
+			if (!request.item_name.empty() && vangers::legacy::item_table() != nullptr) {
+				for (int index = 0; index < vangers::legacy::max_item_type(); ++index) {
+					const uvsItemType *item = vangers::legacy::item_table()[index];
 					if (item != nullptr && item->name != nullptr &&
 						request.item_name == item->name) {
 						request.item_type = index;
@@ -1311,7 +1311,7 @@ const char *uvsLiveCurrentWorldName() {
 	if (vangers::legacy::current_world() < 0 || vangers::legacy::current_world() >= WORLD_MAX) {
 		return "";
 	}
-	const uvsWorld *world = WorldTable[vangers::legacy::current_world()];
+	const uvsWorld *world = vangers::legacy::world_table()[vangers::legacy::current_world()];
 	return world != nullptr && world->name != nullptr ? world->name : "";
 }
 

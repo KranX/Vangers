@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_indicator_source.h"
 
 #include <toml.hpp>
@@ -18,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -152,11 +152,11 @@ aIndData *BuildIndicator(const IndicatorSource &source) {
 }
 
 bool CreateIndicators(const std::vector<IndicatorSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->indList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	for (const IndicatorSource &source : sources) {
-		aScrDisp->indList->connect(BuildIndicator(source));
+		vangers::legacy::act_int_dispatcher()->indList->connect(BuildIndicator(source));
 	}
 	g_indicators_parity_report = "ok";
 	g_source_indicators_active = true;
@@ -166,7 +166,7 @@ bool CreateIndicators(const std::vector<IndicatorSource> &sources, std::string *
 } // namespace
 
 bool LoadSourceActIntIndicators(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

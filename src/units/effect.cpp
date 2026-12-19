@@ -422,7 +422,7 @@ void EffectDispatcher::Close(void) {
 };
 
 void EffectDispatcher::DeleteEffect(BaseObject *p) {
-	GameD.DisconnectBaseList(p);
+	vangers::legacy::game_dispatcher().DisconnectBaseList(p);
 	DisconnectTypeList(p);
 	p->Storage->Deactive(p);
 };
@@ -439,7 +439,7 @@ void EffectDispatcher::CreateExplosion(
 	if (p) {
 		p->CreateExplosion(v, _owner, _scale, _dscale);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -458,7 +458,7 @@ void EffectDispatcher::CreateFireBall(
 	if (p) {
 		p->CreateFireBall(v, _owner, _scale, _dscale, _type);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -477,7 +477,7 @@ void EffectDispatcher::CreateParticle(
 		//		p->CreateParticle(ParticleInitData[_init].LifeTime,ParticleInitData[_init].Velocity,ParticleInitData[_init].FirstRadius,ParticleInitData[_init].EndRadius,ParticleInitData[_init].FirstColor,ParticleInitData[_init].EndColor,v1,v2);
 		p->CreateParticle(ParticleInitData + _init, v1, v2);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -504,7 +504,7 @@ void EffectDispatcher::CreateParticleTime(
 			v2
 		);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -516,7 +516,7 @@ void EffectDispatcher::CreateParticle(char _init, const Vector &v, unsigned char
 	if (p) {
 		p->CreateParticle(ParticleInitData + _init, v);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -528,7 +528,7 @@ void EffectDispatcher::CreateDirectParticle(char _init, const Vector &v, unsigne
 	if (p) {
 		p->CreateDirectParticle(ParticleInitData + _init, v);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -545,7 +545,7 @@ void EffectDispatcher::CreateParticle(
 	if (p) {
 		p->CreateParticle(ParticleInitData + _init, v1, v2, m);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 // 83+ red lines effect
@@ -563,7 +563,7 @@ void EffectDispatcher::CreateRingOfLord(
 	if (p) {
 		p->CreateRingOfLord(v1, rad, ltime, fcol, lcol, vel);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -575,9 +575,9 @@ void EffectDispatcher::Quant(void) {
 		SPScaleMap = ScaleMap << 7;
 		SPTorXSize = TOR_XSIZE << 15;*/
 
-	SPViewX = ViewX << 8;
-	SPViewY = ViewY << 8;
-	SPScaleMap = ScaleMap;
+	SPViewX = vangers::legacy::camera().view_x << 8;
+	SPViewY = vangers::legacy::camera().view_y << 8;
+	SPScaleMap = vangers::legacy::camera().scale_map;
 	SPTorXSize = TOR_XSIZE << 8;
 	SPTorYSize = TOR_YSIZE << 8;
 
@@ -605,7 +605,7 @@ void EffectDispatcher::CreateDeform(const Vector &v, char _fl, unsigned char _ty
 	if (p) {
 		p->CreateDeform(v, _fl, DeformData + _type);
 		ConnectTypeList(p);
-		GameD.ConnectBaseList(p);
+		vangers::legacy::game_dispatcher().ConnectBaseList(p);
 	};
 };
 
@@ -657,19 +657,19 @@ void ParticleObject::Init(StorageType *s) {
 
 void ParticleObject::Quant(void) {
 	if (vangers::legacy::depth_show()) {
-		int xt = getDistX(R_curr.x, ViewX);
-		int yy = getDistY(R_curr.y, ViewY);
-		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + ViewZ;
+		int xt = getDistX(R_curr.x, vangers::legacy::camera().view_x);
+		int yy = getDistY(R_curr.y, vangers::legacy::camera().view_y);
+		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + vangers::legacy::camera().view_z;
 		int xx = round(A_g2s.a[0] * xt + A_g2s.a[1] * yy);
 		yy = round(A_g2s.a[3] * xt + A_g2s.a[4] * yy);
-		if (zz < -radius || abs(xx) > zz * TurnSideX / ViewZ + radius * 2 ||
-			abs(yy) > zz * TurnSideY / ViewZ + radius * 2)
+		if (zz < -radius || abs(xx) > zz * TurnSideX / vangers::legacy::camera().view_z + radius * 2 ||
+			abs(yy) > zz * TurnSideY / vangers::legacy::camera().view_z + radius * 2)
 			Visibility = UNVISIBLE;
 		else
 			Visibility = VISIBLE;
 	} else {
-		if (abs(getDistX(R_curr.x, ViewX)) - (radius << 1) < TurnSideX &&
-			abs(getDistY(R_curr.y, ViewY)) - (radius << 1) < TurnSideY)
+		if (abs(getDistX(R_curr.x, vangers::legacy::camera().view_x)) - (radius << 1) < TurnSideX &&
+			abs(getDistY(R_curr.y, vangers::legacy::camera().view_y)) - (radius << 1) < TurnSideY)
 			Visibility = VISIBLE;
 		else
 			Visibility = UNVISIBLE;
@@ -863,8 +863,8 @@ void ParticleObject::DrawQuant(void) {
 					// ScreenCY;
 
 					tx =
-						((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) + ScreenCX;
-					ty = ((int)round((p->vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cx;
+					ty = ((int)round((p->vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 
 					if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 						XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -886,9 +886,9 @@ void ParticleObject::DrawQuant(void) {
 					// ScreenCY;
 
 					tx =
-						((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) + ScreenCX;
+						((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cx;
 					ty =
-						((int)round(SPGetDistY(p->vR.y, SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						((int)round(SPGetDistY(p->vR.y, SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 
 					if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 						XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -925,9 +925,9 @@ void ParticleObject::DrawQuant(void) {
 						// ScreenCX; 				ty = round((p->vR.y - SPViewY) * ScaleMapInvFlt)
 						// + ScreenCY;
 
-						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) +
-							 ScreenCX;
-						ty = ((int)round((p->vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cx;
+						ty = ((int)round((p->vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 
 						if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 							XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -944,10 +944,10 @@ void ParticleObject::DrawQuant(void) {
 						// ScreenCX; 				ty = round((p->vR.y - SPViewY) * ScaleMapInvFlt)
 						// + ScreenCY;
 
-						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) +
-							 ScreenCX;
-						ty = ((int)round(SPGetDistY(p->vR.y, SPViewY) * ScaleMapInvFlt) >> 8) +
-							 ScreenCY;
+						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cx;
+						ty = ((int)round(SPGetDistY(p->vR.y, SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cy;
 
 						if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 							XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -1385,19 +1385,19 @@ const int TARGET_PARTICLE_FADE_TIME = 30;
 
 void TargetParticleObject::Quant(void) {
 	if (vangers::legacy::depth_show()) {
-		int xt = getDistX(R_curr.x, ViewX);
-		int yy = getDistY(R_curr.y, ViewY);
-		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + ViewZ;
+		int xt = getDistX(R_curr.x, vangers::legacy::camera().view_x);
+		int yy = getDistY(R_curr.y, vangers::legacy::camera().view_y);
+		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + vangers::legacy::camera().view_z;
 		int xx = round(A_g2s.a[0] * xt + A_g2s.a[1] * yy);
 		yy = round(A_g2s.a[3] * xt + A_g2s.a[4] * yy);
-		if (zz < -radius || abs(xx) > zz * TurnSideX / ViewZ + radius * 2 ||
-			abs(yy) > zz * TurnSideY / ViewZ + radius * 2)
+		if (zz < -radius || abs(xx) > zz * TurnSideX / vangers::legacy::camera().view_z + radius * 2 ||
+			abs(yy) > zz * TurnSideY / vangers::legacy::camera().view_z + radius * 2)
 			Visibility = UNVISIBLE;
 		else
 			Visibility = VISIBLE;
 	} else {
-		if (abs(getDistX(R_curr.x, ViewX)) - (radius << 1) < TurnSideX &&
-			abs(getDistY(R_curr.y, ViewY)) - (radius << 1) < TurnSideY)
+		if (abs(getDistX(R_curr.x, vangers::legacy::camera().view_x)) - (radius << 1) < TurnSideX &&
+			abs(getDistY(R_curr.y, vangers::legacy::camera().view_y)) - (radius << 1) < TurnSideY)
 			Visibility = VISIBLE;
 		else
 			Visibility = UNVISIBLE;
@@ -1547,8 +1547,8 @@ void TargetParticleType::aQuant(void) {
 		if (vangers::legacy::advanced_view()) {
 			G2LQ(Vector(vR.x >> 8, vR.y >> 8, vR.z >> 8), tx, ty);
 		} else {
-			tx = ((int)round(SPGetDistX(vR.x, SPViewX) * ScaleMapInvFlt) >> 8) + ScreenCX;
-			ty = ((int)round((vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+			tx = ((int)round(SPGetDistX(vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cx;
+			ty = ((int)round((vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 		}
 
 		if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown)
@@ -1654,8 +1654,8 @@ void TargetParticleType::aQuant2(void) {
 	if (vangers::legacy::advanced_view()) {
 		G2LQ(Vector(vR.x >> 8, vR.y >> 8, vR.z >> 8), tx, ty);
 	} else {
-		tx = ((int)round(SPGetDistX(vR.x, SPViewX) * ScaleMapInvFlt) >> 8) + ScreenCX;
-		ty = ((int)round((vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+		tx = ((int)round(SPGetDistX(vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cx;
+		ty = ((int)round((vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 	}
 
 	if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown)
@@ -1744,20 +1744,20 @@ void WaterParticleObject::Init(StorageType *s) {
 
 void WaterParticleObject::Quant(void) {
 	if (vangers::legacy::depth_show()) {
-		int xt = getDistX(R_curr.x, ViewX);
-		int yy = getDistY(R_curr.y, ViewY);
-		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + ViewZ;
+		int xt = getDistX(R_curr.x, vangers::legacy::camera().view_x);
+		int yy = getDistY(R_curr.y, vangers::legacy::camera().view_y);
+		int zz = round(A_g2s.a[6] * xt + A_g2s.a[7] * yy) - R_curr.z + vangers::legacy::camera().view_z;
 		int xx = round(A_g2s.a[0] * xt + A_g2s.a[1] * yy);
 		yy = round(A_g2s.a[3] * xt + A_g2s.a[4] * yy);
-		if (zz < -radius || abs(xx) > zz * TurnSideX / ViewZ + radius * 2 ||
-			abs(yy) > zz * TurnSideY / ViewZ + radius * 2) {
+		if (zz < -radius || abs(xx) > zz * TurnSideX / vangers::legacy::camera().view_z + radius * 2 ||
+			abs(yy) > zz * TurnSideY / vangers::legacy::camera().view_z + radius * 2) {
 			Status |= SOBJ_DISCONNECT;
 			Visibility = UNVISIBLE;
 		} else
 			Visibility = VISIBLE;
 	} else {
-		if (abs(getDistX(R_curr.x, ViewX)) - (radius << 1) < TurnSideX &&
-			abs(getDistY(R_curr.y, ViewY)) - (radius << 1) < TurnSideY)
+		if (abs(getDistX(R_curr.x, vangers::legacy::camera().view_x)) - (radius << 1) < TurnSideX &&
+			abs(getDistY(R_curr.y, vangers::legacy::camera().view_y)) - (radius << 1) < TurnSideY)
 			Visibility = VISIBLE;
 		else {
 			Status |= SOBJ_DISCONNECT;
@@ -1798,9 +1798,9 @@ void WaterParticleObject::DrawQuant(void) {
 					vPos = p->vR;
 					vPos >>= 8;
 					if (WaterAltLevel(vPos)) {
-						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) +
-							 ScreenCX;
-						ty = ((int)round((p->vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cx;
+						ty = ((int)round((p->vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 						if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 							XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
 						}
@@ -1826,9 +1826,9 @@ void WaterParticleObject::DrawQuant(void) {
 					vPos = p->vR;
 					vPos >>= 8;
 					if (GetAltLevel(vPos)) {
-						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) +
-							 ScreenCX;
-						ty = ((int)round((p->vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cx;
+						ty = ((int)round((p->vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 
 						if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 							XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -1859,9 +1859,9 @@ void WaterParticleObject::DrawQuant(void) {
 					vPos = p->vR;
 					vPos >>= 8;
 					if (WaterAltLevel(vPos)) {
-						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) +
-							 ScreenCX;
-						ty = ((int)round((p->vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cx;
+						ty = ((int)round((p->vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 
 						if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 							XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -1888,9 +1888,9 @@ void WaterParticleObject::DrawQuant(void) {
 					vPos = p->vR;
 					vPos >>= 8;
 					if (GetAltLevel(vPos)) {
-						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * ScaleMapInvFlt) >> 8) +
-							 ScreenCX;
-						ty = ((int)round((p->vR.y - SPViewY) * ScaleMapInvFlt) >> 8) + ScreenCY;
+						tx = ((int)round(SPGetDistX(p->vR.x, SPViewX) * vangers::legacy::camera().scale_map_inv_flt) >> 8) +
+							 vangers::legacy::camera().screen_cx;
+						ty = ((int)round((p->vR.y - SPViewY) * vangers::legacy::camera().scale_map_inv_flt) >> 8) + vangers::legacy::camera().screen_cy;
 
 						if (tx > UcutLeft && tx < UcutRight && ty > VcutUp && ty < VcutDown) {
 							XGR_SetPixelFast(tx, ty, (int)round(p->Color) >> 8);
@@ -2051,7 +2051,7 @@ void FireBallObject::CreateFireBall(
 	Status = 0;
 	GetVisible();
 	MapLevel = 1;
-	FBP = &EffD.FireBallData[_type];
+	FBP = &vangers::legacy::effect_dispatcher().FireBallData[_type];
 	frame = 0;
 	FirstRadius = FBP->x_size;
 	radius = (FirstRadius * Scale) >> 8;
@@ -2195,7 +2195,7 @@ void ParticleGenerator::Quant(void) {
 
 void ParticleGenerator::DrawQuant(void) {
 	if (particle_generator_legacy_step(Time)) {
-		EffD.CreateParticle(ParticleType, R_prev, R_curr, ParticleStorage);
+		vangers::legacy::effect_dispatcher().CreateParticle(ParticleType, R_prev, R_curr, ParticleStorage);
 		R_prev = R_curr;
 	}
 };
@@ -2206,6 +2206,6 @@ void EffectDispatcher::CreateParticleGenerator(Vector vC, Vector vT, Vector vD, 
 	if (pg) {
 		pg->CreateGenerator(vC, vT, vD, mode);
 		ConnectTypeList(pg);
-		GameD.ConnectBaseList(pg);
+		vangers::legacy::game_dispatcher().ConnectBaseList(pg);
 	};
 };

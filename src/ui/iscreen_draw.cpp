@@ -18,11 +18,8 @@
 #include "iscreen/iscreen.h"
 #include "sound/hsound.h"
 
-extern int actIntLog;
-extern actIntDispatcher *aScrDisp;
 
 #ifdef _LEGACY_VS_DEBUG
-extern int iBoundsLog;
 #endif
 
 #define iS_STR_COL_START 144
@@ -592,10 +589,10 @@ void iScreenElement::redraw(int x, int y, int sc, int sm, int hide_mode) {
 			_iFREE_A_(unsigned char, p1, bsx *bsy);
 			break;
 		case I_AVI_ELEM: { // Draw video
-			fncMenu *menu = aScrDisp->get_imenu(SHOP_ITEMS_MENU_ID);
+			fncMenu *menu = vangers::legacy::act_int_dispatcher()->get_imenu(SHOP_ITEMS_MENU_ID);
 			uint8_t *screen = XGR_Obj.get_2d_render_buffer();
 			uint32_t *screenRgba = XGR_Obj.get_2d_rgba_render_buffer();
-			int offsetX = x + lX - iScreenOffs;
+			int offsetX = x + lX - vangers::legacy::screen_offs();
 			int offsetY = y + lY;
 
 			lev = (null_lev * abs(sc)) >> 8;
@@ -755,7 +752,7 @@ void iScreenObject::redraw(int mode) {
 		p = (iScreenElement *)p->prev;
 	}
 #ifdef _LEGACY_VS_DEBUG
-	if (iBoundsLog)
+	if (vangers::legacy::bounds_log())
 		map_rectangle(PosX + 1, PosY + 1, SizeX - 2, SizeY - 2, 111);
 #endif
 	if (!(flags & OBJ_AVI_PRESENT) || flags & OBJ_AVI_STOPPED) {
@@ -795,7 +792,7 @@ void iScreen::redraw(int mode) {
 
 void iScreenDispatcher::redraw(int mode) {
 	iScreenObject *p;
-	if (!actIntLog) {
+	if (!vangers::legacy::act_int_log()) {
 		p = (iScreenObject *)ObjHeap->last;
 		while (p) {
 			p->redraw(mode);

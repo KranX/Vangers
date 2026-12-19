@@ -105,12 +105,9 @@ const int TABUTASK_BAD = ACI_TABUTASK_FAILED;
 const int TABUTASK_GOOD = ACI_TABUTASK_SUCCESSFUL;
 
 int RACE_WAIT = 300;
-int uvsKronActive = 0;
 int uvsVersion = 14;
 int uvsLoadVersion = 0;
-int BaseWorldCount = LEGACY_WORLD_MAX;
 int BaseBunchCount = 0;
-int uvsCurrentWorldUnable = 0;
 int uvsCurrentWorldUnableBefore = 0;
 int uvsEndHarvest = 0;
 int uvsQuantFlag = 0;
@@ -169,7 +166,6 @@ int uvsKillerNow(void);
 int get_power(int);
 int ActInt_to_Item(int);
 int uvsMechosType_to_AciInt(int);
-extern uchar *actIntPal;
 
 void uvsRestoreVanger(void);
 void FirstShopPrepare(int how);
@@ -290,21 +286,11 @@ uvsTabuTaskType **TabuTable;
 
 listElem *DollyTail = NULL;
 
-uvsMechosType **uvsMechosTable;
-uvsItemType **uvsItemTable;
 const char *uvsTownName = NULL;
 
-uvsActInt *GMechos;
-uvsActInt *GGamerMechos;
-uvsActInt *GItem;
-uvsActInt *GGamer = NULL;
 uvsActInt *GCharItem = NULL;
-uvsActInt *GTreasureItem = NULL;
 // uvsMechosList* GGamerList = NULL;
-uvsGamerResult GamerResult;
 
-uvsWorld *WorldTable[WORLD_MAX];
-int uvsCurrentCycle = 0;
 int uvsSaveWorldCount(void) {
 	return uvsVersion >= 15 ? WORLD_MAX : LEGACY_WORLD_MAX;
 }
@@ -335,7 +321,7 @@ bool uvsAppendWorld(uvsWorld *world) {
 		return false;
 	}
 	world->gIndex = vangers::legacy::current_world();
-	WorldTable[vangers::legacy::current_world()++] = world;
+	vangers::legacy::world_table()[vangers::legacy::current_world()++] = world;
 	world->link(WorldTail);
 	return true;
 }
@@ -343,7 +329,7 @@ bool uvsAppendWorld(uvsWorld *world) {
 int uvsWorldTableCount(void) {
 	int count = 0;
 	for (int index = 0; index < WORLD_MAX; ++index) {
-		if (WorldTable[index] != nullptr) {
+		if (vangers::legacy::world_table()[index] != nullptr) {
 			count = index + 1;
 		}
 	}
@@ -352,12 +338,7 @@ int uvsWorldTableCount(void) {
 
 static int currentVanger = 1;
 static int DollyIndex = 1;
-int uvsRandomWorld = 0;
-int uvsUnikumeMechos = 1;
-int uvsQuantity = 0;
-int uvsGamerWaitGame = 0;
 time_t uvsFirstTime = 0;
-int uvsNetworkChangeWorld = 0;
 
 static unsigned int ChainMap[MAIN_WORLD_MAX * MAIN_WORLD_MAX] = {0xFFFFFFFF,
 	0xFFFFFFFF,
@@ -376,7 +357,6 @@ static unsigned int ChainMap[MAIN_WORLD_MAX * MAIN_WORLD_MAX] = {0xFFFFFFFF,
 	0xFFFFFFF1,
 	0xFFFFFFFF};
 
-uvsContimer ConTimer; // глобальное время
 
 int cVngNumber;
 int c_All_Number;				// число рабов
@@ -384,16 +364,12 @@ int c_S_Number;					// число рабов
 int c_R_Number;					// число рэнжеров
 int c_A_Number;					// число Воров
 int MAX_TABUTASK = 0;			// количество tabutask
-int MAX_ITEM_TYPE = 0;			//  число инвентори
-int MAX_MECHOS_TYPE = 0;		//  число типов мехосов
 int MAX_MECHOS_MAIN = 0;		//  число типов мехосов
 int MAX_MECHOS_RAFFA = 0;		//  число типов мехосов
 int MAX_MECHOS_CONSTRACTOR = 0; //  число типов мехосов
 
 int MAX_PART_MACHOS = 2; // число запчастей к машине
 
-int GamePoint;
-int uvsBunchNumber = 0;
 int uvsPoponkaID = 0;
 
 uvsElement *ETail = NULL;		// список всех динамических объектов
@@ -529,9 +505,9 @@ void uniVangPrepare(void) {
 	char *atom;
 	int i;
 
-	uvsCurrentWorldUnable = 0;
+	vangers::legacy::current_world_unable() = 0;
 	uvsCurrentWorldUnableBefore = 0;
-	aci_curLocationName = "";
+	vangers::legacy::cur_location_name() = "";
 	uvsLastEscaveName = "";
 	DollyIndex = 1;
 	uvsQuantFlag = 0;
@@ -544,9 +520,9 @@ void uniVangPrepare(void) {
 		NetStatisticInit();
 		NetStatisticGameStart();
 
-		vangers::legacy::rndval() = my_server_data.InitialRND | 1;
+		vangers::legacy::rndval() = vangers::legacy::my_server_data().InitialRND | 1;
 
-		switch (my_server_data.GameType) {
+		switch (vangers::legacy::my_server_data().GameType) {
 		case VAN_WAR:
 			break;
 		case MECHOSOMA:
@@ -556,7 +532,7 @@ void uniVangPrepare(void) {
 		case HUNTAGE:
 			break;
 		case MUSTODONT:
-			uvsUnikumeMechos = 0;
+			vangers::legacy::unikume_mechos() = 0;
 			break;
 		};
 	}
@@ -567,11 +543,11 @@ void uniVangPrepare(void) {
 	if (strcmp(PrmSignature, pfile.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[6]);
 
-	MAX_ITEM_TYPE = atoi(pfile.getAtom());
-	uvsItemTable = new uvsItemType *[MAX_ITEM_TYPE];
+	vangers::legacy::max_item_type() = atoi(pfile.getAtom());
+	vangers::legacy::item_table() = new uvsItemType *[vangers::legacy::max_item_type()];
 
-	for (i = 0; i < MAX_ITEM_TYPE; i++) {
-		uvsItemTable[i] = new uvsItemType(&pfile);
+	for (i = 0; i < vangers::legacy::max_item_type(); i++) {
+		vangers::legacy::item_table()[i] = new uvsItemType(&pfile);
 	} //  end for i
 	pfile.finit();
 
@@ -580,10 +556,10 @@ void uniVangPrepare(void) {
 	if (strcmp(PrmSignature, pfile.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[0]);
 	uvsWorld *pw;
-	BaseWorldCount = 0;
+	vangers::legacy::base_world_count() = 0;
 	while ((atom = pfile.getAtom()) != NULL) {
 		(pw = new uvsWorld(&pfile, atom))->link(WorldTail);
-		++BaseWorldCount;
+		++vangers::legacy::base_world_count();
 	}
 	pfile.finit();
 
@@ -639,11 +615,11 @@ void uniVangPrepare(void) {
 	MAX_MECHOS_MAIN = atoi(pfile.getAtom());
 	MAX_MECHOS_RAFFA = atoi(pfile.getAtom());
 	MAX_MECHOS_CONSTRACTOR = atoi(pfile.getAtom());
-	MAX_MECHOS_TYPE = MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA + MAX_MECHOS_CONSTRACTOR;
-	uvsMechosTable = new uvsMechosType *[MAX_MECHOS_TYPE];
+	vangers::legacy::max_mechos_type() = MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA + MAX_MECHOS_CONSTRACTOR;
+	vangers::legacy::mechos_table() = new uvsMechosType *[vangers::legacy::max_mechos_type()];
 
-	for (i = 0; i < MAX_MECHOS_TYPE; i++) {
-		uvsMechosTable[i] = new uvsMechosType(&pfile);
+	for (i = 0; i < vangers::legacy::max_mechos_type(); i++) {
+		vangers::legacy::mechos_table()[i] = new uvsMechosType(&pfile);
 	} //  end for i
 	pfile.finit();
 
@@ -745,14 +721,14 @@ void uniVangPrepare(void) {
 #endif
 
 	// znfo генерация итемов в мире
-	for (i = 0; i < MAX_ITEM_TYPE; i++) {
+	for (i = 0; i < vangers::legacy::max_item_type(); i++) {
 		vangers::core::ItemGenerationClass item_class = vangers::core::ItemGenerationClass::Other;
 		int special_world = -2;
 		bool all_items = false;
 #ifdef ALL_ITEM_IN_SHOP
 		all_items = true;
 #endif
-		if (uvsItemTable[i]->type == UVS_ITEM_STATUS::WEAPON) {
+		if (vangers::legacy::item_table()[i]->type == UVS_ITEM_STATUS::WEAPON) {
 			if (!all_items) {
 				item_class = (i == UVS_ITEM_TYPE::MACHOTINE_GUN_LIGHT ||
 								 i == UVS_ITEM_TYPE::SPEETLE_SYSTEM_LIGHT ||
@@ -760,7 +736,7 @@ void uniVangPrepare(void) {
 								 ? vangers::core::ItemGenerationClass::LightWeapon
 								 : vangers::core::ItemGenerationClass::HeavyWeapon;
 			}
-		} else if (uvsItemTable[i]->type == UVS_ITEM_STATUS::DEVICE) {
+		} else if (vangers::legacy::item_table()[i]->type == UVS_ITEM_STATUS::DEVICE) {
 			item_class = vangers::core::ItemGenerationClass::Device;
 			if (all_items) {
 				special_world = 0;
@@ -793,8 +769,8 @@ void uniVangPrepare(void) {
 			item_class, all_items, special_world, roll, MAIN_WORLD_MAX
 		);
 		for (int world : worlds) {
-			if (world >= 0 && world < MAIN_WORLD_MAX && WorldTable[world] != nullptr) {
-				WorldTable[world]->generate_item(i);
+			if (world >= 0 && world < MAIN_WORLD_MAX && vangers::legacy::world_table()[world] != nullptr) {
+				vangers::legacy::world_table()[world]->generate_item(i);
 			}
 		}
 	} //  end for i
@@ -832,15 +808,15 @@ void uniVangPrepare(void) {
 
 	// zNfo инициализация мехосов
 	for (int k = 0; k < MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA; k++) {
-		pe = WorldTable[RND(3)]->escT[0];
+		pe = vangers::legacy::world_table()[RND(3)]->escT[0];
 
 #ifdef ALL_ITEM_IN_SHOP
 		if (1) {
 #else
 
-		if ((uvsMechosTable[k]->type == UVS_CAR_TYPE::RAFFA) ||
-			(!strcmp(uvsMechosTable[k]->name, "OxidizeMonk")) ||
-			(!strcmp(uvsMechosTable[k]->name, "Piercator")) || vangers::legacy::network_on()) {
+		if ((vangers::legacy::mechos_table()[k]->type == UVS_CAR_TYPE::RAFFA) ||
+			(!strcmp(vangers::legacy::mechos_table()[k]->name, "OxidizeMonk")) ||
+			(!strcmp(vangers::legacy::mechos_table()[k]->name, "Piercator")) || vangers::legacy::network_on()) {
 #endif
 			pe = (uvsEscave *)EscaveTail;
 			while (pe) {
@@ -902,8 +878,8 @@ void uniVangPrepare(void) {
 		(pm = new uvsMechos(MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA + j))->link(pe->Pshop->Pmechos);
 		pm->status |= UVS_MECHOS_USED::USES;
 
-		if (vangers::legacy::network_on() && uvsUnikumeMechos)
-			uvsMechosTable[pm->type]->constractor = 3;
+		if (vangers::legacy::network_on() && vangers::legacy::unikume_mechos())
+			vangers::legacy::mechos_table()[pm->type]->constractor = 3;
 
 		if (pe->next) {
 			pe = (uvsEscave *)pe->next;
@@ -924,54 +900,54 @@ void uniVangPrepare(void) {
 		vangers::legacy::rndval() *= SDL_GetTicks();
 		vangers::legacy::rndval() |= 1;
 
-		uvsRandomWorld = 0;
-		uvsQuantity = 0;
+		vangers::legacy::random_world() = 0;
+		vangers::legacy::quantity() = 0;
 		vangers::legacy::current_world() = 0;
-		GamerResult.luck = 100;
-		uvsNetworkChangeWorld = 0;
+		vangers::legacy::gamer_result().luck = 100;
+		vangers::legacy::network_change_world() = 0;
 
-		switch (my_server_data.GameType) {
+		switch (vangers::legacy::my_server_data().GameType) {
 		case VAN_WAR:
-			aciUpdateCurCredits(my_server_data.Van_War.InitialCash);
-			if (my_server_data.Van_War.Nascency == 255 || my_server_data.Van_War.Nascency == -1)
-				uvsRandomWorld = my_server_data.Van_War.Nascency;
+			aciUpdateCurCredits(vangers::legacy::my_server_data().Van_War.InitialCash);
+			if (vangers::legacy::my_server_data().Van_War.Nascency == 255 || vangers::legacy::my_server_data().Van_War.Nascency == -1)
+				vangers::legacy::random_world() = vangers::legacy::my_server_data().Van_War.Nascency;
 			else
-				vangers::legacy::current_world() = my_server_data.Van_War.Nascency;
+				vangers::legacy::current_world() = vangers::legacy::my_server_data().Van_War.Nascency;
 
-			if (my_server_data.Van_War.WorldAccess)
-				uvsNetworkChangeWorld = 1;
+			if (vangers::legacy::my_server_data().Van_War.WorldAccess)
+				vangers::legacy::network_change_world() = 1;
 			break;
 		case MECHOSOMA:
-			aciUpdateCurCredits(my_server_data.Mechosoma.InitialCash);
-			vangers::legacy::current_world() = my_server_data.Mechosoma.World;
-			uvsQuantity = my_server_data.Mechosoma.One_at_a_time;
-			uvsNetworkChangeWorld = 1;
+			aciUpdateCurCredits(vangers::legacy::my_server_data().Mechosoma.InitialCash);
+			vangers::legacy::current_world() = vangers::legacy::my_server_data().Mechosoma.World;
+			vangers::legacy::quantity() = vangers::legacy::my_server_data().Mechosoma.One_at_a_time;
+			vangers::legacy::network_change_world() = 1;
 			break;
 		case PASSEMBLOSS:
-			aciUpdateCurCredits(my_server_data.Passembloss.InitialCash);
+			aciUpdateCurCredits(vangers::legacy::my_server_data().Passembloss.InitialCash);
 			//			CurrentWorld = my_server_data.Passembloss.RandomEscave;
-			if (my_server_data.Passembloss.RandomEscave == 255 ||
-				my_server_data.Passembloss.RandomEscave == -1)
-				uvsRandomWorld = my_server_data.Passembloss.RandomEscave;
+			if (vangers::legacy::my_server_data().Passembloss.RandomEscave == 255 ||
+				vangers::legacy::my_server_data().Passembloss.RandomEscave == -1)
+				vangers::legacy::random_world() = vangers::legacy::my_server_data().Passembloss.RandomEscave;
 			else
-				vangers::legacy::current_world() = my_server_data.Passembloss.RandomEscave;
+				vangers::legacy::current_world() = vangers::legacy::my_server_data().Passembloss.RandomEscave;
 			break;
 		case HUNTAGE:
-			aciUpdateCurCredits(my_server_data.Huntage.InitialCash);
+			aciUpdateCurCredits(vangers::legacy::my_server_data().Huntage.InitialCash);
 			break;
 		case MUSTODONT:
-			aciUpdateCurCredits(my_server_data.Mustodont.InitialCash);
-			uvsUnikumeMechos = my_server_data.Mustodont.UniqueMechosName + MAX_MECHOS_TYPE -
+			aciUpdateCurCredits(vangers::legacy::my_server_data().Mustodont.InitialCash);
+			vangers::legacy::unikume_mechos() = vangers::legacy::my_server_data().Mustodont.UniqueMechosName + vangers::legacy::max_mechos_type() -
 							   MAX_MECHOS_CONSTRACTOR;
 			break;
 		};
 
-		if (uvsRandomWorld)
+		if (vangers::legacy::random_world())
 			vangers::legacy::current_world() = RND(3);
 	} else
 		vangers::legacy::current_world() = 0;
 
-	WorldTable[vangers::legacy::current_world()]->GamerVisit++;
+	vangers::legacy::world_table()[vangers::legacy::current_world()]->GamerVisit++;
 
 	vangers::legacy::gamer() = v;
 
@@ -979,7 +955,7 @@ void uniVangPrepare(void) {
 
 	v->shape = UVS_VANGER_SHAPE::GAMER;
 	vangers::legacy::gamer()->status = UVS_VANGER_STATUS::IN_SHOP; // znfo - ванго в магазе
-	v->Pworld = WorldTable[vangers::legacy::current_world()];
+	v->Pworld = vangers::legacy::world_table()[vangers::legacy::current_world()];
 	v->Pescave = v->Pworld->escT[0];
 
 #	ifdef _DEMO_
@@ -1015,7 +991,7 @@ void uniVangPrepare(void) {
 	// zNfo  /DEFAULT MECHOS
 
 	v->Pmechos->sort();
-	uvsCurrentCycle = v->Pworld->escT[0]->Pbunch->currentStage;
+	vangers::legacy::current_cycle() = v->Pworld->escT[0]->Pbunch->currentStage;
 
 	int ObjNum = 0;
 	pp = (uvsPassage *)PassageTail;
@@ -1037,8 +1013,8 @@ void uniVangPrepare(void) {
 	vangers::legacy::current_world() = -1;
 #endif
 
-	ConTimer.Start();
-	GamerResult.Init();
+	vangers::legacy::con_timer().Start();
+	vangers::legacy::gamer_result().Init();
 
 #ifdef VANGERS_SCRIPTING
 	// Append data-only mod items after the base tables and world generation are
@@ -1053,9 +1029,6 @@ void GeneralSystemFree(void);
 void GeneralSystemClose(void);
 void GeneralSystemOpen(void);
 
-extern uchar *palbufOrg;
-extern uchar *palbufSrc;
-extern uchar *palbuf;
 extern int light_modulation;
 extern int WorldLightParam[WORLD_MAX][3];
 
@@ -1106,7 +1079,7 @@ void uvsRestoreVanger(void) {
 						v->status == UVS_VANGER_STATUS::WAIT_GAMER ||
 						v->status == UVS_VANGER_STATUS::RACE)) {
 					if (v->Pmechos->color < 3 &&
-						WorldTable[v->Pmechos->color]->escT[0]->Pbunch->status ==
+						vangers::legacy::world_table()[v->Pmechos->color]->escT[0]->Pbunch->status ==
 							UVS_BUNCH_STATUS::UNABLE &&
 						v->shape != UVS_VANGER_SHAPE::GAMER_SLAVE) {
 						v->Pmechos->color = 3;
@@ -1138,7 +1111,7 @@ void uvsWorldReload(int newW) {
 												 v->status == UVS_VANGER_STATUS::WAIT_GAMER ||
 												 v->status == UVS_VANGER_STATUS::RACE)) {
 				if (v->Pmechos->color < 3 &&
-					WorldTable[v->Pmechos->color]->escT[0]->Pbunch->status ==
+					vangers::legacy::world_table()[v->Pmechos->color]->escT[0]->Pbunch->status ==
 						UVS_BUNCH_STATUS::UNABLE &&
 					v->shape != UVS_VANGER_SHAPE::GAMER_SLAVE) {
 					v->Pmechos->color = 3;
@@ -1151,20 +1124,20 @@ void uvsWorldReload(int newW) {
 		p = p->enext;
 	}
 	vangers::legacy::current_world() = newW;
-	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
-		uvsCurrentCycle = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
+		vangers::legacy::current_cycle() = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
 
 		if (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-			uvsCurrentWorldUnable = 1;
+			vangers::legacy::current_world_unable() = 1;
 		else
-			uvsCurrentWorldUnable = 0;
+			vangers::legacy::current_world_unable() = 0;
 	} else {
-		uvsCurrentCycle = 0;
-		uvsCurrentWorldUnable = 0;
+		vangers::legacy::current_cycle() = 0;
+		vangers::legacy::current_world_unable() = 0;
 	}
 
-	if (vangers::legacy::network_on() && WorldTable[vangers::legacy::current_world()]->escTmax) {
-		uvsBunch *pb = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch;
+	if (vangers::legacy::network_on() && vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
+		uvsBunch *pb = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->Pbunch;
 
 		pb->cycleTable[pb->currentStage].cirtQ = pb->cycleTable[pb->currentStage].cirtMAX;
 		sBunchSend(pb->id, pb->cycleTable[pb->currentStage].cirtQ, pb->currentStage);
@@ -1243,10 +1216,10 @@ void uvsContimer::Quant(void) {
 	}
 
 	if (step.events.dominance_decay) {
-		GamerResult.dominance--;
+		vangers::legacy::gamer_result().dominance--;
 		ShowDominanceMessage(-1);
-		if (GamerResult.dominance < -100)
-			GamerResult.dominance = -100;
+		if (vangers::legacy::gamer_result().dominance < -100)
+			vangers::legacy::gamer_result().dominance = -100;
 	}
 
 	if (step.events.update_resources && vangers::legacy::network_on())
@@ -1308,7 +1281,7 @@ uvsWorld::uvsWorld(PrmFile *pfile, char *atom) {
 	sptT = NULL;
 	if (vangers::legacy::current_world() < WORLD_MAX) {
 		gIndex = vangers::legacy::current_world();
-		WorldTable[vangers::legacy::current_world()++] = this;
+		vangers::legacy::world_table()[vangers::legacy::current_world()++] = this;
 	} else {
 		gIndex = -1;
 		ErrH.Abort("uvsWorld::uvsWorld : not have it world in list");
@@ -1389,7 +1362,7 @@ uvsWorld::uvsWorld(XStream &pfile) {
 	pfile > gIndex;
 	pfile > GamerVisit;
 	if (gIndex < WORLD_MAX && gIndex != -1) {
-		WorldTable[gIndex] = this;
+		vangers::legacy::world_table()[gIndex] = this;
 	} else {
 		ErrH.Abort("uvsWorld::uvsWorld : not have it world in list");
 	}
@@ -1513,11 +1486,11 @@ uvsEscave::uvsEscave(PrmFile *pfile, char *atom) {
 	Pworld = (uvsWorld *)WorldTail->seekName(pfile->getAtom());
 	Pshop = new uvsShop();
 
-	Pshop->Price = new int[MAX_ITEM_TYPE * 3];
-	memset(Pshop->Price, 0, MAX_ITEM_TYPE * 3 * sizeof(int));
+	Pshop->Price = new int[vangers::legacy::max_item_type() * 3];
+	memset(Pshop->Price, 0, vangers::legacy::max_item_type() * 3 * sizeof(int));
 
-	Pshop->ItemHere = new char[MAX_ITEM_TYPE];
-	memset(Pshop->ItemHere, 0, MAX_ITEM_TYPE * sizeof(char));
+	Pshop->ItemHere = new char[vangers::legacy::max_item_type()];
+	memset(Pshop->ItemHere, 0, vangers::legacy::max_item_type() * sizeof(char));
 
 	// #ifdef ZMOD_BETA
 	//	//znfo - add /conlarver and cirtainer into shop
@@ -1534,8 +1507,8 @@ uvsEscave::uvsEscave(PrmFile *pfile, char *atom) {
 	PassagerWait = 0;
 	lastTabuTaskGood = 0;
 
-	for (int i = 0; i < MAX_ITEM_TYPE; i++)
-		Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(vangers::legacy::rndval());
+	for (int i = 0; i < vangers::legacy::max_item_type(); i++)
+		Pshop->Price[vangers::legacy::max_item_type() * 2 + i] = vangers::core::RollPriceWord(vangers::legacy::rndval());
 
 	pos_x = atoi(pfile->getAtom());
 	pos_y = atoi(pfile->getAtom());
@@ -1632,15 +1605,15 @@ uvsSpot::uvsSpot(PrmFile *pfile, char *atom) {
 	if (Pworld->escTmax) {
 		Pshop = new uvsShop();
 
-		Pshop->Price = new int[MAX_ITEM_TYPE * 3];
-		memset(Pshop->Price, 0, MAX_ITEM_TYPE * 3 * sizeof(int));
+		Pshop->Price = new int[vangers::legacy::max_item_type() * 3];
+		memset(Pshop->Price, 0, vangers::legacy::max_item_type() * 3 * sizeof(int));
 
-		Pshop->ItemHere = new char[MAX_ITEM_TYPE];
-		memset(Pshop->ItemHere, 0, MAX_ITEM_TYPE * sizeof(char));
+		Pshop->ItemHere = new char[vangers::legacy::max_item_type()];
+		memset(Pshop->ItemHere, 0, vangers::legacy::max_item_type() * sizeof(char));
 		Pshop->ItemHere[0] = 1;
 
-		for (int i = 0; i < MAX_ITEM_TYPE; i++)
-			Pshop->Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(vangers::legacy::rndval());
+		for (int i = 0; i < vangers::legacy::max_item_type(); i++)
+			Pshop->Price[vangers::legacy::max_item_type() * 2 + i] = vangers::core::RollPriceWord(vangers::legacy::rndval());
 	} else
 		Pshop = NULL;
 
@@ -1731,7 +1704,7 @@ int uvsEscave::ItemCoef(int type) {
 
 	while (pt) {
 		if (((uvsTradeItem *)pt)->type == type) {
-			int price = Pshop->Price[MAX_ITEM_TYPE * 2 + type];
+			int price = Pshop->Price[vangers::legacy::max_item_type() * 2 + type];
 			return vangers::core::TradeCoef(price, Pbunch->currentStage);
 		}
 		pt = pt->next;
@@ -1744,7 +1717,7 @@ int uvsSpot::ItemCoef(int type) {
 
 	while (pt) {
 		if (((uvsTradeItem *)pt)->type == type) {
-			int price = Pshop->Price[MAX_ITEM_TYPE * 2 + type];
+			int price = Pshop->Price[vangers::legacy::max_item_type() * 2 + type];
 			return vangers::core::TradeCoef(price, Pworld->escT[0]->Pbunch->currentStage);
 		}
 		pt = pt->next;
@@ -2085,14 +2058,14 @@ void uvsShop::get_list_from_ActInt(uvsActInt *&Mechos, uvsActInt *&Item) {
 	int dead_world = (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE);
 	// Pmechos = NULL;
 
-	int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 	pa = Mechos;
 	while (pa) {
 		const vangers::core::MechosConstructorDecode decoded =
 			vangers::core::DecodeMechosConstructor(Mechos->type, first_constr);
 		Mechos->type = decoded.type;
 		if (decoded.is_constructor) {
-			uvsMechosTable[Mechos->type]->constractor = decoded.constructor;
+			vangers::legacy::mechos_table()[Mechos->type]->constractor = decoded.constructor;
 		}
 		(new uvsMechos(Mechos->type))->link(Pmechos);
 		Mechos = (uvsActInt *)Mechos->next;
@@ -2108,7 +2081,7 @@ void uvsShop::get_list_from_ActInt(uvsActInt *&Mechos, uvsActInt *&Item) {
 									tmp_type == UVS_ITEM_TYPE::BEEBOORAT ||
 									tmp_type == UVS_ITEM_TYPE::ZEEX;
 		const vangers::core::ShopImportDecision decision = vangers::core::PlanShopImport(
-			uvsItemTable[tmp_type]->type == UVS_ITEM_STATUS::GOODS,
+			vangers::legacy::item_table()[tmp_type]->type == UVS_ITEM_STATUS::GOODS,
 			tmp_type == UVS_ITEM_TYPE::CONLARVER,
 			dead_world != 0,
 			passenger_good
@@ -2148,7 +2121,7 @@ void uvsVanger::addInventory(void) {
 		ItemHere = Pspot->Pshop->ItemHere;
 
 	if (!vangers::core::InventoryGrantAllowed(
-			uvsMechosTable[Pmechos->type]->type == ((int)UVS_CAR_TYPE::RAFFA)
+			vangers::legacy::mechos_table()[Pmechos->type]->type == ((int)UVS_CAR_TYPE::RAFFA)
 		))
 		return;
 
@@ -2369,15 +2342,15 @@ int uvsTabuTaskType::Erase(int param1, int &param2) {
 	if (plan.resolution == vangers::core::TabutaskResolution::Bad) {
 		param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
 		ShowTaskMessage(-luck);
-		GamerResult.luck -= luck;
-		if (GamerResult.luck < 0)
-			GamerResult.luck = 0;
+		vangers::legacy::gamer_result().luck -= luck;
+		if (vangers::legacy::gamer_result().luck < 0)
+			vangers::legacy::gamer_result().luck = 0;
 	} else if (plan.resolution == vangers::core::TabutaskResolution::Good) {
 		param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
 		ShowTaskMessage(-luck);
-		GamerResult.luck -= luck;
-		if (GamerResult.luck < 0)
-			GamerResult.luck = 0;
+		vangers::legacy::gamer_result().luck -= luck;
+		if (vangers::legacy::gamer_result().luck < 0)
+			vangers::legacy::gamer_result().luck = 0;
 
 		if (plan.demote_target && ((uvsVanger *)Ptarget)->shape == UVS_VANGER_SHAPE::TABUTASK)
 			((uvsVanger *)Ptarget)->shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;
@@ -2412,17 +2385,17 @@ int uvsTabuTaskType::checkCycleEvent(int param1, int &param2) {
 	if (plan.resolution == vangers::core::TabutaskResolution::Bad) {
 		param2 |= ((int)(UVS_TABUTASK_STATUS::BAD) << 16);
 		ShowTaskMessage(-luck);
-		GamerResult.luck -= luck;
-		if (GamerResult.luck < 0)
-			GamerResult.luck = 0;
+		vangers::legacy::gamer_result().luck -= luck;
+		if (vangers::legacy::gamer_result().luck < 0)
+			vangers::legacy::gamer_result().luck = 0;
 		status = UVS_TABUTASK_STATUS::SLEEP;
 	} else if (plan.resolution == vangers::core::TabutaskResolution::Good) {
 		param2 |= ((int)(UVS_TABUTASK_STATUS::GOOD) << 16);
 		uvsChangeTownTabuTask(param2 & 0x0000FFFF);
 		ShowTaskMessage(luck);
-		GamerResult.luck += luck;
-		if (GamerResult.luck > 100)
-			GamerResult.luck = 100;
+		vangers::legacy::gamer_result().luck += luck;
+		if (vangers::legacy::gamer_result().luck > 100)
+			vangers::legacy::gamer_result().luck = 100;
 		status = UVS_TABUTASK_STATUS::OK;
 	}
 
@@ -2524,15 +2497,15 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 	Item = NULL;
 
 	if (Mechos) {
-		const int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+		const int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 		const vangers::core::MechosConstructorDecode decoded =
 			vangers::core::DecodeMechosConstructor(Mechos->type, first_constr);
 		Mechos->type = decoded.type;
 		Pmechos = new uvsMechos(Mechos->type);
 		if (decoded.is_constructor)
-			uvsMechosTable[Mechos->type]->constractor = decoded.constructor;
+			vangers::legacy::mechos_table()[Mechos->type]->constractor = decoded.constructor;
 
-		SetMotorFile(uvsMechosTable[Pmechos->type]->type);
+		SetMotorFile(vangers::legacy::mechos_table()[Pmechos->type]->type);
 #ifndef _DEMO_
 		Pmechos->color = Mechos->param1;
 #else
@@ -2567,7 +2540,7 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 		pi = (uvsItem *)pi->next;
 	}
 
-	pa = GTreasureItem;
+	pa = vangers::legacy::g_treasure_item();
 
 	while (pa) {
 		uvsActInt *pl = pa;
@@ -2575,8 +2548,8 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 
 		if (vangers::core::PlanTreasureImportItem(pl->type == ACI_RUBOX) ==
 			vangers::core::TreasureImportItemAction::RemoveRubox) {
-			GamerResult.rubbox_count--;
-			pl->delink(GTreasureItem);
+			vangers::legacy::gamer_result().rubbox_count--;
+			pl->delink(vangers::legacy::g_treasure_item());
 			delete pl;
 		}
 	} //  end while
@@ -2585,19 +2558,19 @@ void uvsVanger::get_list_from_ActInt(uvsActInt *&Item, uvsActInt *&Mechos) {
 	const bool has_item = town_item != NULL;
 	const bool stolen = has_item && vangers::core::TreasureWasStolen(town_item->param1);
 	const vangers::core::TreasureImportFinalizePlan treasure_import =
-		vangers::core::PlanTreasureImportFinalize(GTreasureItem != NULL, has_item, stolen);
+		vangers::core::PlanTreasureImportFinalize(vangers::legacy::g_treasure_item() != NULL, has_item, stolen);
 
 	if (treasure_import.clear_import) {
 		if (town_item)
 			town_item->param1 = 0;
-		delete (uvsActInt *)GTreasureItem;
-		GTreasureItem = NULL;
+		delete (uvsActInt *)vangers::legacy::g_treasure_item();
+		vangers::legacy::g_treasure_item() = NULL;
 
 	} else if (treasure_import.stolen_penalty) {
 		Pworld->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
 
 		ShowDominanceMessage(-15);
-		GamerResult.dominance = vangers::core::TheftDominancePenalty(GamerResult.dominance);
+		vangers::legacy::gamer_result().dominance = vangers::core::TheftDominancePenalty(vangers::legacy::gamer_result().dominance);
 
 		if (treasure_import.reset_to_gamer)
 			town_item->param1 = vangers::core::TreasureInGamer;
@@ -2622,17 +2595,17 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 	aciUpdateCurCredits(799999);
 #endif
 
-	char *lm = new char[MAX_MECHOS_TYPE];
-	char *li = new char[MAX_ITEM_TYPE];
+	char *lm = new char[vangers::legacy::max_mechos_type()];
+	char *li = new char[vangers::legacy::max_item_type()];
 
-	memset(lm, 0, MAX_MECHOS_TYPE);
-	memset(li, 0, MAX_ITEM_TYPE);
+	memset(lm, 0, vangers::legacy::max_mechos_type());
+	memset(li, 0, vangers::legacy::max_item_type());
 
 	pb = NULL;
 	pe = Pmechos;
 
-	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
-		pm = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
+		pm = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->Pbunch;
 		color = vangers::legacy::current_world();
 
 		cq = pm->cycleTable[pm->currentStage].cirtQ;
@@ -2646,7 +2619,7 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 
 	while (pe) {
 		m_count++;
-		if (uvsMechosTable[((uvsMechos *)pe)->type]->type == UVS_CAR_TYPE::RAFFA)
+		if (vangers::legacy::mechos_table()[((uvsMechos *)pe)->type]->type == UVS_CAR_TYPE::RAFFA)
 			raffa_on = 1;
 #ifdef _DEMO_
 		if (CAR_DEMO[((uvsMechos *)pe)->type])
@@ -2654,27 +2627,27 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 			if ((!lm[((uvsMechos *)pe)->type]) || dead_world) {
 				pn = new uvsActInt;
 
-				int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+				int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 
 				if ((((uvsMechos *)pe)->type) >= first_constr) {
 					int _type = (((uvsMechos *)pe)->type) - first_constr;
 					((uvsActInt *)pn)->type =
 						first_constr + (_type << 2) +
-						uvsMechosTable[(((uvsMechos *)pe)->type)]->constractor;
+						vangers::legacy::mechos_table()[(((uvsMechos *)pe)->type)]->constractor;
 
-					if (uvsMechosTable[(((uvsMechos *)pe)->type)]->constractor == 3)
-						((uvsActInt *)pn)->price = uvsMechosTable[(((uvsMechos *)pe)->type)]->price;
+					if (vangers::legacy::mechos_table()[(((uvsMechos *)pe)->type)]->constractor == 3)
+						((uvsActInt *)pn)->price = vangers::legacy::mechos_table()[(((uvsMechos *)pe)->type)]->price;
 					else
 						((uvsActInt *)pn)->price = 1;
 					((uvsActInt *)pn)->sell_price =
-						uvsMechosTable[(((uvsMechos *)pe)->type)]->sell_price;
+						vangers::legacy::mechos_table()[(((uvsMechos *)pe)->type)]->sell_price;
 					((uvsActInt *)pn)->param1 = color;
 				} else {
 					((uvsActInt *)pn)->type = (((uvsMechos *)pe)->type);
 
-					((uvsActInt *)pn)->price = uvsMechosTable[(((uvsMechos *)pe)->type)]->price;
+					((uvsActInt *)pn)->price = vangers::legacy::mechos_table()[(((uvsMechos *)pe)->type)]->price;
 					((uvsActInt *)pn)->sell_price =
-						uvsMechosTable[(((uvsMechos *)pe)->type)]->sell_price;
+						vangers::legacy::mechos_table()[(((uvsMechos *)pe)->type)]->sell_price;
 					((uvsActInt *)pn)->param1 = color;
 				}
 
@@ -2684,7 +2657,7 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 						((uvsActInt *)pn)->sell_price,
 						cq,
 						mq,
-						GamerResult.dominance + GamerResult.add_dominance,
+						vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance,
 						true
 					);
 					((uvsActInt *)pn)->price = adjusted.buy;
@@ -2727,8 +2700,8 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		int _type_ = MAX_MECHOS_MAIN + RND(MAX_MECHOS_RAFFA);
 		((uvsActInt *)pn)->type = _type_;
 
-		((uvsActInt *)pn)->price = uvsMechosTable[_type_]->price;
-		((uvsActInt *)pn)->sell_price = uvsMechosTable[_type_]->sell_price;
+		((uvsActInt *)pn)->price = vangers::legacy::mechos_table()[_type_]->price;
+		((uvsActInt *)pn)->sell_price = vangers::legacy::mechos_table()[_type_]->sell_price;
 #ifndef _DEMO_
 		((uvsActInt *)pn)->param1 = color;
 #else
@@ -2741,7 +2714,7 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 				((uvsActInt *)pn)->sell_price,
 				cq,
 				mq,
-				GamerResult.dominance + GamerResult.add_dominance,
+				vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance,
 				true,
 				true
 			);
@@ -2777,17 +2750,17 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 			switch (vangers::legacy::gamer()->Pworld->gIndex) {
 			case 0:
 				// if (GamerResult.game_elr_result > 100)
-				if (WorldTable[0]->escT[0]->Pbunch->cycleTable[1].Pgame->all > 1)
+				if (vangers::legacy::world_table()[0]->escT[0]->Pbunch->cycleTable[1].Pgame->all > 1)
 					item_on = 0;
 				break;
 			case 1:
-				if (GamerResult.game_ker_result >= 100)
+				if (vangers::legacy::gamer_result().game_ker_result >= 100)
 					item_on = 0;
-				if (GamerResult.game_pip_result >= 100)
+				if (vangers::legacy::gamer_result().game_pip_result >= 100)
 					item_on = 0;
 				break;
 			case 2:
-				if (GamerResult.game_zyk_result >= 100)
+				if (vangers::legacy::gamer_result().game_zyk_result >= 100)
 					item_on = 0;
 				break;
 			};
@@ -2804,7 +2777,7 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 			pn = new uvsActInt;
 			uvsActInt *entry = (uvsActInt *)pn;
 			uvsItem *item = (uvsItem *)pe;
-			const uvsItemType *item_type = uvsItemTable[item->type];
+			const uvsItemType *item_type = vangers::legacy::item_table()[item->type];
 			entry->type = item->ActIntType();
 			entry->param1 = item->param1;
 			entry->param2 = item->param2;
@@ -2826,7 +2799,7 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 
 			vangers::core::ShopItemPriceInput price_input;
 			price_input.base_buy = Price[item->type];
-			price_input.base_sell = Price[item->type + MAX_ITEM_TYPE];
+			price_input.base_sell = Price[item->type + vangers::legacy::max_item_type()];
 			price_input.status = item_type->type;
 			price_input.param2 = entry->param2;
 			price_input.terminator =
@@ -2836,14 +2809,14 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 			price_input.cq = cq;
 			price_input.mq = mq;
 			price_input.goods_coefficient = _coef_;
-			price_input.dominance = GamerResult.dominance;
-			price_input.add_dominance = GamerResult.add_dominance;
+			price_input.dominance = vangers::legacy::gamer_result().dominance;
+			price_input.add_dominance = vangers::legacy::gamer_result().add_dominance;
 			const vangers::core::ShopItemPrice item_price =
 				vangers::core::ComputeShopItemPrice(price_input);
 			entry->price = item_price.buy;
 			entry->sell_price = item_price.sell;
 
-			if (uvsItemTable[(((uvsItem *)pe)->type)]->type != UVS_ITEM_STATUS::WEAPON ||
+			if (vangers::legacy::item_table()[(((uvsItem *)pe)->type)]->type != UVS_ITEM_STATUS::WEAPON ||
 				!li[((uvsItem *)pe)->type] || dead_world) {
 				if ((((uvsItem *)pe)->type) != UVS_ITEM_TYPE::TERMINATOR2 &&
 					(((uvsItem *)pe)->type) != UVS_ITEM_TYPE::TERMINATOR)
@@ -2878,12 +2851,12 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 		pe = vangers::legacy::gamer()->Pspot->Pitem;
 	}
 
-	if (GTreasureItem)
+	if (vangers::legacy::g_treasure_item())
 		ErrH.Abort("uvsShop::prepare_list_for_ActInt - unresolved treasure");
 
 	pb = NULL;
 	if (pe && !((uvsItem *)pe)->param1 &&
-		vangers::core::LuckRollSucceeds(GamerResult.luck, GamerResult.add_luck, RND(100))) {
+		vangers::core::LuckRollSucceeds(vangers::legacy::gamer_result().luck, vangers::legacy::gamer_result().add_luck, RND(100))) {
 		pn = new uvsActInt;
 		((uvsActInt *)pn)->type = (((uvsItem *)pe)->ActIntType());
 		((uvsActInt *)pn)->param1 = 0;
@@ -2901,21 +2874,21 @@ void uvsShop::prepare_list_for_ActInt(uvsActInt *&Mechos, uvsActInt *&Item, int 
 	//(GamerResult.luck + GamerResult.add_luck > RND(30)) ){
 	if (!where &&
 		vangers::core::RubboxEligible(
-			GamerResult.rubbox_count, dgD->bStatus, !strcmp(vangers::legacy::gamer()->Pspot->name, "Ogorod")
+			vangers::legacy::gamer_result().rubbox_count, dgD->bStatus, !strcmp(vangers::legacy::gamer()->Pspot->name, "Ogorod")
 		) &&
-		vangers::core::LuckRollSucceeds(GamerResult.luck, GamerResult.add_luck, RND(30))) {
+		vangers::core::LuckRollSucceeds(vangers::legacy::gamer_result().luck, vangers::legacy::gamer_result().add_luck, RND(30))) {
 		pn = new uvsActInt;
 		((uvsActInt *)pn)->type = ACI_RUBOX;
-		((uvsActInt *)pn)->param1 = uvsItemTable[UVS_ITEM_TYPE::RUBBOX]->param1;
-		((uvsActInt *)pn)->param2 = uvsItemTable[UVS_ITEM_TYPE::RUBBOX]->param2;
+		((uvsActInt *)pn)->param1 = vangers::legacy::item_table()[UVS_ITEM_TYPE::RUBBOX]->param1;
+		((uvsActInt *)pn)->param2 = vangers::legacy::item_table()[UVS_ITEM_TYPE::RUBBOX]->param2;
 		((uvsActInt *)pn)->price = 1;
 		((uvsActInt *)pn)->sell_price = 1;
 
-		GamerResult.rubbox_count++;
+		vangers::legacy::gamer_result().rubbox_count++;
 		pn->link(pb);
 	}
 
-	GTreasureItem = (uvsActInt *)pb;
+	vangers::legacy::g_treasure_item() = (uvsActInt *)pb;
 	delete[] li;
 }
 
@@ -2969,17 +2942,17 @@ void uvsVanger::prepare_list_for_ActInt(
 
 	if (Pmechos) {
 		pn = new uvsActInt;
-		int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+		int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 
 		const vangers::core::MechConstructorEncode encoded = vangers::core::EncodeMechosConstructor(
 			Pmechos->type,
 			first_constr,
-			uvsMechosTable[Pmechos->type]->constractor,
-			uvsMechosTable[Pmechos->type]->price
+			vangers::legacy::mechos_table()[Pmechos->type]->constractor,
+			vangers::legacy::mechos_table()[Pmechos->type]->price
 		);
 		((uvsActInt *)pn)->type = encoded.type;
 		((uvsActInt *)pn)->price = encoded.price;
-		((uvsActInt *)pn)->sell_price = uvsMechosTable[Pmechos->type]->sell_price;
+		((uvsActInt *)pn)->sell_price = vangers::legacy::mechos_table()[Pmechos->type]->sell_price;
 		((uvsActInt *)pn)->param1 = Pmechos->color;
 		((uvsActInt *)pn)->param2 = Pmechos->teleport;
 
@@ -2989,8 +2962,8 @@ void uvsVanger::prepare_list_for_ActInt(
 				((uvsActInt *)pn)->sell_price,
 				cq,
 				mq,
-				GamerResult.dominance + GamerResult.add_dominance,
-				WorldTable[vangers::legacy::current_world()]->escTmax != 0,
+				vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance,
+				vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax != 0,
 				true
 			);
 			((uvsActInt *)pn)->price = adjusted.buy;
@@ -3000,8 +2973,8 @@ void uvsVanger::prepare_list_for_ActInt(
 		if (ChangeArmor != -1) {
 			((uvsActInt *)pn)->sell_price =
 				((uvsActInt *)pn)->sell_price *
-				(1.0 + (((ChangeArmor >> 16) - uvsMechosTable[Pmechos->type]->MaxArmor) /
-						   double(uvsMechosTable[Pmechos->type]->MaxArmor * 2.0)));
+				(1.0 + (((ChangeArmor >> 16) - vangers::legacy::mechos_table()[Pmechos->type]->MaxArmor) /
+						   double(vangers::legacy::mechos_table()[Pmechos->type]->MaxArmor * 2.0)));
 		}
 
 		const vangers::core::MechTradePrice clamp = vangers::core::ClampMechTradePrice(
@@ -3026,11 +2999,11 @@ void uvsVanger::prepare_list_for_ActInt(
 		((uvsActInt *)pn)->pos_x = (((uvsItem *)pe)->pos_x);
 		((uvsActInt *)pn)->pos_y = (((uvsItem *)pe)->pos_y);
 
-		if (WorldTable[vangers::legacy::current_world()]->escTmax) {
+		if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
 			((uvsActInt *)pn)->price = ps->Price[(((uvsItem *)pe)->type)];
-			((uvsActInt *)pn)->sell_price = ps->Price[(((uvsItem *)pe)->type) + MAX_ITEM_TYPE];
+			((uvsActInt *)pn)->sell_price = ps->Price[(((uvsItem *)pe)->type) + vangers::legacy::max_item_type()];
 
-			switch (uvsItemTable[(((uvsItem *)pe)->type)]->type) {
+			switch (vangers::legacy::item_table()[(((uvsItem *)pe)->type)]->type) {
 			case UVS_ITEM_STATUS::DEVICE:
 			case UVS_ITEM_STATUS::WEAPON: {
 				const bool terminator = ((uvsItem *)pe)->type == UVS_ITEM_TYPE::TERMINATOR ||
@@ -3039,7 +3012,7 @@ void uvsVanger::prepare_list_for_ActInt(
 					((uvsActInt *)pn)->price,
 					((uvsActInt *)pn)->sell_price,
 					((uvsActInt *)pn)->param2,
-					uvsItemTable[((uvsItem *)pe)->type]->param2,
+					vangers::legacy::item_table()[((uvsItem *)pe)->type]->param2,
 					terminator,
 					vangers::legacy::network_on() != 0,
 					cq,
@@ -3158,7 +3131,7 @@ void uvsVanger::prepare_list_for_ActInt(
 				const vangers::core::ExportPrice adjusted = vangers::core::AdjustExportDominance(
 					((uvsActInt *)pn)->price,
 					((uvsActInt *)pn)->sell_price,
-					GamerResult.dominance + GamerResult.add_dominance
+					vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance
 				);
 				((uvsActInt *)pn)->price = adjusted.buy;
 				((uvsActInt *)pn)->sell_price = adjusted.sell;
@@ -3186,9 +3159,9 @@ void uvsVanger::prepare_list_for_ActInt(
 			aciUpdateCurCredits(aciGetCurCredits() + sellCirt() * 400);
 		uvsCheckItemOnTabuTask(Pitem, _tabu_taskID_, _tabu_taskCOUNT_);
 		if (!dgAbortStatus)
-			GamerResult.game_result = game_result(aci_curLocationName);
+			vangers::legacy::gamer_result().game_result = game_result(vangers::legacy::cur_location_name());
 		else
-			GamerResult.game_result = 0;
+			vangers::legacy::gamer_result().game_result = 0;
 	}
 
 	if (Pmechos) {
@@ -3237,7 +3210,7 @@ void uvsVanger::prepare_list_for_ActInt(
 
 void uvsShop::sellMechos(uvsMechos *&Pm, int type) {
 	int last_type = type;
-	int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 	if (!Pmechos)
 		return;
 
@@ -3255,7 +3228,7 @@ void uvsShop::sellMechos(uvsMechos *&Pm, int type) {
 		const int choice = vangers::core::SelectStatusMechForSale(
 			static_cast<int>(mechos.size()),
 			[&](int i) { return mechos[i]->type >= first_constr; },
-			[&](int i) { return uvsMechosTable[mechos[i]->type]->price; },
+			[&](int i) { return vangers::legacy::mechos_table()[mechos[i]->type]->price; },
 			[&](int i) { return (mechos[i]->status & type) != 0; }
 		);
 		Pm = choice >= 0 ? mechos[choice] : NULL;
@@ -3562,7 +3535,7 @@ uvsBunch::uvsBunch(PrmFile *pfile, char *atom) {
 		while (!out) {
 			out = 1;
 			cycleTable[i].Pdolly =
-				WorldTable[getRW(Pescave->Pworld->gIndex)]->generateDolly(biosNindex);
+				vangers::legacy::world_table()[getRW(Pescave->Pworld->gIndex)]->generateDolly(biosNindex);
 			if (cycleTable[i].Pdolly == NULL)
 				out = 0;
 		} //  end while
@@ -3853,7 +3826,7 @@ void uvsWorld::updateResource(void) {
 		uvsItem *item = (uvsItem *)escT[0]->Pitem;
 		if (vangers::core::ShouldReleaseBoorawchick(gIndex, item->param1, uvsTreasureInWait)) {
 			item->param1 = 0;
-			GamerResult.BoorawchickGoHimself = 1;
+			vangers::legacy::gamer_result().BoorawchickGoHimself = 1;
 		} //  end if
 	} //  end if
 
@@ -3890,8 +3863,8 @@ void uvsWorld::ChangeTabuTaskInList(int type, int status) {
 
 	while (pi) {
 		if (((uvsItem *)pi)->type == UVS_ITEM_TYPE::TABUTASK && (((uvsItem *)pi)->param2 == type)) {
-			GamerResult.luck = vangers::core::ApplyTabutaskLuck(
-				GamerResult.luck,
+			vangers::legacy::gamer_result().luck = vangers::core::ApplyTabutaskLuck(
+				vangers::legacy::gamer_result().luck,
 				TabuTable[((uvsItem *)pi)->param2 & 0x0000FFFF]->luck,
 				status == UVS_TABUTASK_STATUS::BAD
 			);
@@ -4007,7 +3980,7 @@ void uvsBunch::begin_race(void) {
 		name = ((uvsSpot *)(pg->townBeg))->name;
 
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime();
+	stand < vangers::legacy::con_timer().GetTime();
 	stand < "\nRace begin in " < name < "\n\n";
 #endif
 
@@ -4023,7 +3996,7 @@ void uvsBunch::begin_race(void) {
 	// null while the initial race state is generated.
 	const vangers::core::RaceStartBranch race_branch = vangers::core::PlanRaceStartBranch(
 		pg->GoodsTypeBegCount == 0,
-		!strcmp(aci_curLocationName, name),
+		!strcmp(vangers::legacy::cur_location_name(), name),
 		vangers::legacy::gamer() != nullptr && vangers::legacy::gamer()->status == UVS_VANGER_STATUS::IN_SHOP
 	);
 
@@ -4039,7 +4012,7 @@ void uvsBunch::begin_race(void) {
 			GCharItem->param1 = Pescave->Pworld->gIndex << 16;
 			GCharItem->price = ((uvsEscave *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg];
 			GCharItem->sell_price =
-				((uvsEscave *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + MAX_ITEM_TYPE];
+				((uvsEscave *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + vangers::legacy::max_item_type()];
 			//			((uvsEscave*)(pg -> townBeg)) -> Pshop -> addItem( new uvsItem(pg ->
 			// GoodsTypeBeg));
 		} else {
@@ -4048,7 +4021,7 @@ void uvsBunch::begin_race(void) {
 			GCharItem->param1 = Pescave->Pworld->gIndex << 16;
 			GCharItem->price = ((uvsSpot *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg];
 			GCharItem->sell_price =
-				((uvsSpot *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + MAX_ITEM_TYPE];
+				((uvsSpot *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + vangers::legacy::max_item_type()];
 			//			((uvsSpot*)(pg -> townBeg)) -> Pshop -> addItem( new uvsItem(pg ->
 			// GoodsTypeBeg));
 		}
@@ -4058,14 +4031,14 @@ void uvsBunch::begin_race(void) {
 		if (GCharItem)
 			delete GCharItem;
 		GCharItem = NULL;
-		GamerResult.get_weezyk = 1;
+		vangers::legacy::gamer_result().get_weezyk = 1;
 		pg->flag = 1;
 
 		if (vangers::core::RaceStartLotteryWins(
-				GamerResult.luck, GamerResult.add_luck, RND(100), pg->GoodsBegCount != 0
+				vangers::legacy::gamer_result().luck, vangers::legacy::gamer_result().add_luck, RND(100), pg->GoodsBegCount != 0
 			)) {
 			pg->GoodsBegCount--;
-			GamerResult.get_weezyk = 2;
+			vangers::legacy::gamer_result().get_weezyk = 2;
 			pg->flag = 2;
 
 			pg->start = 0;
@@ -4075,7 +4048,7 @@ void uvsBunch::begin_race(void) {
 				GCharItem->param1 = Pescave->Pworld->gIndex << 16;
 				GCharItem->price = ((uvsEscave *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg];
 				GCharItem->sell_price =
-					((uvsEscave *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + MAX_ITEM_TYPE];
+					((uvsEscave *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + vangers::legacy::max_item_type()];
 				//			((uvsEscave*)(pg -> townBeg)) -> Pshop -> addItem( new uvsItem(pg ->
 				// GoodsTypeBeg));
 			} else {
@@ -4084,7 +4057,7 @@ void uvsBunch::begin_race(void) {
 				GCharItem->param1 = Pescave->Pworld->gIndex << 16;
 				GCharItem->price = ((uvsSpot *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg];
 				GCharItem->sell_price =
-					((uvsSpot *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + MAX_ITEM_TYPE];
+					((uvsSpot *)(pg->townBeg))->Pshop->Price[pg->GoodsTypeBeg + vangers::legacy::max_item_type()];
 				//			((uvsSpot*)(pg -> townBeg)) -> Pshop -> addItem( new uvsItem(pg ->
 				// GoodsTypeBeg));
 			}
@@ -4110,7 +4083,7 @@ void uvsBunch::begin_race(void) {
 
 		v->add_to_game(pg);
 		v->locTimer = vangers::core::RaceWaitTicks(
-			RACE_WAIT, GamerResult.dominance + GamerResult.add_dominance
+			RACE_WAIT, vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance
 		);
 	}
 
@@ -4124,7 +4097,7 @@ void uvsBunch::begin_race(void) {
 #endif
 				if (((uvsVanger *)e)->add_to_game(pg))
 					((uvsVanger *)e)->locTimer = vangers::core::RaceWaitTicks(
-						RACE_WAIT, GamerResult.dominance + GamerResult.add_dominance
+						RACE_WAIT, vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance
 					);
 				else if (((uvsVanger *)e)->status == UVS_VANGER_STATUS::SPOT_WAITING)
 					((uvsVanger *)e)->status = UVS_VANGER_STATUS::SPOT_SLEEPING;
@@ -4144,12 +4117,12 @@ void uvsBunch::begin_harvest(void) {
 	uvsWorld *pw = Pescave->Pworld;
 
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime();
+	stand < vangers::legacy::con_timer().GetTime();
 	stand < "\nHarvest begin on " < pw->name < "\n\n";
 #endif
 
 	const vangers::core::HarvestStartPlan harvest_start =
-		vangers::core::PlanHarvestStart(uvsGamerWaitGame != 0, uvsEndHarvest != 0);
+		vangers::core::PlanHarvestStart(vangers::legacy::gamer_wait_game() != 0, uvsEndHarvest != 0);
 	if (harvest_start.end_harvest) {
 		uvsEndHarvest = 1;
 	}
@@ -4169,7 +4142,7 @@ void uvsBunch::begin_harvest(void) {
 	// вызвать процедуру KRONa
 
 	const vangers::core::HarvestFarmerSpawn farmer_spawn = vangers::core::PlanHarvestFarmerSpawn(
-		vangers::legacy::network_on() != 0, pw->gIndex == vangers::legacy::current_world(), uvsKronActive != 0
+		vangers::legacy::network_on() != 0, pw->gIndex == vangers::legacy::current_world(), vangers::legacy::kron_active() != 0
 	);
 	if (farmer_spawn != vangers::core::HarvestFarmerSpawn::NetworkSkip) {
 		for (i = 0; i < pg->GoodsTypeBegCount /* + RND(3)*/; i++) {
@@ -4207,7 +4180,7 @@ int uvsBunch::game_exit(void) {
 				name = ((uvsEscave *)(pg->townBeg))->name;
 			else
 				name = ((uvsSpot *)(pg->townBeg))->name;
-			return !strcmp(aci_curLocationName, name);
+			return !strcmp(vangers::legacy::cur_location_name(), name);
 #else
 			(void)stage;
 			return false;
@@ -4250,12 +4223,12 @@ void uvsBunch::end_race(void) {
 	// if ( CurrentWorld != -1 ){
 	const bool eleech_goods = pg->GoodsTypeBeg == UVS_ITEM_TYPE::ELEECH;
 	vangers::core::RaceEndPenaltyPlan penalty;
-	if (uvsKronActive) {
+	if (vangers::legacy::kron_active()) {
 		penalty = vangers::core::PlanRaceEndPenalty(
 			uvsapiDestroyItem(pg->GoodsTypeBeg, pg->GoodsTypeLast),
-			GamerResult.get_eleech != 0,
+			vangers::legacy::gamer_result().get_eleech != 0,
 			eleech_goods,
-			GamerResult.luck
+			vangers::legacy::gamer_result().luck
 		);
 	} else {
 #	ifdef _ROAD_
@@ -4263,14 +4236,14 @@ void uvsBunch::end_race(void) {
 			uvs_aciKillItem(
 				uvsSetItemType(pg->GoodsTypeBeg, 0, -1), uvsSetItemType(pg->GoodsTypeLast, 0, -1)
 			),
-			GamerResult.get_eleech != 0,
+			vangers::legacy::gamer_result().get_eleech != 0,
 			eleech_goods,
-			GamerResult.luck
+			vangers::legacy::gamer_result().luck
 		);
 #	endif
 	}
 	if (penalty.apply) {
-		GamerResult.luck = penalty.luck;
+		vangers::legacy::gamer_result().luck = penalty.luck;
 		ShowLuckMessage(penalty.luck_message);
 
 		if (penalty.count_all)
@@ -4278,9 +4251,9 @@ void uvsBunch::end_race(void) {
 		if (penalty.count_sucks)
 			pg->sucks++;
 		if (penalty.dead_eleech)
-			GamerResult.dead_eleech = 1;
+			vangers::legacy::gamer_result().dead_eleech = 1;
 		if (penalty.dead_weezyk)
-			GamerResult.dead_weezyk = 1;
+			vangers::legacy::gamer_result().dead_weezyk = 1;
 #	ifdef STAND_REPORT
 		stand < "\n" < "GAMER NOT FINISHED\n";
 #	endif
@@ -4315,10 +4288,10 @@ void uvsBunch::end_race(void) {
 		}*/
 
 	for (int i = 0; i < WORLD_MAX; i++) {
-		if (WorldTable[i] == nullptr) {
+		if (vangers::legacy::world_table()[i] == nullptr) {
 			continue;
 		}
-		listElem *&Item = WorldTable[i]->Pitem;
+		listElem *&Item = vangers::legacy::world_table()[i]->Pitem;
 		pi = GetItem(Item, (pg->GoodsTypeBeg), 0);
 		while (pi) {
 			((uvsItem *)pi)->delink(Item);
@@ -4342,7 +4315,7 @@ void uvsBunch::end_race(void) {
 	}
 
 #ifdef STAND_REPORT
-	stand < "\n" < ConTimer.GetTime();
+	stand < "\n" < vangers::legacy::con_timer().GetTime();
 	stand < "\n" < "Race Finished " <= pg->total < "\n\n\n";
 #endif
 }
@@ -4356,17 +4329,17 @@ void uvsBunch::end_harvest(void) {
 
 	if (vangers::core::ShouldApplyHarvestFinish(
 			pg->result,
-			GamerResult.game_result,
-			GamerResult.last_game_type == UVS_GAME_ID::PIPETKA,
-			GamerResult.last_game_type == UVS_GAME_ID::KERNOBOO
+			vangers::legacy::gamer_result().game_result,
+			vangers::legacy::gamer_result().last_game_type == UVS_GAME_ID::PIPETKA,
+			vangers::legacy::gamer_result().last_game_type == UVS_GAME_ID::KERNOBOO
 		)) {
 		uvsEndHarvest = 1;
 		count = 1;
 		pg->result = vangers::core::HarvestPlace(
-			pg->score, pg->total, pg->result - 1, GamerResult.game_result
+			pg->score, pg->total, pg->result - 1, vangers::legacy::gamer_result().game_result
 		);
-		count = GamerResult.game_result;
-		GamerResult.game_result = pg->result;
+		count = vangers::legacy::gamer_result().game_result;
+		vangers::legacy::gamer_result().game_result = pg->result;
 
 		uvsCheckKronIventTabuTask(UVS_KRON_EVENT::END_RACE, count, pg->result, pg->GoodsTypeBeg);
 
@@ -4375,17 +4348,17 @@ void uvsBunch::end_harvest(void) {
 		const bool is_lampasso = end_is_spot && !strcmp(end_name, "Lampasso");
 		const bool is_ogorod = end_is_spot && !strcmp(end_name, "Ogorod");
 		const vangers::core::HarvestFinishUpdate finish = vangers::core::ApplyHarvestFinish(
-			pg->result, pg->total, pg->first, GamerResult.luck, pg->all, is_lampasso, is_ogorod
+			pg->result, pg->total, pg->first, vangers::legacy::gamer_result().luck, pg->all, is_lampasso, is_ogorod
 		);
 		pg->total = finish.total;
 		pg->first = finish.first;
 		pg->all = finish.all;
-		GamerResult.luck = finish.luck;
+		vangers::legacy::gamer_result().luck = finish.luck;
 		if (finish.counted_total) {
-			GamerResult.game_total = finish.total;
+			vangers::legacy::gamer_result().game_total = finish.total;
 		}
 		if (finish.last_game_type != 0) {
-			GamerResult.last_game_type = finish.last_game_type;
+			vangers::legacy::gamer_result().last_game_type = finish.last_game_type;
 		}
 		if (finish.luck_message != 0) {
 			ShowLuckMessage(finish.luck_message);
@@ -4394,19 +4367,19 @@ void uvsBunch::end_harvest(void) {
 
 #ifdef _ROAD_
 	// if ( CurrentWorld != -1 ){
-	if (uvsKronActive) {
+	if (vangers::legacy::kron_active()) {
 		if (uvsapiDestroyItem(pg->GoodsTypeBeg, pg->GoodsTypeLast)) {
 			/*			GamerResult.luck -= 10;*/
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
+			if (vangers::legacy::gamer_result().luck < 0)
+				vangers::legacy::gamer_result().luck = 0;
 		}
 	} else {
 		if (uvs_aciKillItem(
 				uvsSetItemType(pg->GoodsTypeBeg, 0, 1), uvsSetItemType(pg->GoodsTypeLast, 0, 1)
 			)) {
 			/*			GamerResult.luck -= 10;*/
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
+			if (vangers::legacy::gamer_result().luck < 0)
+				vangers::legacy::gamer_result().luck = 0;
 		}
 	}
 #endif
@@ -4427,10 +4400,10 @@ void uvsBunch::end_harvest(void) {
 	Panymal = NULL;
 
 	for (i = 0; i < WORLD_MAX; i++) {
-		if (WorldTable[i] == nullptr) {
+		if (vangers::legacy::world_table()[i] == nullptr) {
 			continue;
 		}
-		listElem *&Item = WorldTable[i]->Pitem;
+		listElem *&Item = vangers::legacy::world_table()[i]->Pitem;
 		pi = GetItem(Item, (pg->GoodsTypeBeg), 0);
 		while (pi) {
 			pi->delink(Item);
@@ -4452,7 +4425,7 @@ void uvsBunch::end_harvest(void) {
 		e = e->enext;
 	} //  while
 
-	VangerUnit *vanger_unit = (VangerUnit *)(ActD.Tail);
+	VangerUnit *vanger_unit = (VangerUnit *)(vangers::legacy::action_dispatcher().Tail);
 	while (vanger_unit) {
 		if (vangers::core::HarvestEndResetsFarmer(vanger_unit->aiActionID, AI_ACTION_FARMER)) {
 			vanger_unit->aiResolveFind.ClearResolve();
@@ -4477,8 +4450,8 @@ void uvsBunch::end_harvest(void) {
 		}*/
 
 #ifdef STAND_REPORT
-	stand < "\n" < ConTimer.GetTime();
-	if (GamerResult.game_result)
+	stand < "\n" < vangers::legacy::con_timer().GetTime();
+	if (vangers::legacy::gamer_result().game_result)
 		stand < "\t in " <= pg->result < " position  <- GAMER FINISH  \n";
 	stand < "\n" < "Harvest Finished " <= pg->total < " vangers play this.\n\n\n";
 #endif
@@ -4523,7 +4496,7 @@ int uvsVanger::add_to_race(uvsCultGame *pg) {
 
 	pg->total = join.total_after;
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime();
+	stand < vangers::legacy::con_timer().GetTime();
 	stand < "\t add to race -> Vanger::";
 
 	switch (shape) {
@@ -4627,12 +4600,12 @@ void uvsBunch::Quant(void) {
 		currentStage = 0;
 		// if( Pescave -> Pworld -> gIndex == CurrentWorld ) uvsCurrentCycle = 0;
 		if (Pescave->Pworld->gIndex == vangers::legacy::gamer()->Pworld->gIndex) {
-			uvsCurrentCycle = 0;
-			uvsCurrentWorldUnable = 1;
+			vangers::legacy::current_cycle() = 0;
+			vangers::legacy::current_world_unable() = 1;
 		}
 
 #ifdef STAND_REPORT
-		stand < ConTimer.GetTime();
+		stand < vangers::legacy::con_timer().GetTime();
 		stand < "  bunch  in " < Pescave->name < " on stage " <= currentStage < " unable\n";
 #endif
 		return;
@@ -4642,11 +4615,11 @@ void uvsBunch::Quant(void) {
 	uvsChangeGoodsInList(Pescave->Pworld->gIndex);
 
 	if (Pescave->Pworld->gIndex == vangers::legacy::gamer()->Pworld->gIndex) {
-		uvsCurrentCycle = currentStage;
+		vangers::legacy::current_cycle() = currentStage;
 		SOUND_CYCLE();
 	}
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime() < "\t changed cycle in " < Pescave->Pworld->name < " on :: " <
+	stand < vangers::legacy::con_timer().GetTime() < "\t changed cycle in " < Pescave->Pworld->name < " on :: " <
 		cycleTable[currentStage].name < "\n\n";
 #endif
 
@@ -4671,8 +4644,8 @@ int uvsBunch::nextCycle(void) {
 		status = UVS_BUNCH_STATUS::UNABLE;
 		currentStage = 0;
 		if (Pescave->Pworld->gIndex == vangers::legacy::gamer()->Pworld->gIndex) {
-			uvsCurrentCycle = 0;
-			uvsCurrentWorldUnable = 1;
+			vangers::legacy::current_cycle() = 0;
+			vangers::legacy::current_world_unable() = 1;
 		}
 		return -1;
 	}
@@ -4705,7 +4678,7 @@ uvsDolly::uvsDolly(XStream &pfile) {
 	pfile > gIndex;
 	pfile > cw;
 
-	Pworld = WorldTable[cw];
+	Pworld = vangers::legacy::world_table()[cw];
 	type = UVS_OBJECT::DOLLY;
 
 	pfile > pos_x;
@@ -4764,7 +4737,7 @@ void uvsDolly::Quant(void) {
 		ErrH.Abort("uvsDolly::DAST IN MEMORY...");
 	}
 
-	if ((Pworld->gIndex == vangers::legacy::current_world()) && uvsKronActive) {
+	if ((Pworld->gIndex == vangers::legacy::current_world()) && vangers::legacy::kron_active()) {
 		ActiveQuant();
 	} else {
 		const vangers::core::DollyStep step = vangers::core::AdvanceDolly(
@@ -4794,7 +4767,7 @@ uvsFlyFarmer::uvsFlyFarmer(XStream &fin) {
 	fin > cw;
 
 	type = UVS_OBJECT::FLY_FARMER;
-	Pworld = WorldTable[cw];
+	Pworld = vangers::legacy::world_table()[cw];
 
 	setSpeed();
 }
@@ -4818,7 +4791,7 @@ void uvsFlyFarmer::setSpeed(void) {
 }
 
 void uvsFlyFarmer::Quant(void) {
-	if ((Pworld->gIndex == vangers::legacy::current_world()) && uvsKronActive)
+	if ((Pworld->gIndex == vangers::legacy::current_world()) && vangers::legacy::kron_active())
 		return;
 
 	const vangers::core::FlyFarmerStep step = vangers::core::AdvanceFlyFarmer(
@@ -4997,14 +4970,14 @@ int uvsVanger::addItem(uvsItem *pi, int w) {
 		//   проверка загруженности
 
 		while (pe) {
-			l_box[uvsItemTable[((uvsItem *)pe)->type]->size]++;
+			l_box[vangers::legacy::item_table()[((uvsItem *)pe)->type]->size]++;
 
 			pe = pe->next;
 		}
 
-		l_box[uvsItemTable[((uvsItem *)pi)->type]->size]++;
+		l_box[vangers::legacy::item_table()[((uvsItem *)pi)->type]->size]++;
 
-		memcpy(k_box, uvsMechosTable[Pmechos->type]->box, sizeof(int) * 4);
+		memcpy(k_box, vangers::legacy::mechos_table()[Pmechos->type]->box, sizeof(int) * 4);
 
 		for (i = 0; i < 4; i++) {
 			if (l_box[i] > k_box[i])
@@ -5095,9 +5068,9 @@ uvsVanger::uvsVanger(XStream &pfile) {
 	pfile > status; // состояние движения
 	pfile > shape;	// принадлежность "души"
 	pfile > i;
-	Pworld = (i >= 0 && i < WORLD_MAX) ? WorldTable[i] : nullptr;
+	Pworld = (i >= 0 && i < WORLD_MAX) ? vangers::legacy::world_table()[i] : nullptr;
 	if (Pworld == nullptr) {
-		Pworld = WorldTable[0];
+		Pworld = vangers::legacy::world_table()[0];
 	}
 
 	pfile > is;
@@ -5561,16 +5534,16 @@ int uvsVanger::harvest_result(uvsCultGame *pg, const char *name) {
 
 		if (GoodsType == UVS_ITEM_TYPE::PIPETKA) {
 			count = vangers::core::HarvestGoodsCount(count, ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA));
-			GamerResult.last_game_type = UVS_GAME_ID::PIPETKA;
+			vangers::legacy::gamer_result().last_game_type = UVS_GAME_ID::PIPETKA;
 		} else if (GoodsType == UVS_ITEM_TYPE::KERNOBOO) {
 			count =
 				vangers::core::HarvestGoodsCount(count, ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL));
-			GamerResult.last_game_type = UVS_GAME_ID::KERNOBOO;
+			vangers::legacy::gamer_result().last_game_type = UVS_GAME_ID::KERNOBOO;
 		}
 
 		if (count) {
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "\t in " < nn < " with " <= count < " corn  <- GAMER FINISH  \n";
 #endif
 			pg->result = pg->total + 1;
@@ -5578,20 +5551,20 @@ int uvsVanger::harvest_result(uvsCultGame *pg, const char *name) {
 
 		pi = GetItem(Pitem, GoodsType, 0);
 		if (pi) {
-			uvsActInt *pa = GGamer;
+			uvsActInt *pa = vangers::legacy::g_gamer();
 			uvsActInt *pp;
 			while (pa) {
 				pp = (uvsActInt *)pa->next;
 
-				if (uvsItemTable[pi->type]->SteelerTypeFull == pa->type) {
-					pa->delink(GGamer);
+				if (vangers::legacy::item_table()[pi->type]->SteelerTypeFull == pa->type) {
+					pa->delink(vangers::legacy::g_gamer());
 					delete pa;
 				}
 				pa = pp;
 			}
 			//			pi = GetItem( Pitem, GoodsType, 0 );
 			//			if (!pi) ErrH.Abort("uvsVanger::harvest_result :: bad Pitem");
-			uvs_aciKillItem(uvsItemTable[pi->type]->SteelerTypeFull);
+			uvs_aciKillItem(vangers::legacy::item_table()[pi->type]->SteelerTypeFull);
 
 			while (pi) {
 				((uvsItem *)pi)->delink(Pitem);
@@ -5618,14 +5591,14 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 
 		if (pi) {
 #ifdef _ROAD_
-			uvs_aciKillItem(uvsItemTable[pi->type]->SteelerTypeFull);
+			uvs_aciKillItem(vangers::legacy::item_table()[pi->type]->SteelerTypeFull);
 
 			if (pg->typeTownEnd == UVS_TOWN::ESCAVE)
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
 					vangers::core::RaceCreditsRefund(
 						count,
-						((uvsEscave *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + MAX_ITEM_TYPE]
+						((uvsEscave *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + vangers::legacy::max_item_type()]
 					)
 				);
 			else
@@ -5633,17 +5606,17 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 					aciGetCurCredits() +
 					vangers::core::RaceCreditsRefund(
 						count,
-						((uvsSpot *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + MAX_ITEM_TYPE]
+						((uvsSpot *)(pg->townEnd))->Pshop->Price[pg->GoodsTypeEnd + vangers::legacy::max_item_type()]
 					)
 				);
 
-			uvsActInt *pa = GGamer;
+			uvsActInt *pa = vangers::legacy::g_gamer();
 			uvsActInt *pp;
 			while (pa) {
 				pp = (uvsActInt *)pa->next;
 
-				if (uvsItemTable[pi->type]->SteelerTypeFull == pa->type) {
-					pa->delink(GGamer);
+				if (vangers::legacy::item_table()[pi->type]->SteelerTypeFull == pa->type) {
+					pa->delink(vangers::legacy::g_gamer());
 					delete pa;
 				}
 				pa = pp;
@@ -5668,32 +5641,32 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 				false,
 				is_podish,
 				is_bzone,
-				GamerResult.get_eleech != 0,
+				vangers::legacy::gamer_result().get_eleech != 0,
 				pg->result,
 				pg->total,
 				pg->first,
-				GamerResult.luck,
+				vangers::legacy::gamer_result().luck,
 				pg->all
 			);
 			pg->result = finish.result;
 			pg->total = finish.total;
 			pg->first = finish.first;
 			pg->all = finish.all;
-			GamerResult.luck = finish.luck;
+			vangers::legacy::gamer_result().luck = finish.luck;
 			if (finish.last_game_type != 0) {
-				GamerResult.last_game_type = finish.last_game_type;
+				vangers::legacy::gamer_result().last_game_type = finish.last_game_type;
 			}
 			if (finish.clear_get_eleech) {
-				GamerResult.get_eleech = 0;
+				vangers::legacy::gamer_result().get_eleech = 0;
 			}
 			if (finish.counted_total) {
-				GamerResult.game_total = finish.total;
+				vangers::legacy::gamer_result().game_total = finish.total;
 			}
 			if (finish.luck_message != 0) {
 				ShowLuckMessage(finish.luck_message);
 			}
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "\t in " < nn < " with result " <= pg->result < " <- GAMER FINISH   from " <=
 				(pg->total + 1) < "\t" <= count < "\n";
 #endif
@@ -5712,16 +5685,16 @@ int uvsVanger::race_result(uvsCultGame *pg, const char *name) {
 				pg->result,
 				pg->total,
 				pg->first,
-				GamerResult.luck,
+				vangers::legacy::gamer_result().luck,
 				pg->all
 			);
 			pg->total = finish.total;
 			pg->first = finish.first;
 			pg->all = finish.all;
-			GamerResult.luck = finish.luck;
-			GamerResult.last_game_type = finish.last_game_type;
+			vangers::legacy::gamer_result().luck = finish.luck;
+			vangers::legacy::gamer_result().last_game_type = finish.last_game_type;
 			if (finish.counted_total) {
-				GamerResult.game_total = finish.total;
+				vangers::legacy::gamer_result().game_total = finish.total;
 			}
 			return (pg->result);
 		} //  end if (pi)
@@ -5779,7 +5752,7 @@ int uvsBunch::bring_harvest_GOODS(char *Pname, listElem *&pe) {
 			pg->score[pg->total++] = count;
 
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "\t in " < nn < " finished with " <= count < " corns  <- any vanger \n";
 #endif
 			return delivery.reward;
@@ -5808,7 +5781,7 @@ int uvsBunch::bring_race_GOODS(char *Pname, listElem *&pe) {
 				pg->result++;
 
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "\t in " < nn < " with result " <= pg->result < "  <- ";
 #endif
 		}
@@ -5855,31 +5828,31 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 		return;
 
 	if (vangers::legacy::network_on() && uvsGoodsON) {
-		GamerResult.phlegma_buy *= (int)(GamerResult.phlegma_buy < 0);
-		GamerResult.toxick_buy *= (int)(GamerResult.toxick_buy < 0);
+		vangers::legacy::gamer_result().phlegma_buy *= (int)(vangers::legacy::gamer_result().phlegma_buy < 0);
+		vangers::legacy::gamer_result().toxick_buy *= (int)(vangers::legacy::gamer_result().toxick_buy < 0);
 	}
 
 	std::vector<vangers::core::ShopStockRequest> stock_requests;
 
 	while (pt) {
 		if (vangers::legacy::network_on()) {
-			n = uvsQuantity;
+			n = vangers::legacy::quantity();
 
 			if (n > 32)
 				n = 32;
 
 			switch (pt->type) {
 			case UVS_ITEM_TYPE::NYMBOS:
-				n -= GamerResult.nymbos_buy;
+				n -= vangers::legacy::gamer_result().nymbos_buy;
 				break;
 			case UVS_ITEM_TYPE::HEROIN:
-				n -= GamerResult.heroin_buy;
+				n -= vangers::legacy::gamer_result().heroin_buy;
 				break;
 			case UVS_ITEM_TYPE::SHRUB:
-				n -= GamerResult.shrub_buy;
+				n -= vangers::legacy::gamer_result().shrub_buy;
 				break;
 			case UVS_ITEM_TYPE::POPONKA:
-				n -= GamerResult.poponka_buy;
+				n -= vangers::legacy::gamer_result().poponka_buy;
 				break;
 			}
 		} else {
@@ -5924,12 +5897,12 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 
 	if (vangers::core::MayOfferTabuTask(
 			vangers::legacy::gamer()->Pworld->gIndex,
-			GamerResult.nymbos_total,
-			GamerResult.phlegma_total,
-			GamerResult.heroin_total,
-			GamerResult.shrub_total,
-			GamerResult.poponka_total,
-			GamerResult.toxick_total,
+			vangers::legacy::gamer_result().nymbos_total,
+			vangers::legacy::gamer_result().phlegma_total,
+			vangers::legacy::gamer_result().heroin_total,
+			vangers::legacy::gamer_result().shrub_total,
+			vangers::legacy::gamer_result().poponka_total,
+			vangers::legacy::gamer_result().toxick_total,
 			all_items,
 			vangers::legacy::network_on() != 0
 		)) {
@@ -5969,10 +5942,10 @@ void uvsEscave::add_goods_to_shop(void) { // znfo - добавка товаро�
 					const bool second_roll = RND(2) != 0;
 
 					if (vangers::core::PassengerTargetPrefersEscave(WorldID, second_roll))
-						pi->param2 = TabuTaskID | (WorldTable[WorldID]->escT[0]->TabuTaskID << 16);
+						pi->param2 = TabuTaskID | (vangers::legacy::world_table()[WorldID]->escT[0]->TabuTaskID << 16);
 					else
-						pi->param2 = TabuTaskID | (WorldTable[WorldID]
-														  ->sptT[RND(WorldTable[WorldID]->sptTmax)]
+						pi->param2 = TabuTaskID | (vangers::legacy::world_table()[WorldID]
+														  ->sptT[RND(vangers::legacy::world_table()[WorldID]->sptTmax)]
 														  ->TabuTaskID
 													  << 16);
 					break;
@@ -5994,26 +5967,26 @@ void uvsSpot::add_goods_to_shop(void) {
 		return;
 
 	if (vangers::legacy::network_on() && uvsGoodsON) {
-		GamerResult.nymbos_buy *= (int)(GamerResult.nymbos_buy < 0);
-		GamerResult.heroin_buy *= (int)(GamerResult.heroin_buy < 0);
-		GamerResult.shrub_buy *= (int)(GamerResult.shrub_buy < 0);
-		GamerResult.poponka_buy *= (int)(GamerResult.poponka_buy < 0);
+		vangers::legacy::gamer_result().nymbos_buy *= (int)(vangers::legacy::gamer_result().nymbos_buy < 0);
+		vangers::legacy::gamer_result().heroin_buy *= (int)(vangers::legacy::gamer_result().heroin_buy < 0);
+		vangers::legacy::gamer_result().shrub_buy *= (int)(vangers::legacy::gamer_result().shrub_buy < 0);
+		vangers::legacy::gamer_result().poponka_buy *= (int)(vangers::legacy::gamer_result().poponka_buy < 0);
 	}
 
 	std::vector<vangers::core::ShopStockRequest> stock_requests;
 
 	while (pt) {
 		if (vangers::legacy::network_on()) {
-			n = uvsQuantity;
+			n = vangers::legacy::quantity();
 			if (n > 32)
 				n = 32;
 
 			switch (pt->type) {
 			case UVS_ITEM_TYPE::PHLEGMA:
-				n -= GamerResult.phlegma_buy;
+				n -= vangers::legacy::gamer_result().phlegma_buy;
 				break;
 			case UVS_ITEM_TYPE::TOXICK:
-				n -= GamerResult.toxick_buy;
+				n -= vangers::legacy::gamer_result().toxick_buy;
 				break;
 			}
 		} else {
@@ -6047,12 +6020,12 @@ void uvsSpot::add_goods_to_shop(void) {
 
 	if (vangers::core::MayOfferTabuTask(
 			vangers::legacy::gamer()->Pworld->gIndex,
-			GamerResult.nymbos_total,
-			GamerResult.phlegma_total,
-			GamerResult.heroin_total,
-			GamerResult.shrub_total,
-			GamerResult.poponka_total,
-			GamerResult.toxick_total,
+			vangers::legacy::gamer_result().nymbos_total,
+			vangers::legacy::gamer_result().phlegma_total,
+			vangers::legacy::gamer_result().heroin_total,
+			vangers::legacy::gamer_result().shrub_total,
+			vangers::legacy::gamer_result().poponka_total,
+			vangers::legacy::gamer_result().toxick_total,
 			all_items,
 			vangers::legacy::network_on() != 0
 		)) {
@@ -6101,10 +6074,10 @@ void uvsSpot::add_goods_to_shop(void) {
 				if (RND(2) && WorldID != 2)
 					pi->param2 =
 						TabuTaskID |
-						(WorldTable[WorldID]->sptT[RND(WorldTable[WorldID]->sptTmax)]->TabuTaskID
+						(vangers::legacy::world_table()[WorldID]->sptT[RND(vangers::legacy::world_table()[WorldID]->sptTmax)]->TabuTaskID
 							<< 16);
 				else
-					pi->param2 = TabuTaskID | (WorldTable[WorldID]->escT[0]->TabuTaskID << 16);
+					pi->param2 = TabuTaskID | (vangers::legacy::world_table()[WorldID]->escT[0]->TabuTaskID << 16);
 			} break;
 			} //  end switch
 		} //  end if
@@ -6511,34 +6484,34 @@ void uvsVanger::Quant(void) {
 
 			Pworld->GamerVisit++;
 
-			if (WorldTable[Pworld->gIndex]->escTmax) {
-				uvsCurrentCycle = WorldTable[Pworld->gIndex]->escT[0]->Pbunch->currentStage;
+			if (vangers::legacy::world_table()[Pworld->gIndex]->escTmax) {
+				vangers::legacy::current_cycle() = vangers::legacy::world_table()[Pworld->gIndex]->escT[0]->Pbunch->currentStage;
 				if (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-					uvsCurrentWorldUnable = 1;
+					vangers::legacy::current_world_unable() = 1;
 				else
-					uvsCurrentWorldUnable = 0;
+					vangers::legacy::current_world_unable() = 0;
 			} else {
-				uvsCurrentCycle = 0;
-				uvsCurrentWorldUnable = 0;
+				vangers::legacy::current_cycle() = 0;
+				vangers::legacy::current_world_unable() = 0;
 			}
 
-			if (WorldTable[Pworld->gIndex]->escTmax)
-				aci_curLocationName = WorldTable[Pworld->gIndex]->escT[0]->name;
+			if (vangers::legacy::world_table()[Pworld->gIndex]->escTmax)
+				vangers::legacy::cur_location_name() = vangers::legacy::world_table()[Pworld->gIndex]->escT[0]->name;
 			else
-				aci_curLocationName = "";
+				vangers::legacy::cur_location_name() = "";
 
 			ChangeWorld(Pworld->gIndex);	  // смена мира
 			addVanger(this, pos_x, pos_y, 1); // человек
 			uvsWorldReload(Pworld->gIndex);
 			if (!Pworld->GamerVisit) {
 				ShowDominanceMessage(10);
-				GamerResult.dominance += 10;
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				vangers::legacy::gamer_result().dominance += 10;
+				if (vangers::legacy::gamer_result().dominance > 100)
+					vangers::legacy::gamer_result().dominance = 100;
 			}
 
 #	ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "\nTeleport on the World  " < Pworld->name < "  visit " <= Pworld->GamerVisit <
 				"\n";
 #	endif
@@ -6547,24 +6520,24 @@ void uvsVanger::Quant(void) {
 #endif
 		case UVS_VANGER_STATUS::GO_NEW_ESCAVE: {
 			const vangers::core::WorldVisitPlan visit =
-				vangers::core::PlanWorldVisit(Pworld->GamerVisit, GamerResult.dominance);
+				vangers::core::PlanWorldVisit(Pworld->GamerVisit, vangers::legacy::gamer_result().dominance);
 			Pworld->GamerVisit = visit.visit_after;
 
-			const bool has_escaves = WorldTable[Pworld->gIndex]->escTmax != 0;
+			const bool has_escaves = vangers::legacy::world_table()[Pworld->gIndex]->escTmax != 0;
 			const vangers::core::JumpCyclePlan cycle = vangers::core::PlanJumpCycle(
 				has_escaves,
-				has_escaves ? WorldTable[Pworld->gIndex]->escT[0]->Pbunch->currentStage : 0,
+				has_escaves ? vangers::legacy::world_table()[Pworld->gIndex]->escT[0]->Pbunch->currentStage : 0,
 				has_escaves && vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
 			);
-			uvsCurrentCycle = cycle.cycle;
-			uvsCurrentWorldUnable = cycle.world_unable ? 1 : 0;
+			vangers::legacy::current_cycle() = cycle.cycle;
+			vangers::legacy::current_world_unable() = cycle.world_unable ? 1 : 0;
 
 			ChangeWorld(Pworld->gIndex, 0); // смена мира
 			if (visit.show_dominance)
 				ShowDominanceMessage(10);
-			GamerResult.dominance = visit.dominance_after;
+			vangers::legacy::gamer_result().dominance = visit.dominance_after;
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "\nTeleport on the World  " < Pworld->name < "  visit " <= Pworld->GamerVisit <
 				"\n";
 #endif
@@ -7159,21 +7132,21 @@ int uvsVanger::makeJump(void) {
 
 		Pworld->GamerVisit++;
 
-		if (WorldTable[aim->gIndex]->escTmax) {
-			uvsCurrentCycle = WorldTable[aim->gIndex]->escT[0]->Pbunch->currentStage;
+		if (vangers::legacy::world_table()[aim->gIndex]->escTmax) {
+			vangers::legacy::current_cycle() = vangers::legacy::world_table()[aim->gIndex]->escT[0]->Pbunch->currentStage;
 			if (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-				uvsCurrentWorldUnable = 1;
+				vangers::legacy::current_world_unable() = 1;
 			else
-				uvsCurrentWorldUnable = 0;
+				vangers::legacy::current_world_unable() = 0;
 		} else {
-			uvsCurrentCycle = 0;
-			uvsCurrentWorldUnable = 0;
+			vangers::legacy::current_cycle() = 0;
+			vangers::legacy::current_world_unable() = 0;
 		}
 
-		if (WorldTable[aim->gIndex]->escTmax)
-			aci_curLocationName = WorldTable[aim->gIndex]->escT[0]->name;
+		if (vangers::legacy::world_table()[aim->gIndex]->escTmax)
+			vangers::legacy::cur_location_name() = vangers::legacy::world_table()[aim->gIndex]->escT[0]->name;
 		else
-			aci_curLocationName = "";
+			vangers::legacy::cur_location_name() = "";
 
 		ChangeWorld(aim->gIndex);	  // смена мира
 		addVanger(this, Ppassage, 1); // человек
@@ -7181,13 +7154,13 @@ int uvsVanger::makeJump(void) {
 
 		if (!Pworld->GamerVisit) {
 			ShowDominanceMessage(10);
-			GamerResult.dominance += 10;
-			if (GamerResult.dominance > 100)
-				GamerResult.dominance = 100;
+			vangers::legacy::gamer_result().dominance += 10;
+			if (vangers::legacy::gamer_result().dominance > 100)
+				vangers::legacy::gamer_result().dominance = 100;
 		}
 
 #	ifdef STAND_REPORT
-		stand < ConTimer.GetTime();
+		stand < vangers::legacy::con_timer().GetTime();
 		stand < "\nTeleport on the World  " < Pworld->name < "  visit " <= Pworld->GamerVisit <
 			"\n";
 #	endif
@@ -7208,7 +7181,7 @@ int uvsVanger::makeJump(void) {
 
 		const bool color_world_unable =
 			Pmechos->color < 3 &&
-			WorldTable[Pmechos->color]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
+			vangers::legacy::world_table()[Pmechos->color]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE;
 		const vangers::core::JumpColorDecision jump_color =
 			vangers::core::DecideJumpColor(Pmechos->color, color_world_unable, shape);
 		if (jump_color.reassign) {
@@ -7304,14 +7277,14 @@ int uvsVanger::sellCirt(void) {
 	int tmp_total_good = 0;
 	int tmp_total_bad = 0;
 
-	uvsActInt *pa = GGamer;
+	uvsActInt *pa = vangers::legacy::g_gamer();
 
 	uvsItem *pi;
 	uvsBunch *pb = Pescave->Pbunch;
 
 	pi = GetItem(Pitem, UVS_ITEM_TYPE::CIRTAINER, 0);
-	GamerResult.cirt_bad = -1;
-	GamerResult.cirt_good = -1;
+	vangers::legacy::gamer_result().cirt_bad = -1;
+	vangers::legacy::gamer_result().cirt_good = -1;
 
 	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(pb->cycleN));
 	for (int stage = 0; stage < pb->cycleN; ++stage) {
@@ -7356,13 +7329,13 @@ int uvsVanger::sellCirt(void) {
 				tmp_total_good += score.good;
 
 				uvs_aciChangeOneItem(
-					uvsItemTable[UVS_ITEM_TYPE::CIRTAINER]->SteelerTypeFull,
-					uvsItemTable[UVS_ITEM_TYPE::CIRTAINER]->SteelerTypeEmpty,
+					vangers::legacy::item_table()[UVS_ITEM_TYPE::CIRTAINER]->SteelerTypeFull,
+					vangers::legacy::item_table()[UVS_ITEM_TYPE::CIRTAINER]->SteelerTypeEmpty,
 					pi->pos_x,
 					pi->pos_y
 				);
 
-				pa = GGamer;
+				pa = vangers::legacy::g_gamer();
 				while (pa && ((pi->pos_x != pa->pos_x) || (pi->pos_y != pa->pos_y))) {
 					pa = (uvsActInt *)pa->next;
 				}
@@ -7386,17 +7359,17 @@ int uvsVanger::sellCirt(void) {
 	}
 #ifdef _ROAD_
 	if (have_full) {
-		GamerResult.cirt_good = tmp_total_good;
-		GamerResult.cirt_bad = tmp_total_bad;
+		vangers::legacy::gamer_result().cirt_good = tmp_total_good;
+		vangers::legacy::gamer_result().cirt_bad = tmp_total_bad;
 	}
 
 #	ifdef STAND_REPORT
-	stand < "cirt good " <= GamerResult.cirt_good < "  cirt bad " <= GamerResult.cirt_bad < "\n";
+	stand < "cirt good " <= vangers::legacy::gamer_result().cirt_good < "  cirt bad " <= vangers::legacy::gamer_result().cirt_bad < "\n";
 #	endif
 
 #endif
-	if (GamerResult.cirt_good > 0)
-		return GamerResult.cirt_good;
+	if (vangers::legacy::gamer_result().cirt_good > 0)
+		return vangers::legacy::gamer_result().cirt_good;
 	else
 		return 0;
 }
@@ -7407,7 +7380,7 @@ void uvsVanger::_sellCirt_(void) {
 	int tmp_total_good = 0;
 	int tmp_total_bad = 0;
 
-	uvsActInt *pa = GGamer;
+	uvsActInt *pa = vangers::legacy::g_gamer();
 
 	uvsItem *pi;
 
@@ -7417,8 +7390,8 @@ void uvsVanger::_sellCirt_(void) {
 	uvsBunch *pb = Pworld->escT[0]->Pbunch;
 
 	pi = GetItem(Pitem, UVS_ITEM_TYPE::CIRTAINER, 0);
-	GamerResult.cirt_bad = -1;
-	GamerResult.cirt_good = -1;
+	vangers::legacy::gamer_result().cirt_bad = -1;
+	vangers::legacy::gamer_result().cirt_good = -1;
 
 	std::vector<int> stage_dolly_indices(static_cast<std::size_t>(pb->cycleN));
 	for (int stage = 0; stage < pb->cycleN; ++stage) {
@@ -7454,12 +7427,12 @@ void uvsVanger::_sellCirt_(void) {
 	}
 #ifdef _ROAD_
 	if (have_full) {
-		GamerResult.cirt_good = tmp_total_good;
-		GamerResult.cirt_bad = tmp_total_bad;
+		vangers::legacy::gamer_result().cirt_good = tmp_total_good;
+		vangers::legacy::gamer_result().cirt_bad = tmp_total_bad;
 	}
 
 #	ifdef STAND_REPORT
-	stand < "cirt good " <= GamerResult.cirt_good < "  cirt bad " <= GamerResult.cirt_bad < "\n";
+	stand < "cirt good " <= vangers::legacy::gamer_result().cirt_good < "  cirt bad " <= vangers::legacy::gamer_result().cirt_bad < "\n";
 #	endif
 
 #endif
@@ -7520,19 +7493,19 @@ void uvsVanger::checkDolly(void) {
 	uvsItem *pi;
 	pi = GetItem(Pitem, UVS_ITEM_TYPE::CONLARVER, 0);
 
-	GamerResult.dolly = 0;
-	GamerResult.dolly_cycle = -1;
+	vangers::legacy::gamer_result().dolly = 0;
+	vangers::legacy::gamer_result().dolly_cycle = -1;
 	if (!pi || !pi->param1)
 		return;
 
-	GamerResult.dolly = UVS_DOLLY_TYPE::ALIEN;
+	vangers::legacy::gamer_result().dolly = UVS_DOLLY_TYPE::ALIEN;
 	if (Pworld->escTmax) {
 		uvsBunch *pb = Pworld->escT[0]->Pbunch;
 
 		for (i = 0; i < pb->cycleN; i++) {
 			if (pb->cycleTable[i].Pdolly->gIndex == pi->param1) {
-				GamerResult.dolly = UVS_DOLLY_TYPE::OWN;
-				GamerResult.dolly_cycle = i;
+				vangers::legacy::gamer_result().dolly = UVS_DOLLY_TYPE::OWN;
+				vangers::legacy::gamer_result().dolly_cycle = i;
 #ifdef STAND_REPORT
 				stand < "dolly from cycle  " <= i < "\n";
 #endif
@@ -7541,16 +7514,16 @@ void uvsVanger::checkDolly(void) {
 					pi->param1 = 0;
 					pi->param2 = 0;
 
-					GamerResult.luck += 10;
+					vangers::legacy::gamer_result().luck += 10;
 					ShowLuckMessage(10);
-					if (GamerResult.luck > 100)
-						GamerResult.luck = 100;
+					if (vangers::legacy::gamer_result().luck > 100)
+						vangers::legacy::gamer_result().luck = 100;
 
 					SOUND_END_LARVA()
 					//					uvs_aciChangeItem(uvsItemTable[UVS_ITEM_TYPE::CONLARVER] ->
 					// SteelerTypeFull, uvsItemTable[UVS_ITEM_TYPE::CONLARVER] -> SteelerTypeEmpty);
 					uvs_aciKillOneItem(
-						uvsItemTable[UVS_ITEM_TYPE::CONLARVER]->SteelerTypeFull,
+						vangers::legacy::item_table()[UVS_ITEM_TYPE::CONLARVER]->SteelerTypeFull,
 						pi->pos_x,
 						pi->pos_y
 					);
@@ -7568,7 +7541,7 @@ void uvsVanger::checkDolly(void) {
 	} //  end if
 
 #ifdef STAND_REPORT
-	stand < "dolly  " <= GamerResult.dolly < "\n";
+	stand < "dolly  " <= vangers::legacy::gamer_result().dolly < "\n";
 #endif
 }
 
@@ -7577,19 +7550,19 @@ void uvsVanger::_checkDolly_(void) {
 	uvsItem *pi;
 	pi = GetItem(Pitem, UVS_ITEM_TYPE::CONLARVER, 0);
 
-	GamerResult.dolly = 0;
-	GamerResult.dolly_cycle = -1;
+	vangers::legacy::gamer_result().dolly = 0;
+	vangers::legacy::gamer_result().dolly_cycle = -1;
 	if (!pi || !pi->param1)
 		return;
 
-	GamerResult.dolly = UVS_DOLLY_TYPE::ALIEN;
+	vangers::legacy::gamer_result().dolly = UVS_DOLLY_TYPE::ALIEN;
 	if (Pworld->escTmax) {
 		uvsBunch *pb = Pworld->escT[0]->Pbunch;
 
 		for (i = 0; i < pb->cycleN; i++) {
 			if (pb->cycleTable[i].Pdolly->gIndex == pi->param1) {
-				GamerResult.dolly = UVS_DOLLY_TYPE::OWN;
-				GamerResult.dolly_cycle = i;
+				vangers::legacy::gamer_result().dolly = UVS_DOLLY_TYPE::OWN;
+				vangers::legacy::gamer_result().dolly_cycle = i;
 #ifdef STAND_REPORT
 				stand < "dolly from cycle  " <= i < "\n";
 #endif
@@ -7599,7 +7572,7 @@ void uvsVanger::_checkDolly_(void) {
 	} //  end if
 
 #ifdef STAND_REPORT
-	stand < "dolly  " <= GamerResult.dolly < "\n";
+	stand < "dolly  " <= vangers::legacy::gamer_result().dolly < "\n";
 #endif
 }
 
@@ -7683,7 +7656,7 @@ void uvsActInt::load(XStream &fout, int what) {
 	fout > sell_price;
 
 	if ((uvsLoadVersion < 3) && what &&
-		(uvsItemTable[ActInt_to_Item(type)]->type == UVS_ITEM_STATUS::DEVICE)) {
+		(vangers::legacy::item_table()[ActInt_to_Item(type)]->type == UVS_ITEM_STATUS::DEVICE)) {
 		fout > param2;
 		fout > param1;
 	} else {
@@ -7750,7 +7723,7 @@ void FreeFarmer(uvsElement *&pe) {
 		pi = (uvsFlyFarmer *)pe;
 		pe = pe->enext;
 		if (pi->type == UVS_OBJECT::FLY_FARMER) {
-			WorldTable[vangers::legacy::current_world()]->remove_target(
+			vangers::legacy::world_table()[vangers::legacy::current_world()]->remove_target(
 				(uvsTarget *)((uvsFlyFarmer *)pi), UVS_TARGET::FLY_FARMER
 			);
 			//			pi -> delink(pe);
@@ -7873,7 +7846,7 @@ void uvsVanger::homeArrival() {
 		locTimer = LOC_TIME;
 
 		if (!Pescave->GamerVisit) {
-			GamerResult.dominance = vangers::core::VisitDominance(GamerResult.dominance);
+			vangers::legacy::gamer_result().dominance = vangers::core::VisitDominance(vangers::legacy::gamer_result().dominance);
 			ShowDominanceMessage(2);
 		}
 		Pescave->GamerVisit++;
@@ -7993,10 +7966,10 @@ void uvsVanger::spotArrival() {
 		locTimer = LOC_TIME;
 
 		if (plan.gamer_first_visit) {
-			GamerResult.dominance += 2;
+			vangers::legacy::gamer_result().dominance += 2;
 			ShowDominanceMessage(2);
-			if (GamerResult.dominance > 100)
-				GamerResult.dominance = 100;
+			if (vangers::legacy::gamer_result().dominance > 100)
+				vangers::legacy::gamer_result().dominance = 100;
 		}
 		Pspot->GamerVisit++;
 #endif
@@ -8007,7 +7980,7 @@ void uvsVanger::spotArrival() {
 }
 
 void uvsVanger::changeRating(int val) {
-	const bool is_raffa = uvsMechosTable[Pmechos->type]->type == UVS_CAR_TYPE::RAFFA;
+	const bool is_raffa = vangers::legacy::mechos_table()[Pmechos->type]->type == UVS_CAR_TYPE::RAFFA;
 	const vangers::core::RatingResult result =
 		vangers::core::AdvanceRating(rating, val, is_raffa, shape);
 	rating = result.rating;
@@ -8060,7 +8033,7 @@ void uvsVanger::shiftOrders(void) {
 
 void uvsVanger::emuQuant(void) {
 #ifdef _ROAD_
-	if ((vangers::legacy::current_world() == Pworld->gIndex) && uvsKronActive)
+	if ((vangers::legacy::current_world() == Pworld->gIndex) && vangers::legacy::kron_active())
 		return;
 #endif
 
@@ -8087,11 +8060,11 @@ void uvsVanger::KillStatic(void) {
 		return;
 
 	const vangers::core::KillStaticResult result = vangers::core::ApplyKillStatic(
-		GamerResult.dominance, uvsMechosTable[Pmechos->type]->gamer_kill
+		vangers::legacy::gamer_result().dominance, vangers::legacy::mechos_table()[Pmechos->type]->gamer_kill
 	);
-	GamerResult.dominance = result.dominance;
+	vangers::legacy::gamer_result().dominance = result.dominance;
 	ShowDominanceMessage(result.delta);
-	uvsMechosTable[Pmechos->type]->gamer_kill = result.gamer_kill;
+	vangers::legacy::mechos_table()[Pmechos->type]->gamer_kill = result.gamer_kill;
 }
 
 void uvsVanger::destroy(int how) {
@@ -8118,11 +8091,11 @@ void uvsVanger::destroy(int how) {
 	shape = UVS_VANGER_SHAPE::BUNCH_SLAVE;		 // принадлежность "души"
 
 	const int respawn_roll = RND(3);
-	Pworld = WorldTable[vangers::core::ChooseRespawnWorld(
+	Pworld = vangers::legacy::world_table()[vangers::core::ChooseRespawnWorld(
 		respawn_roll,
-		WorldTable[0]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
-		WorldTable[1]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
-		WorldTable[2]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
+		vangers::legacy::world_table()[0]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
+		vangers::legacy::world_table()[1]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE,
+		vangers::legacy::world_table()[2]->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE
 	)];
 
 	Pescave = Pworld->escT[0];
@@ -8269,7 +8242,6 @@ void uvsVanger::emuCheck(void) {
 
 int lastMechos;
 #ifndef _ROAD_
-char *aci_curLocationName = "";
 #endif
 
 void uvsVanger::start_race(void) {
@@ -8284,7 +8256,7 @@ void uvsVanger::start_race(void) {
 	const vangers::core::StartRacePlan plan = vangers::core::PlanStartRace(
 		pg->GameType == UVS_GAME_TYPE::RACE,
 		pg->start != 0,
-		GamerResult.get_weezyk != 0,
+		vangers::legacy::gamer_result().get_weezyk != 0,
 		pg->GoodsTypeBeg == UVS_ITEM_TYPE::WEEZYK
 	);
 	if (plan.set_goods_one)
@@ -8304,92 +8276,92 @@ void uvsVanger::prepare_diagen_statistic(void) {
 	uvsPassagerFromStatistic();
 
 	// GamerResult.get_weezyk = 0;
-	GamerResult.mechos_type = uvsMechosTable[Pmechos->type]->type;
+	vangers::legacy::gamer_result().mechos_type = vangers::legacy::mechos_table()[Pmechos->type]->type;
 
-	GamerResult.eleech = ItemCount(Pitem, UVS_ITEM_TYPE::ELEECH);
+	vangers::legacy::gamer_result().eleech = ItemCount(Pitem, UVS_ITEM_TYPE::ELEECH);
 
-	nymbos = GamerResult.nymbos;
-	phlegma = GamerResult.phlegma;
-	heroin = GamerResult.heroin;
-	shrub = GamerResult.shrub;
-	poponka = GamerResult.poponka;
-	toxick = GamerResult.toxick;
+	nymbos = vangers::legacy::gamer_result().nymbos;
+	phlegma = vangers::legacy::gamer_result().phlegma;
+	heroin = vangers::legacy::gamer_result().heroin;
+	shrub = vangers::legacy::gamer_result().shrub;
+	poponka = vangers::legacy::gamer_result().poponka;
+	toxick = vangers::legacy::gamer_result().toxick;
 
-	GamerResult.eleepod = ItemCount(Pitem, UVS_ITEM_TYPE::ELEEPOD);
-	GamerResult.beeboorat = ItemCount(Pitem, UVS_ITEM_TYPE::BEEBOORAT);
-	GamerResult.zeex = ItemCount(Pitem, UVS_ITEM_TYPE::ZEEX);
+	vangers::legacy::gamer_result().eleepod = ItemCount(Pitem, UVS_ITEM_TYPE::ELEEPOD);
+	vangers::legacy::gamer_result().beeboorat = ItemCount(Pitem, UVS_ITEM_TYPE::BEEBOORAT);
+	vangers::legacy::gamer_result().zeex = ItemCount(Pitem, UVS_ITEM_TYPE::ZEEX);
 
-	GamerResult.nymbos = ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
-	GamerResult.phlegma = ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
-	GamerResult.heroin = ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
-	GamerResult.shrub = ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
-	GamerResult.poponka = ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
-	GamerResult.toxick = ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
+	vangers::legacy::gamer_result().nymbos = ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
+	vangers::legacy::gamer_result().phlegma = ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
+	vangers::legacy::gamer_result().heroin = ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
+	vangers::legacy::gamer_result().shrub = ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
+	vangers::legacy::gamer_result().poponka = ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
+	vangers::legacy::gamer_result().toxick = ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
 
-	GamerResult.unik_poponka = uvsPoponkaIDON(Pitem);
+	vangers::legacy::gamer_result().unik_poponka = uvsPoponkaIDON(Pitem);
 
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA) {
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA) {
 		const auto apply_sneak = [](int current, int previous) {
 			const vangers::core::SneakLoss result = vangers::core::ApplySneakLoss(
-				my_player_body.MechosomaStat.SneakCount,
-				my_player_body.MechosomaStat.LostCount,
+				vangers::legacy::my_player_body().MechosomaStat.SneakCount,
+				vangers::legacy::my_player_body().MechosomaStat.LostCount,
 				current,
 				previous
 			);
-			my_player_body.MechosomaStat.SneakCount = result.sneak;
-			my_player_body.MechosomaStat.LostCount = result.lost;
+			vangers::legacy::my_player_body().MechosomaStat.SneakCount = result.sneak;
+			vangers::legacy::my_player_body().MechosomaStat.LostCount = result.lost;
 		};
-		apply_sneak(GamerResult.nymbos, nymbos);
-		apply_sneak(GamerResult.phlegma, phlegma);
-		apply_sneak(GamerResult.heroin, heroin);
-		apply_sneak(GamerResult.shrub, shrub);
-		apply_sneak(GamerResult.poponka, poponka);
-		apply_sneak(GamerResult.toxick, toxick);
+		apply_sneak(vangers::legacy::gamer_result().nymbos, nymbos);
+		apply_sneak(vangers::legacy::gamer_result().phlegma, phlegma);
+		apply_sneak(vangers::legacy::gamer_result().heroin, heroin);
+		apply_sneak(vangers::legacy::gamer_result().shrub, shrub);
+		apply_sneak(vangers::legacy::gamer_result().poponka, poponka);
+		apply_sneak(vangers::legacy::gamer_result().toxick, toxick);
 
 		NetStatisticUpdate(NET_STATISTICS_CHECKPOINT);
-		send_player_body(my_player_body);
+		send_player_body(vangers::legacy::my_player_body());
 	}
 
-	GamerResult.pipetka = ItemCount(Pitem, UVS_ITEM_TYPE::PIPETKA, 1);
-	GamerResult.kernoboo = ItemCount(Pitem, UVS_ITEM_TYPE::KERNOBOO, 1);
-	GamerResult.weezyk = ItemCount(Pitem, UVS_ITEM_TYPE::WEEZYK);
-	GamerResult.rubbox = ItemCount(Pitem, UVS_ITEM_TYPE::RUBBOX);
+	vangers::legacy::gamer_result().pipetka = ItemCount(Pitem, UVS_ITEM_TYPE::PIPETKA, 1);
+	vangers::legacy::gamer_result().kernoboo = ItemCount(Pitem, UVS_ITEM_TYPE::KERNOBOO, 1);
+	vangers::legacy::gamer_result().weezyk = ItemCount(Pitem, UVS_ITEM_TYPE::WEEZYK);
+	vangers::legacy::gamer_result().rubbox = ItemCount(Pitem, UVS_ITEM_TYPE::RUBBOX);
 
-	GamerResult.dead_eleech_now = ItemCount(Pitem, UVS_ITEM_TYPE::DEAD_ELEECH);
+	vangers::legacy::gamer_result().dead_eleech_now = ItemCount(Pitem, UVS_ITEM_TYPE::DEAD_ELEECH);
 
-	GamerResult.boot_sector = ItemCount(Pitem, UVS_ITEM_TYPE::SECTOR);
-	GamerResult.peelot = ItemCount(Pitem, UVS_ITEM_TYPE::PEELOT);
-	GamerResult.spummy = ItemCount(Pitem, UVS_ITEM_TYPE::SPUMMY);
-	GamerResult.fun83 = ItemCount(Pitem, UVS_ITEM_TYPE::FUNCTION83);
+	vangers::legacy::gamer_result().boot_sector = ItemCount(Pitem, UVS_ITEM_TYPE::SECTOR);
+	vangers::legacy::gamer_result().peelot = ItemCount(Pitem, UVS_ITEM_TYPE::PEELOT);
+	vangers::legacy::gamer_result().spummy = ItemCount(Pitem, UVS_ITEM_TYPE::SPUMMY);
+	vangers::legacy::gamer_result().fun83 = ItemCount(Pitem, UVS_ITEM_TYPE::FUNCTION83);
 
-	GamerResult.mechanic_messiah = ItemCount(Pitem, UVS_ITEM_TYPE::MECHANIC_MESSIAH);
-	GamerResult.protractor = ItemCount(Pitem, UVS_ITEM_TYPE::PROTRACTOR);
-	GamerResult.leepuringa = ItemCount(Pitem, UVS_ITEM_TYPE::LEEPURINGA);
-	GamerResult.palochka = ItemCount(Pitem, UVS_ITEM_TYPE::PALOCHKA);
-	GamerResult.pipka = ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA);
-	GamerResult.nobool = ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL);
-	GamerResult.boorawchick = ItemCount(Pitem, UVS_ITEM_TYPE::BOORAWCHICK);
-	GamerResult.pereponka = ItemCount(Pitem, UVS_ITEM_TYPE::PEREPONKA);
-	GamerResult.zeefick = ItemCount(Pitem, UVS_ITEM_TYPE::ZEEFICK);
+	vangers::legacy::gamer_result().mechanic_messiah = ItemCount(Pitem, UVS_ITEM_TYPE::MECHANIC_MESSIAH);
+	vangers::legacy::gamer_result().protractor = ItemCount(Pitem, UVS_ITEM_TYPE::PROTRACTOR);
+	vangers::legacy::gamer_result().leepuringa = ItemCount(Pitem, UVS_ITEM_TYPE::LEEPURINGA);
+	vangers::legacy::gamer_result().palochka = ItemCount(Pitem, UVS_ITEM_TYPE::PALOCHKA);
+	vangers::legacy::gamer_result().pipka = ItemCount(Pitem, UVS_ITEM_TYPE::PIPKA);
+	vangers::legacy::gamer_result().nobool = ItemCount(Pitem, UVS_ITEM_TYPE::NOBOOL);
+	vangers::legacy::gamer_result().boorawchick = ItemCount(Pitem, UVS_ITEM_TYPE::BOORAWCHICK);
+	vangers::legacy::gamer_result().pereponka = ItemCount(Pitem, UVS_ITEM_TYPE::PEREPONKA);
+	vangers::legacy::gamer_result().zeefick = ItemCount(Pitem, UVS_ITEM_TYPE::ZEEFICK);
 
-	GamerResult.thief_leepuringa = uvsReturnTreasureStatus(UVS_ITEM_TYPE::LEEPURINGA);
-	GamerResult.thief_palochka = uvsReturnTreasureStatus(UVS_ITEM_TYPE::PALOCHKA);
-	GamerResult.thief_pipka = uvsReturnTreasureStatus(UVS_ITEM_TYPE::PIPKA);
-	GamerResult.thief_nobool = uvsReturnTreasureStatus(UVS_ITEM_TYPE::NOBOOL);
-	GamerResult.thief_boorawchick = uvsReturnTreasureStatus(UVS_ITEM_TYPE::BOORAWCHICK);
-	GamerResult.thief_pereponka = uvsReturnTreasureStatus(UVS_ITEM_TYPE::PEREPONKA);
-	GamerResult.thief_zeefick = uvsReturnTreasureStatus(UVS_ITEM_TYPE::ZEEFICK);
+	vangers::legacy::gamer_result().thief_leepuringa = uvsReturnTreasureStatus(UVS_ITEM_TYPE::LEEPURINGA);
+	vangers::legacy::gamer_result().thief_palochka = uvsReturnTreasureStatus(UVS_ITEM_TYPE::PALOCHKA);
+	vangers::legacy::gamer_result().thief_pipka = uvsReturnTreasureStatus(UVS_ITEM_TYPE::PIPKA);
+	vangers::legacy::gamer_result().thief_nobool = uvsReturnTreasureStatus(UVS_ITEM_TYPE::NOBOOL);
+	vangers::legacy::gamer_result().thief_boorawchick = uvsReturnTreasureStatus(UVS_ITEM_TYPE::BOORAWCHICK);
+	vangers::legacy::gamer_result().thief_pereponka = uvsReturnTreasureStatus(UVS_ITEM_TYPE::PEREPONKA);
+	vangers::legacy::gamer_result().thief_zeefick = uvsReturnTreasureStatus(UVS_ITEM_TYPE::ZEEFICK);
 
 #ifdef STAND_REPORT
-	stand < "statistic:lucl " <= (GamerResult.luck + GamerResult.add_luck) < " dominionce " <=
-		(GamerResult.dominance + GamerResult.add_dominance) < "\n";
-	stand < "statistic: nimbos " <= GamerResult.nymbos_total < " phlegma " <=
-		GamerResult.phlegma_total < "\n";
-	stand < "statistic: heroin " <= GamerResult.heroin_total < " shrub " <=
-		GamerResult.shrub_total < "\n";
-	stand < "statistic: poponka " <= GamerResult.poponka_total < " toxick " <=
-		GamerResult.toxick_total < " dead eleech " <= GamerResult.dead_eleech_now < " mechos " <=
-		GamerResult.mechos_variant < "  \n";
+	stand < "statistic:lucl " <= (vangers::legacy::gamer_result().luck + vangers::legacy::gamer_result().add_luck) < " dominionce " <=
+		(vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance) < "\n";
+	stand < "statistic: nimbos " <= vangers::legacy::gamer_result().nymbos_total < " phlegma " <=
+		vangers::legacy::gamer_result().phlegma_total < "\n";
+	stand < "statistic: heroin " <= vangers::legacy::gamer_result().heroin_total < " shrub " <=
+		vangers::legacy::gamer_result().shrub_total < "\n";
+	stand < "statistic: poponka " <= vangers::legacy::gamer_result().poponka_total < " toxick " <=
+		vangers::legacy::gamer_result().toxick_total < " dead eleech " <= vangers::legacy::gamer_result().dead_eleech_now < " mechos " <=
+		vangers::legacy::gamer_result().mechos_variant < "  \n";
 #endif
 
 	_checkDolly_();
@@ -8397,33 +8369,33 @@ void uvsVanger::prepare_diagen_statistic(void) {
 }
 
 void uvsVanger::prepare_shop(int how) {
-	uvsGamerWaitGame = 0;
-	uvsCurrentWorldUnableBefore = uvsCurrentWorldUnable;
+	vangers::legacy::gamer_wait_game() = 0;
+	uvsCurrentWorldUnableBefore = vangers::legacy::current_world_unable();
 	uvsTownName = NULL;
 
 	EffectsOff();
 
 	if (Pescave) {
-		aci_curLocationName = Pescave->name;
-		uvsBunchNumber = Pescave->Pbunch->biosNindex;
+		vangers::legacy::cur_location_name() = Pescave->name;
+		vangers::legacy::bunch_number() = Pescave->Pbunch->biosNindex;
 	} else
-		aci_curLocationName = Pspot->name;
+		vangers::legacy::cur_location_name() = Pspot->name;
 
 	uvsGoodsON =
-		vangers::core::ShouldRefreshShopGoods(!strcmp(uvsLastEscaveName, aci_curLocationName)) ? 1
+		vangers::core::ShouldRefreshShopGoods(!strcmp(uvsLastEscaveName, vangers::legacy::cur_location_name())) ? 1
 																							   : 0;
 
-	uvsLastEscaveName = aci_curLocationName;
+	uvsLastEscaveName = vangers::legacy::cur_location_name();
 
 	if (!how)
 		return;
 
-	GGamerMechos = GGamer = GMechos = GItem = NULL;
+	vangers::legacy::g_gamer_mechos() = vangers::legacy::g_gamer() = vangers::legacy::g_mechos() = vangers::legacy::g_item() = NULL;
 	lastMechos = Pmechos->type;
 
 	prepare_diagen_statistic();
 
-	dgD->checkSession(aci_curLocationName); // rname - имя эскейва
+	dgD->checkSession(vangers::legacy::cur_location_name()); // rname - имя эскейва
 
 	if (!dgAbortStatus)
 		checkDolly();
@@ -8432,7 +8404,7 @@ void uvsVanger::prepare_shop(int how) {
 #ifdef _ROAD_
 		Pescave->Pshop->locked = 1;
 		Pescave->add_goods_to_shop();
-		Pescave->Pshop->prepare_list_for_ActInt(GMechos, GItem, 1);
+		Pescave->Pshop->prepare_list_for_ActInt(vangers::legacy::g_mechos(), vangers::legacy::g_item(), 1);
 
 		uvsItem *pi = GetItem(Pitem, ((uvsItem *)Pescave->Pitem)->type, 0);
 
@@ -8440,12 +8412,12 @@ void uvsVanger::prepare_shop(int how) {
 			if (vangers::core::TreasureDeliveryRewarded(((uvsItem *)Pescave->Pitem)->param1)) {
 				aciUpdateCurCredits(
 					aciGetCurCredits() +
-					Pescave->Pshop->Price[((uvsItem *)Pescave->Pitem)->type + MAX_ITEM_TYPE]
+					Pescave->Pshop->Price[((uvsItem *)Pescave->Pitem)->type + vangers::legacy::max_item_type()]
 				);
 
 				ShowDominanceMessage(5);
-				GamerResult.dominance =
-					vangers::core::DeliveryDominanceBonus(GamerResult.dominance);
+				vangers::legacy::gamer_result().dominance =
+					vangers::core::DeliveryDominanceBonus(vangers::legacy::gamer_result().dominance);
 			}
 
 			uvs_aciKillItem(uvsSetItemType(pi->type, 0, -1));
@@ -8456,9 +8428,9 @@ void uvsVanger::prepare_shop(int how) {
 		}
 //			GamerResult.beeb = aciCurCredits;
 #endif
-		prepare_list_for_ActInt(GGamer, GGamerMechos, Pescave->Pshop, 1);
+		prepare_list_for_ActInt(vangers::legacy::g_gamer(), vangers::legacy::g_gamer_mechos(), Pescave->Pshop, 1);
 #ifdef STAND_REPORT
-		stand < ConTimer.GetTime() < " GAMER arrival to " < aci_curLocationName < " -> " <=
+		stand < vangers::legacy::con_timer().GetTime() < " GAMER arrival to " < vangers::legacy::cur_location_name() < " -> " <=
 			Pescave->GamerVisit < " \n";
 #endif
 	} else {
@@ -8468,7 +8440,7 @@ void uvsVanger::prepare_shop(int how) {
 		if (Pspot->Pshop) {
 			Pspot->Pshop->locked = 1;
 			Pspot->add_goods_to_shop();
-			Pspot->Pshop->prepare_list_for_ActInt(GMechos, GItem, 0);
+			Pspot->Pshop->prepare_list_for_ActInt(vangers::legacy::g_mechos(), vangers::legacy::g_item(), 0);
 
 			uvsItem *pi = GetItem(Pitem, ((uvsItem *)Pspot->Pitem)->type, 0);
 
@@ -8481,12 +8453,12 @@ void uvsVanger::prepare_shop(int how) {
 				if (vangers::core::TreasureDeliveryRewarded(((uvsItem *)Pspot->Pitem)->param1)) {
 					aciUpdateCurCredits(
 						aciGetCurCredits() +
-						Pspot->Pshop->Price[((uvsItem *)Pspot->Pitem)->type + MAX_ITEM_TYPE]
+						Pspot->Pshop->Price[((uvsItem *)Pspot->Pitem)->type + vangers::legacy::max_item_type()]
 					);
 
 					ShowDominanceMessage(5);
-					GamerResult.dominance =
-						vangers::core::DeliveryDominanceBonus(GamerResult.dominance);
+					vangers::legacy::gamer_result().dominance =
+						vangers::core::DeliveryDominanceBonus(vangers::legacy::gamer_result().dominance);
 				}
 
 				uvs_aciKillItem(uvsSetItemType(pi->type, 0, -1));
@@ -8496,26 +8468,26 @@ void uvsVanger::prepare_shop(int how) {
 				((uvsItem *)Pspot->Pitem)->param1 = vangers::core::TreasureNone;
 			}
 		}
-		prepare_list_for_ActInt(GGamer, GGamerMechos, Pspot->Pshop, 0);
+		prepare_list_for_ActInt(vangers::legacy::g_gamer(), vangers::legacy::g_gamer_mechos(), Pspot->Pshop, 0);
 #ifdef STAND_REPORT
-		stand < ConTimer.GetTime() < " GAMER arrival to " < aci_curLocationName < " -> " <=
+		stand < vangers::legacy::con_timer().GetTime() < " GAMER arrival to " < vangers::legacy::cur_location_name() < " -> " <=
 			Pspot->GamerVisit < " \n";
 #endif
 	}
 
 	if (thief_on_world()) {
-		if (GamerResult.theif_on_world)
-			GamerResult.theif = 0;
+		if (vangers::legacy::gamer_result().theif_on_world)
+			vangers::legacy::gamer_result().theif = 0;
 		else {
-			GamerResult.theif = 1;
-			GamerResult.theif_on_world = 1;
+			vangers::legacy::gamer_result().theif = 1;
+			vangers::legacy::gamer_result().theif_on_world = 1;
 		}
 	} else {
-		GamerResult.theif_on_world = 0;
+		vangers::legacy::gamer_result().theif_on_world = 0;
 	}
 
 #ifdef STAND_REPORT
-	if (GamerResult.theif_on_world)
+	if (vangers::legacy::gamer_result().theif_on_world)
 		stand < "thief on the world\n";
 #endif
 }
@@ -8573,14 +8545,14 @@ void uvsVanger::get_shop(int how) {
 	uvsItem *pi = NULL;
 
 	if (Pescave) {
-		Pescave->Pshop->get_list_from_ActInt(GMechos, GItem);
+		Pescave->Pshop->get_list_from_ActInt(vangers::legacy::g_mechos(), vangers::legacy::g_item());
 		Pescave->Pshop->locked = 0;
 		pt = Pescave->Pgood;
 
 		Pescave->lastTabuTaskGood = Pescave->TabuTaskGood;
 
-		if (vangers::legacy::network_on() && my_server_data.GameType == MUSTODONT) {
-			UnicumON = Pescave->Pshop->FindMechos(uvsUnikumeMechos);
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MUSTODONT) {
+			UnicumON = Pescave->Pshop->FindMechos(vangers::legacy::unikume_mechos());
 		}
 
 		pi = GetItem(Pescave->Pshop->Pitem, ((uvsItem *)Pescave->Pitem)->type, 0);
@@ -8595,22 +8567,22 @@ void uvsVanger::get_shop(int how) {
 		if (pi) {
 			pi->delink(Pescave->Pshop->Pitem);
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime() < "BOORAWCHICK go home\n";
+			stand < vangers::legacy::con_timer().GetTime() < "BOORAWCHICK go home\n";
 #endif
 			delete pi;
 
-			((uvsItem *)WorldTable[1]->escT[0]->Pitem)->param1 = uvsTreasureInWait;
+			((uvsItem *)vangers::legacy::world_table()[1]->escT[0]->Pitem)->param1 = uvsTreasureInWait;
 		}
 
 	} else if (Pspot->Pshop) {
-		Pspot->Pshop->get_list_from_ActInt(GMechos, GItem);
+		Pspot->Pshop->get_list_from_ActInt(vangers::legacy::g_mechos(), vangers::legacy::g_item());
 		Pspot->Pshop->locked = 0;
 		pt = Pspot->Pgood;
 
 		Pspot->lastTabuTaskGood = Pspot->TabuTaskGood;
 
-		if (vangers::legacy::network_on() && my_server_data.GameType == MUSTODONT) {
-			UnicumON = Pspot->Pshop->FindMechos(uvsUnikumeMechos);
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MUSTODONT) {
+			UnicumON = Pspot->Pshop->FindMechos(vangers::legacy::unikume_mechos());
 		}
 
 		pi = GetItem(Pspot->Pshop->Pitem, ((uvsItem *)Pspot->Pitem)->type, 0);
@@ -8626,266 +8598,266 @@ void uvsVanger::get_shop(int how) {
 			pi->delink(Pspot->Pshop->Pitem);
 			delete pi;
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime() < "BOORAWCHICK go home\n";
+			stand < vangers::legacy::con_timer().GetTime() < "BOORAWCHICK go home\n";
 #endif
-			((uvsItem *)WorldTable[1]->escT[0]->Pitem)->param1 = uvsTreasureInWait;
+			((uvsItem *)vangers::legacy::world_table()[1]->escT[0]->Pitem)->param1 = uvsTreasureInWait;
 		}
 	}
 
-	get_list_from_ActInt(GGamer, GGamerMechos);
+	get_list_from_ActInt(vangers::legacy::g_gamer(), vangers::legacy::g_gamer_mechos());
 
-	count = GamerResult.nymbos - ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
-	GamerResult.nymbos = ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pescave &&
+	count = vangers::legacy::gamer_result().nymbos - ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
+	vangers::legacy::gamer_result().nymbos = ItemCount(Pitem, UVS_ITEM_TYPE::NYMBOS);
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "Podish") == 0) {
-		GamerResult.nymbos_buy =
-			vangers::core::ClampBuyCounter(GamerResult.nymbos_buy, count, uvsQuantity);
+		vangers::legacy::gamer_result().nymbos_buy =
+			vangers::core::ClampBuyCounter(vangers::legacy::gamer_result().nymbos_buy, count, vangers::legacy::quantity());
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::NYMBOS) {
-				GamerResult.nymbos_total += count;
-				GamerResult.nymbos_bonus = vangers::core::NextGoodsBonus(
-					GamerResult.nymbos_total, GamerResult.nymbos_bonus
+				vangers::legacy::gamer_result().nymbos_total += count;
+				vangers::legacy::gamer_result().nymbos_bonus = vangers::core::NextGoodsBonus(
+					vangers::legacy::gamer_result().nymbos_total, vangers::legacy::gamer_result().nymbos_bonus
 				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
 		} //  end while
 
-		if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pspot &&
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pspot &&
 			strcmp(Pspot->name, "Incubator") == 0) {
-			my_player_body.MechosomaStat.ItemCount1 += count;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount1 += count;
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	count = GamerResult.phlegma - ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
-	GamerResult.phlegma = ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pspot &&
+	count = vangers::legacy::gamer_result().phlegma - ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
+	vangers::legacy::gamer_result().phlegma = ItemCount(Pitem, UVS_ITEM_TYPE::PHLEGMA);
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pspot &&
 		strcmp(Pspot->name, "Incubator") == 0) {
-		GamerResult.phlegma_buy =
-			vangers::core::ClampBuyCounter(GamerResult.phlegma_buy, count, uvsQuantity);
+		vangers::legacy::gamer_result().phlegma_buy =
+			vangers::core::ClampBuyCounter(vangers::legacy::gamer_result().phlegma_buy, count, vangers::legacy::quantity());
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::PHLEGMA) {
-				GamerResult.phlegma_total += count;
-				GamerResult.phlegma_bonus = vangers::core::NextGoodsBonus(
-					GamerResult.phlegma_total, GamerResult.phlegma_bonus
+				vangers::legacy::gamer_result().phlegma_total += count;
+				vangers::legacy::gamer_result().phlegma_bonus = vangers::core::NextGoodsBonus(
+					vangers::legacy::gamer_result().phlegma_total, vangers::legacy::gamer_result().phlegma_bonus
 				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
 		} //  end while
-		if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pescave &&
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pescave &&
 			strcmp(Pescave->name, "Podish") == 0) {
-			my_player_body.MechosomaStat.ItemCount2 += count;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount2 += count;
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	count = GamerResult.heroin - ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
-	GamerResult.heroin = ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pescave &&
+	count = vangers::legacy::gamer_result().heroin - ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
+	vangers::legacy::gamer_result().heroin = ItemCount(Pitem, UVS_ITEM_TYPE::HEROIN);
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "VigBoo") == 0) {
-		GamerResult.heroin_buy =
-			vangers::core::ClampBuyCounter(GamerResult.heroin_buy, count, uvsQuantity);
+		vangers::legacy::gamer_result().heroin_buy =
+			vangers::core::ClampBuyCounter(vangers::legacy::gamer_result().heroin_buy, count, vangers::legacy::quantity());
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::HEROIN) {
-				GamerResult.heroin_total += count;
-				GamerResult.heroin_bonus = vangers::core::NextGoodsBonus(
-					GamerResult.heroin_total, GamerResult.heroin_bonus
+				vangers::legacy::gamer_result().heroin_total += count;
+				vangers::legacy::gamer_result().heroin_bonus = vangers::core::NextGoodsBonus(
+					vangers::legacy::gamer_result().heroin_total, vangers::legacy::gamer_result().heroin_bonus
 				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
 		} //  end while
-		if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pspot &&
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pspot &&
 			strcmp(Pspot->name, "Lampasso") == 0) {
-			my_player_body.MechosomaStat.ItemCount1 += count;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount1 += count;
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	count = GamerResult.shrub - ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
-	GamerResult.shrub = ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pescave &&
+	count = vangers::legacy::gamer_result().shrub - ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
+	vangers::legacy::gamer_result().shrub = ItemCount(Pitem, UVS_ITEM_TYPE::SHRUB);
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "VigBoo") == 0) {
-		GamerResult.shrub_buy =
-			vangers::core::ClampBuyCounter(GamerResult.shrub_buy, count, uvsQuantity);
+		vangers::legacy::gamer_result().shrub_buy =
+			vangers::core::ClampBuyCounter(vangers::legacy::gamer_result().shrub_buy, count, vangers::legacy::quantity());
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::SHRUB) {
-				GamerResult.shrub_total += count;
-				GamerResult.shrub_bonus =
-					vangers::core::NextGoodsBonus(GamerResult.shrub_total, GamerResult.shrub_bonus);
+				vangers::legacy::gamer_result().shrub_total += count;
+				vangers::legacy::gamer_result().shrub_bonus =
+					vangers::core::NextGoodsBonus(vangers::legacy::gamer_result().shrub_total, vangers::legacy::gamer_result().shrub_bonus);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
 		} //  end while
-		if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pspot &&
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pspot &&
 			strcmp(Pspot->name, "Ogorod") == 0) {
-			my_player_body.MechosomaStat.ItemCount2 += count;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount2 += count;
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	count = GamerResult.poponka - ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
-	GamerResult.poponka = ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pescave &&
+	count = vangers::legacy::gamer_result().poponka - ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
+	vangers::legacy::gamer_result().poponka = ItemCount(Pitem, UVS_ITEM_TYPE::POPONKA);
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pescave &&
 		strcmp(Pescave->name, "ZeePa") == 0) {
-		GamerResult.poponka_buy =
-			vangers::core::ClampBuyCounter(GamerResult.poponka_buy, count, uvsQuantity);
+		vangers::legacy::gamer_result().poponka_buy =
+			vangers::core::ClampBuyCounter(vangers::legacy::gamer_result().poponka_buy, count, vangers::legacy::quantity());
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::POPONKA) {
-				GamerResult.poponka_total += count;
-				GamerResult.poponka_bonus = vangers::core::NextGoodsBonus(
-					GamerResult.poponka_total, GamerResult.poponka_bonus
+				vangers::legacy::gamer_result().poponka_total += count;
+				vangers::legacy::gamer_result().poponka_bonus = vangers::core::NextGoodsBonus(
+					vangers::legacy::gamer_result().poponka_total, vangers::legacy::gamer_result().poponka_bonus
 				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
 		} //  end while
-		if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pspot &&
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pspot &&
 			strcmp(Pspot->name, "B-Zone") == 0) {
-			my_player_body.MechosomaStat.ItemCount1 += count;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount1 += count;
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	count = GamerResult.toxick - ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
-	GamerResult.toxick = ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pspot &&
+	count = vangers::legacy::gamer_result().toxick - ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
+	vangers::legacy::gamer_result().toxick = ItemCount(Pitem, UVS_ITEM_TYPE::TOXICK);
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pspot &&
 		strcmp(Pspot->name, "B-Zone") == 0) {
-		GamerResult.toxick_buy =
-			vangers::core::ClampBuyCounter(GamerResult.toxick_buy, count, uvsQuantity);
+		vangers::legacy::gamer_result().toxick_buy =
+			vangers::core::ClampBuyCounter(vangers::legacy::gamer_result().toxick_buy, count, vangers::legacy::quantity());
 	}
 	if (count > 0) {
 		uvsTradeItem *pl = (uvsTradeItem *)pt;
 		while (pl) {
 			if (pl->type == UVS_ITEM_TYPE::TOXICK) {
-				GamerResult.toxick_total += count;
-				GamerResult.toxick_bonus = vangers::core::NextGoodsBonus(
-					GamerResult.toxick_total, GamerResult.toxick_bonus
+				vangers::legacy::gamer_result().toxick_total += count;
+				vangers::legacy::gamer_result().toxick_bonus = vangers::core::NextGoodsBonus(
+					vangers::legacy::gamer_result().toxick_total, vangers::legacy::gamer_result().toxick_bonus
 				);
 				break;
 			}
 			pl = (uvsTradeItem *)pl->next;
 		} //  end while
-		if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA && Pescave &&
+		if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA && Pescave &&
 			strcmp(Pescave->name, "ZeePa") == 0) {
-			my_player_body.MechosomaStat.ItemCount2 += count;
-			send_player_body(my_player_body);
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount2 += count;
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	if (vangers::legacy::network_on() && my_server_data.GameType == MECHOSOMA) {
-		if (my_player_body.MechosomaStat.ItemCount2 >= my_server_data.Mechosoma.ProductQuantity2 &&
-			my_player_body.MechosomaStat.ItemCount1 >= my_server_data.Mechosoma.ProductQuantity1) {
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MECHOSOMA) {
+		if (vangers::legacy::my_player_body().MechosomaStat.ItemCount2 >= vangers::legacy::my_server_data().Mechosoma.ProductQuantity2 &&
+			vangers::legacy::my_player_body().MechosomaStat.ItemCount1 >= vangers::legacy::my_server_data().Mechosoma.ProductQuantity1) {
 			time_t _t_;
 			time(&_t_);
 
-			my_player_body.MechosomaStat.MaxTransitTime = _t_ - uvsFirstTime;
-			GameOverID = GAME_OVER_NETWORK;
+			vangers::legacy::my_player_body().MechosomaStat.MaxTransitTime = _t_ - uvsFirstTime;
+			vangers::legacy::game_over_id() = GAME_OVER_NETWORK;
 			vangers::legacy::game_quant_return_value() = RTO_LOADING3_ID;
-			send_player_body(my_player_body);
+			send_player_body(vangers::legacy::my_player_body());
 		}
 	}
 
-	if (vangers::legacy::network_on() && my_server_data.GameType == MUSTODONT) {
-		if (UnicumON && !my_player_body.MustodontStat.BodyTime) {
+	if (vangers::legacy::network_on() && vangers::legacy::my_server_data().GameType == MUSTODONT) {
+		if (UnicumON && !vangers::legacy::my_player_body().MustodontStat.BodyTime) {
 			time_t _t_;
 			time(&_t_);
-			my_player_body.MustodontStat.BodyTime = _t_ - uvsFirstTime;
+			vangers::legacy::my_player_body().MustodontStat.BodyTime = _t_ - uvsFirstTime;
 		}
 
-		if (uvsMechosTable[uvsUnikumeMechos]->constractor &&
-			!my_player_body.MustodontStat.PartTime1) {
+		if (vangers::legacy::mechos_table()[vangers::legacy::unikume_mechos()]->constractor &&
+			!vangers::legacy::my_player_body().MustodontStat.PartTime1) {
 			time_t _t_;
 			time(&_t_);
-			my_player_body.MustodontStat.PartTime1 = _t_ - uvsFirstTime;
+			vangers::legacy::my_player_body().MustodontStat.PartTime1 = _t_ - uvsFirstTime;
 		}
 
-		if ((uvsMechosTable[uvsUnikumeMechos]->constractor == 3) &&
-			!my_player_body.MustodontStat.PartTime2) {
+		if ((vangers::legacy::mechos_table()[vangers::legacy::unikume_mechos()]->constractor == 3) &&
+			!vangers::legacy::my_player_body().MustodontStat.PartTime2) {
 			time_t _t_;
 			time(&_t_);
-			my_player_body.MustodontStat.PartTime2 = _t_ - uvsFirstTime;
-			my_player_body.MustodontStat.MakeTime = _t_ - uvsFirstTime;
+			vangers::legacy::my_player_body().MustodontStat.PartTime2 = _t_ - uvsFirstTime;
+			vangers::legacy::my_player_body().MustodontStat.MakeTime = _t_ - uvsFirstTime;
 		}
 	}
 
-	if (!GamerResult.leepuringa) {
-		GamerResult.leepuringa = ItemCount(Pitem, UVS_ITEM_TYPE::LEEPURINGA);
+	if (!vangers::legacy::gamer_result().leepuringa) {
+		vangers::legacy::gamer_result().leepuringa = ItemCount(Pitem, UVS_ITEM_TYPE::LEEPURINGA);
 
-		if (GamerResult.leepuringa) {
-			GamerResult.add_luck += 50;
+		if (vangers::legacy::gamer_result().leepuringa) {
+			vangers::legacy::gamer_result().add_luck += 50;
 			ShowLuckMessage(50);
 		}
 	} else {
-		GamerResult.leepuringa = ItemCount(Pitem, UVS_ITEM_TYPE::LEEPURINGA);
+		vangers::legacy::gamer_result().leepuringa = ItemCount(Pitem, UVS_ITEM_TYPE::LEEPURINGA);
 
-		if (!GamerResult.leepuringa) {
-			GamerResult.add_luck -= 50;
+		if (!vangers::legacy::gamer_result().leepuringa) {
+			vangers::legacy::gamer_result().add_luck -= 50;
 			ShowLuckMessage(-50);
 		}
 	}
 
-	if (!GamerResult.mechanic_messiah) {
-		GamerResult.mechanic_messiah = ItemCount(Pitem, UVS_ITEM_TYPE::MECHANIC_MESSIAH);
+	if (!vangers::legacy::gamer_result().mechanic_messiah) {
+		vangers::legacy::gamer_result().mechanic_messiah = ItemCount(Pitem, UVS_ITEM_TYPE::MECHANIC_MESSIAH);
 
-		if (GamerResult.mechanic_messiah) {
-			GamerResult.add_dominance += 20;
+		if (vangers::legacy::gamer_result().mechanic_messiah) {
+			vangers::legacy::gamer_result().add_dominance += 20;
 			ShowDominanceMessage(20);
 		}
 	} else {
-		GamerResult.mechanic_messiah = ItemCount(Pitem, UVS_ITEM_TYPE::MECHANIC_MESSIAH);
+		vangers::legacy::gamer_result().mechanic_messiah = ItemCount(Pitem, UVS_ITEM_TYPE::MECHANIC_MESSIAH);
 
-		if (!GamerResult.mechanic_messiah) {
-			GamerResult.add_dominance -= 20;
+		if (!vangers::legacy::gamer_result().mechanic_messiah) {
+			vangers::legacy::gamer_result().add_dominance -= 20;
 			ShowDominanceMessage(-20);
 		}
 	}
 
-	if (!GamerResult.protractor) {
-		GamerResult.protractor = ItemCount(Pitem, UVS_ITEM_TYPE::PROTRACTOR);
+	if (!vangers::legacy::gamer_result().protractor) {
+		vangers::legacy::gamer_result().protractor = ItemCount(Pitem, UVS_ITEM_TYPE::PROTRACTOR);
 
-		if (GamerResult.protractor) {
-			GamerResult.add_luck += 20;
+		if (vangers::legacy::gamer_result().protractor) {
+			vangers::legacy::gamer_result().add_luck += 20;
 			ShowLuckMessage(20);
 		}
 	} else {
-		GamerResult.protractor = ItemCount(Pitem, UVS_ITEM_TYPE::PROTRACTOR);
+		vangers::legacy::gamer_result().protractor = ItemCount(Pitem, UVS_ITEM_TYPE::PROTRACTOR);
 
-		if (!GamerResult.protractor) {
-			GamerResult.add_luck -= 20;
+		if (!vangers::legacy::gamer_result().protractor) {
+			vangers::legacy::gamer_result().add_luck -= 20;
 			ShowLuckMessage(-20);
 		}
 	}
 
-	if (!GamerResult.boorawchick) {
-		GamerResult.boorawchick = ItemCount(Pitem, UVS_ITEM_TYPE::BOORAWCHICK);
+	if (!vangers::legacy::gamer_result().boorawchick) {
+		vangers::legacy::gamer_result().boorawchick = ItemCount(Pitem, UVS_ITEM_TYPE::BOORAWCHICK);
 
-		if (GamerResult.boorawchick) {
-			GamerResult.add_dominance += 50;
+		if (vangers::legacy::gamer_result().boorawchick) {
+			vangers::legacy::gamer_result().add_dominance += 50;
 			ShowDominanceMessage(50);
 		}
 	} else {
-		GamerResult.boorawchick = ItemCount(Pitem, UVS_ITEM_TYPE::BOORAWCHICK);
+		vangers::legacy::gamer_result().boorawchick = ItemCount(Pitem, UVS_ITEM_TYPE::BOORAWCHICK);
 
-		if (!GamerResult.boorawchick) {
-			GamerResult.add_dominance -= 50;
+		if (!vangers::legacy::gamer_result().boorawchick) {
+			vangers::legacy::gamer_result().add_dominance -= 50;
 			ShowDominanceMessage(-50);
 		}
 	}
@@ -8895,29 +8867,29 @@ void uvsVanger::get_shop(int how) {
 			if (GamerResult.dominance < -100) GamerResult.dominance = -100;
 			if (GamerResult.dominance > 100) GamerResult.dominance = 100;
 	*/
-	GamerResult.LocalInit();
-	GamerResult.get_eleech = ItemCount(Pitem, UVS_ITEM_TYPE::ELEECH);
-	GamerResult.get_weezyk = ItemCount(Pitem, UVS_ITEM_TYPE::WEEZYK);
+	vangers::legacy::gamer_result().LocalInit();
+	vangers::legacy::gamer_result().get_eleech = ItemCount(Pitem, UVS_ITEM_TYPE::ELEECH);
+	vangers::legacy::gamer_result().get_weezyk = ItemCount(Pitem, UVS_ITEM_TYPE::WEEZYK);
 
 	start_race();
 
 	if (lastMechos != Pmechos->type) {
-		if (!uvsMechosTable[Pmechos->type]->gamer_use) {
-			GamerResult.mechos_variant++;
-			if (uvsMechosTable[Pmechos->type]->constractor) {
+		if (!vangers::legacy::mechos_table()[Pmechos->type]->gamer_use) {
+			vangers::legacy::gamer_result().mechos_variant++;
+			if (vangers::legacy::mechos_table()[Pmechos->type]->constractor) {
 				ShowDominanceMessage(9);
-				GamerResult.dominance += 9;
+				vangers::legacy::gamer_result().dominance += 9;
 			} else {
-				GamerResult.dominance += 5;
+				vangers::legacy::gamer_result().dominance += 5;
 				ShowDominanceMessage(5);
 			}
-			if (GamerResult.dominance > 100)
-				GamerResult.dominance = 100;
+			if (vangers::legacy::gamer_result().dominance > 100)
+				vangers::legacy::gamer_result().dominance = 100;
 		}
 
 		ChangeArmor = -1;
 		//			ChangeArmor = uvsMechosTable[Pmechos -> type] -> MaxArmor;
-		uvsMechosTable[Pmechos->type]->gamer_use++;
+		vangers::legacy::mechos_table()[Pmechos->type]->gamer_use++;
 #ifndef _DEMO_
 		Pmechos->color = Pworld->escT[0]->Pbunch->biosNindex;
 #else
@@ -8926,7 +8898,7 @@ void uvsVanger::get_shop(int how) {
 	}
 
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime() < " GAMER leave " < aci_curLocationName < "\n";
+	stand < vangers::legacy::con_timer().GetTime() < " GAMER leave " < vangers::legacy::cur_location_name() < "\n";
 #endif
 	if (uvsTownName) {
 		status = UVS_VANGER_STATUS::SHOPPING;
@@ -8946,10 +8918,10 @@ void uvsVanger::get_shop(int how) {
 	} else
 		status = UVS_VANGER_STATUS::MOVEMENT;
 
-	if (WorldTable[vangers::legacy::current_world()]->escTmax)
-		aci_curLocationName = WorldTable[vangers::legacy::current_world()]->escT[0]->name;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax)
+		vangers::legacy::cur_location_name() = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->name;
 	else
-		aci_curLocationName = "";
+		vangers::legacy::cur_location_name() = "";
 }
 
 #ifdef _ROAD_
@@ -8962,7 +8934,7 @@ UvsTargetType uvsVanger::getOrder(uvsTarget *&pt) {
 				ErrH.Abort(" uvsVanger::getOrder - unindefic target", XERR_USER, -1, st);*/
 
 		if (Pworld->gIndex > 2)
-			owner = WorldTable[RND(3)]->escT[0]->Pbunch;
+			owner = vangers::legacy::world_table()[RND(3)]->escT[0]->Pbunch;
 		else
 			owner = Pworld->escT[0]->Pbunch;
 		goHome();
@@ -8990,8 +8962,8 @@ void uvsQuant(void) {
 
 	NetworkQuant();
 
-	if (vangers::legacy::network_on() && ConTimer.day == 1 && ConTimer.hour == 0 && ConTimer.min == 0 &&
-		ConTimer.sec == 0) {
+	if (vangers::legacy::network_on() && vangers::legacy::con_timer().day == 1 && vangers::legacy::con_timer().hour == 0 && vangers::legacy::con_timer().min == 0 &&
+		vangers::legacy::con_timer().sec == 0) {
 		uvsBunch *pb = (uvsBunch *)BunchTail;
 
 		while (pb) {
@@ -8999,10 +8971,10 @@ void uvsQuant(void) {
 			pb = (uvsBunch *)pb->next;
 		}
 		//		sBunchCreate(int& id,int world,int data);
-		ConTimer.sec = 1;
+		vangers::legacy::con_timer().sec = 1;
 	}
 
-	if (!RND(1024) && vangers::legacy::network_on() && uvsNetworkChangeWorld) {
+	if (!RND(1024) && vangers::legacy::network_on() && vangers::legacy::network_change_world()) {
 		if (vangers::legacy::gamer()->Pworld->gIndex < 3) {
 			uvsBunch *pb = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch;
 			pb->cycleTable[pb->currentStage].cirtQ++;
@@ -9022,7 +8994,7 @@ void uvsQuant(void) {
 	if (uvsQuantFlag && vangers::legacy::gamer()->status == UVS_VANGER_STATUS::IN_SHOP)
 		return;
 
-	ConTimer.Quant();
+	vangers::legacy::con_timer().Quant();
 
 	uvsElement *p;
 
@@ -9107,9 +9079,9 @@ void uniVangSave(XStream &pfile) {
 	for (listElem *bunch = BunchTail; bunch != nullptr; bunch = bunch->next) {
 		++bunch_count;
 	}
-	uvsVersion = (count > BaseWorldCount || bunch_count > BaseBunchCount) ? 15 : 14;
+	uvsVersion = (count > vangers::legacy::base_world_count() || bunch_count > BaseBunchCount) ? 15 : 14;
 	pfile < uvsVersion;
-	pfile < uvsGamerWaitGame;
+	pfile < vangers::legacy::gamer_wait_game();
 
 	pfile < count;
 
@@ -9229,8 +9201,8 @@ void uniVangSave(XStream &pfile) {
 
 	pfile < vangers::legacy::current_world();
 	pfile < lastMechos;
-	ConTimer.save(pfile);
-	GamerResult.Save(pfile);
+	vangers::legacy::con_timer().save(pfile);
+	vangers::legacy::gamer_result().Save(pfile);
 	uvsMechosSave(pfile);
 	pfile < uvsPoponkaID;
 	//	pfile.close();
@@ -9254,19 +9226,19 @@ void uniVangLoad(XStream &pfile) {
 
 	pfile > uvsLoadVersion;
 	if (uvsLoadVersion > 12)
-		pfile > uvsGamerWaitGame;
+		pfile > vangers::legacy::gamer_wait_game();
 	else
-		uvsGamerWaitGame = 0;
+		vangers::legacy::gamer_wait_game() = 0;
 
 	// item initing
 	pf.init(PrmFileName[6]);
 	if (strcmp(PrmSignature, pf.getAtom()))
 		ErrH.Abort(PrmWrongMsg, XERR_USER, -1, PrmFileName[6]);
 
-	MAX_ITEM_TYPE = atoi(pf.getAtom());
-	uvsItemTable = new uvsItemType *[MAX_ITEM_TYPE];
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
-		uvsItemTable[i] = new uvsItemType(&pf);
+	vangers::legacy::max_item_type() = atoi(pf.getAtom());
+	vangers::legacy::item_table() = new uvsItemType *[vangers::legacy::max_item_type()];
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
+		vangers::legacy::item_table()[i] = new uvsItemType(&pf);
 	pf.finit();
 
 #ifdef VANGERS_SCRIPTING
@@ -9283,11 +9255,11 @@ void uniVangLoad(XStream &pfile) {
 	MAX_MECHOS_MAIN = atoi(pf.getAtom());
 	MAX_MECHOS_RAFFA = atoi(pf.getAtom());
 	MAX_MECHOS_CONSTRACTOR = atoi(pf.getAtom());
-	MAX_MECHOS_TYPE = MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA + MAX_MECHOS_CONSTRACTOR;
-	uvsMechosTable = new uvsMechosType *[MAX_MECHOS_TYPE];
+	vangers::legacy::max_mechos_type() = MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA + MAX_MECHOS_CONSTRACTOR;
+	vangers::legacy::mechos_table() = new uvsMechosType *[vangers::legacy::max_mechos_type()];
 
-	for (i = 0; i < MAX_MECHOS_TYPE; i++) {
-		uvsMechosTable[i] = new uvsMechosType(&pf);
+	for (i = 0; i < vangers::legacy::max_mechos_type(); i++) {
+		vangers::legacy::mechos_table()[i] = new uvsMechosType(&pf);
 	} //  end for i
 
 	pf.finit();
@@ -9304,9 +9276,9 @@ void uniVangLoad(XStream &pfile) {
 		PrmFile base_worlds;
 		base_worlds.init(PrmFileName[0]);
 		base_worlds.getAtom();
-		BaseWorldCount = 0;
+		vangers::legacy::base_world_count() = 0;
 		while (base_worlds.getAtom() != NULL) {
-			++BaseWorldCount;
+			++vangers::legacy::base_world_count();
 		}
 		base_worlds.finit();
 	}
@@ -9321,7 +9293,7 @@ void uniVangLoad(XStream &pfile) {
 	// original gIndex, so derive the counter from the table instead of count.
 	vangers::legacy::current_world() = 0;
 	for (i = 0; i < WORLD_MAX; ++i) {
-		if (WorldTable[i] != nullptr) {
+		if (vangers::legacy::world_table()[i] != nullptr) {
 			vangers::legacy::current_world() = i + 1;
 		}
 	}
@@ -9537,7 +9509,7 @@ void uniVangLoad(XStream &pfile) {
 		for (j = 0; j < pt->item_number; j++)
 			pt->real_count[j] = 0;
 
-		if (uvsLoadVersion < 3 || (i >= WorldTable[2]->escT[0]->TabuTaskID && uvsLoadVersion < 6))
+		if (uvsLoadVersion < 3 || (i >= vangers::legacy::world_table()[2]->escT[0]->TabuTaskID && uvsLoadVersion < 6))
 			//		if (uvsLoadVersion < 3 )
 			pfile > *pt->real_count;
 		else {
@@ -9599,23 +9571,23 @@ void uniVangLoad(XStream &pfile) {
 #endif
 #ifdef _ROAD_
 	if (vangers::legacy::gamer()->Pworld->escTmax) {
-		uvsCurrentCycle = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->currentStage;
+		vangers::legacy::current_cycle() = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->currentStage;
 		if (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE) {
-			uvsCurrentWorldUnable = 1;
+			vangers::legacy::current_world_unable() = 1;
 			uvsCurrentWorldUnableBefore = 1;
 		} else {
-			uvsCurrentWorldUnable = 0;
+			vangers::legacy::current_world_unable() = 0;
 			uvsCurrentWorldUnableBefore = 0;
 		}
 	} else {
-		uvsCurrentCycle = 0;
-		uvsCurrentWorldUnable = 0;
+		vangers::legacy::current_cycle() = 0;
+		vangers::legacy::current_world_unable() = 0;
 		uvsCurrentWorldUnableBefore = 0;
 	}
 #endif
 
-	ConTimer.load(pfile);
-	GamerResult.Load(pfile);
+	vangers::legacy::con_timer().load(pfile);
+	vangers::legacy::gamer_result().Load(pfile);
 	uvsMechosLoad(pfile);
 
 	/*for( i = 0; i < MAX_ITEM_TYPE; i++) {
@@ -9632,7 +9604,7 @@ void uniVangLoad(XStream &pfile) {
 	// pfile.close();
 
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime() < "  LOAD STAND\n";
+	stand < vangers::legacy::con_timer().GetTime() < "  LOAD STAND\n";
 #endif
 
 	ReadPriceList();
@@ -9659,16 +9631,16 @@ void uniVangDelete(void) {
 	}
 	ETail = NULL;
 
-	if (MAX_ITEM_TYPE) {
-		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			delete uvsItemTable[i];
-		delete[] uvsItemTable;
+	if (vangers::legacy::max_item_type()) {
+		for (i = 0; i < vangers::legacy::max_item_type(); i++)
+			delete vangers::legacy::item_table()[i];
+		delete[] vangers::legacy::item_table();
 	}
 
-	if (MAX_MECHOS_TYPE) {
-		for (i = 0; i < MAX_MECHOS_TYPE; i++)
-			delete uvsMechosTable[i];
-		delete[] uvsMechosTable;
+	if (vangers::legacy::max_mechos_type()) {
+		for (i = 0; i < vangers::legacy::max_mechos_type(); i++)
+			delete vangers::legacy::mechos_table()[i];
+		delete[] vangers::legacy::mechos_table();
 	}
 
 	while (WorldTail) {
@@ -9679,7 +9651,7 @@ void uniVangDelete(void) {
 
 	WorldTail = NULL;
 	for (i = 0; i < WORLD_MAX; ++i) {
-		WorldTable[i] = nullptr;
+		vangers::legacy::world_table()[i] = nullptr;
 	}
 
 	DollyTail = NULL;
@@ -9745,27 +9717,27 @@ uvsShop::uvsShop(XStream &pfile) {
 		(pi = new uvsItem(pfile))->link(Pitem);
 	}
 
-	Price = new int[MAX_ITEM_TYPE * 3];
-	ItemHere = new char[MAX_ITEM_TYPE];
+	Price = new int[vangers::legacy::max_item_type() * 3];
+	ItemHere = new char[vangers::legacy::max_item_type()];
 
-	memset(Price, 0, MAX_ITEM_TYPE * 3 * sizeof(int));
+	memset(Price, 0, vangers::legacy::max_item_type() * 3 * sizeof(int));
 	if (uvsLoadVersion > 0) {
-		for (int i = 0; i < MAX_ITEM_TYPE; i++)
-			pfile > Price[MAX_ITEM_TYPE * 2 + i];
+		for (int i = 0; i < vangers::legacy::max_item_type(); i++)
+			pfile > Price[vangers::legacy::max_item_type() * 2 + i];
 	} else {
 		int i;
-		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			Price[MAX_ITEM_TYPE * 2 + i] = vangers::core::RollPriceWord(vangers::legacy::rndval());
+		for (i = 0; i < vangers::legacy::max_item_type(); i++)
+			Price[vangers::legacy::max_item_type() * 2 + i] = vangers::core::RollPriceWord(vangers::legacy::rndval());
 
 		for (i = 0; i < 64; i++)
-			pfile > Price[MAX_ITEM_TYPE * 2 + i];
+			pfile > Price[vangers::legacy::max_item_type() * 2 + i];
 	}
 
 	if (uvsLoadVersion > 9) {
-		for (int i = 0; i < MAX_ITEM_TYPE; i++)
+		for (int i = 0; i < vangers::legacy::max_item_type(); i++)
 			pfile > ItemHere[i];
 	} else {
-		memset(ItemHere, (char)1, MAX_ITEM_TYPE);
+		memset(ItemHere, (char)1, vangers::legacy::max_item_type());
 	}
 }
 
@@ -9819,10 +9791,10 @@ void uvsShop::save(XStream &pfile) {
 		pm = pm->next;
 	}
 
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
-		pfile < Price[MAX_ITEM_TYPE * 2 + i];
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
+		pfile < Price[vangers::legacy::max_item_type() * 2 + i];
 
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
 		pfile < ItemHere[i];
 }
 
@@ -9847,11 +9819,11 @@ uvsItem::uvsItem(XStream &pfile) {
 	pfile > type;
 
 #ifdef _LEGACY_VS_DEBUG
-	if (uvsItemTable[type]->type == UVS_ITEM_STATUS::MECHOS_PART)
+	if (vangers::legacy::item_table()[type]->type == UVS_ITEM_STATUS::MECHOS_PART)
 		XCon <= type < "\n";
 #endif
 
-	if ((uvsLoadVersion < 3) && (uvsItemTable[type]->type == UVS_ITEM_STATUS::DEVICE)) {
+	if ((uvsLoadVersion < 3) && (vangers::legacy::item_table()[type]->type == UVS_ITEM_STATUS::DEVICE)) {
 		pfile > param2;
 		pfile > param1;
 	} else {
@@ -9863,7 +9835,7 @@ uvsItem::uvsItem(XStream &pfile) {
 int uvsItem::ActIntType(void) {
 	int i;
 
-	i = uvsItemTable[type]->SteelerTypeEmpty;
+	i = vangers::legacy::item_table()[type]->SteelerTypeEmpty;
 
 	if (type == UVS_ITEM_TYPE::TABUTASK) {
 		if (param2 & ((int)(UVS_TABUTASK_STATUS::GOOD) << 16))
@@ -9873,8 +9845,8 @@ int uvsItem::ActIntType(void) {
 			return TABUTASK_BAD;
 	}
 
-	if ((param1 || param2) && (uvsItemTable[type]->type != UVS_ITEM_STATUS::GOODS))
-		i = uvsItemTable[type]->SteelerTypeFull;
+	if ((param1 || param2) && (vangers::legacy::item_table()[type]->type != UVS_ITEM_STATUS::GOODS))
+		i = vangers::legacy::item_table()[type]->SteelerTypeFull;
 	return i;
 }
 
@@ -9923,10 +9895,10 @@ void uvsWorld::generate_item(int n) {
 		return;
 
 	const int count = vangers::core::ResolveWorldItemCount(
-		uvsItemTable[n]->type == UVS_ITEM_STATUS::TREASURE,
-		uvsItemTable[n]->type == UVS_ITEM_STATUS::AMMO,
-		uvsItemTable[n]->type == UVS_ITEM_STATUS::WEAPON,
-		uvsItemTable[n]->count
+		vangers::legacy::item_table()[n]->type == UVS_ITEM_STATUS::TREASURE,
+		vangers::legacy::item_table()[n]->type == UVS_ITEM_STATUS::AMMO,
+		vangers::legacy::item_table()[n]->type == UVS_ITEM_STATUS::WEAPON,
+		vangers::legacy::item_table()[n]->count
 	);
 	if (count <= 0)
 		return;
@@ -10016,10 +9988,10 @@ uvsItem *GetItem_as_type(listElem *pe, int status, int work, int index) {
 		return NULL;
 
 	while (1) {
-		while (uvsItemTable[((uvsItem *)pe)->type]->type != status && pe->next) {
+		while (vangers::legacy::item_table()[((uvsItem *)pe)->type]->type != status && pe->next) {
 			pe = pe->next;
 		}
-		if (uvsItemTable[((uvsItem *)pe)->type]->type == status) {
+		if (vangers::legacy::item_table()[((uvsItem *)pe)->type]->type == status) {
 			if (!work)
 				return (uvsItem *)pe;
 			else if (((uvsItem *)pe)->param2 == index)
@@ -10065,7 +10037,7 @@ uvsItem *GetItem(listElem *pe, int inType, int work) {
 #endif
 
 int ActInt_param2(int InType) {
-	return uvsItemTable[ActInt_to_Item(InType)]->param2;
+	return vangers::legacy::item_table()[ActInt_to_Item(InType)]->param2;
 }
 
 int ActInt_to_Item(int InType) {
@@ -10077,19 +10049,19 @@ int ActInt_to_Item(int InType) {
 	if (InType == TABUTASK_BAD)
 		return UVS_ITEM_TYPE::TABUTASK;
 
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
-		if (uvsItemTable[i]->SteelerTypeFull == InType)
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
+		if (vangers::legacy::item_table()[i]->SteelerTypeFull == InType)
 			return i;
 
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
-		if ((uvsItemTable[i]->SteelerTypeEmpty) == InType)
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
+		if ((vangers::legacy::item_table()[i]->SteelerTypeEmpty) == InType)
 			return i;
 
 	return -1;
 }
 
 int uvsChangeGoodsParam(int type, int &param1, int &param2, int world) {
-	if (uvsItemTable[type]->type == UVS_ITEM_STATUS::GOODS) {
+	if (vangers::legacy::item_table()[type]->type == UVS_ITEM_STATUS::GOODS) {
 		if ((param1 >> 16) == world) {
 			param1++;
 			if (type == UVS_ITEM_TYPE::TABUTASK && ((param2 & 0xFFFF0000) == 0))
@@ -10102,8 +10074,8 @@ int uvsChangeGoodsParam(int type, int &param1, int &param2, int world) {
 int uvsChangeTabuTask(int &param1, int &param2, int type, int status) {
 	if (param2 == type) {
 		const bool good = status != UVS_TABUTASK_STATUS::BAD;
-		GamerResult.luck = vangers::core::AdjustTabuTaskLuck(
-			GamerResult.luck, TabuTable[param2 & 0x0000FFFF]->luck, good
+		vangers::legacy::gamer_result().luck = vangers::core::AdjustTabuTaskLuck(
+			vangers::legacy::gamer_result().luck, TabuTable[param2 & 0x0000FFFF]->luck, good
 		);
 		return vangers::core::MarkTabuTask(param2, status);
 	}
@@ -10111,13 +10083,13 @@ int uvsChangeTabuTask(int &param1, int &param2, int type, int status) {
 }
 
 int uvsMechosType_to_AciInt(int type) {
-	int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 	int _type;
 	int _type_;
 
 	if (type >= first_constr) {
 		_type = type - first_constr;
-		_type_ = first_constr + (_type << 2) + uvsMechosTable[type]->constractor;
+		_type_ = first_constr + (_type << 2) + vangers::legacy::mechos_table()[type]->constractor;
 	} else
 		_type_ = type;
 
@@ -10126,16 +10098,16 @@ int uvsMechosType_to_AciInt(int type) {
 
 int GetItem_as_name(char *s) {
 	int i;
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
-		if (!strcmp(s, uvsItemTable[i]->name))
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
+		if (!strcmp(s, vangers::legacy::item_table()[i]->name))
 			return i;
 	return -1;
 }
 
 int GetMechos_as_name(char *s) {
 	int i;
-	for (i = 0; i < MAX_MECHOS_TYPE; i++)
-		if (!strcmp(s, uvsMechosTable[i]->name))
+	for (i = 0; i < vangers::legacy::max_mechos_type(); i++)
+		if (!strcmp(s, vangers::legacy::mechos_table()[i]->name))
 			return i;
 	return -1;
 }
@@ -10174,10 +10146,10 @@ int uvsPoponkaIDON(listElem *Pitem) {
 
 void WaitGameInTown(int cWorld) {
 	int ww;
-	if ((ww = WorldTable[cWorld]->escT[0]->Pbunch->game_exit()) != -1) {
-		uvsGamerWaitGame = 1;
-		if (ww != WorldTable[cWorld]->escT[0]->Pbunch->currentStage) {
-			while (WorldTable[cWorld]->escT[0]->Pbunch->currentStage != ww)
+	if ((ww = vangers::legacy::world_table()[cWorld]->escT[0]->Pbunch->game_exit()) != -1) {
+		vangers::legacy::gamer_wait_game() = 1;
+		if (ww != vangers::legacy::world_table()[cWorld]->escT[0]->Pbunch->currentStage) {
+			while (vangers::legacy::world_table()[cWorld]->escT[0]->Pbunch->currentStage != ww)
 				uvsQuant();
 		} else {
 			uvsEndHarvest = 0;
@@ -10189,9 +10161,9 @@ void WaitGameInTown(int cWorld) {
 
 void WaitEndGameInTown(int cWorld) {
 	int ww;
-	if ((ww = WorldTable[cWorld]->escT[0]->Pbunch->game_wait_end()) != -1) {
-		if (ww != WorldTable[cWorld]->escT[0]->Pbunch->currentStage) {
-			while (WorldTable[cWorld]->escT[0]->Pbunch->currentStage != ww)
+	if ((ww = vangers::legacy::world_table()[cWorld]->escT[0]->Pbunch->game_wait_end()) != -1) {
+		if (ww != vangers::legacy::world_table()[cWorld]->escT[0]->Pbunch->currentStage) {
+			while (vangers::legacy::world_table()[cWorld]->escT[0]->Pbunch->currentStage != ww)
 				uvsQuant();
 		} else {
 			uvsEndHarvest = 0;
@@ -10222,11 +10194,11 @@ void ReadPriceList(void) {
 		if ((atom = pfile.getAtom()) == NULL)
 			break;
 
-		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			if (!strcmp(atom, uvsItemTable[i]->name))
+		for (i = 0; i < vangers::legacy::max_item_type(); i++)
+			if (!strcmp(atom, vangers::legacy::item_table()[i]->name))
 				break;
 
-		if (i == MAX_ITEM_TYPE) {
+		if (i == vangers::legacy::max_item_type()) {
 			pe = (uvsEscave *)EscaveTail->seekName(atom);
 			ps = (uvsSpot *)SpotTail->seekName(atom);
 
@@ -10235,10 +10207,10 @@ void ReadPriceList(void) {
 		} else {
 			if (pe) {
 				pe->Pshop->Price[i] = atoi(pfile.getAtom());
-				pe->Pshop->Price[i + MAX_ITEM_TYPE] = atoi(pfile.getAtom());
+				pe->Pshop->Price[i + vangers::legacy::max_item_type()] = atoi(pfile.getAtom());
 			} else if (ps) {
 				ps->Pshop->Price[i] = atoi(pfile.getAtom());
-				ps->Pshop->Price[i + MAX_ITEM_TYPE] = atoi(pfile.getAtom());
+				ps->Pshop->Price[i + vangers::legacy::max_item_type()] = atoi(pfile.getAtom());
 			} else
 				ErrH.Abort(PrmWrongMsg, XERR_USER, -1, "None Town Name");
 		}
@@ -10278,17 +10250,17 @@ void FirstShopPrepare(int how) { // znfo
 	time(&uvsFirstTime);
 	if (!how) {
 		uvsEscave *Pescave = vangers::legacy::gamer()->Pescave;
-		uvsBunchNumber = Pescave->Pbunch->biosNindex;
+		vangers::legacy::bunch_number() = Pescave->Pbunch->biosNindex;
 
-		GGamerMechos = GGamer = GMechos = GItem = NULL;
-		uvsLastEscaveName = aci_curLocationName = Pescave->name;
+		vangers::legacy::g_gamer_mechos() = vangers::legacy::g_gamer() = vangers::legacy::g_mechos() = vangers::legacy::g_item() = NULL;
+		uvsLastEscaveName = vangers::legacy::cur_location_name() = Pescave->name;
 		uvsGoodsON = 1;
 
 		Pescave->Pshop->locked = 1;
 		Pescave->add_goods_to_shop();
 		vangers::legacy::current_world() = vangers::legacy::gamer()->Pworld->gIndex;
-		vangers::legacy::gamer()->prepare_list_for_ActInt(GGamer, GGamerMechos, Pescave->Pshop, 1);
-		Pescave->Pshop->prepare_list_for_ActInt(GMechos, GItem, 1);
+		vangers::legacy::gamer()->prepare_list_for_ActInt(vangers::legacy::g_gamer(), vangers::legacy::g_gamer_mechos(), Pescave->Pshop, 1);
+		Pescave->Pshop->prepare_list_for_ActInt(vangers::legacy::g_mechos(), vangers::legacy::g_item(), 1);
 		// CurrentWorld = 0;
 	} else {
 		vangers::legacy::gamer()->prepare_shop(0);
@@ -10358,10 +10330,10 @@ int uvsSetItemType(int type, int param1, int param2) {
 	if (type == -1)
 		return -1;
 
-	if (type >= MAX_ITEM_TYPE)
+	if (type >= vangers::legacy::max_item_type())
 		ErrH.Abort("uvsSetItemType :: type >= MAX_ITEM_TYPE");
 
-	int i = uvsItemTable[type]->SteelerTypeEmpty;
+	int i = vangers::legacy::item_table()[type]->SteelerTypeEmpty;
 
 	if (type == UVS_ITEM_TYPE::TABUTASK) {
 		if (param2 & ((int)(UVS_TABUTASK_STATUS::GOOD) << 16))
@@ -10371,8 +10343,8 @@ int uvsSetItemType(int type, int param1, int param2) {
 			return TABUTASK_BAD;
 	}
 
-	if ((param1 || param2) && (uvsItemTable[type]->type != UVS_ITEM_STATUS::GOODS))
-		i = uvsItemTable[type]->SteelerTypeFull;
+	if ((param1 || param2) && (vangers::legacy::item_table()[type]->type != UVS_ITEM_STATUS::GOODS))
+		i = vangers::legacy::item_table()[type]->SteelerTypeFull;
 	return i;
 }
 
@@ -10714,7 +10686,7 @@ void uvsPrepareQuant(void) {
 	int lastWorld = vangers::legacy::current_world();
 	vangers::legacy::current_world() = -1;
 
-	if (GamerResult.game_result) {
+	if (vangers::legacy::gamer_result().game_result) {
 		WaitEndGameInTown(lastWorld);
 	}
 
@@ -10722,15 +10694,15 @@ void uvsPrepareQuant(void) {
 
 	vangers::legacy::current_world() = lastWorld;
 	if (vangers::legacy::gamer()->Pworld->escTmax) {
-		uvsCurrentCycle = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->currentStage;
+		vangers::legacy::current_cycle() = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->currentStage;
 
 		if (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-			uvsCurrentWorldUnable = 1;
+			vangers::legacy::current_world_unable() = 1;
 		else
-			uvsCurrentWorldUnable = 0;
+			vangers::legacy::current_world_unable() = 0;
 	} else {
-		uvsCurrentCycle = 0;
-		uvsCurrentWorldUnable = 0;
+		vangers::legacy::current_cycle() = 0;
+		vangers::legacy::current_world_unable() = 0;
 	}
 }
 
@@ -10748,33 +10720,33 @@ void uvsCloseQuant(void) {
 	GeneralMapReload = 1;
 	GeneralSystemOpen();
 
-	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
-		uvsCurrentCycle = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
+		vangers::legacy::current_cycle() = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
 		if (vangers::legacy::gamer()->Pworld->escT[0]->Pbunch->status == UVS_BUNCH_STATUS::UNABLE)
-			uvsCurrentWorldUnable = 1;
+			vangers::legacy::current_world_unable() = 1;
 		else
-			uvsCurrentWorldUnable = 0;
+			vangers::legacy::current_world_unable() = 0;
 	} else {
-		uvsCurrentCycle = 0;
-		uvsCurrentWorldUnable = 0;
+		vangers::legacy::current_cycle() = 0;
+		vangers::legacy::current_world_unable() = 0;
 	}
 
-	if (WorldTable[vangers::legacy::current_world()]->escTmax) {
-		vangers::legacy::world_pal_current() = uvsCurrentCycle;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax) {
+		vangers::legacy::world_pal_current() = vangers::legacy::current_cycle();
 		CloseBunchPal();
-		memcpy(actIntPal, vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()], 768);
-		memcpy(palbuf, actIntPal, 768);
-		memcpy(palbufOrg, actIntPal, 768);
-		memcpy(palbufSrc, actIntPal, 768);
+		memcpy(vangers::legacy::act_int_pal(), vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()], 768);
+		memcpy(vangers::legacy::palbuf(), vangers::legacy::act_int_pal(), 768);
+		memcpy(vangers::legacy::palbuf_org(), vangers::legacy::act_int_pal(), 768);
+		memcpy(vangers::legacy::palbuf_src(), vangers::legacy::act_int_pal(), 768);
 		light_modulation = WorldLightParam[vangers::legacy::current_world()][vangers::legacy::world_pal_current()];
 	}
 
 	vangers::legacy::gamer()->get_shop(1);
 
-	if (WorldTable[vangers::legacy::current_world()]->escTmax)
-		aci_curLocationName = WorldTable[vangers::legacy::current_world()]->escT[0]->name;
+	if (vangers::legacy::world_table()[vangers::legacy::current_world()]->escTmax)
+		vangers::legacy::cur_location_name() = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->name;
 	else
-		aci_curLocationName = "";
+		vangers::legacy::cur_location_name() = "";
 
 	if (!uvsTownName) {
 		uvsRestoreVanger();
@@ -10786,44 +10758,44 @@ void uvsCloseQuant(void) {
 void uvsMechosSave(XStream &fin) {
 	int i;
 
-	for (i = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR; i < MAX_MECHOS_TYPE; i++)
-		fin < uvsMechosTable[i]->constractor;
+	for (i = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR; i < vangers::legacy::max_mechos_type(); i++)
+		fin < vangers::legacy::mechos_table()[i]->constractor;
 
-	for (i = 0; i < MAX_MECHOS_TYPE; i++) {
-		fin < uvsMechosTable[i]->gamer_use;
-		fin < uvsMechosTable[i]->gamer_kill;
+	for (i = 0; i < vangers::legacy::max_mechos_type(); i++) {
+		fin < vangers::legacy::mechos_table()[i]->gamer_use;
+		fin < vangers::legacy::mechos_table()[i]->gamer_kill;
 	}
 
-	for (i = 0; i < MAX_ITEM_TYPE; i++)
-		fin < uvsItemTable[i]->gamer_use;
+	for (i = 0; i < vangers::legacy::max_item_type(); i++)
+		fin < vangers::legacy::item_table()[i]->gamer_use;
 }
 
 void uvsMechosLoad(XStream &fout) {
 	int i;
 
-	for (i = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR; i < MAX_MECHOS_TYPE; i++)
-		fout > uvsMechosTable[i]->constractor;
+	for (i = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR; i < vangers::legacy::max_mechos_type(); i++)
+		fout > vangers::legacy::mechos_table()[i]->constractor;
 
-	for (i = 0; i < MAX_MECHOS_TYPE; i++) {
-		fout > uvsMechosTable[i]->gamer_use;
-		fout > uvsMechosTable[i]->gamer_kill;
+	for (i = 0; i < vangers::legacy::max_mechos_type(); i++) {
+		fout > vangers::legacy::mechos_table()[i]->gamer_use;
+		fout > vangers::legacy::mechos_table()[i]->gamer_kill;
 	}
 
 	if (uvsLoadVersion > 0) {
-		for (i = 0; i < MAX_ITEM_TYPE; i++)
-			fout > uvsItemTable[i]->gamer_use;
+		for (i = 0; i < vangers::legacy::max_item_type(); i++)
+			fout > vangers::legacy::item_table()[i]->gamer_use;
 	} else {
 		for (i = 0; i < 64; i++)
-			fout > uvsItemTable[i]->gamer_use;
+			fout > vangers::legacy::item_table()[i]->gamer_use;
 	}
 }
 
 void uvsMechos::sort(void) {
 	status &= UVS_MECHOS_USED::USES;
 	if (type < MAX_MECHOS_MAIN) {
-		if (uvsMechosTable[type]->type == UVS_CAR_TYPE::ATW ||
-			uvsMechosTable[type]->type == UVS_CAR_TYPE::TRACK ||
-			uvsMechosTable[type]->type == UVS_CAR_TYPE::MICROBUS) {
+		if (vangers::legacy::mechos_table()[type]->type == UVS_CAR_TYPE::ATW ||
+			vangers::legacy::mechos_table()[type]->type == UVS_CAR_TYPE::TRACK ||
+			vangers::legacy::mechos_table()[type]->type == UVS_CAR_TYPE::MICROBUS) {
 			status |= UVS_MECHOS_USED::KILLER;
 			status |= UVS_MECHOS_USED::CARAVAN;
 		}
@@ -10838,7 +10810,7 @@ void uvsCreateNewCrypt(int x, int y, int z, int type, int iWorld) {
 }
 
 void uvsCreateNewItem(int x, int y, int z, int type, int iWorld) {
-	(new uvsItem(x, y, z, type))->link(WorldTable[iWorld]->Pitem);
+	(new uvsItem(x, y, z, type))->link(vangers::legacy::world_table()[iWorld]->Pitem);
 }
 
 void uvsCreateItem_in_Crypt(void) {
@@ -10871,10 +10843,10 @@ int uvsCatchDolly(uvsDolly *pd) {
 	pd->status = UVS_DOLLY_STATUS::CATCH;
 	SOUND_LARVA()
 
-	WorldTable[pd->biosNindex]->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
+	vangers::legacy::world_table()[pd->biosNindex]->escT[0]->Pbunch->status |= (int)UVS_BUNCH_STATUS::KILL_GAMER;
 
 #ifdef STAND_REPORT
-	stand < ConTimer.GetTime();
+	stand < vangers::legacy::con_timer().GetTime();
 	stand < "  Catch Dolly " <= pd->gIndex < " from world " < pd->Pworld->name < "\n";
 #endif
 
@@ -10893,20 +10865,20 @@ int uvsFreeDolly(int _x, int _y, int _index_) {
 			} else
 				((uvsDolly *)pd)->status = 0;
 
-			((uvsDolly *)pd)->Pworld = WorldTable[vangers::legacy::current_world()];
+			((uvsDolly *)pd)->Pworld = vangers::legacy::world_table()[vangers::legacy::current_world()];
 			((uvsDolly *)pd)->pos_x = _x;
 			((uvsDolly *)pd)->pos_y = _y;
 			((uvsDolly *)pd)->setSpeed();
 
 #ifdef STAND_REPORT
-			stand < ConTimer.GetTime();
+			stand < vangers::legacy::con_timer().GetTime();
 			stand < "  Free Dolly " <= ((uvsDolly *)pd)->gIndex < " in world " <
-				WorldTable[vangers::legacy::current_world()]->name < "\n";
+				vangers::legacy::world_table()[vangers::legacy::current_world()]->name < "\n";
 #endif
-			GamerResult.luck -= 10;
+			vangers::legacy::gamer_result().luck -= 10;
 			ShowLuckMessage(-10);
-			if (GamerResult.luck < 0)
-				GamerResult.luck = 0;
+			if (vangers::legacy::gamer_result().luck < 0)
+				vangers::legacy::gamer_result().luck = 0;
 			return 0;
 		}
 		pd = pd->next;
@@ -10919,216 +10891,216 @@ int uvsFreeDolly(int _x, int _y, int _index_) {
 int uvsgetDGdata(int code) {
 	switch (code) {
 	case DG_EXTERNS::INV_UNIQUE_POPONKA:
-		return GamerResult.unik_poponka;
+		return vangers::legacy::gamer_result().unik_poponka;
 		break;
 	case DG_EXTERNS::ELR_RESULT:
 		//			if (GamerResult.get_eleech)
-		return GamerResult.game_result;
+		return vangers::legacy::gamer_result().game_result;
 		//			else
 		//				return 0;
 		break;
 	case DG_EXTERNS::ELR_TOTAL:
-		return (GamerResult.game_total);
+		return (vangers::legacy::gamer_result().game_total);
 		break;
 	case DG_EXTERNS::ELR_RATING:
-		return (GamerResult.game_elr_result);
+		return (vangers::legacy::gamer_result().game_elr_result);
 		break;
 	case DG_EXTERNS::KER_RESULT:
-		return GamerResult.game_result;
+		return vangers::legacy::gamer_result().game_result;
 		break;
 	case DG_EXTERNS::KER_TOTAL:
-		return (GamerResult.game_total);
+		return (vangers::legacy::gamer_result().game_total);
 		break;
 	case DG_EXTERNS::KER_RATING:
-		return (GamerResult.game_ker_result);
+		return (vangers::legacy::gamer_result().game_ker_result);
 		break;
 	case DG_EXTERNS::PIP_RESULT:
-		return GamerResult.game_result;
+		return vangers::legacy::gamer_result().game_result;
 		break;
 	case DG_EXTERNS::PIP_TOTAL:
-		return (GamerResult.game_total);
+		return (vangers::legacy::gamer_result().game_total);
 		break;
 	case DG_EXTERNS::PIP_RATING:
-		return (GamerResult.game_pip_result);
+		return (vangers::legacy::gamer_result().game_pip_result);
 		break;
 	case DG_EXTERNS::ZYK_RESULT:
-		return GamerResult.game_result;
+		return vangers::legacy::gamer_result().game_result;
 		break;
 	case DG_EXTERNS::ZYK_TOTAL:
-		return (GamerResult.game_total);
+		return (vangers::legacy::gamer_result().game_total);
 		break;
 	case DG_EXTERNS::ZYK_RATING:
-		return (GamerResult.game_zyk_result);
+		return (vangers::legacy::gamer_result().game_zyk_result);
 		break;
 	case DG_EXTERNS::INV_BAD_CIRT:
-		return (GamerResult.cirt_bad);
+		return (vangers::legacy::gamer_result().cirt_bad);
 		break;
 	case DG_EXTERNS::INV_GOOD_CIRT:
-		return (GamerResult.cirt_good);
+		return (vangers::legacy::gamer_result().cirt_good);
 		break;
 	case DG_EXTERNS::INV_NYMBOS:
-		return (GamerResult.nymbos);
+		return (vangers::legacy::gamer_result().nymbos);
 		break;
 	case DG_EXTERNS::INV_PHLEGMA:
-		return (GamerResult.phlegma);
+		return (vangers::legacy::gamer_result().phlegma);
 		break;
 	case DG_EXTERNS::INV_HEROIN:
-		return (GamerResult.heroin);
+		return (vangers::legacy::gamer_result().heroin);
 		break;
 	case DG_EXTERNS::INV_SHRUB:
-		return (GamerResult.shrub);
+		return (vangers::legacy::gamer_result().shrub);
 		break;
 	case DG_EXTERNS::INV_POPONKA:
-		return (GamerResult.poponka);
+		return (vangers::legacy::gamer_result().poponka);
 		break;
 	case DG_EXTERNS::INV_TOXICK:
-		return (GamerResult.toxick);
+		return (vangers::legacy::gamer_result().toxick);
 		break;
 	case DG_EXTERNS::INV_PIPETKA:
-		return (GamerResult.pipetka);
+		return (vangers::legacy::gamer_result().pipetka);
 		break;
 	case DG_EXTERNS::INV_KERNOBOO:
-		return (GamerResult.kernoboo);
+		return (vangers::legacy::gamer_result().kernoboo);
 		break;
 	case DG_EXTERNS::INV_WEEZYK:
-		return (GamerResult.weezyk);
+		return (vangers::legacy::gamer_result().weezyk);
 		break;
 	case DG_EXTERNS::INV_ELEECH:
-		return (GamerResult.eleech);
+		return (vangers::legacy::gamer_result().eleech);
 		break;
 	case DG_EXTERNS::INV_DEAD_ELEECH:
-		return (GamerResult.dead_eleech_now);
+		return (vangers::legacy::gamer_result().dead_eleech_now);
 		break;
 	case DG_EXTERNS::INV_RUBBOX:
-		return (GamerResult.rubbox);
+		return (vangers::legacy::gamer_result().rubbox);
 		break;
 	case DG_EXTERNS::KILLED_VANGERS:
-		return (GamerResult.vanger_kill);
+		return (vangers::legacy::gamer_result().vanger_kill);
 		break;
 	case DG_EXTERNS::MECHOS_CHANGED:
-		return (GamerResult.mechos_variant);
+		return (vangers::legacy::gamer_result().mechos_variant);
 		break;
 	case DG_EXTERNS::MECHOS_TYPE:
-		return (GamerResult.mechos_type);
+		return (vangers::legacy::gamer_result().mechos_type);
 		break;
 	case DG_EXTERNS::NYMBOS_DELIVERY:
-		return (GamerResult.nymbos_total);
+		return (vangers::legacy::gamer_result().nymbos_total);
 		break;
 	case DG_EXTERNS::PHLEGMA_DELIVERY:
-		return (GamerResult.phlegma_total);
+		return (vangers::legacy::gamer_result().phlegma_total);
 		break;
 	case DG_EXTERNS::HEROIN_DELIVERY:
-		return (GamerResult.heroin_total);
+		return (vangers::legacy::gamer_result().heroin_total);
 		break;
 	case DG_EXTERNS::SHRUB_DELIVERY:
-		return (GamerResult.shrub_total);
+		return (vangers::legacy::gamer_result().shrub_total);
 		break;
 	case DG_EXTERNS::POPONKA_DELIVERY:
-		return (GamerResult.poponka_total);
+		return (vangers::legacy::gamer_result().poponka_total);
 		break;
 	case DG_EXTERNS::TOXICK_DELIVERY:
-		return (GamerResult.toxick_total);
+		return (vangers::legacy::gamer_result().toxick_total);
 		break;
 	case DG_EXTERNS::NYMBOS_BONUS:
-		return vangers::core::GoodsBonusReady(GamerResult.nymbos_total, GamerResult.nymbos_bonus);
+		return vangers::core::GoodsBonusReady(vangers::legacy::gamer_result().nymbos_total, vangers::legacy::gamer_result().nymbos_bonus);
 		break;
 	case DG_EXTERNS::PHLEGMA_BONUS:
-		return vangers::core::GoodsBonusReady(GamerResult.phlegma_total, GamerResult.phlegma_bonus);
+		return vangers::core::GoodsBonusReady(vangers::legacy::gamer_result().phlegma_total, vangers::legacy::gamer_result().phlegma_bonus);
 		break;
 	case DG_EXTERNS::HEROIN_BONUS:
-		return vangers::core::GoodsBonusReady(GamerResult.heroin_total, GamerResult.heroin_bonus);
+		return vangers::core::GoodsBonusReady(vangers::legacy::gamer_result().heroin_total, vangers::legacy::gamer_result().heroin_bonus);
 		break;
 	case DG_EXTERNS::SHRUB_BONUS:
-		return vangers::core::GoodsBonusReady(GamerResult.shrub_total, GamerResult.shrub_bonus);
+		return vangers::core::GoodsBonusReady(vangers::legacy::gamer_result().shrub_total, vangers::legacy::gamer_result().shrub_bonus);
 		break;
 	case DG_EXTERNS::POPONKA_BONUS:
-		return vangers::core::GoodsBonusReady(GamerResult.poponka_total, GamerResult.poponka_bonus);
+		return vangers::core::GoodsBonusReady(vangers::legacy::gamer_result().poponka_total, vangers::legacy::gamer_result().poponka_bonus);
 		break;
 	case DG_EXTERNS::TOXICK_BONUS:
-		return vangers::core::GoodsBonusReady(GamerResult.toxick_total, GamerResult.toxick_bonus);
+		return vangers::core::GoodsBonusReady(vangers::legacy::gamer_result().toxick_total, vangers::legacy::gamer_result().toxick_bonus);
 		break;
 	case DG_EXTERNS::CYCLE:
-		return (uvsCurrentCycle);
+		return (vangers::legacy::current_cycle());
 		break;
 	case DG_EXTERNS::BEEBS:
 		return (aciGetCurCredits());
 		break;
 	case DG_EXTERNS::WEEZYK_ASSIGNMENT:
-		return (GamerResult.get_weezyk);
+		return (vangers::legacy::gamer_result().get_weezyk);
 		break;
 	case DG_EXTERNS::INV_BAD_LARVA:
-		return (GamerResult.dolly == UVS_DOLLY_TYPE::ALIEN);
+		return (vangers::legacy::gamer_result().dolly == UVS_DOLLY_TYPE::ALIEN);
 		break;
 	case DG_EXTERNS::LARVA_CYCLE:
-		return (GamerResult.dolly_cycle);
+		return (vangers::legacy::gamer_result().dolly_cycle);
 		break;
 	case DG_EXTERNS::INV_GOOD_LARVA:
-		return (GamerResult.dolly == UVS_DOLLY_TYPE::OWN);
+		return (vangers::legacy::gamer_result().dolly == UVS_DOLLY_TYPE::OWN);
 		break;
 	case DG_EXTERNS::LUCK:
-		if (GamerResult.luck + GamerResult.add_luck > 100)
+		if (vangers::legacy::gamer_result().luck + vangers::legacy::gamer_result().add_luck > 100)
 			return 100;
-		if (GamerResult.luck + GamerResult.add_luck < 0)
+		if (vangers::legacy::gamer_result().luck + vangers::legacy::gamer_result().add_luck < 0)
 			return 0;
-		return (GamerResult.luck + GamerResult.add_luck);
+		return (vangers::legacy::gamer_result().luck + vangers::legacy::gamer_result().add_luck);
 		break;
 	case DG_EXTERNS::INV_MESSIAH:
-		if (uvsKronActive)
+		if (vangers::legacy::kron_active())
 			return CheckThreallMessiah();
 		else
-			return (GamerResult.mechanic_messiah);
+			return (vangers::legacy::gamer_result().mechanic_messiah);
 		break;
 	case DG_EXTERNS::INV_ELEEPOD:
-		return (GamerResult.eleepod);
+		return (vangers::legacy::gamer_result().eleepod);
 		break;
 	case DG_EXTERNS::INV_BEEBOORAT:
-		return (GamerResult.beeboorat);
+		return (vangers::legacy::gamer_result().beeboorat);
 		break;
 	case DG_EXTERNS::INV_ZEEX:
-		return (GamerResult.zeex);
+		return (vangers::legacy::gamer_result().zeex);
 		break;
 	case DG_EXTERNS::INV_LEEPURINGA:
-		return (GamerResult.leepuringa);
+		return (vangers::legacy::gamer_result().leepuringa);
 		break;
 	case DG_EXTERNS::INV_PALOCHKA:
-		return (GamerResult.palochka);
+		return (vangers::legacy::gamer_result().palochka);
 		break;
 	case DG_EXTERNS::INV_BOORAWCHICK:
-		return (GamerResult.boorawchick);
+		return (vangers::legacy::gamer_result().boorawchick);
 		break;
 	case DG_EXTERNS::INV_NOBOOL:
-		return (GamerResult.nobool);
+		return (vangers::legacy::gamer_result().nobool);
 		break;
 	case DG_EXTERNS::INV_PIPKA:
-		return (GamerResult.pipka);
+		return (vangers::legacy::gamer_result().pipka);
 		break;
 	case DG_EXTERNS::INV_PEREPONKA:
-		return (GamerResult.pereponka);
+		return (vangers::legacy::gamer_result().pereponka);
 		break;
 	case DG_EXTERNS::INV_ZEEFICK:
-		return (GamerResult.zeefick);
+		return (vangers::legacy::gamer_result().zeefick);
 		break;
 	case DG_EXTERNS::INV_PROTRACTOR:
-		return (GamerResult.protractor);
+		return (vangers::legacy::gamer_result().protractor);
 		break;
 	case DG_EXTERNS::INV_FUNCTION83:
-		return (GamerResult.fun83);
+		return (vangers::legacy::gamer_result().fun83);
 		break;
 	case DG_EXTERNS::INV_BOOTSECTOR:
-		return (GamerResult.boot_sector);
+		return (vangers::legacy::gamer_result().boot_sector);
 		break;
 	case DG_EXTERNS::INV_PEELOT:
-		return (GamerResult.peelot);
+		return (vangers::legacy::gamer_result().peelot);
 		break;
 	case DG_EXTERNS::INV_SPUMMY:
-		return (GamerResult.spummy);
+		return (vangers::legacy::gamer_result().spummy);
 		break;
 	case DG_EXTERNS::DOMINANCE:
-		if (GamerResult.dominance + GamerResult.add_dominance > 100)
+		if (vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance > 100)
 			return 100;
-		if (GamerResult.dominance + GamerResult.add_dominance < -100)
+		if (vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance < -100)
 			return -100;
-		return (GamerResult.dominance + GamerResult.add_dominance);
+		return (vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance);
 		break;
 	case DG_EXTERNS::TABUTASKS:
 		return (vangers::legacy::gamer()->GoodTabuTask());
@@ -11143,28 +11115,28 @@ int uvsgetDGdata(int code) {
 		return (vangers::legacy::gamer()->CirtDelivery());
 		break;
 	case DG_EXTERNS::THIEF_LEEPURINGA:
-		return (GamerResult.thief_leepuringa);
+		return (vangers::legacy::gamer_result().thief_leepuringa);
 		break;
 	case DG_EXTERNS::THIEF_PALOCHKA:
-		return (GamerResult.thief_palochka);
+		return (vangers::legacy::gamer_result().thief_palochka);
 		break;
 	case DG_EXTERNS::THIEF_BOORAWCHICK:
-		return (GamerResult.thief_boorawchick);
+		return (vangers::legacy::gamer_result().thief_boorawchick);
 		break;
 	case DG_EXTERNS::THIEF_NOBOOL:
-		return (GamerResult.thief_nobool);
+		return (vangers::legacy::gamer_result().thief_nobool);
 		break;
 	case DG_EXTERNS::THIEF_PIPKA:
-		return (GamerResult.thief_pipka);
+		return (vangers::legacy::gamer_result().thief_pipka);
 		break;
 	case DG_EXTERNS::THIEF_PEREPONKA:
-		return (GamerResult.thief_pereponka);
+		return (vangers::legacy::gamer_result().thief_pereponka);
 		break;
 	case DG_EXTERNS::THIEF_ZEEFICK:
-		return (GamerResult.thief_zeefick);
+		return (vangers::legacy::gamer_result().thief_zeefick);
 		break;
 	case DG_EXTERNS::TRUE_PASSENGER:
-		return GamerResult.passagerOk;
+		return vangers::legacy::gamer_result().passagerOk;
 		break;
 	case DG_EXTERNS::HERE_LEEPURINGA:
 		return (
@@ -11209,37 +11181,37 @@ int uvsgetDGdata(int code) {
 		);
 		break;
 	case DG_EXTERNS::BOORAWCHICK_RETURN:
-		return GamerResult.BoorawchickGoHimself;
+		return vangers::legacy::gamer_result().BoorawchickGoHimself;
 		break;
 	case DG_EXTERNS::ZIGGER_ZAGGER:
-		return (uvsMechosTable[19]->constractor == 1 || uvsMechosTable[19]->constractor == 3);
+		return (vangers::legacy::mechos_table()[19]->constractor == 1 || vangers::legacy::mechos_table()[19]->constractor == 3);
 		break;
 	case DG_EXTERNS::CART:
-		return (uvsMechosTable[19]->constractor == 2 || uvsMechosTable[19]->constractor == 3);
+		return (vangers::legacy::mechos_table()[19]->constractor == 2 || vangers::legacy::mechos_table()[19]->constractor == 3);
 		break;
 	case DG_EXTERNS::PUT_PUT:
-		return (uvsMechosTable[20]->constractor == 1 || uvsMechosTable[20]->constractor == 3);
+		return (vangers::legacy::mechos_table()[20]->constractor == 1 || vangers::legacy::mechos_table()[20]->constractor == 3);
 		break;
 	case DG_EXTERNS::BOX:
-		return (uvsMechosTable[20]->constractor == 2 || uvsMechosTable[20]->constractor == 3);
+		return (vangers::legacy::mechos_table()[20]->constractor == 2 || vangers::legacy::mechos_table()[20]->constractor == 3);
 		break;
 	case DG_EXTERNS::RATTLE:
-		return (uvsMechosTable[21]->constractor == 1 || uvsMechosTable[21]->constractor == 3);
+		return (vangers::legacy::mechos_table()[21]->constractor == 1 || vangers::legacy::mechos_table()[21]->constractor == 3);
 		break;
 	case DG_EXTERNS::HEAVY_IRON:
-		return (uvsMechosTable[21]->constractor == 2 || uvsMechosTable[21]->constractor == 3);
+		return (vangers::legacy::mechos_table()[21]->constractor == 2 || vangers::legacy::mechos_table()[21]->constractor == 3);
 		break;
 	case DG_EXTERNS::STAR:
-		return (uvsMechosTable[22]->constractor == 1 || uvsMechosTable[22]->constractor == 3);
+		return (vangers::legacy::mechos_table()[22]->constractor == 1 || vangers::legacy::mechos_table()[22]->constractor == 3);
 		break;
 	case DG_EXTERNS::WHIZZER:
-		return (uvsMechosTable[22]->constractor == 2 || uvsMechosTable[22]->constractor == 3);
+		return (vangers::legacy::mechos_table()[22]->constractor == 2 || vangers::legacy::mechos_table()[22]->constractor == 3);
 		break;
 	case DG_EXTERNS::HUSKER:
-		return (uvsMechosTable[23]->constractor == 1 || uvsMechosTable[23]->constractor == 3);
+		return (vangers::legacy::mechos_table()[23]->constractor == 1 || vangers::legacy::mechos_table()[23]->constractor == 3);
 		break;
 	case DG_EXTERNS::COGGED_WIDGET:
-		return (uvsMechosTable[23]->constractor == 2 || uvsMechosTable[23]->constractor == 3);
+		return (vangers::legacy::mechos_table()[23]->constractor == 2 || vangers::legacy::mechos_table()[23]->constractor == 3);
 		break;
 	} // end switrh
 	return 0;
@@ -11290,8 +11262,8 @@ uvsVanger *uvsMakeNewGamerInEscave(uvsEscave *pe, int what) {
 				pl = pe->Pshop->Pmechos->next;
 
 				while (pl) {
-					if (uvsMechosTable[pm->type]->price >
-						uvsMechosTable[((uvsMechos *)pl)->type]->price)
+					if (vangers::legacy::mechos_table()[pm->type]->price >
+						vangers::legacy::mechos_table()[((uvsMechos *)pl)->type]->price)
 						pm = (uvsMechos *)pl;
 					pl = pl->next;
 				}
@@ -11363,20 +11335,20 @@ link(pb);
 
 void uvsChangeRaiting(void) {
 	const vangers::core::GameReward reward =
-		vangers::core::GameResultReward(GamerResult.last_game_type, GamerResult.game_result);
+		vangers::core::GameResultReward(vangers::legacy::gamer_result().last_game_type, vangers::legacy::gamer_result().game_result);
 
-	switch (GamerResult.last_game_type) {
+	switch (vangers::legacy::gamer_result().last_game_type) {
 	case UVS_GAME_ID::ELEECH:
-		GamerResult.game_elr_result += reward.rating;
+		vangers::legacy::gamer_result().game_elr_result += reward.rating;
 		break;
 	case UVS_GAME_ID::PIPETKA:
-		GamerResult.game_pip_result += reward.rating;
+		vangers::legacy::gamer_result().game_pip_result += reward.rating;
 		break;
 	case UVS_GAME_ID::KERNOBOO:
-		GamerResult.game_ker_result += reward.rating;
+		vangers::legacy::gamer_result().game_ker_result += reward.rating;
 		break;
 	case UVS_GAME_ID::WEEZYK:
-		GamerResult.game_zyk_result += reward.rating;
+		vangers::legacy::gamer_result().game_zyk_result += reward.rating;
 		break;
 	}
 	if (reward.credits != 0) {
@@ -11392,11 +11364,11 @@ int uvsGenerateItemForCrypt(int type) {
 	int itype, icount;
 
 	auto size_of = [](int item_type) {
-		if (item_type < 0 || item_type >= MAX_ITEM_TYPE || uvsItemTable == nullptr ||
-			uvsItemTable[item_type] == nullptr) {
+		if (item_type < 0 || item_type >= vangers::legacy::max_item_type() || vangers::legacy::item_table() == nullptr ||
+			vangers::legacy::item_table()[item_type] == nullptr) {
 			return 0;
 		}
-		return static_cast<int>(uvsItemTable[item_type]->size);
+		return static_cast<int>(vangers::legacy::item_table()[item_type]->size);
 	};
 	auto next_roll = [&icount]() { return static_cast<int>(RND(icount)); };
 
@@ -11433,36 +11405,36 @@ void uvsDomChangeFromItem(int type, int what, int where) {
 	if (where) {
 		if (what) {
 			if (type == UVS_ITEM_TYPE::LEEPURINGA) {
-				GamerResult.add_luck += 50;
+				vangers::legacy::gamer_result().add_luck += 50;
 				ShowLuckMessage(50);
 			}
 			if (type == UVS_ITEM_TYPE::BOORAWCHICK) {
-				GamerResult.add_dominance += 50;
+				vangers::legacy::gamer_result().add_dominance += 50;
 				ShowDominanceMessage(50);
 			}
 			if (type == UVS_ITEM_TYPE::PROTRACTOR) {
-				GamerResult.add_luck += 20;
+				vangers::legacy::gamer_result().add_luck += 20;
 				ShowLuckMessage(20);
 			}
 			if (type == UVS_ITEM_TYPE::MECHANIC_MESSIAH) {
-				GamerResult.add_dominance += 20;
+				vangers::legacy::gamer_result().add_dominance += 20;
 				ShowDominanceMessage(20);
 			}
 		} else {
 			if (type == UVS_ITEM_TYPE::LEEPURINGA) {
-				GamerResult.add_luck -= 50;
+				vangers::legacy::gamer_result().add_luck -= 50;
 				ShowLuckMessage(-50);
 			}
 			if (type == UVS_ITEM_TYPE::BOORAWCHICK) {
-				GamerResult.add_dominance -= 50;
+				vangers::legacy::gamer_result().add_dominance -= 50;
 				ShowDominanceMessage(-50);
 			}
 			if (type == UVS_ITEM_TYPE::PROTRACTOR) {
-				GamerResult.add_luck -= 20;
+				vangers::legacy::gamer_result().add_luck -= 20;
 				ShowLuckMessage(-20);
 			}
 			if (type == UVS_ITEM_TYPE::MECHANIC_MESSIAH) {
-				GamerResult.add_dominance -= 20;
+				vangers::legacy::gamer_result().add_dominance -= 20;
 				ShowDominanceMessage(-20);
 			}
 		}
@@ -11475,33 +11447,33 @@ void uvsDomChangeFromItem(int type, int what, int where) {
 	}
 
 	if (what) {
-		if (!uvsItemTable[type]->gamer_use) {
-			uvsItemTable[type]->gamer_use = 1;
+		if (!vangers::legacy::item_table()[type]->gamer_use) {
+			vangers::legacy::item_table()[type]->gamer_use = 1;
 
-			switch (uvsItemTable[type]->type) {
+			switch (vangers::legacy::item_table()[type]->type) {
 			case UVS_ITEM_STATUS::ARTIFACT:
-				GamerResult.dominance += 15;
+				vangers::legacy::gamer_result().dominance += 15;
 				ShowDominanceMessage(15);
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				if (vangers::legacy::gamer_result().dominance > 100)
+					vangers::legacy::gamer_result().dominance = 100;
 				break;
 			case UVS_ITEM_STATUS::WEAPON:
-				GamerResult.dominance += 3;
+				vangers::legacy::gamer_result().dominance += 3;
 				ShowDominanceMessage(3);
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				if (vangers::legacy::gamer_result().dominance > 100)
+					vangers::legacy::gamer_result().dominance = 100;
 				break;
 			case UVS_ITEM_STATUS::DEVICE:
-				GamerResult.dominance += 3;
+				vangers::legacy::gamer_result().dominance += 3;
 				ShowDominanceMessage(3);
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				if (vangers::legacy::gamer_result().dominance > 100)
+					vangers::legacy::gamer_result().dominance = 100;
 				break;
 			case UVS_ITEM_STATUS::MECHOS_PART:
-				GamerResult.dominance += 5;
+				vangers::legacy::gamer_result().dominance += 5;
 				ShowDominanceMessage(5);
-				if (GamerResult.dominance > 100)
-					GamerResult.dominance = 100;
+				if (vangers::legacy::gamer_result().dominance > 100)
+					vangers::legacy::gamer_result().dominance = 100;
 				break;
 			} //  end switch
 		} //  end if
@@ -11535,8 +11507,8 @@ static void uvsRefreshCompletedTabuTaskSellPrice(uvsActInt *pa) {
 }
 
 void uvsChangeGoodsInList(int world) {
-	uvsActInt *pa = GGamer;
-	if (GGamer) {
+	uvsActInt *pa = vangers::legacy::g_gamer();
+	if (vangers::legacy::g_gamer()) {
 		while (pa) {
 			int type = ActInt_to_Item(pa->type);
 
@@ -11560,7 +11532,7 @@ void uvsChangeGoodsInList(int world) {
 		} //  end while
 	} //  end if
 
-	if (uvsKronActive)
+	if (vangers::legacy::kron_active())
 		ChangeItemData(world);
 	uvsWorld *pw = (uvsWorld *)WorldTail;
 
@@ -11689,7 +11661,7 @@ uvsTabuTaskType::uvsTabuTaskType(PrmFile *pfile, char *atom) {
 int uvsTabuTaskType::is_able(void) {
 	int i;
 	int world = vangers::legacy::gamer()->Pworld->gIndex;
-	if ((work_on_target == UVS_TABUTASK_WORK::DELIVER_OR) && (uvsMechosTable[20]->constractor == 3))
+	if ((work_on_target == UVS_TABUTASK_WORK::DELIVER_OR) && (vangers::legacy::mechos_table()[20]->constractor == 3))
 		return 0;
 
 	if (target == UVS_TARGET::RACE) {
@@ -11714,7 +11686,7 @@ int uvsTabuTaskType::is_able(void) {
 			return 0;
 		if (world == 1 && dgD->bStatus < 1)
 			return 0;
-		if (world == 2 && GamerResult.game_zyk_result == 0)
+		if (world == 2 && vangers::legacy::gamer_result().game_zyk_result == 0)
 			return 0;
 		break;
 	case 3:
@@ -11722,7 +11694,7 @@ int uvsTabuTaskType::is_able(void) {
 			return 0;
 		if (world == 1 && dgD->bStatus < 2)
 			return 0;
-		if (world == 2 && (uvsSecretON() == 0 || GamerResult.game_zyk_result == 0))
+		if (world == 2 && (uvsSecretON() == 0 || vangers::legacy::gamer_result().game_zyk_result == 0))
 			return 0;
 		break;
 	case 4:
@@ -11759,28 +11731,28 @@ uvsPassage *GetPassage(int fromWID, int toWID) {
 	if (fromWID < 0 || fromWID >= WORLD_MAX || toWID < 0 || toWID >= WORLD_MAX)
 		return NULL;
 
-	if (!WorldTable[fromWID] || !WorldTable[toWID])
+	if (!vangers::legacy::world_table()[fromWID] || !vangers::legacy::world_table()[toWID])
 		return NULL;
 
 	if (fromWID == toWID)
 		return NULL;
 
 	if (fromWID >= MAIN_WORLD_MAX) {
-		if (WorldTable[fromWID]->pssTmax <= 0 || !WorldTable[fromWID]->pssT ||
-			!WorldTable[fromWID]->pssT[0])
+		if (vangers::legacy::world_table()[fromWID]->pssTmax <= 0 || !vangers::legacy::world_table()[fromWID]->pssT ||
+			!vangers::legacy::world_table()[fromWID]->pssT[0])
 			return NULL;
-		return WorldTable[fromWID]->pssT[0];
+		return vangers::legacy::world_table()[fromWID]->pssT[0];
 	}
 
 	if (toWID >= MAIN_WORLD_MAX) {
 		int lastID = toWID;
-		if (WorldTable[toWID]->pssTmax <= 0 || !WorldTable[toWID]->pssT ||
-			!WorldTable[toWID]->pssT[0] || !WorldTable[toWID]->pssT[0]->Poutput)
+		if (vangers::legacy::world_table()[toWID]->pssTmax <= 0 || !vangers::legacy::world_table()[toWID]->pssT ||
+			!vangers::legacy::world_table()[toWID]->pssT[0] || !vangers::legacy::world_table()[toWID]->pssT[0]->Poutput)
 			return NULL;
-		toWID = WorldTable[toWID]->pssT[0]->Poutput->gIndex;
+		toWID = vangers::legacy::world_table()[toWID]->pssT[0]->Poutput->gIndex;
 
 		if (fromWID == toWID)
-			return WorldTable[fromWID]->getPassage(getWorld(lastID));
+			return vangers::legacy::world_table()[fromWID]->getPassage(getWorld(lastID));
 		;
 	}
 
@@ -11812,7 +11784,7 @@ uvsVanger *FindFreeVanger(void) {
 				if (vangers::legacy::gamer()->Pworld->escTmax)
 					v->Pworld = vangers::legacy::gamer()->Pworld;
 				else
-					v->Pworld = WorldTable[RND(3)];
+					v->Pworld = vangers::legacy::world_table()[RND(3)];
 
 				v->Pescave = vangers::legacy::gamer()->Pescave;
 				v->Pspot = vangers::legacy::gamer()->Pspot;
@@ -11878,7 +11850,7 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 							pv->status == UVS_VANGER_STATUS::RACE_HUNTER,
 							pv->Pmechos->color,
 							vangers::legacy::current_world(),
-							uvsCurrentCycle
+							vangers::legacy::current_cycle()
 						);
 
 						if (vangers::core::KillFlagsMatch(NEEDFlag, Mask)) {
@@ -11898,7 +11870,7 @@ void uvsCheckVangerTabuTask(uvsVanger *pv, int how) {
 				} //  end if
 				break;
 			case UVS_TARGET::RAFFA:
-				if (uvsMechosTable[pv->Pmechos->type]->type == UVS_CAR_TYPE::RAFFA &&
+				if (vangers::legacy::mechos_table()[pv->Pmechos->type]->type == UVS_CAR_TYPE::RAFFA &&
 					how == uvsVANGER_KILLED) {
 					bool completed = false;
 					*TabuTable[i]->real_count = vangers::core::AdvanceTabuTask(
@@ -11922,7 +11894,7 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 	int i;
 	int gamer_mechos_type;
 #ifdef TABU_REPORT
-	tabu < ConTimer.GetTime();
+	tabu < vangers::legacy::con_timer().GetTime();
 	tabu < " Kron Type " <= KronType < "KronCount " <= KronCount < "MYresult " <= MYresult <
 		"MYitem " <= MYitem < "\n";
 #endif
@@ -12164,8 +12136,8 @@ void uvsCheckKronIventTabuTask(int KronType, int KronCount, int MYresult, int MY
 					const bool raffa_required =
 						TabuTable[i]->work_on_target == UVS_TABUTASK_WORK::END_RACE_RAFFA;
 					const bool gamer_is_raffa =
-						gamer_mechos_type >= 0 && uvsMechosTable[gamer_mechos_type] != NULL &&
-						uvsMechosTable[gamer_mechos_type]->type == UVS_CAR_TYPE::RAFFA;
+						gamer_mechos_type >= 0 && vangers::legacy::mechos_table()[gamer_mechos_type] != NULL &&
+						vangers::legacy::mechos_table()[gamer_mechos_type]->type == UVS_CAR_TYPE::RAFFA;
 					if (vangers::core::RaceTaskMechAllowed(
 							raffa_required, TabuTable[i]->param, gamer_mechos_type, gamer_is_raffa
 						)) {
@@ -12309,7 +12281,7 @@ void uvsCheckItemOnTabuTask(listElem *&pe, int ID, int IDcount, int what) {
 }
 
 void uvsChangeTabuTask(int type, int status) {
-	uvsActInt *pa = GGamer;
+	uvsActInt *pa = vangers::legacy::g_gamer();
 
 	if (status == UVS_TABUTASK_STATUS::BAD) {
 		ShowTaskMessage(-TabuTable[type]->luck);
@@ -12317,14 +12289,14 @@ void uvsChangeTabuTask(int type, int status) {
 		ShowTaskMessage(TabuTable[type]->luck);
 	}
 
-	if (GGamer) {
+	if (vangers::legacy::g_gamer()) {
 		while (pa) {
 			int _type_ = ActInt_to_Item(pa->type);
 
 			if (_type_ == UVS_ITEM_TYPE::TABUTASK && (pa->param2 == type)) {
 				pa->param2 = vangers::core::MarkTabuTask(pa->param2, status);
-				GamerResult.luck = vangers::core::AdjustTabuTaskLuck(
-					GamerResult.luck,
+				vangers::legacy::gamer_result().luck = vangers::core::AdjustTabuTaskLuck(
+					vangers::legacy::gamer_result().luck,
 					TabuTable[pa->param2 & 0x0000FFFF]->luck,
 					status != UVS_TABUTASK_STATUS::BAD
 				);
@@ -12349,7 +12321,7 @@ void uvsChangeTabuTask(int type, int status) {
 		} //  end while
 	} //  end if
 
-	if (uvsKronActive)
+	if (vangers::legacy::kron_active())
 		ChangeTabutaskItem(type, status);
 
 	uvsWorld *pw = (uvsWorld *)WorldTail;
@@ -12402,7 +12374,7 @@ void uvsActIntSell(uvsActInt *pa) {
 		//		GamerResult.luck -= TabuTable[pa -> param2 & 0x0000FFFF] -> luck;
 		TabuTable[pa->param2 & 0x0000FFFF]->Erase(pa->param1, pa->param2);
 
-		GamerResult.luck = vangers::core::TabuTaskSaleLuck(GamerResult.luck);
+		vangers::legacy::gamer_result().luck = vangers::core::TabuTaskSaleLuck(vangers::legacy::gamer_result().luck);
 		break;
 	case TABUTASK_GOOD:
 		//		GamerResult.luck += TabuTable[pa -> param2 & 0x0000FFFF] -> luck;
@@ -12418,9 +12390,9 @@ void uvsActIntSell(uvsActInt *pa) {
 		NameTo = uvsGetNameByID(pa->param2 >> 16, ID);
 
 		const bool destination_is_current =
-			NameTo != nullptr && !strcmp(NameTo, aci_curLocationName);
+			NameTo != nullptr && !strcmp(NameTo, vangers::legacy::cur_location_name());
 		const bool source_is_current =
-			NameFrom != nullptr && !strcmp(NameFrom, aci_curLocationName);
+			NameFrom != nullptr && !strcmp(NameFrom, vangers::legacy::cur_location_name());
 
 		if (!destination_is_current) {
 			const bool roll_zero = RND(2) == 0;
@@ -12440,21 +12412,21 @@ void uvsActIntSell(uvsActInt *pa) {
 }
 
 void uvsActIntSellMechos(uvsActInt *pn) {
-	int first_constr = MAX_MECHOS_TYPE - MAX_MECHOS_CONSTRACTOR;
+	int first_constr = vangers::legacy::max_mechos_type() - MAX_MECHOS_CONSTRACTOR;
 	uvsBunch *pm = vangers::legacy::gamer()->Pworld->escT[0]->Pbunch;
 
 	int cq = pm->cycleTable[pm->currentStage].cirtQ;
 	int mq = pm->cycleTable[pm->currentStage].cirtMAX;
 
 	if (((uvsActInt *)pn)->type >= first_constr && ((uvsActInt *)pn)->price == 1) {
-		((uvsActInt *)pn)->price = uvsMechosTable[(((uvsActInt *)pn)->type)]->price;
+		((uvsActInt *)pn)->price = vangers::legacy::mechos_table()[(((uvsActInt *)pn)->type)]->price;
 
 		vangers::core::MechTradePrice adjusted = vangers::core::AdjustMechTradePrice(
 			((uvsActInt *)pn)->price,
 			((uvsActInt *)pn)->sell_price,
 			cq,
 			mq,
-			GamerResult.dominance + GamerResult.add_dominance,
+			vangers::legacy::gamer_result().dominance + vangers::legacy::gamer_result().add_dominance,
 			true
 		);
 		((uvsActInt *)pn)->price = adjusted.buy;
@@ -12470,14 +12442,14 @@ void uvsKronDeleteItem(int type, int param1, int param2) {
 	uvsItem *pi;
 
 	if (type == UVS_ITEM_TYPE::BOORAWCHICK) {
-		((uvsItem *)WorldTable[1]->escT[0]->Pitem)->param1 = uvsTreasureInWait;
+		((uvsItem *)vangers::legacy::world_table()[1]->escT[0]->Pitem)->param1 = uvsTreasureInWait;
 	} else {
-		switch (uvsItemTable[type]->type) {
+		switch (vangers::legacy::item_table()[type]->type) {
 		case UVS_ITEM_STATUS::MECHOS_PART:
 			//			if (ConTimer.day < 10)
 			//				ErrH.Abort("Its not MY");
 			while (pw == vangers::legacy::gamer()->Pworld)
-				pw = WorldTable[RND(3)];
+				pw = vangers::legacy::world_table()[RND(3)];
 
 			pi = new uvsItem(type);
 			pi->param1 = param1;
@@ -12490,7 +12462,7 @@ void uvsKronDeleteItem(int type, int param1, int param2) {
 		case UVS_ITEM_STATUS::TREASURE:
 
 			while (pw == vangers::legacy::gamer()->Pworld)
-				pw = WorldTable[RND(3)];
+				pw = vangers::legacy::world_table()[RND(3)];
 
 			if (((uvsItem *)pw->escT[0]->Pitem)->type != type) {
 				pi = new uvsItem(type);
@@ -12642,17 +12614,17 @@ void uvsRestoreTabuTask(void) {
 }
 
 void uvsChangeLuck(void) {
-	GamerResult.luck += 20;
+	vangers::legacy::gamer_result().luck += 20;
 	ShowLuckMessage(20);
-	if (GamerResult.luck > 100)
-		GamerResult.luck = 100;
+	if (vangers::legacy::gamer_result().luck > 100)
+		vangers::legacy::gamer_result().luck = 100;
 }
 
 void uvsChangeDominance(void) {
-	GamerResult.dominance += 20;
+	vangers::legacy::gamer_result().dominance += 20;
 	ShowDominanceMessage(20);
-	if (GamerResult.dominance > 100)
-		GamerResult.dominance = 100;
+	if (vangers::legacy::gamer_result().dominance > 100)
+		vangers::legacy::gamer_result().dominance = 100;
 }
 
 uvsEscave *uvsGetEscaveByID(int type) {
@@ -12689,7 +12661,7 @@ uvsVanger *uvsCreateNetVanger(int CarType, int Color, int PassageIndex, int Town
 	pv->status = UVS_VANGER_STATUS::MOVEMENT;
 	pv->Pmechos->type = CarType;
 	pv->Pmechos->color = Color;
-	pv->Pworld = WorldTable[vangers::legacy::current_world()];
+	pv->Pworld = vangers::legacy::world_table()[vangers::legacy::current_world()];
 	pv->owner = NULL;
 
 	if (pv->Pitem)
@@ -12699,7 +12671,7 @@ uvsVanger *uvsCreateNetVanger(int CarType, int Color, int PassageIndex, int Town
 	if (PassageIndex != -1 && TownTabutaskID == -1) {
 		pv->Pescave = NULL;
 		pv->Pspot = NULL;
-		pv->Ppassage = WorldTable[vangers::legacy::current_world()]->getPassage(WorldTable[PassageIndex]);
+		pv->Ppassage = vangers::legacy::world_table()[vangers::legacy::current_world()]->getPassage(vangers::legacy::world_table()[PassageIndex]);
 		//		addVanger(pv, pv -> Ppassage);
 	} else if (PassageIndex == -1 && TownTabutaskID != -1) {
 		pv->Pescave = uvsGetEscaveByID(TownTabutaskID);
@@ -12743,7 +12715,7 @@ int uvsReturnTreasureStatus(int Type, int TreasureStatus) {
 int uvsReturnWorldGamerVisit(int where) {
 	if (where < 0 || where > 9)
 		ErrH.Abort("uvsReturnWorldGamerVisit : Bad world");
-	return WorldTable[where]->GamerVisit;
+	return vangers::legacy::world_table()[where]->GamerVisit;
 }
 
 // сколько раз был мире, английское имя которого на чинается с символа wc
@@ -12811,7 +12783,7 @@ int getPassangerFrom(char efrom) {
 }
 
 void uvsPassagerFromStatistic(void) {
-	GamerResult.passagerOk = 0;
+	vangers::legacy::gamer_result().passagerOk = 0;
 	char *NameTo;
 	int ID;
 
@@ -12840,8 +12812,8 @@ void uvsPassagerFromStatistic(void) {
 
 		NameTo = uvsGetNameByID(pi->param2 >> 16, ID);
 
-		if (!strcmp(aci_curLocationName, NameTo))
-			GamerResult.passagerOk++;
+		if (!strcmp(vangers::legacy::cur_location_name(), NameTo))
+			vangers::legacy::gamer_result().passagerOk++;
 
 		pi = GetItem(pi->next, UVS_ITEM_TYPE::ELEEPOD, 0);
 	}
@@ -12859,8 +12831,8 @@ void uvsPassagerFromStatistic(void) {
 
 		NameTo = uvsGetNameByID(pi->param2 >> 16, ID);
 
-		if (!strcmp(aci_curLocationName, NameTo))
-			GamerResult.passagerOk++;
+		if (!strcmp(vangers::legacy::cur_location_name(), NameTo))
+			vangers::legacy::gamer_result().passagerOk++;
 
 		pi = GetItem(pi->next, UVS_ITEM_TYPE::BEEBOORAT, 0);
 	}
@@ -12878,14 +12850,14 @@ void uvsPassagerFromStatistic(void) {
 
 		NameTo = uvsGetNameByID(pi->param2 >> 16, ID);
 
-		if (!strcmp(aci_curLocationName, NameTo))
-			GamerResult.passagerOk++;
+		if (!strcmp(vangers::legacy::cur_location_name(), NameTo))
+			vangers::legacy::gamer_result().passagerOk++;
 
 		pi = GetItem(pi->next, UVS_ITEM_TYPE::ZEEX, 0);
 	}
 
 #ifdef STAND_REPORT
-	stand < "\nGood Passage " <= GamerResult.passagerOk < "\n";
+	stand < "\nGood Passage " <= vangers::legacy::gamer_result().passagerOk < "\n";
 #endif
 }
 
@@ -12908,7 +12880,7 @@ void uvsTabuCreate(uvsActInt *pa, int num) {
 }
 
 void uvsBoorawchickZero(void) {
-	GamerResult.BoorawchickGoHimself = 0;
+	vangers::legacy::gamer_result().BoorawchickGoHimself = 0;
 }
 
 void uvsDeleteItem(listElem *&pe, int type, int count) {
@@ -12928,14 +12900,14 @@ void uvsDeleteItem(listElem *&pe, int type, int count) {
 	} //  end while
 
 	i = 0;
-	uvsActInt *pa = GGamer;
+	uvsActInt *pa = vangers::legacy::g_gamer();
 	uvsActInt *pp;
 	while (pa) {
 		pp = (uvsActInt *)pa->next;
 
-		if (uvsItemTable[type]->SteelerTypeFull == pa->type && i < count) {
+		if (vangers::legacy::item_table()[type]->SteelerTypeFull == pa->type && i < count) {
 			uvs_aciKillOneItem(pa->type, pa->pos_x, pa->pos_y);
-			pa->delink(GGamer);
+			pa->delink(vangers::legacy::g_gamer());
 			delete pa;
 			i++;
 		}
@@ -12990,10 +12962,10 @@ int uvsSecretON(void) {
 }
 
 void uvsOnKillItem(void) {
-	GamerResult.luck -= 10;
+	vangers::legacy::gamer_result().luck -= 10;
 	ShowLuckMessage(-10);
-	if (GamerResult.luck < 0)
-		GamerResult.luck = 0;
+	if (vangers::legacy::gamer_result().luck < 0)
+		vangers::legacy::gamer_result().luck = 0;
 }
 
 int uvsKillerNow(void) {
@@ -13047,17 +13019,17 @@ void uvsCheckAllItem(void){
 }
 */
 void uvsLuckChange(int delta) {
-	GamerResult.luck += delta;
+	vangers::legacy::gamer_result().luck += delta;
 	ShowLuckMessage(delta);
-	if (GamerResult.luck < 0)
-		GamerResult.luck = 0;
-	if (GamerResult.luck > 100)
-		GamerResult.luck = 100;
+	if (vangers::legacy::gamer_result().luck < 0)
+		vangers::legacy::gamer_result().luck = 0;
+	if (vangers::legacy::gamer_result().luck > 100)
+		vangers::legacy::gamer_result().luck = 100;
 }
 
 int uvsWorldToCross(int fromWID, int toWID) {
-	uvsWorld *fromW = WorldTable[fromWID];
-	uvsWorld *toW = WorldTable[toWID];
+	uvsWorld *fromW = vangers::legacy::world_table()[fromWID];
+	uvsWorld *toW = vangers::legacy::world_table()[toWID];
 	uvsWorld *nextW, *tmpW = NULL;
 	uvsWorld *lastfromW = NULL, *lasttoW = NULL;
 	uvsPassage *pp;

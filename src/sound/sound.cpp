@@ -19,8 +19,6 @@
 #define DB_SIZE 10000
 
 /* ---------------------------- EXTERN SECTION ----------------------------- */
-extern int MuteLog;
-extern int ViewZ;
 extern int frame;
 /* --------------------------- PROTOTYPE SECTION --------------------------- */
 int GetEscaveDist(void);
@@ -30,11 +28,7 @@ const int LOCAL_CHANNEL = 9;
 const int LOCAL_SOUND = 1;
 const int ESCAVE_SOUND = 2;
 
-int SoundFlag = 0;
-int lastSoundFlag = 0;
-int SoundVolumeCD = -1;
-int SoundVolumePanning = 1;
-int MusicON = 1;
+static int lastSoundFlag = 0;
 static int LastTrack = 2;
 
 struct SndParameters {
@@ -189,14 +183,10 @@ static int SpeechForce[2 * SPEECH_MAX] = {
 void LoadMotorSound(void);
 
 static int soundVolume, soundVolumecurrent;
-int EffectInUse, EffectInUsePriory;
 static int preViewZ;
-int EffectInFrequence = 1;
-int NumBackgroundsEff;
-int sndBackgroundMax, sndStepMax, sndScratchMax;
-int EngineNoise = 1, BackgroundSound = 1;
+static int EffectInFrequence = 1;
 
-int activeWTRACK = 0;
+static int activeWTRACK = 0;
 static long TimeCD = 0;
 static time_t lastTimeCD = 0;
 
@@ -209,10 +199,10 @@ void InstallSOUND(void) {
 
 	if (!SoundInit(EFFECT_KHZ, 16)) {
 		std::cout << "\nInitialization of sound failed, mute mode accepted...\n";
-		MuteLog = 1;
+		vangers::legacy::mute_log() = 1;
 		return;
 	}
-	EffectInUsePriory = EffectInUse = 1;
+	vangers::legacy::effect_in_use_priory() = vangers::legacy::effect_in_use() = 1;
 
 	//	xsInitCD();
 	xsInitMusic();
@@ -222,7 +212,7 @@ void RestoreSOUND(void) {
 	delete[] TrackCDTime;
 #ifndef _NO_CDAUDIO_
 #	ifndef _DEMO_
-	if (MusicON) {
+	if (vangers::legacy::music_on()) {
 		//	xsStopCD();
 		xsStopMusic();
 		xsDeInitMusic();
@@ -282,7 +272,7 @@ void LoadMotorSound(void) {
 	for (int i = 0; i < 3; i++) {
 		buf.init();
 
-		if (EngineNoise)
+		if (vangers::legacy::engine_noise())
 			buf < "resource/sound/effects/" < "/" < SndData[i].fname < ".wav";
 
 		if (ff.open(buf.GetBuf(), XS_IN)) {
@@ -313,7 +303,7 @@ void LoadResourceSOUND(const char *path_name, int surface) {
 
 		buf.init();
 		if ((i == EFF_DRIVING) || (i == EFF_START) || (i == EFF_STOP)) {
-			if (EngineNoise) {
+			if (vangers::legacy::engine_noise()) {
 				buf < "resource/sound/effects" < "/" < SndData[i].fname < ".wav";
 			} else {
 				continue;
@@ -334,16 +324,16 @@ void LoadResourceSOUND(const char *path_name, int surface) {
 	}
 	EffectsOn(surface);
 
-	sndBackgroundMax = sndStepMax = sndScratchMax = 0;
+	vangers::legacy::snd_background_max() = vangers::legacy::snd_step_max() = vangers::legacy::snd_scratch_max() = 0;
 	for (i = EFF_BACKGROUND_0; i <= EFF_BACKGROUND_5; i++)
 		if (SndData[i].lpDSB)
-			sndBackgroundMax++;
+			vangers::legacy::snd_background_max()++;
 	for (i = EFF_STEP0; i <= EFF_STEP2; i++)
 		if (SndData[i].lpDSB)
-			sndStepMax++;
+			vangers::legacy::snd_step_max()++;
 	for (i = EFF_SCRATCH0; i <= EFF_SCRATCH1; i++)
 		if (SndData[i].lpDSB)
-			sndScratchMax++;
+			vangers::legacy::snd_scratch_max()++;
 }
 
 void LocalEffectFree(void) {
@@ -369,7 +359,7 @@ void SoundEscaveOff(void) {
 }
 
 void StartEFFECT(EFFECT_VALUE EffectValue, int loop, int pan) {
-	if (!EffectInUse || !SndData[EffectValue].lpDSB)
+	if (!vangers::legacy::effect_in_use() || !SndData[EffectValue].lpDSB)
 		return;
 	int flag = SndData[EffectValue].flags;
 	if (loop)
@@ -379,9 +369,9 @@ void StartEFFECT(EFFECT_VALUE EffectValue, int loop, int pan) {
 	else
 		SetVolume(SndData[EffectValue].lpDSB, soundVolume);
 
-	if (EngineNoise && EffectValue == EFF_DRIVING)
+	if (vangers::legacy::engine_noise() && EffectValue == EFF_DRIVING)
 		SoundStop(SndData[EffectValue].channel);
-	if (SoundVolumePanning)
+	if (vangers::legacy::sound_volume_panning())
 		SoundPan(SndData[EffectValue].channel, -pan * 8);
 	// if (SndData[EffectValue].status & ESCAVE_SOUND&&EffectValue!=EFF_NOISE)
 	//	std::cout<<"StartEFFECT:"<<SndData[EffectValue].fname<<" int:"<<(int)EffectValue<<std::endl;
@@ -395,19 +385,19 @@ void StartEFFECT(EFFECT_VALUE EffectValue, int loop, int pan) {
 }
 
 void StopEFFECT(EFFECT_VALUE EffectValue) {
-	if (!EffectInUse)
+	if (!vangers::legacy::effect_in_use())
 		return;
 	SoundStop(SndData[EffectValue].channel);
-	if (EngineNoise && EffectValue == EFF_DRIVING && SndData[EFF_STOP].lpDSB)
+	if (vangers::legacy::engine_noise() && EffectValue == EFF_DRIVING && SndData[EFF_STOP].lpDSB)
 		StartEFFECT(EFF_STOP);
 }
 
 void StartSPEECH(SPEECH_VALUE SpeechValue) {}
 
 void EffectsOnOff(void) {
-	if (EffectInUsePriory) {
-		EffectInUse = 1 - EffectInUse;
-		if (!EffectInUse) {
+	if (vangers::legacy::effect_in_use_priory()) {
+		vangers::legacy::effect_in_use() = 1 - vangers::legacy::effect_in_use();
+		if (!vangers::legacy::effect_in_use()) {
 			for (int i = 0; i < 16; i++)
 				SoundStop(i);
 			lastSoundFlag = 0;
@@ -416,10 +406,10 @@ void EffectsOnOff(void) {
 }
 
 void EffectsOff(void) {
-	if (EffectInUsePriory && EffectInUse) {
+	if (vangers::legacy::effect_in_use_priory() && vangers::legacy::effect_in_use()) {
 		for (int i = 0; i < 16; i++)
 			SoundStop(i);
-		EffectInUse = 0;
+		vangers::legacy::effect_in_use() = 0;
 		lastSoundFlag = 0;
 
 		// SoundVolumeCD = -1;
@@ -427,13 +417,13 @@ void EffectsOff(void) {
 }
 
 void EffectsOn(int surface) {
-	if (EffectInUsePriory && !EffectInUse)
-		EffectInUse = 1;
+	if (vangers::legacy::effect_in_use_priory() && !vangers::legacy::effect_in_use())
+		vangers::legacy::effect_in_use() = 1;
 }
 
 void SetSoundVolume(int value) {
 	// std::cout<<"SetSoundVolume:"<<value<<std::endl;
-	if (EffectInUsePriory) {
+	if (vangers::legacy::effect_in_use_priory()) {
 		//		xsSetVolumeWAVE(value);
 		soundVolumecurrent = soundVolume = value;
 		// soundVolumecurrent = soundVolume = DB_MIN +
@@ -442,10 +432,10 @@ void SetSoundVolume(int value) {
 }
 
 void SoundQuant(void) {
-	if (!EffectInUse)
+	if (!vangers::legacy::effect_in_use())
 		return;
 
-	if (MusicON) {
+	if (vangers::legacy::music_on()) {
 		int _world_ = vangers::legacy::current_world();
 
 		int Distance = DISTANCE_TO_TOWN;
@@ -457,9 +447,9 @@ void SoundQuant(void) {
 
 		//		int len = GetEscaveDist();
 
-		if (SoundVolumeCD == -1)
+		if (vangers::legacy::sound_volume_cd() == -1)
 			//			SoundVolumeCD = xsGetVolumeCD();
-			SoundVolumeCD = xsGetVolumeMusic();
+			vangers::legacy::sound_volume_cd() = xsGetVolumeMusic();
 
 		/*		if ( len == -1 )
 					xsSetVolumeCD(0);
@@ -481,11 +471,11 @@ void SoundQuant(void) {
 		//		xsSetVolumeCD(len*SoundVolumeCD/Distance);
 	}
 
-	int DiffSound = SoundFlag ^ lastSoundFlag;
+	int DiffSound = vangers::legacy::sound_flag() ^ lastSoundFlag;
 
 	if (DiffSound) {
 		if (DiffSound & SoundCopterig) {
-			if (SoundFlag & SoundCopterig) {
+			if (vangers::legacy::sound_flag() & SoundCopterig) {
 				SOUND_COPTERIG_START()
 			} else {
 				SOUND_COPTERIG_STOP()
@@ -493,7 +483,7 @@ void SoundQuant(void) {
 		}
 
 		if (DiffSound & SoundCrotrig) {
-			if (SoundFlag & SoundCrotrig) {
+			if (vangers::legacy::sound_flag() & SoundCrotrig) {
 				SOUND_CROTRIG_START()
 			} else {
 				SOUND_CROTRIG_STOP()
@@ -501,7 +491,7 @@ void SoundQuant(void) {
 		}
 
 		if (DiffSound & SoundCutterig) {
-			if (SoundFlag & SoundCutterig) {
+			if (vangers::legacy::sound_flag() & SoundCutterig) {
 				SOUND_CUTTERIG_START()
 			} else {
 				SOUND_CUTTERIG_STOP()
@@ -509,7 +499,7 @@ void SoundQuant(void) {
 		}
 
 		if (DiffSound & SoundUnderWater) {
-			if (SoundFlag & SoundUnderWater) {
+			if (vangers::legacy::sound_flag() & SoundUnderWater) {
 				SOUND_UNDERWATER_START()
 			} else {
 				SOUND_UNDERWATER_STOP()
@@ -517,7 +507,7 @@ void SoundQuant(void) {
 		}
 
 		if (DiffSound & SoundMotor) {
-			if (SoundFlag & SoundMotor) {
+			if (vangers::legacy::sound_flag() & SoundMotor) {
 				SOUND_START_MOTOR()
 			} else {
 				SOUND_STOP_MOTOR()
@@ -525,7 +515,7 @@ void SoundQuant(void) {
 		}
 	}
 
-	lastSoundFlag = SoundFlag;
+	lastSoundFlag = vangers::legacy::sound_flag();
 
 	/* Громкость расчитывается с учётом размера мира? или растояния от карты.
 	int d = ViewZ - preViewZ;
@@ -558,7 +548,7 @@ void SoundQuant(void) {
 
 void StartCDTRACK(void) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	//	xsPlayOneTrackCD(LastTrack);
 	xsPlayOneTrackMusic(LastTrack);
@@ -567,7 +557,7 @@ void StartCDTRACK(void) {
 
 void PauseCDTRACK(void) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	//	xsPauseCD();
 	xsPauseMusic();
@@ -576,7 +566,7 @@ void PauseCDTRACK(void) {
 
 void ResumeCDTRACK(void) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	//	xsResumeCD();
 	xsResumeMusic();
@@ -585,7 +575,7 @@ void ResumeCDTRACK(void) {
 static int SlowOn = 1;
 void StopCDTRACK(void) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	//	LastTrack = xsGetCurTrackCD();
 	//	xsStopCD();
@@ -600,7 +590,7 @@ static int DeltaVolume = 0;
 
 void SlowCDTRACK(void) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	if (SlowOn) {
 		//		LocalVolume = xsGetVolumeCD();
@@ -625,7 +615,7 @@ void SlowCDTRACK(void) {
 
 void StartWTRACK(void) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	int w_id = vangers::legacy::current_world();
 
@@ -650,16 +640,16 @@ void StartWTRACK(void) {
 
 void MainMenuSoundQuant(int TRACK) {
 #ifndef _DEMO_
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 
 	//	int track = xsGetCurTrackCD();
 	//	int status = xsGetStatusCD();
 	int status = xsGetStatusMusic();
 
-	if (SoundVolumeCD == -1)
+	if (vangers::legacy::sound_volume_cd() == -1)
 		//			SoundVolumeCD = xsGetVolumeCD();
-		SoundVolumeCD = xsGetVolumeMusic();
+		vangers::legacy::sound_volume_cd() = xsGetVolumeMusic();
 
 	//	if ( TRACK != track || !activeWTRACK )
 	time_t l_time;
@@ -685,7 +675,7 @@ void MainMenuSoundQuant(int TRACK) {
 }
 
 void LastStartWTRACK(int TRACK) {
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 	LastTrack = TRACK;
 
@@ -708,7 +698,7 @@ void LastStartWTRACK(int TRACK) {
 }
 
 void LastSoundQuant(void) {
-	if (!MusicON)
+	if (!vangers::legacy::music_on())
 		return;
 
 	time_t l_time;

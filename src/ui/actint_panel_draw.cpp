@@ -6,7 +6,6 @@
 #include "actint/actint.h"
 #include "iscreen/iscreen.h"
 
-extern unsigned char *aciCurColorScheme;
 extern aciFont **aScrFonts32;
 #ifdef _ACI_BML_FONTS_
 extern aciFont **aScrFonts;
@@ -36,7 +35,7 @@ void DrawActIntInfoPanel(InfoPanel *panel) {
 		buf = (unsigned char *)panel->iScreenOwner->fdata;
 	}
 
-	const int b_col = (panel->bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : panel->bCol;
+	const int b_col = (panel->bCol == -1) ? vangers::legacy::cur_color_scheme()[ACI_BACK_COL] : panel->bCol;
 	memset(buf, b_col, panel->SizeX * panel->SizeY);
 
 	if (!(panel->flags & IP_RANGE_FONT)) {
@@ -57,17 +56,17 @@ void DrawActIntInfoPanel(InfoPanel *panel) {
 		}
 
 #ifdef _ACI_BML_FONTS_
-		col1 = (aciCurColorScheme[FM_SELECT_BORDER_COL] << 8) | aciCurColorScheme[FM_SELECT_COL];
+		col1 = (vangers::legacy::cur_color_scheme()[FM_SELECT_BORDER_COL] << 8) | vangers::legacy::cur_color_scheme()[FM_SELECT_COL];
 		if (p->color == -1) {
 			if (!(panel->flags & IP_RANGE_FONT)) {
-				col = (aciCurColorScheme[FM_UNSELECT_BORDER_COL] << 8) |
-					  aciCurColorScheme[FM_UNSELECT_COL];
+				col = (vangers::legacy::cur_color_scheme()[FM_UNSELECT_BORDER_COL] << 8) |
+					  vangers::legacy::cur_color_scheme()[FM_UNSELECT_COL];
 				col |= (col1 << 16);
 			} else {
-				col = (aciCurColorScheme[FM_SELECT_START] << 16) |
-					  aciCurColorScheme[FM_UNSELECT_START];
+				col = (vangers::legacy::cur_color_scheme()[FM_SELECT_START] << 16) |
+					  vangers::legacy::cur_color_scheme()[FM_UNSELECT_START];
 				col_sz =
-					(aciCurColorScheme[FM_SELECT_SIZE] << 16) | aciCurColorScheme[FM_UNSELECT_SIZE];
+					(vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE] << 16) | vangers::legacy::cur_color_scheme()[FM_UNSELECT_SIZE];
 			}
 		} else {
 			if (!(panel->flags & IP_RANGE_FONT)) {
@@ -82,18 +81,18 @@ void DrawActIntInfoPanel(InfoPanel *panel) {
 					tmp2 = (p->color >> 24) & 0xFF;
 					col_sz = (tmp2 << 16) | tmp1;
 				} else {
-					col = (aciCurColorScheme[FM_SELECT_START] << 16) |
-						  aciCurColorScheme[FM_SELECT_START];
-					col_sz = (aciCurColorScheme[FM_SELECT_SIZE] << 16) |
-							 aciCurColorScheme[FM_SELECT_SIZE];
+					col = (vangers::legacy::cur_color_scheme()[FM_SELECT_START] << 16) |
+						  vangers::legacy::cur_color_scheme()[FM_SELECT_START];
+					col_sz = (vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE] << 16) |
+							 vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE];
 				}
 			}
 		}
 #else
 		if (p->color == -1) {
-			col = aciCurColorScheme[FM_UNSELECT_COL];
+			col = vangers::legacy::cur_color_scheme()[FM_UNSELECT_COL];
 		} else {
-			col = aciCurColorScheme[FM_SELECT_COL];
+			col = vangers::legacy::cur_color_scheme()[FM_SELECT_COL];
 		}
 #endif
 

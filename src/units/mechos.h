@@ -1136,10 +1136,7 @@ struct InsectList: UnitBaseListType {
 	void Quant(void);
 };
 
-extern InsectList InsectD;
 
-extern ActionDispatcher ActD;
-extern ModelDispatcher ModelD;
 
 char CheckAddLink(LinkType *l, BranchType *b, char s);
 char CheckDecLink(LinkType *l, BranchType *b, char s);
@@ -1177,7 +1174,6 @@ StuffObject *GetStuffObject(uvsUnitType *g, int n);
 
 void ClearTabutaskTarget(void);
 
-extern CompasObject CompasObj;
 
 extern Vector vInsectTarget;
 extern int UnitGlobalTime;

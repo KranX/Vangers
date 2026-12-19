@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_matrix_source.h"
 
 #include <toml.hpp>
@@ -17,7 +18,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -203,9 +203,9 @@ bool BuildMatrixSource(
 
 iList *MatrixList(const std::string &name) {
 	if (name == "matrix") {
-		return aScrDisp->matrixList;
+		return vangers::legacy::act_int_dispatcher()->matrixList;
 	}
-	return aScrDisp->i_matrixList;
+	return vangers::legacy::act_int_dispatcher()->i_matrixList;
 }
 
 invMatrix *BuildMatrix(const MatrixSource &source) {
@@ -245,8 +245,8 @@ invMatrix *BuildMatrix(const MatrixSource &source) {
 }
 
 bool CreateMatrices(const std::vector<MatrixSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->matrixList == nullptr ||
-		aScrDisp->i_matrixList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->matrixList == nullptr ||
+		vangers::legacy::act_int_dispatcher()->i_matrixList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	int game_index = 0;
@@ -256,10 +256,10 @@ bool CreateMatrices(const std::vector<MatrixSource> &sources, std::string *error
 		iList *list = nullptr;
 		if (source.list == "matrix") {
 			expected = &game_index;
-			list = aScrDisp->matrixList;
+			list = vangers::legacy::act_int_dispatcher()->matrixList;
 		} else if (source.list == "imatrix") {
 			expected = &iscreen_index;
-			list = aScrDisp->i_matrixList;
+			list = vangers::legacy::act_int_dispatcher()->i_matrixList;
 		} else {
 			return Fail(error, "matrix " + std::to_string(source.index) + " has an unknown list");
 		}
@@ -281,7 +281,7 @@ bool CreateMatrices(const std::vector<MatrixSource> &sources, std::string *error
 } // namespace
 
 bool LoadSourceActIntMatrices(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

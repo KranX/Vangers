@@ -14,7 +14,6 @@
 
 void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
 
-extern int iScreenActive;
 
 namespace {
 
@@ -47,7 +46,7 @@ bool controller_enabled() {
 }
 
 bool gamepad_cursor_context_active() {
-	return iScreenActive || vangers::legacy::pause();
+	return vangers::legacy::screen_active() || vangers::legacy::pause();
 }
 
 void release_confirm() {

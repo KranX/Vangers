@@ -6,7 +6,6 @@
 #include "actint/actint.h"
 #include "iscreen/iscreen.h"
 
-extern unsigned char *aciCurColorScheme;
 
 void redraw_fnc(int x, int y, int sx, int sy, int fnc);
 
@@ -46,7 +45,7 @@ void DrawActIntMenu(fncMenu *menu) {
 		}
 
 		if (!(menu->flags & FM_NO_ALIGN)) {
-			b_col = (menu->bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : menu->bCol;
+			b_col = (menu->bCol == -1) ? vangers::legacy::cur_color_scheme()[ACI_BACK_COL] : menu->bCol;
 			memset(buf, b_col, menu->SizeX * menu->SizeY);
 		}
 

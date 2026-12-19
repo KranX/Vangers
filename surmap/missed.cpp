@@ -235,6 +235,15 @@ void UnitListType::FreeUnit(GeneralObject *p) {
 DebrisList DebrisD;
 InputEventBuffer events_in(1);
 OutputEventBuffer events_out(1);
+
+namespace vangers::legacy {
+InputEventBuffer &events_in() {
+	return ::events_in;
+}
+OutputEventBuffer &events_out() {
+	return ::events_out;
+}
+} // namespace vangers::legacy
 uchar DestroyTerrainTable[TERRAIN_MAX];
 uchar DestroyMoleTable[TERRAIN_MAX];
 double camera_mi = 0;
@@ -255,13 +264,10 @@ int max_time_vibration = 0;
 double A_vibration = 0;
 double alpha_vibration = 0;
 double oscillar_vibration = 0;
-int SoundFlag = 0;
 char WorldBorderEnable = 0;
 int aciCurJumpImpulse = 0;
 int aciMaxJumpImpulse = 0;
 int aciKeyboardLocked = 0;
-int aciAutoRun = 0;
-int EngineNoise = 0;
 int CurrentWorld = -1;
 
 int getCurIScreenId() {

@@ -78,7 +78,6 @@ extern int aciEscaveEmpty;
 extern int uvsCurrentWorldUnableBefore;
 
 // #ifndef DIAGEN_TEST
-extern uvsGamerResult GamerResult;
 // #endif
 
 void dg_SendEvent(int code);
@@ -1879,8 +1878,8 @@ int dgCell::doCMD(int startup) {
 					uvsLuckChange(degrade.luck_delta);
 				owner->updateLevel();
 				if (degrade.reset_game_results) {
-					GamerResult.game_ker_result = 0;
-					GamerResult.game_pip_result = 0;
+					vangers::legacy::gamer_result().game_ker_result = 0;
+					vangers::legacy::gamer_result().game_pip_result = 0;
 				}
 				break;
 			}
@@ -1998,10 +1997,10 @@ int dgCell::doCMD(int startup) {
 				dg_SendEvent(AML_ADD_RUBBOX);
 				break;
 			case CMD::ZERO_KERRATING:
-				GamerResult.game_ker_result = 0;
+				vangers::legacy::gamer_result().game_ker_result = 0;
 				break;
 			case CMD::ZERO_PIPRATING:
-				GamerResult.game_pip_result = 0;
+				vangers::legacy::gamer_result().game_pip_result = 0;
 				break;
 			case CMD::ADD_PROTRACTORKILL:
 				addInfernalsKill2Protractor();
@@ -2025,7 +2024,7 @@ int dgCell::doCMD(int startup) {
 				uvsBoorawchickZero();
 				break;
 			case CMD::ZERO_ARKAZNOY:
-				WorldTable[9]->GamerVisit = 0;
+				vangers::legacy::world_table()[9]->GamerVisit = 0;
 				break;
 				// #endif
 			}

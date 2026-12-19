@@ -141,7 +141,7 @@ bool AppendItemDefinitions(
 	if (error != nullptr) {
 		error->clear();
 	}
-	if (uvsItemTable == nullptr || MAX_ITEM_TYPE < 0) {
+	if (vangers::legacy::item_table() == nullptr || vangers::legacy::max_item_type() < 0) {
 		if (error != nullptr) {
 			*error = "live item table is not loaded";
 		}
@@ -151,8 +151,8 @@ bool AppendItemDefinitions(
 	std::vector<CreatedItem> created;
 	created.reserve(definitions.size());
 	int next_steeler = 1;
-	for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
-		const uvsItemType *item = uvsItemTable[index];
+	for (int index = 0; index < vangers::legacy::max_item_type(); ++index) {
+		const uvsItemType *item = vangers::legacy::item_table()[index];
 		if (item != nullptr) {
 			next_steeler = std::max(next_steeler, item->SteelerTypeFull + 1);
 			next_steeler = std::max(next_steeler, item->SteelerTypeEmpty + 1);
@@ -167,8 +167,8 @@ bool AppendItemDefinitions(
 			continue;
 		}
 		bool duplicate = false;
-		for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
-			const uvsItemType *item = uvsItemTable[index];
+		for (int index = 0; index < vangers::legacy::max_item_type(); ++index) {
+			const uvsItemType *item = vangers::legacy::item_table()[index];
 			if (item != nullptr && item->name != nullptr && definition.name == item->name) {
 				duplicate = true;
 				break;
@@ -208,17 +208,17 @@ bool AppendItemDefinitions(
 		return true;
 	}
 
-	const int base_count = MAX_ITEM_TYPE;
+	const int base_count = vangers::legacy::max_item_type();
 	uvsItemType **table = new uvsItemType *[base_count + static_cast<int>(created.size())];
 	for (int index = 0; index < base_count; ++index) {
-		table[index] = uvsItemTable[index];
+		table[index] = vangers::legacy::item_table()[index];
 	}
 	for (std::size_t index = 0; index < created.size(); ++index) {
 		table[base_count + index] = created[index].item;
 	}
-	delete[] uvsItemTable;
-	uvsItemTable = table;
-	MAX_ITEM_TYPE = base_count + static_cast<int>(created.size());
+	delete[] vangers::legacy::item_table();
+	vangers::legacy::item_table() = table;
+	vangers::legacy::max_item_type() = base_count + static_cast<int>(created.size());
 
 	// Existing shops allocated their price/availability arrays for the base
 	// item count. Grow them after appending pack items so shop indexing cannot
@@ -231,7 +231,7 @@ bool AppendItemDefinitions(
 			return;
 		}
 		if (shop->Price != nullptr) {
-			int *prices = new int[MAX_ITEM_TYPE * 3]();
+			int *prices = new int[vangers::legacy::max_item_type() * 3]();
 			std::memcpy(
 				prices, shop->Price, sizeof(int) * static_cast<std::size_t>(base_count) * 3
 			);
@@ -239,7 +239,7 @@ bool AppendItemDefinitions(
 			shop->Price = prices;
 		}
 		if (shop->ItemHere != nullptr) {
-			char *item_here = new char[MAX_ITEM_TYPE]();
+			char *item_here = new char[vangers::legacy::max_item_type()]();
 			std::memcpy(item_here, shop->ItemHere, static_cast<std::size_t>(base_count));
 			delete[] shop->ItemHere;
 			shop->ItemHere = item_here;
@@ -248,8 +248,8 @@ bool AppendItemDefinitions(
 			const int item_type = base_count + static_cast<int>(index);
 			const LiveItemDefinition &definition = *created[index].definition;
 			if (shop->Price != nullptr) {
-				shop->Price[MAX_ITEM_TYPE + item_type] = definition.sell_price;
-				shop->Price[MAX_ITEM_TYPE * 2 + item_type] = definition.price;
+				shop->Price[vangers::legacy::max_item_type() + item_type] = definition.sell_price;
+				shop->Price[vangers::legacy::max_item_type() * 2 + item_type] = definition.price;
 			}
 			if (shop->ItemHere == nullptr || definition.shop.empty()) {
 				continue;
@@ -295,7 +295,7 @@ bool AppendMechDefinitions(
 	if (error != nullptr) {
 		error->clear();
 	}
-	if (uvsMechosTable == nullptr || MAX_MECHOS_TYPE < 0) {
+	if (vangers::legacy::mechos_table() == nullptr || vangers::legacy::max_mechos_type() < 0) {
 		if (error != nullptr) {
 			*error = "live mech table is not loaded";
 		}
@@ -312,8 +312,8 @@ bool AppendMechDefinitions(
 			continue;
 		}
 		bool duplicate = false;
-		for (int index = 0; index < MAX_MECHOS_TYPE; ++index) {
-			const uvsMechosType *mech = uvsMechosTable[index];
+		for (int index = 0; index < vangers::legacy::max_mechos_type(); ++index) {
+			const uvsMechosType *mech = vangers::legacy::mechos_table()[index];
 			if (mech != nullptr && mech->name != nullptr && definition.name == mech->name) {
 				duplicate = true;
 				break;
@@ -355,20 +355,20 @@ bool AppendMechDefinitions(
 		const int insert_at =
 			definition.category == 0
 				? MAX_MECHOS_MAIN
-				: (definition.category == 1 ? MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA : MAX_MECHOS_TYPE);
-		const int base_count = MAX_MECHOS_TYPE;
+				: (definition.category == 1 ? MAX_MECHOS_MAIN + MAX_MECHOS_RAFFA : vangers::legacy::max_mechos_type());
+		const int base_count = vangers::legacy::max_mechos_type();
 		uvsMechosType **table = new uvsMechosType *[base_count + 1];
 		for (int index = 0; index < insert_at; ++index) {
-			table[index] = uvsMechosTable[index];
+			table[index] = vangers::legacy::mechos_table()[index];
 		}
 		table[insert_at] = mech;
 		for (int index = insert_at; index < base_count; ++index) {
-			table[index + 1] = uvsMechosTable[index];
+			table[index + 1] = vangers::legacy::mechos_table()[index];
 		}
-		delete[] uvsMechosTable;
-		uvsMechosTable = table;
+		delete[] vangers::legacy::mechos_table();
+		vangers::legacy::mechos_table() = table;
 		g_mech_models[insert_at] = definition.model;
-		++MAX_MECHOS_TYPE;
+		++vangers::legacy::max_mechos_type();
 		if (definition.category == 0) {
 			++MAX_MECHOS_MAIN;
 		} else if (definition.category == 1) {
@@ -385,9 +385,9 @@ const char *LiveMechModelName(int type) {
 	if (found != g_mech_models.end()) {
 		return found->second.c_str();
 	}
-	if (type >= 0 && type < MAX_MECHOS_TYPE && uvsMechosTable != nullptr &&
-		uvsMechosTable[type] != nullptr && uvsMechosTable[type]->name != nullptr) {
-		return uvsMechosTable[type]->name;
+	if (type >= 0 && type < vangers::legacy::max_mechos_type() && vangers::legacy::mechos_table() != nullptr &&
+		vangers::legacy::mechos_table()[type] != nullptr && vangers::legacy::mechos_table()[type]->name != nullptr) {
+		return vangers::legacy::mechos_table()[type]->name;
 	}
 	return "";
 }
@@ -405,7 +405,7 @@ bool ApplyWorldDefinitions(
 	}
 	bool has_world = false;
 	for (int index = 0; index < WORLD_MAX; ++index) {
-		if (WorldTable[index] != nullptr) {
+		if (vangers::legacy::world_table()[index] != nullptr) {
 			has_world = true;
 			break;
 		}
@@ -446,7 +446,7 @@ bool ApplyWorldDefinitions(
 
 		uvsWorld *world = nullptr;
 		for (int index = 0; index < WORLD_MAX; ++index) {
-			uvsWorld *candidate = WorldTable[index];
+			uvsWorld *candidate = vangers::legacy::world_table()[index];
 			if (candidate != nullptr && candidate->name != nullptr &&
 				definition.name == candidate->name) {
 				world = candidate;
@@ -480,7 +480,7 @@ bool ApplyTownDefinitions(
 	}
 	bool has_world = false;
 	for (int index = 0; index < WORLD_MAX; ++index) {
-		if (WorldTable[index] != nullptr) {
+		if (vangers::legacy::world_table()[index] != nullptr) {
 			has_world = true;
 			break;
 		}
@@ -521,7 +521,7 @@ bool ApplyTownDefinitions(
 		uvsTarget *target = nullptr;
 		uvsWorld *owner = nullptr;
 		for (int index = 0; index < WORLD_MAX && target == nullptr; ++index) {
-			uvsWorld *world = WorldTable[index];
+			uvsWorld *world = vangers::legacy::world_table()[index];
 			if (world == nullptr) {
 				continue;
 			}
@@ -578,7 +578,7 @@ bool ApplyWorldAdditions(
 	}
 	auto find_world = [](const std::string &name) -> uvsWorld * {
 		for (int index = 0; index < WORLD_MAX; ++index) {
-			uvsWorld *world = WorldTable[index];
+			uvsWorld *world = vangers::legacy::world_table()[index];
 			if (world != nullptr && world->name != nullptr && name == world->name) {
 				return world;
 			}
@@ -654,7 +654,7 @@ bool ApplyPassageDefinitions(
 	}
 	bool has_world = false;
 	for (int index = 0; index < WORLD_MAX; ++index) {
-		if (WorldTable[index] != nullptr) {
+		if (vangers::legacy::world_table()[index] != nullptr) {
 			has_world = true;
 			break;
 		}
@@ -668,7 +668,7 @@ bool ApplyPassageDefinitions(
 
 	auto find_world = [](const std::string &name) -> uvsWorld * {
 		for (int index = 0; index < WORLD_MAX; ++index) {
-			uvsWorld *world = WorldTable[index];
+			uvsWorld *world = vangers::legacy::world_table()[index];
 			if (world != nullptr && world->name != nullptr && name == world->name) {
 				return world;
 			}
@@ -823,18 +823,18 @@ bool ApplyTabutaskDefinitions(
 	std::vector<PendingGroup> groups;
 
 	auto find_item = [](const std::string &name) {
-		for (int index = 0; index < MAX_ITEM_TYPE; ++index) {
-			if (uvsItemTable[index] != nullptr && uvsItemTable[index]->name != nullptr &&
-				name == uvsItemTable[index]->name) {
+		for (int index = 0; index < vangers::legacy::max_item_type(); ++index) {
+			if (vangers::legacy::item_table()[index] != nullptr && vangers::legacy::item_table()[index]->name != nullptr &&
+				name == vangers::legacy::item_table()[index]->name) {
 				return index;
 			}
 		}
 		return -1;
 	};
 	auto find_mech = [](const std::string &name) {
-		for (int index = 0; index < MAX_MECHOS_TYPE; ++index) {
-			if (uvsMechosTable[index] != nullptr && uvsMechosTable[index]->name != nullptr &&
-				name == uvsMechosTable[index]->name) {
+		for (int index = 0; index < vangers::legacy::max_mechos_type(); ++index) {
+			if (vangers::legacy::mechos_table()[index] != nullptr && vangers::legacy::mechos_table()[index]->name != nullptr &&
+				name == vangers::legacy::mechos_table()[index]->name) {
 				return index;
 			}
 		}
@@ -842,9 +842,9 @@ bool ApplyTabutaskDefinitions(
 	};
 	auto find_world = [](const std::string &name) -> uvsWorld * {
 		for (int index = 0; index < WORLD_MAX; ++index) {
-			if (WorldTable[index] != nullptr && WorldTable[index]->name != nullptr &&
-				name == WorldTable[index]->name) {
-				return WorldTable[index];
+			if (vangers::legacy::world_table()[index] != nullptr && vangers::legacy::world_table()[index]->name != nullptr &&
+				name == vangers::legacy::world_table()[index]->name) {
+				return vangers::legacy::world_table()[index];
 			}
 		}
 		return nullptr;
@@ -1026,14 +1026,14 @@ uvsShop *CloneShop(const uvsShop *source) {
 	uvsShop *shop = new uvsShop;
 	shop->locked = source->locked;
 	if (source->Price != nullptr) {
-		shop->Price = new int[MAX_ITEM_TYPE * 3];
+		shop->Price = new int[vangers::legacy::max_item_type() * 3];
 		std::memcpy(
-			shop->Price, source->Price, sizeof(int) * static_cast<std::size_t>(MAX_ITEM_TYPE) * 3
+			shop->Price, source->Price, sizeof(int) * static_cast<std::size_t>(vangers::legacy::max_item_type()) * 3
 		);
 	}
 	if (source->ItemHere != nullptr) {
-		shop->ItemHere = new char[MAX_ITEM_TYPE];
-		std::memcpy(shop->ItemHere, source->ItemHere, static_cast<std::size_t>(MAX_ITEM_TYPE));
+		shop->ItemHere = new char[vangers::legacy::max_item_type()];
+		std::memcpy(shop->ItemHere, source->ItemHere, static_cast<std::size_t>(vangers::legacy::max_item_type()));
 	}
 	for (listElem *entry = source->Pmechos; entry != nullptr; entry = entry->next) {
 		const uvsMechos *mech = static_cast<const uvsMechos *>(entry);
@@ -1106,9 +1106,9 @@ bool ApplyTownAdditions(
 
 	auto find_world = [](const std::string &name) -> uvsWorld * {
 		for (int index = 0; index < WORLD_MAX; ++index) {
-			if (WorldTable[index] != nullptr && WorldTable[index]->name != nullptr &&
-				name == WorldTable[index]->name) {
-				return WorldTable[index];
+			if (vangers::legacy::world_table()[index] != nullptr && vangers::legacy::world_table()[index]->name != nullptr &&
+				name == vangers::legacy::world_table()[index]->name) {
+				return vangers::legacy::world_table()[index];
 			}
 		}
 		return nullptr;

@@ -178,7 +178,6 @@ struct TopList: XTList<RatingData> {
 /*******************************************************************************
 			Events Dispatchers
 *******************************************************************************/
-extern XSocket main_socket;
 
 class OutputEventBuffer: public XBuffer {
 	short n_event;
@@ -221,18 +220,18 @@ class OutputEventBuffer: public XBuffer {
 	int number_of_events() {
 		return n_event;
 	}
-	int send(int system_send = 0, XSocket &sock = main_socket);	   // returns number of sent bytes
-	int send_simple_query(int event, XSocket &sock = main_socket); // Sends one-byte events
+	int send(int system_send = 0, XSocket &sock = vangers::legacy::main_socket());	   // returns number of sent bytes
+	int send_simple_query(int event, XSocket &sock = vangers::legacy::main_socket()); // Sends one-byte events
 	int send_simple_query(
 		int event,
 		unsigned char data,
-		XSocket &sock = main_socket
+		XSocket &sock = vangers::legacy::main_socket()
 	); // Sends two-byte events
 	int send_simple_query(
 		int event,
 		unsigned char data1,
 		unsigned char data2,
-		XSocket &sock = main_socket
+		XSocket &sock = vangers::legacy::main_socket()
 	); // Sends three-byte events
 };
 
@@ -258,12 +257,12 @@ class InputEventBuffer: public XBuffer {
 	}
 
 	int receive(
-		XSocket &sock = main_socket,
+		XSocket &sock = vangers::legacy::main_socket(),
 		int dont_free = 0
 	); // 0 if there isn't any enents,  first EventID othewise
 	int receive_waiting_for_event(
 		int event,
-		XSocket &sock = main_socket,
+		XSocket &sock = vangers::legacy::main_socket(),
 		int skip_if_aint = 0
 	); // Waits for event for a waiting_delay and moves it ot the begining of buffer. All others
 	   // events will be saved
@@ -507,8 +506,6 @@ extern int host_port;
 extern char *proxy_name;
 extern int proxy_port;
 extern int non_blocking_mode;
-extern InputEventBuffer events_in;
-extern OutputEventBuffer events_out;
 extern int global_clock_tau;
 extern int time_interval_t0;
 extern unsigned int game_birth_time_offset;
@@ -519,10 +516,7 @@ extern XQueue<Uint64> lag_averaging_t0;
 extern int zGameBirthTime;
 extern const char *CurPlayerName;
 
-extern PlayerBody my_player_body;
-extern PlayerData *my_player_data;
-extern PlayersList players_list;
-extern ServerData my_server_data;
+
 extern ServersList avaible_servers;
 extern MessageDispatcher message_dispatcher;
 
@@ -540,14 +534,13 @@ station = 00000 - объект, не имеющий создателя
 *****************************************************************/
 
 extern int LocalStationCounter[MAX_NID_OBJECT];
-extern int object_ID_offsets[16];
-extern int stuff_ID_offsets;
+
 
 #define CREATE_NET_ID(d)                                                                             \
 	((++LocalStationCounter[(d & (~(1 << 31))) >> 16] & 0xffff) | d |                               \
 		vangers::legacy::local_net_environment())
 #define CREATE_STUFF_NET_ID(d)                                                                       \
-	(((++LocalStationCounter[(d & (~(1 << 31))) >> 16] + stuff_ID_offsets) & 0xffff) | d |          \
+	(((++LocalStationCounter[(d & (~(1 << 31))) >> 16] + vangers::legacy::stuff_id_offsets()) & 0xffff) | d |          \
 		vangers::legacy::local_net_environment())
 #define GET_NETWORK_ID(d) (d & ((63 << 16) | (1 << 31)))
 #define GET_COUNTER_INDEX(d) ((d & (~(1 << 31))) >> 16)

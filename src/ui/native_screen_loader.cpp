@@ -30,7 +30,6 @@ struct iStack {
 
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
-extern iScreenDispatcher *iScrDisp;
 extern ScriptFile *script;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
@@ -416,12 +415,12 @@ void LoadNativeIScreen(const char *fname, const char *bname, bool initialize_obj
 	int id, t_id = 0, st = 0;
 
 	iScanCode *cd;
-	iScrDisp = new iScreenDispatcher;
+	vangers::legacy::iscreen_dispatcher() = new iScreenDispatcher;
 
 	iStk = new iStack;
 
 	init_hfonts();
-	curID_List = iScrDisp->ScreenIDs;
+	curID_List = vangers::legacy::iscreen_dispatcher()->ScreenIDs;
 	ObjTable = new iListElement *[I_MAX_ID];
 
 #ifndef _BINARY_SCRIPT_
@@ -489,7 +488,7 @@ void LoadNativeIScreen(const char *fname, const char *bname, bool initialize_obj
 				text_obj->ID = script->read_idata();
 				script->read_pdata(&text_obj->objName, 1);
 				script->read_pdata(&text_obj->fname, 1);
-				iScrDisp->texts->connect((iListElement *)text_obj);
+				vangers::legacy::iscreen_dispatcher()->texts->connect((iListElement *)text_obj);
 				break;
 			case EL_SET_HIDDEN_FON:
 				if (iCurObjType == I_ELEMENT) {
@@ -512,10 +511,10 @@ void LoadNativeIScreen(const char *fname, const char *bname, bool initialize_obj
 				init_command(t_id);
 				break;
 			case I_SET_NUM_FONTS:
-				if (HFntTable)
+				if (vangers::legacy::hfont_table())
 					free_hfonts();
 
-				iNumFonts = script->read_idata();
+				vangers::legacy::num_fonts() = script->read_idata();
 
 				init_hfonts();
 				break;
@@ -927,7 +926,7 @@ void LoadNativeIScreen(const char *fname, const char *bname, bool initialize_obj
 					handle_error("Misplaced option", OptIDs[id]);
 				break;
 			case SD_SET_DEFAULT_SCR:
-				script->read_pdata(&iScrDisp->t_scrID, 1);
+				script->read_pdata(&vangers::legacy::iscreen_dispatcher()->t_scrID, 1);
 				break;
 			case EL_SET_ALIGN_X:
 				if (iCurObjType == I_OBJECT) {
@@ -1139,11 +1138,11 @@ void link_object(void) {
 		iCurObjType = p->objType;
 	} else {
 		if (iCurObjType == I_SCREEN) {
-			iScrDisp->connect((iListElement *)iScr);
-			curID_List = iScrDisp->ScreenIDs;
+			vangers::legacy::iscreen_dispatcher()->connect((iListElement *)iScr);
+			curID_List = vangers::legacy::iscreen_dispatcher()->ScreenIDs;
 		} else {
 			if (iCurObjType == I_OBJECT) {
-				iScrDisp->ObjHeap->connect((iListElement *)iScrObj);
+				vangers::legacy::iscreen_dispatcher()->ObjHeap->connect((iListElement *)iScrObj);
 			} else
 				handle_error("Can't link object");
 		}
@@ -1178,7 +1177,7 @@ int getObjID(const char *p) {
 			return id->numID;
 		id = (iObjID *)id->prev;
 	}
-	id = (iObjID *)iScrDisp->ScreenIDs->last;
+	id = (iObjID *)vangers::legacy::iscreen_dispatcher()->ScreenIDs->last;
 	while (id) {
 		if (id->compare(p))
 			return id->numID;
@@ -1331,10 +1330,10 @@ void build_links(bool initialize_objects) {
 	iScreenEventCommand *p;
 	iScreenEvent *ev;
 	iScreenObject *obj;
-	iScreen *scr = (iScreen *)iScrDisp->last;
+	iScreen *scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->last;
 
-	curID_List = iScrDisp->ScreenIDs;
-	obj = (iScreenObject *)iScrDisp->ObjHeap->last;
+	curID_List = vangers::legacy::iscreen_dispatcher()->ScreenIDs;
+	obj = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->ObjHeap->last;
 	while (obj) {
 		ev = (iScreenEvent *)obj->EventList->last;
 		while (ev) {
@@ -1413,20 +1412,20 @@ void build_links(bool initialize_objects) {
 		scr = (iScreen *)scr->prev;
 	}
 
-	id = getObjID(iScrDisp->t_scrID);
+	id = getObjID(vangers::legacy::iscreen_dispatcher()->t_scrID);
 	if (id == -1) {
-		handle_error("Object not found", iScrDisp->t_scrID);
+		handle_error("Object not found", vangers::legacy::iscreen_dispatcher()->t_scrID);
 	}
 	if (initialize_objects)
 		init_objects();
-	iScrDisp->curScr = (iScreen *)ObjTable[id];
+	vangers::legacy::iscreen_dispatcher()->curScr = (iScreen *)ObjTable[id];
 }
 
 void init_objects(void) {
 	iScreenObject *obj;
-	iScreen *scr = (iScreen *)iScrDisp->last;
+	iScreen *scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->last;
 
-	obj = (iScreenObject *)iScrDisp->ObjHeap->last;
+	obj = (iScreenObject *)vangers::legacy::iscreen_dispatcher()->ObjHeap->last;
 	while (obj) {
 		obj->init();
 		obj = (iScreenObject *)obj->prev;
@@ -1484,7 +1483,7 @@ void load_text(char *fname) {
 					p->space = DefSpace;
 
 					p->lY = y;
-					y += HFntTable[p->font]->SizeY + p->space;
+					y += vangers::legacy::hfont_table()[p->font]->SizeY + p->space;
 					iScrObj->add_element((iListElement *)p);
 				}
 				while (buf[i]) {
@@ -1534,7 +1533,7 @@ void load_s_text(char *fname) {
 					p->space = DefSpace;
 
 					p->lY = y;
-					y += iScrFontTable[p->font]->SizeY + p->space;
+					y += vangers::legacy::iscreen_font_table()[p->font]->SizeY + p->space;
 					iScrObj->add_element((iListElement *)p);
 				}
 				while (buf[i]) {

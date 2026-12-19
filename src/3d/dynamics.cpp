@@ -174,9 +174,6 @@ static inline int helicopter_phase_step(int legacy_step) {
 
 #define aci_CONTROLS(key)
 void FIRE_ALL_WEAPONS();
-extern int aciCurJumpImpulse, aciMaxJumpImpulse;
-extern int aciKeyboardLocked;
-extern int aciAutoRun;
 
 int obb_disjoint(
 	const DBM &B,
@@ -349,23 +346,9 @@ extern int SHADOWDEEP_3D;
 extern int ground_pressing_z_offset;
 
 // Camera impulse
-extern double camera_mi;
-extern double camera_miz;
-extern double camera_mit;
-extern double camera_mii;
-extern double camera_mis;
 
-extern double camera_drag;
-extern double camera_dragz;
-extern double camera_dragt;
-extern double camera_dragi;
-extern double camera_drags;
 
-extern double camera_vz_min;
-extern double camera_vt_min;
-extern double camera_vs_min;
 
-extern int camera_turn_impulse;
 
 extern int max_time_vibration;
 extern double A_vibration;
@@ -1042,23 +1025,23 @@ void Object::load_parameters(const char *name) {
 	COMMON_ENTRY(ground_pressing_z_offset);
 
 	// Camera impulse
-	COMMON_ENTRY(camera_mi);
-	COMMON_ENTRY(camera_miz);
-	COMMON_ENTRY(camera_mit);
-	COMMON_ENTRY(camera_mii);
-	COMMON_ENTRY(camera_mis);
+	COMMON_ENTRY(vangers::legacy::camera().mi);
+	COMMON_ENTRY(vangers::legacy::camera().miz);
+	COMMON_ENTRY(vangers::legacy::camera().mit);
+	COMMON_ENTRY(vangers::legacy::camera().mii);
+	COMMON_ENTRY(vangers::legacy::camera().mis);
 
-	COMMON_ENTRY(camera_drag);
-	COMMON_ENTRY(camera_dragz);
-	COMMON_ENTRY(camera_dragt);
-	COMMON_ENTRY(camera_dragi);
-	COMMON_ENTRY(camera_drags);
+	COMMON_ENTRY(vangers::legacy::camera().drag);
+	COMMON_ENTRY(vangers::legacy::camera().dragz);
+	COMMON_ENTRY(vangers::legacy::camera().dragt);
+	COMMON_ENTRY(vangers::legacy::camera().dragi);
+	COMMON_ENTRY(vangers::legacy::camera().drags);
 
-	COMMON_ENTRY(camera_vz_min);
-	COMMON_ENTRY(camera_vt_min);
-	COMMON_ENTRY(camera_vs_min);
+	COMMON_ENTRY(vangers::legacy::camera().vz_min);
+	COMMON_ENTRY(vangers::legacy::camera().vt_min);
+	COMMON_ENTRY(vangers::legacy::camera().vs_min);
 
-	COMMON_ENTRY(camera_turn_impulse);
+	COMMON_ENTRY(vangers::legacy::camera().turn_impulse);
 
 	COMMON_ENTRY(max_time_vibration);
 	COMMON_ENTRY(A_vibration);
@@ -2458,8 +2441,8 @@ void Object::update_coord(int camera_correction) {
 		y_of_last_update = R_curr.y;
 	}
 
-	xx = getDistX(xx, (double)ViewX);
-	yy = getDistY(yy, (double)ViewY);
+	xx = getDistX(xx, (double)vangers::legacy::camera().view_x);
+	yy = getDistY(yy, (double)vangers::legacy::camera().view_y);
 
 	if (vangers::legacy::depth_show()) {
 		double offset = zmin * scale_real;
@@ -2468,13 +2451,13 @@ void Object::update_coord(int camera_correction) {
 		double z0 = A_g2s.a[6] * xx + A_g2s.a[7] * yy;
 		double z1 = focus_flt + z0 - (R_curr.z >> 1);
 		scale_real = z1 > 0 ? focus_flt / z1 : 1;
-		z1 = z0 + ViewZ;
+		z1 = z0 + vangers::legacy::camera().view_z;
 		z1 = z1 > 0 ? focus_flt / z1 : 1;
-		R_scr.x = round(x1 * z1) + ScreenCX;
-		R_scr.y = round(y1 * z1) + ScreenCY;
+		R_scr.x = round(x1 * z1) + vangers::legacy::camera().screen_cx;
+		R_scr.y = round(y1 * z1) + vangers::legacy::camera().screen_cy;
 	} else {
-		R_scr.x = round((xx * cosTurnFlt - yy * sinTurnFlt)) + ScreenCX;
-		R_scr.y = round((xx * sinTurnFlt + yy * cosTurnFlt)) + ScreenCY;
+		R_scr.x = round((xx * cosTurnFlt - yy * sinTurnFlt)) + vangers::legacy::camera().screen_cx;
+		R_scr.y = round((xx * sinTurnFlt + yy * cosTurnFlt)) + vangers::legacy::camera().screen_cy;
 		double z1 = focus_flt - (R_curr.z >> 1);
 		scale_real = z1 > 0 ? focus_flt / z1 : 1;
 	}
@@ -2483,7 +2466,7 @@ void Object::update_coord(int camera_correction) {
 	scale_real *= scale_size;
 	if (scale_real > 1)
 		scale_real = 1;
-	scale = scale_real * ScaleMapInvFlt;
+	scale = scale_real * vangers::legacy::camera().scale_map_inv_flt;
 	if (scale > scale_max)
 		scale = scale_max;
 	// A_scl = A_g2sZ*A_l2g*scale;
@@ -2828,7 +2811,7 @@ void Object::direct_keyboard_control() {
 			controls(CONTROLS::TRACTION_DECREASE);
 	}
 
-	if (!aciAutoRun) {
+	if (!vangers::legacy::auto_run()) {
 		if (XKey.Pressed(VK_SHIFT))
 			controls(CONTROLS::TURBO_QUANT);
 	} else {
@@ -2891,8 +2874,8 @@ void Object::direct_keyboard_control() {
 		stop_switch = 1;
 #	endif
 
-	aciCurJumpImpulse = jump_power;
-	aciMaxJumpImpulse = max_jump_power;
+	vangers::legacy::cur_jump_impulse() = jump_power;
+	vangers::legacy::max_jump_impulse() = max_jump_power;
 }
 #else
 void Object::direct_keyboard_control() {
@@ -2915,7 +2898,7 @@ void Object::direct_keyboard_control() {
 			controls(CONTROLS::TRACTION_DECREASE);
 	}
 
-	if (!aciAutoRun) {
+	if (!vangers::legacy::auto_run()) {
 		if (iKeyPressed(iKEY_ACCELERATION))
 			controls(CONTROLS::TURBO_QUANT);
 	} else {
@@ -2951,8 +2934,8 @@ void Object::direct_keyboard_control() {
 	if (iKeyPressed(iKEY_DEVICE_OFF))
 		controls(CONTROLS::VIRTUAL_DOWN);
 
-	aciCurJumpImpulse = jump_power;
-	aciMaxJumpImpulse = max_jump_power;
+	vangers::legacy::cur_jump_impulse() = jump_power;
+	vangers::legacy::max_jump_impulse() = max_jump_power;
 }
 #endif
 
@@ -3044,7 +3027,7 @@ void Object::analysis() {
 	if (active) {
 		prev_controls = current_controls;
 		current_controls = 0;
-		if (!aciKeyboardLocked) {
+		if (!vangers::legacy::keyboard_locked()) {
 			entries_control();
 			if (!disable_control) {
 				direct_keyboard_control();
@@ -3118,13 +3101,13 @@ void Object::analysis() {
 		msg_buf <= ymax_real < ", \t";
 		msg_buf <= zmax_real < ";;\t";
 		msg_buf <= m < "\n";
-		msg_buf < "SoundFlag: " <= SoundFlag < "\n";
+		msg_buf < "SoundFlag: " <= vangers::legacy::sound_flag() < "\n";
 	}
 #endif
 }
 void Object::switch_analysis(int off) {
 	analysis_off = off;
-	SoundFlag = 0;
+	vangers::legacy::sound_flag() = 0;
 	rudder = traction = 0;
 	V = W = DBV();
 }
@@ -3276,24 +3259,24 @@ void Object::mechous_analysis(double dt) {
 																: LAWN_MOWER_GROUND_MOTOR_TYPE
 			);
 
-		SoundFlag = 0;
+		vangers::legacy::sound_flag() = 0;
 		if (helicopter && !lawn_mower && air_speed_factor < 1)
-			SoundFlag |= SoundCopterig;
+			vangers::legacy::sound_flag() |= SoundCopterig;
 		if (mole_on)
-			SoundFlag |= SoundCrotrig;
+			vangers::legacy::sound_flag() |= SoundCrotrig;
 		// TODO: if else hell, need test
 		if (dynamic_state & TOUCH_OF_WATER) {
 			if (dynamic_state & TOUCH_OF_AIR) {
 				if (traction && archimedean) {
-					SoundFlag |= SoundCutterig;
+					vangers::legacy::sound_flag() |= SoundCutterig;
 				}
 			} else {
-				SoundFlag |= SoundUnderWater;
+				vangers::legacy::sound_flag() |= SoundUnderWater;
 			}
 		}
 
-		if (!(SoundFlag & (~SoundUnderWater)) && (traction || (lawn_mower && helicopter)))
-			SoundFlag |= SoundMotor;
+		if (!(vangers::legacy::sound_flag() & (~SoundUnderWater)) && (traction || (lawn_mower && helicopter)))
+			vangers::legacy::sound_flag() |= SoundMotor;
 	}
 
 	after_db_coll--;
@@ -3725,7 +3708,7 @@ void Object::basic_mechous_analysis(double dt, int last) {
 
 	if (last && active) {
 		if (is_lawn_mower_prm(prm_name) && helicopter && !wheel_touch) {
-			if (EngineNoise)
+			if (vangers::legacy::engine_noise())
 				ResetMotorSoundFrequency();
 		} else
 			SOUND_MOTOR_PARAMETER(k_track);
@@ -5028,32 +5011,32 @@ double unpack_short(unsigned short a, double min, double max) {
 void Object::NetEvent(int type, int id, int creator, int time, int x, int y, int radius) {
 	if (analysis_off)
 		analysis_off = 0;
-	current_controls = events_in.get_short();
+	current_controls = vangers::legacy::events_in().get_short();
 	mole_on = current_controls & NETWORK_CONTROL_MOLE_FLAG ? 256 : 0;
-	traction = round(unpack(events_in.get_byte(), Rz_pack_min, Rz_pack_max));
-	rudder = round(unpack(events_in.get_byte(), Rz_pack_min, Rz_pack_max));
+	traction = round(unpack(vangers::legacy::events_in().get_byte(), Rz_pack_min, Rz_pack_max));
+	rudder = round(unpack(vangers::legacy::events_in().get_byte(), Rz_pack_min, Rz_pack_max));
 	network_analog_traction_target = traction;
 	network_analog_rudder_target = rudder;
-	helicopter = round(unpack(events_in.get_byte(), Rz_pack_min, Rz_pack_max));
+	helicopter = round(unpack(vangers::legacy::events_in().get_byte(), Rz_pack_min, Rz_pack_max));
 
 	DBV R_real;
 	R_real.x = x;
 	R_real.y = y;
-	R_real.z = events_in.get_short();
+	R_real.z = vangers::legacy::events_in().get_short();
 
-	V.x = unpack_short(events_in.get_word(), V_pack_min, V_pack_max);
-	V.y = unpack_short(events_in.get_word(), V_pack_min, V_pack_max);
-	V.z = unpack_short(events_in.get_word(), V_pack_min, V_pack_max);
+	V.x = unpack_short(vangers::legacy::events_in().get_word(), V_pack_min, V_pack_max);
+	V.y = unpack_short(vangers::legacy::events_in().get_word(), V_pack_min, V_pack_max);
+	V.z = unpack_short(vangers::legacy::events_in().get_word(), V_pack_min, V_pack_max);
 
-	W.x = unpack_short(events_in.get_word(), W_pack_min, W_pack_max);
-	W.y = unpack_short(events_in.get_word(), W_pack_min, W_pack_max);
-	W.z = unpack_short(events_in.get_word(), W_pack_min, W_pack_max);
+	W.x = unpack_short(vangers::legacy::events_in().get_word(), W_pack_min, W_pack_max);
+	W.y = unpack_short(vangers::legacy::events_in().get_word(), W_pack_min, W_pack_max);
+	W.z = unpack_short(vangers::legacy::events_in().get_word(), W_pack_min, W_pack_max);
 
 	Quaternion Q_real;
 
-	Q_real.x = unpack_short(events_in.get_word(), Q_pack_min, Q_pack_max);
-	Q_real.y = unpack_short(events_in.get_word(), Q_pack_min, Q_pack_max);
-	Q_real.z = unpack_short(events_in.get_word(), Q_pack_min, Q_pack_max);
+	Q_real.x = unpack_short(vangers::legacy::events_in().get_word(), Q_pack_min, Q_pack_max);
+	Q_real.y = unpack_short(vangers::legacy::events_in().get_word(), Q_pack_min, Q_pack_max);
+	Q_real.z = unpack_short(vangers::legacy::events_in().get_word(), Q_pack_min, Q_pack_max);
 	double preW = 1 - sqr(Q_real.x) - sqr(Q_real.y) - sqr(Q_real.z);
 	if (preW < 0.0) {
 		Q_real.w = 0;
@@ -5096,19 +5079,19 @@ void Object::Send(void) {
 								? network_analog_rudder_target
 								: rudder;
 
-	events_out < (short)(current_controls | (mole_on ? NETWORK_CONTROL_MOLE_FLAG : 0));
-	events_out < pack(sent_traction, Rz_pack_min, Rz_pack_max);
-	events_out < pack(sent_rudder, Rz_pack_min, Rz_pack_max);
-	events_out < pack(helicopter, Rz_pack_min, Rz_pack_max);
+	vangers::legacy::events_out() < (short)(current_controls | (mole_on ? NETWORK_CONTROL_MOLE_FLAG : 0));
+	vangers::legacy::events_out() < pack(sent_traction, Rz_pack_min, Rz_pack_max);
+	vangers::legacy::events_out() < pack(sent_rudder, Rz_pack_min, Rz_pack_max);
+	vangers::legacy::events_out() < pack(helicopter, Rz_pack_min, Rz_pack_max);
 
-	events_out < (short)round(R.z);
-	events_out < pack_short(V.x, V_pack_min, V_pack_max) < pack_short(V.y, V_pack_min, V_pack_max) <
+	vangers::legacy::events_out() < (short)round(R.z);
+	vangers::legacy::events_out() < pack_short(V.x, V_pack_min, V_pack_max) < pack_short(V.y, V_pack_min, V_pack_max) <
 		pack_short(V.z, V_pack_min, V_pack_max);
-	events_out < pack_short(W.x, W_pack_min, W_pack_max) < pack_short(W.y, W_pack_min, W_pack_max) <
+	vangers::legacy::events_out() < pack_short(W.x, W_pack_min, W_pack_max) < pack_short(W.y, W_pack_min, W_pack_max) <
 		pack_short(W.z, W_pack_min, W_pack_max);
 
 	Quaternion q(DBM(1, -1, 1, DIAGONAL) * A_l2g);
-	events_out < pack_short(q.x, Q_pack_min, Q_pack_max) < pack_short(q.y, Q_pack_min, Q_pack_max) <
+	vangers::legacy::events_out() < pack_short(q.x, Q_pack_min, Q_pack_max) < pack_short(q.y, Q_pack_min, Q_pack_max) <
 		pack_short(q.z, Q_pack_min, Q_pack_max);
 
 	/*

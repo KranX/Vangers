@@ -228,15 +228,20 @@
 
 - [x] Добавить в `NetworkState` поля: `on`, `global_station`, `local_station`,
   `local_net_environment`, `rnd`.
-- [ ] Добавить остальные поля: `global_time`, `my_player_body`,
-  `my_player_data`, `players_list`, `events_in/out`, `main_socket`,
-  `server_data`, `object_ID_offsets`, `stuff_ID_offsets`.
+- [x] Вынести определения `my_player_body`, `my_player_data`, `players_list`,
+  `main_socket`, `my_server_data`, `object_ID_offsets`, `stuff_ID_offsets` в
+  `src/legacy/legacy_network_state.cpp` за узкие аксессоры
+  (`legacy::my_player_body()`, `main_socket()`, ...); extern-объявления
+  удалены из `network.h`, `hobj.cpp` больше не определяет offset.
+- [x] Вынести оставшиеся сетевые поля `global_time`, `events_in`, `events_out`
+  через аксессоры (`net_global_time()`, `events_in()`, `events_out()`).
 - [x] Вынести определения:
   - [x] `NetworkON`, `NetRnd` из `src/network.cpp`;
   - [x] `LocalNetEnvironment`, `LocalStationID`, `GlobalStationID` из
     `src/units/hobj.cpp`;
-  - [ ] остальные сетевые глобалы из `src/network.cpp`/`network.h` по
-    списку §4.1 плана.
+  - [x] сетевые глобалы `my_player_body`/`my_player_data`/`players_list`/
+    `my_server_data`/`main_socket`/`object_ID_offsets`/`stuff_ID_offsets`
+    из `src/network.cpp`/`network.h`/`src/units/hobj.cpp`.
 - [ ] Ввести узкий фасад с функциями
   (`network_active()`, `set_network_active()`, ...), возвращающий/меняющий
   только нужные поля; сейчас используются переходные `inline`-аксессоры
@@ -283,17 +288,28 @@
 
 #### 22.2. `LegacyWorldState`
 
-- [x] Перенести в `WorldState`: `CurrentWorld`, `Gamer`.
-- [ ] Перенести в `WorldState`: `GamerResult`, `WorldTable`, `ConTimer`,
-  таблицы/счётчики типов и флаги мира из §4.1 плана.
+- [x] Перенести в `WorldState`: `GamerResult`, `WorldTable`, `ConTimer` (доступ
+  через `legacy::gamer_result()`, `legacy::world_table()`,
+  `legacy::con_timer()`).
+- [x] Перенести в `WorldState` флаги/счётчики мира:
+  `uvsCurrentCycle`, `uvsBunchNumber`, `uvsKronActive`,
+  `uvsCurrentWorldUnable`, `uvsGamerWaitGame`, `uvsRandomWorld`,
+  `uvsUnikumeMechos`, `uvsQuantity`, `uvsNetworkChangeWorld`, `GamePoint`,
+  `aiCutLuck`, `aiCutDominance`.
+- [x] Перенести в `WorldState` таблицы/указатели типов из §4.1 плана
+  (`BaseWorldCount`, `uvsMechosTable`, `uvsItemTable`, `MAX_ITEM_TYPE`,
+  `MAX_MECHOS_TYPE`, `GMechos`, `GItem`, `GGamer`, `GGamerMechos`,
+  `GTreasureItem`); мёртвое `extern VangerLuck` удалено. Тестовые заглушки
+  `uvs_live_*` используют публичные аксессоры.
 - [x] Добавить узкие аксессоры `legacy::current_world()`,
-  `legacy::gamer()`.
+  `legacy::gamer()`, `legacy::gamer_result()`, `legacy::world_table()`,
+  `legacy::con_timer()`.
 - [x] Удалить старые определения/дубли `extern` для
-  `CurrentWorld`/`Gamer`/`GamerResult` (кроме ещё не перенесённых типов):
+  `CurrentWorld`/`Gamer`/`GamerResult`/`WorldTable`/`ConTimer`:
   `network.h`, `uvs/univang.h`, `units/hobj.h`, `actint/actint.cpp`,
   `terra/vmap.cpp`, `sound/sound.cpp`, `units/hobj.cpp`,
-  `uvs/univang.cpp`; `lib/xgraph/xside.cpp` использует
-  `getCurWorldId()`-мост.
+  `uvs/univang.cpp`, `uvs/diagen.cpp`, `actint/ascr_fnc.cpp`;
+  `lib/xgraph/xside.cpp` использует `getCurWorldId()`-мост.
 - [x] Мигрировать `CurrentWorld` пакетами по каталогам (начинать с файлов
   с меньшим числом использований):
   - [x] `src/sound/sound.cpp`, `src/terra/vmap.cpp`;
@@ -312,9 +328,11 @@
   - [x] `src/units/hobj.cpp`, `src/units/mechos.cpp`, `src/units/sensor.cpp`;
   - [x] `src/uvs/univang.cpp`, `src/uvs/live_bridge.cpp`,
     `src/uvs/live_commands.cpp`, `src/uvs/live_orders.cpp`.
-- [ ] Мигрировать `GamerResult` (и `WorldTable`/`ConTimer`) пакетами.
+- [x] Мигрировать `GamerResult`, `WorldTable` и `ConTimer` пакетами
+  (`actint`, `units`, `uvs`, `road.cpp`) и снизить бюджеты.
 - [x] После обнуления потребителей удалить старые определения/аксессоры
-  для `CurrentWorld`/`Gamer` и снизить бюджеты.
+  для `CurrentWorld`/`Gamer`/`GamerResult`/`WorldTable`/`ConTimer` и снизить
+  бюджеты.
 - [x] Прогнать shadow/replay/desync/save-тесты и сверить поведение
   (`script_world_shadow_test`, `script_combat_shadow_test`,
   `script_live_replay_test`, `script_net_desync_test` и др.) — в полном
@@ -326,19 +344,74 @@
   `DepthShow`, `ColorShow`/`SkipShow`, `AdvancedView`, `WorldPalData`,
   `WorldPalNum`, `WorldPalCurrent`; заменить extern-объявления на
   аксессоры.
-- [ ] `LegacyRenderState`: перенести `palbuf*`, camera-переменные и
-  оставшиеся рендер-флаги.
+- [x] `LegacyRenderState`: перенести `palbuf`, `palbufA/C/Org/Int/Black/Src`
+  в `RenderState` и заменить extern-объявления аксессорами.
+- [x] `LegacyRenderState`: перенести camera-переменные (`ViewX/Y/Z`,
+  `TurnAngle`, `SlopeAngle`, `ScreenCX/CY`, `ScaleMap*`, `preViewY`,
+  `camera_*`, `stop_camera`) в `CameraState`; standalone `surmap` переведён на
+  те же аксессоры.
+- [ ] `LegacyRenderState`: перенести оставшиеся рендер-флаги.
 - [x] `LegacyRng`: вынести `RNDVAL`, `realRNDVAL`;
   сохранить начальное состояние и **точную** последовательность; покрыть
   `core_rng_test` и replay/desync-тестами (зелёные).
-- [ ] `LegacyUiState`/`LegacyInputState`: перенести `iScrOpt`, `acsScrD`,
-  `aScrDisp`, `iChatON`, `iMouse*` и UI-флаги из `actint`/`iscreen`/`ui`.
-- [ ] `LegacyDispatchers`: перенести `GameD`, `ModelD`, `ActD`, `EffD`,
-  `InsectD`, `PalCD` (`src/units/hobj.cpp`; externs в
-  `src/units/hobj.h`, `src/units/effect.h`) и `CompasObj`
-  (`src/units/mechos.cpp`; `src/units/mechos.h`).
-- [ ] Убрать старые определения из `hobj.cpp`/`mechos.cpp`; оставить
-  совместимые аксессоры только до конца миграции.
+- [x] `LegacyUiState`/`LegacyInputState`: перенести `iScrOpt`, `acsScrD`,
+  `aScrDisp`, `iChatON`, `iMouse*` в `UiState`/`InputState` и заменить
+  extern-объявления аксессорами.
+- [x] `LegacyUiState`/`LegacyInputState`: перенести UI-флаги
+  `iScreenOffs`/`iScreenOffsDelta`/`iScreenTargetOffs`, `iScreenLastInput`,
+  `iScreenChat`, `iScreenActive`, `iFirstInit`, `iFrameFlag`, `iCurMultiGame`,
+  `iEvLineID` в `UiState` и заменить extern-объявления аксессорами.
+- [x] `LegacyUiState`/`LegacyInputState`: перенести `iScrDisp` и `iMovedObj`
+  в `UiState` (`iscreen_dispatcher()`, `moved_object()`).
+- [x] `LegacyAudioState`: перенести audio-флаги `SoundFlag`, `SoundVolumeCD`,
+  `SoundVolumePanning`, `MusicON`, `EffectInUse`/`EffectInUsePriory`,
+  `sndBackgroundMax`/`sndStepMax`/`sndScratchMax`, `EngineNoise`,
+  `BackgroundSound`, `MuteLog`, `KeepON`, `aciAutoRun` в `AudioState`;
+  локальные счётчики `lastSoundFlag`/`EffectInFrequence`/`activeWTRACK`
+  сделать `static`, мёртвый `NumBackgroundsEff` удалён.
+- [x] `LegacyUiState`: перенести состояние чата (`iChatExit`, `iChatSkip`,
+  `iChatFilter`/`iChatFilterID`, `iChatMUTE`, `iChatBackLog`,
+  `iChatCursorFlag`/`iChatCursorTimer`) в `UiState`; файловые цвета и
+  объекты чата в `i_chat.cpp` сделать `static`, extern из `i_chat.h` удалён.
+- [x] `LegacyUiState`: перенести экранные флаги/указатели `EventFlag`,
+  `CurEvComm`, `iAbortGameFlag`/`iAbortGameMode`, `iLayoutEscaveInputHook`,
+  `iVideoPath`/`iVideoPathDefault`, `HFntTable`, `iNumFonts`,
+  `iScrFontTable`, `iBoundsLog`, `iCurHall`, `actIntLog` в `UiState`;
+  extern-объявления удалены из `iscreen.h` и исходников.
+- [x] `LegacyUiState`: перенести разряды кредитов `aciCurCredits00..07`
+  в `UiState::credits` (`legacy::credits()`), убрать `extern`-простыню из
+  `credits.h` и дублирующие определения.
+- [x] `LegacyUiState`: перенести HUD/инвентарное состояние из `item_api.h`:
+  `aciCurEnergy`/`aciMaxEnergy`, `aciCurArmor`/`aciMaxArmor`,
+  `aciPickupItems`/`aciPickupDevices`, `aciRacingFlag`,
+  `aciCurRaceType`/`aciCurRaceInfo`, `aciGamerColor`,
+  `aci_curLocationName`, `GameOverID`/`GameOverText`, `iShopItem`;
+  extern-объявления из `item_api.h` и дубли определений удалены.
+- [x] `LegacyUiState`: перенести HUD-счётчики `aciCurLuck`/`aciPrevLuck`,
+  `aciCurDominance`/`aciPrevDominance`, `aciTextEndFlag`,
+  `aciCurDvcResource`/`aciMaxDvcResource`, `aciCurJumpCount`/`aciMaxJumpCount`/
+  `aciPrevJumpCount`, `aciCurJumpImpulse`/`aciMaxJumpImpulse`,
+  `aci_SecondMatrixID`, `aciCurMechosID`; локальные счётчики `actint.cpp`
+  (`aciCurLoad`/`aciMaxLoad`, `aciCurFrame`, `aciCurTime`,
+  `aciCurWpnResource`/`aciMaxWpnResource`, `aci_curLocationID`) сделать `static`.
+- [x] `LegacyUiState`: перенести состояние отрисовки ActInt (`aCellSize`,
+  `iCellSize`, `aci_CellSize`, `aCellFrame`, `aciNumColSchemes`,
+  `aciColSchemeLen`, `aciColorSchemes`, `aciCurColorScheme`, `actIntPal`,
+  `aciKeyboardLocked`, `aciMouseFlagL`/`aciMouseFlagR`, `idOS`) в `UiState`;
+  extern-объявления из `ui/*`, `actint/*`, `iscreen/*`, `units/*` удалены.
+- [x] `LegacyUiState`: перенести диспетчер ActInt ML `aciML_D` в
+  `UiState::ml_dispatcher`; extern из `mlstruct.h` и определение из
+  `actintml.cpp` удалены.
+- [ ] `LegacyUiState`/`LegacyInputState`: перенести оставшиеся UI-флаги
+  из `actint`/`iscreen`/`ui`.
+- [x] `LegacyDispatchers`: перенести `GameD`, `ModelD`, `ActD`, `EffD`,
+  `InsectD`, `PalCD`, `CompasObj` в `src/legacy/legacy_dispatchers.cpp` за
+  узкие аксессоры (`game_dispatcher()`, `model_dispatcher()`,
+  `action_dispatcher()`, `effect_dispatcher()`, `insect_dispatcher()`,
+  `pal_constructor()`, `compas_object()`).
+- [x] Убрать старые определения/extern-объявления из `hobj.cpp`/`hobj.h`/
+  `mechos.cpp`/`mechos.h`/`effect.h`; аксессоры используются как
+  совместимый переходный слой.
 - [x] Прогнать все shadow/replay/UI-тесты и снизить `extern`-бюджеты
   `actint`, `iscreen`, `ui`, `units`, `src-root`.
 
@@ -513,6 +586,6 @@ allowlist уменьшен.
 | --- | --- | --- |
 | 0. Рамка и guard | CLEAN-00..02 | готово, кроме CI-проверки роста бюджета |
 | 1. Чистые островки и script | CLEAN-10..12 | CLEAN-10 готово; script-мост не начат |
-| 2. Глобалы | CLEAN-20..24 | в работе: `network_object_store`, сетевые флаги, `AppState`, часть `WorldState`/`RenderState`/RNG |
+| 2. Глобалы | CLEAN-20..24 | в работе: `network_object_store`, сетевые флаги, `AppState`, `WorldState`, `RenderState`/RNG, UI/input-состояние, диспетчеры; остались рендер-флаги, сетевые глобалы и канонические определения |
 | 3. Границы и швы | CLEAN-30..33 | не начат |
 | 4. Закрепление | CLEAN-40..42 | не начат |

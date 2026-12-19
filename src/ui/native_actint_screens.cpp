@@ -1,6 +1,7 @@
 
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
+#include "../legacy/legacy_state.h"
 #include "../global.h"
 
 #include "../iscreen/s_mem.h"
@@ -168,7 +169,7 @@ aciScreen *acsScr;
 void LoadNativeAcsScreens(const char *fname, const char *bname) {
 	int id, num = 0;
 
-	acsScrD = new aciScreenDispatcher;
+	vangers::legacy::screen_dispatcher() = new aciScreenDispatcher;
 
 #ifndef _BINARY_SCRIPT_
 	_sALLOC_HEAP_(ACS_SCRIPT_SIZE, char);
@@ -517,7 +518,7 @@ void acsEndScriptBlock(void) {
 		if (acsEndBlockMode == ACS_INIT_SCREEN)
 			acsScr->AddResource(acsRes);
 		else
-			acsScrD->AddResource(acsRes);
+			vangers::legacy::screen_dispatcher()->AddResource(acsRes);
 		acsScriptMode = acsEndBlockMode;
 		break;
 	case ACS_INIT_COMMAND:
@@ -540,7 +541,7 @@ void acsEndScriptBlock(void) {
 		acsScriptMode = ACS_INIT_SCREEN;
 		break;
 	case ACS_INIT_SCREEN:
-		acsScrD->AddScreen(acsScr);
+		vangers::legacy::screen_dispatcher()->AddScreen(acsScr);
 		acsScriptMode = ACS_NONE;
 		break;
 	}

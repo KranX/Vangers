@@ -18,7 +18,6 @@ extern int *CO;
 extern unsigned storeRNDVAL, storerealRNDVAL;
 extern int RestoreLog, CGenLog, MobilityLog, InitLog, SSSLog, ROLog, EncodeLog, DirectLog;
 extern char *aci_ivMapName;
-extern int actIntLog;
 
 /* --------------------------- PROTOTYPE SECTION --------------------------- */
 void iWORLD_colcalc(int y0, int y1);
@@ -105,7 +104,7 @@ void iYSetup(void) {
 void ivMapPrepare(void) {
 	if (!ivMap)
 		ivMap = new ivrtMap;
-	if (!actIntLog) {
+	if (!vangers::legacy::act_int_log()) {
 		if (lang() != RUSSIAN)
 			ivMap->load("resource/iscreen/mainmenu.ini");
 		else

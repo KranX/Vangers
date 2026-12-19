@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_surface_source.h"
 
 #include <toml.hpp>
@@ -16,10 +17,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
-extern int aciColSchemeLen;
-extern int aciNumColSchemes;
-extern unsigned char **aciColorSchemes;
 
 namespace vangers::ui {
 namespace {
@@ -127,13 +124,13 @@ bool CreateSurfaces(
 	const std::vector<ColorSchemeSource> &colors,
 	std::string *error
 ) {
-	if (aScrDisp == nullptr || aScrDisp->backList == nullptr || aScrDisp->ibsList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->backList == nullptr || vangers::legacy::act_int_dispatcher()->ibsList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	if (color_count != static_cast<int>(colors.size()) || color_count < 1 || color_len < 1) {
 		return Fail(error, "source color scheme meta is invalid");
 	}
-	if (aciColorSchemes != nullptr) {
+	if (vangers::legacy::color_schemes() != nullptr) {
 		return Fail(error, "ActInt color schemes already exist");
 	}
 	for (const BmlSource &source : bmls) {
@@ -142,7 +139,7 @@ bool CreateSurfaces(
 		back->flags = source.flags;
 		back->anchor = static_cast<unsigned int>(source.anchor);
 		back->name = source.name ? CopyString(*source.name) : nullptr;
-		aScrDisp->backList->connect(back);
+		vangers::legacy::act_int_dispatcher()->backList->connect(back);
 	}
 	for (const IbsSource &source : ibss) {
 		auto *ibs = new ibsObject;
@@ -154,15 +151,15 @@ bool CreateSurfaces(
 			ibs->indPosY[position] = source.ind_pos_y[position];
 		}
 		ibs->backObjIDs.assign(source.back_ids.begin(), source.back_ids.end());
-		aScrDisp->ibsList->connect(ibs);
+		vangers::legacy::act_int_dispatcher()->ibsList->connect(ibs);
 	}
-	aciNumColSchemes = color_count;
-	aciColSchemeLen = color_len;
-	aciColorSchemes = new unsigned char *[color_count];
+	vangers::legacy::num_color_schemes() = color_count;
+	vangers::legacy::color_scheme_len() = color_len;
+	vangers::legacy::color_schemes() = new unsigned char *[color_count];
 	for (int scheme = 0; scheme < color_count; ++scheme) {
-		aciColorSchemes[scheme] = new unsigned char[color_len];
+		vangers::legacy::color_schemes()[scheme] = new unsigned char[color_len];
 		for (int color = 0; color < color_len; ++color) {
-			aciColorSchemes[scheme][color] =
+			vangers::legacy::color_schemes()[scheme][color] =
 				static_cast<unsigned char>(colors[scheme].colors[color]);
 		}
 	}
@@ -174,7 +171,7 @@ bool CreateSurfaces(
 } // namespace
 
 bool LoadSourceActIntSurfaces(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

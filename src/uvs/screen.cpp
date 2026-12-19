@@ -710,9 +710,9 @@ void WorldScreen::VangerQuant(uvsVanger *pv) {
 
 void ScreenQuant(void) {
 #ifdef TINY_MODE
-	sysfont.draw(3, 3, ConTimer.GetTime());
+	sysfont.draw(3, 3, vangers::legacy::con_timer().GetTime());
 #else
-	sysfont.draw(XGR_MAXX - 8 * 18 - 3, 3, ConTimer.GetTime());
+	sysfont.draw(XGR_MAXX - 8 * 18 - 3, 3, vangers::legacy::con_timer().GetTime());
 #endif
 
 	for (int i = 0; i < MAIN_WORLD_MAX; i++)

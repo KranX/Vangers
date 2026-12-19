@@ -1,5 +1,6 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
+#include "../legacy/legacy_state.h"
 #include "../global.h"
 #include "../settings/text_encoding.h"
 
@@ -21,9 +22,7 @@
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
 extern XBuffer *iResBuf;
-extern int aciKeyboardLocked;
 
-extern int iScreenOffs;
 
 extern const char *iSTR_WORLD_NONE_CHAR;
 extern const char *iSTR_WORLD_FOSTRAL_CHAR;
@@ -155,29 +154,19 @@ const int ICS_iSTRING_COL1 = 144 + (1 << 16);
 #define ICS_BUTTON_SIZE_X 170
 #define ICS_BUTTON_SIZE_Y 20
 
-XList *iChatButtons = NULL;
-iChatHistoryScreen *iChatHistory = NULL;
-iChatInputField *iChatInput = NULL;
+static XList *iChatButtons = NULL;
+static iChatHistoryScreen *iChatHistory = NULL;
+static iChatInputField *iChatInput = NULL;
 
-int iChatON = 0;
-int iChatExit = 0;
-int iScreenChat = 0;
 
-int iChatSkip = 0;
 
-int iChatFilter = MESSAGE_FOR_ALL;
-int iChatFilterID = 0;
 
-int iChatMUTE = 0;
-int iChatBackLog = 1;
 
-bool iChatCursorFlag = false;
-int iChatCursorTimer = 0;
 
-iChatInputField iChatInputPrev;
+static iChatInputField iChatInputPrev;
 
 static bool iChatReady(void) {
-	return iChatON && iChatInput && iChatInput->XConv && iChatHistory && iChatButtons;
+	return vangers::legacy::chat_on() && iChatInput && iChatInput->XConv && iChatHistory && iChatButtons;
 }
 
 static void iChatNormalizeInput(void) {
@@ -288,7 +277,7 @@ iChatScreenObject::iChatScreenObject(void) {
 }
 
 void iChatScreenObject::redraw(void) {
-	if (iChatBackLog)
+	if (vangers::legacy::chat_back_log())
 		XGR_Rectangle(PosX, PosY, SizeX, SizeY, borderColor, fonColor, XGR_FILLED);
 	else
 		XGR_Rectangle(PosX, PosY, SizeX, SizeY, borderColor, fonColor, XGR_OUTLINED);
@@ -303,7 +292,7 @@ iChatInputField::iChatInputField(void) {
 
 	XConv = new XBuffer(256);
 
-	if (!iScreenChat)
+	if (!vangers::legacy::screen_chat())
 		color = ICS_STRING_COL1;
 	else
 		color = ICS_iSTRING_COL1;
@@ -330,7 +319,7 @@ void iChatInputField::redraw(void) {
 
 void iChatInputField::selectionRedraw(void) {
 	int color;
-	if (iScreenChat) {
+	if (vangers::legacy::screen_chat()) {
 		color = selectionColorI;
 	} else {
 		color = selectionColor;
@@ -360,7 +349,7 @@ void iChatInputField::selectionRedraw(void) {
 
 void iChatInputField::counterRedraw(void) {
 	int color;
-	if (iScreenChat) {
+	if (vangers::legacy::screen_chat()) {
 		color = counterColorI;
 	} else {
 		color = counterColor;
@@ -437,7 +426,7 @@ void iChatHistoryScreen::redraw(void) {
 
 void iChatHistoryScreen::redrawScroll(void) {
 	int bgColor, color;
-	if (iScreenChat) {
+	if (vangers::legacy::screen_chat()) {
 		bgColor = scrollBgColorI;
 		color = scrollColorI;
 	} else {
@@ -513,7 +502,7 @@ void iChatInit(void) {
 	x = (XGR_MAXX - sx) / 2;
 	y = (XGR_MAXY - sy) / 2;
 
-	if (!iScreenChat)
+	if (!vangers::legacy::screen_chat())
 		bcol = ICS_BORDER_COLOR;
 	else {
 		y -= 30;
@@ -555,7 +544,7 @@ void iChatInit(void) {
 	p->init(x, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 	p->ID = ICS_MUTE_BUTTON;
 	p->set_string(iSTR_MUTE_ALL);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -566,13 +555,13 @@ void iChatInit(void) {
 	p->set_color(1, col1);
 	iChatButtons->AddElement((XListElement *)p);
 
-	p->CurState = iChatMUTE;
+	p->CurState = vangers::legacy::chat_mute();
 
 	p = new iChatButton(1);
 	p->init(x + bsx + ICS_DELTA, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 	p->ID = ICS_CLEAR_BUTTON;
 	p->set_string(iSTR_CLEAR_LOG);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -582,13 +571,13 @@ void iChatInit(void) {
 	p->set_color(0, col0);
 	iChatButtons->AddElement((XListElement *)p);
 
-	iChatBackLog = 1;
-	if (!iScreenChat) {
+	vangers::legacy::chat_back_log() = 1;
+	if (!vangers::legacy::screen_chat()) {
 		p = new iChatButton(2);
 		p->init(x + (bsx + ICS_DELTA) * 3, y, ICS_BUTTON_SIZE_X, ICS_BUTTON_SIZE_Y, bcol, bcol);
 		p->ID = ICS_BACK_BUTTON;
 		p->set_string(iSTR_BACKGROUND);
-		if (!iScreenChat) {
+		if (!vangers::legacy::screen_chat()) {
 			col0 = ICS_STRING_COL0;
 			col1 = ICS_STRING_COL1;
 		} else {
@@ -604,7 +593,7 @@ void iChatInit(void) {
 	//		  iChatBackLog = 0;
 	//	  }
 
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		p = new iChatButton(1);
 		p->init(x + bsx * 2 + ICS_DELTA * 2, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 		p->ID = ICS_EXIT_BUTTON;
@@ -625,7 +614,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_ALL_BUTTON;
 	p->set_string(iSTR_All);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -647,7 +636,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_YELLOW_BUTTON;
 	p->set_string(iSTR_Yellow);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -669,7 +658,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_ORANGE_BUTTON;
 	p->set_string(iSTR_Orange);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -691,7 +680,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_BLUE_BUTTON;
 	p->set_string(iSTR_Blue);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -713,7 +702,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_GREEN_BUTTON;
 	p->set_string(iSTR_Green);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -735,7 +724,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_RED_BUTTON;
 	p->set_string(iSTR_Red);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -757,7 +746,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_WHITE_BUTTON;
 	p->set_string(iSTR_White);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -779,7 +768,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_GRAY_BUTTON;
 	p->set_string(iSTR_Gray);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -801,7 +790,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_BLACK_BUTTON;
 	p->set_string(iSTR_Black);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -823,7 +812,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_CAMOUFLAGE_BUTTON;
 	p->set_string(iSTR_Camouflage);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -845,7 +834,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_PATROL_BUTTON;
 	p->set_string(iSTR_Patrol);
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -867,7 +856,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_UP_BUTTON;
 	p->set_string("\x1E");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -889,7 +878,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_PLAYER1_BUTTON;
 	p->set_string("123456789012345 (F/B)");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -911,7 +900,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_PLAYER2_BUTTON;
 	p->set_string("123456789012345 (F/B)");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -933,7 +922,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_PLAYER3_BUTTON;
 	p->set_string("123456789012345 (F/B)");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -955,7 +944,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_PLAYER4_BUTTON;
 	p->set_string("123456789012345 (F/B)");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -977,7 +966,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_PLAYER5_BUTTON;
 	p->set_string("123456789012345 (F/B)");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -999,7 +988,7 @@ void iChatInit(void) {
 	);
 	p->ID = ICS_DN_BUTTON;
 	p->set_string("\x1F");
-	if (!iScreenChat) {
+	if (!vangers::legacy::screen_chat()) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
 	} else {
@@ -1010,9 +999,9 @@ void iChatInit(void) {
 	p->set_color(1, col1);
 	iChatButtons->AddElement((XListElement *)p);
 
-	iChatExit = 0;
-	iChatON = 1;
-	aciKeyboardLocked = 1;
+	vangers::legacy::chat_exit() = 0;
+	vangers::legacy::chat_on() = 1;
+	vangers::legacy::keyboard_locked() = 1;
 
 	XGR_MouseShow();
 
@@ -1023,7 +1012,7 @@ void iChatInit(void) {
 
 void iChatQuant(int flush) {
 	iChatButton *p;
-	if (!iChatON)
+	if (!vangers::legacy::chat_on())
 		return;
 	if (!iChatReady())
 		return;
@@ -1041,12 +1030,12 @@ void iChatQuant(int flush) {
 	iChatInput->redraw();
 	iChatHistory->redraw();
 
-	iChatCursorTimer++;
-	if (iChatCursorTimer >= ICS_INPUT_TIMER) {
-		iChatCursorTimer = 0;
-		iChatCursorFlag = !iChatCursorFlag;
+	vangers::legacy::chat_cursor_timer()++;
+	if (vangers::legacy::chat_cursor_timer() >= ICS_INPUT_TIMER) {
+		vangers::legacy::chat_cursor_timer() = 0;
+		vangers::legacy::chat_cursor_flag() = !vangers::legacy::chat_cursor_flag();
 	}
-	if (iChatCursorFlag) {
+	if (vangers::legacy::chat_cursor_flag()) {
 		iChatInputDrawCursor();
 	}
 
@@ -1065,7 +1054,7 @@ void iChatQuant(int flush) {
 void iChatFinit(void) {
 	iChatButton *p, *p1;
 
-	if (!iChatON && !iChatButtons && !iChatHistory && !iChatInput)
+	if (!vangers::legacy::chat_on() && !iChatButtons && !iChatHistory && !iChatInput)
 		return;
 
 	if (iChatButtons) {
@@ -1084,9 +1073,9 @@ void iChatFinit(void) {
 	if (iChatInput)
 		delete iChatInput;
 
-	iChatON = iScreenChat = 0;
-	iChatExit = 0;
-	aciKeyboardLocked = 0;
+	vangers::legacy::chat_on() = vangers::legacy::screen_chat() = 0;
+	vangers::legacy::chat_exit() = 0;
+	vangers::legacy::keyboard_locked() = 0;
 
 	iChatHistory = NULL;
 	iChatInput = NULL;
@@ -1107,13 +1096,13 @@ void iChatKeyQuant(SDL_Event *k) {
 	}
 
 	if (iCheckKeyID(iKEY_CHAT, k->key.scancode)) {
-		iChatExit = 1;
+		vangers::legacy::chat_exit() = 1;
 		return;
 	}
 
 	switch (k->key.scancode) {
 	case SDL_SCANCODE_ESCAPE:
-		iChatExit = 1;
+		vangers::legacy::chat_exit() = 1;
 		break;
 	case SDL_SCANCODE_RETURN:
 		iChatInputFlush();
@@ -1141,91 +1130,91 @@ void iChatMouseQuant(int x, int y, int bt) {
 void iChatMouseHandler(iChatButton *bt, int bt_id) {
 	switch (bt->ID) {
 	case ICS_EXIT_BUTTON:
-		iChatExit = 1;
+		vangers::legacy::chat_exit() = 1;
 		break;
 	case ICS_UP_BUTTON:
-		if (iChatSkip)
-			iChatSkip--;
+		if (vangers::legacy::chat_skip())
+			vangers::legacy::chat_skip()--;
 		break;
 	case ICS_DN_BUTTON:
-		if (iChatSkip < players_list.size() - 5)
-			iChatSkip++;
+		if (vangers::legacy::chat_skip() < vangers::legacy::players_list().size() - 5)
+			vangers::legacy::chat_skip()++;
 		break;
 
 	case ICS_ALL_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_ALL;
-		iChatFilterID = 0;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_ALL;
+		vangers::legacy::chat_filter_id() = 0;
 		break;
 	case ICS_YELLOW_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_YELLOW;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_YELLOW;
 		break;
 	case ICS_ORANGE_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_ORANGE;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_ORANGE;
 		break;
 	case ICS_BLUE_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_BLUE;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_BLUE;
 		break;
 	case ICS_GREEN_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_GREEN;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_GREEN;
 		break;
 	case ICS_RED_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_RED;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_RED;
 		break;
 	case ICS_WHITE_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_WHITE;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_WHITE;
 		break;
 	case ICS_GRAY_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_GRAY;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_GRAY;
 		break;
 	case ICS_BLACK_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_BLACK;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_BLACK;
 		break;
 	case ICS_CAMOUFLAGE_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_CAMOUFLAGE;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_CAMOUFLAGE;
 		break;
 	case ICS_PATROL_BUTTON:
 		iChatClearButtons();
 		bt->CurState = 1;
-		iChatFilter = MESSAGE_FOR_TEAM;
-		iChatFilterID = TEAM_PATROL;
+		vangers::legacy::chat_filter() = MESSAGE_FOR_TEAM;
+		vangers::legacy::chat_filter_id() = TEAM_PATROL;
 		break;
 
 	case ICS_MUTE_BUTTON:
 		bt->CurState ^= 1;
-		iChatMUTE = bt->CurState;
+		vangers::legacy::chat_mute() = bt->CurState;
 		break;
 	case ICS_BACK_BUTTON:
 		bt->CurState ^= 1;
-		iChatBackLog = bt->CurState;
+		vangers::legacy::chat_back_log() = bt->CurState;
 		break;
 	case ICS_CLEAR_BUTTON:
 		iChatClearLog();
@@ -1238,8 +1227,8 @@ void iChatMouseHandler(iChatButton *bt, int bt_id) {
 		if (!(bt->flags & ICS_HIDDEN_OBJECT)) {
 			iChatClearButtons();
 			bt->CurState = 1;
-			iChatFilter = MESSAGE_FOR_PLAYER;
-			iChatFilterID = bt->extData;
+			vangers::legacy::chat_filter() = MESSAGE_FOR_PLAYER;
+			vangers::legacy::chat_filter_id() = bt->extData;
 		}
 		break;
 	}
@@ -1307,7 +1296,7 @@ void iChatInputDrawCursor(void) {
 	iChatNormalizeInput();
 
 	int color;
-	if (iScreenChat) {
+	if (vangers::legacy::screen_chat()) {
 		color = cursorColorI;
 	} else {
 		color = cursorColor;
@@ -1368,8 +1357,8 @@ void iChatInputChar(const char *input_char) {
 			return;
 		}
 
-		iChatCursorFlag = true;
-		iChatCursorTimer = 0;
+		vangers::legacy::chat_cursor_flag() = true;
+		vangers::legacy::chat_cursor_timer() = 0;
 
 		iChatInputPrev = *iChatInput;
 
@@ -1397,8 +1386,8 @@ void iChatInputFlush(void) {
 		return;
 	iChatNormalizeInput();
 
-	iChatCursorFlag = true;
-	iChatCursorTimer = 0;
+	vangers::legacy::chat_cursor_flag() = true;
+	vangers::legacy::chat_cursor_timer() = 0;
 
 	if ((iChatInput->string).length() > 1) {
 		std::string string = iChatInput->string;
@@ -1414,15 +1403,15 @@ void iChatInputFlush(void) {
 				iChatHistory->SizeX - 10) {
 				message_dispatcher.send(
 					(char *)(string.substr(leftPosition, rightPosition - leftPosition - 1).c_str()),
-					iChatFilter,
-					iChatFilterID
+					vangers::legacy::chat_filter(),
+					vangers::legacy::chat_filter_id()
 				);
 				leftPosition = rightPosition - 1;
 			}
 		}
 
 		message_dispatcher.send(
-			(char *)(string.substr(leftPosition).c_str()), iChatFilter, iChatFilterID
+			(char *)(string.substr(leftPosition).c_str()), vangers::legacy::chat_filter(), vangers::legacy::chat_filter_id()
 		);
 	}
 
@@ -1443,8 +1432,8 @@ void iChatInputBack(void) {
 		return;
 	iChatNormalizeInput();
 
-	iChatCursorFlag = true;
-	iChatCursorTimer = 0;
+	vangers::legacy::chat_cursor_flag() = true;
+	vangers::legacy::chat_cursor_timer() = 0;
 
 	int leftPosition = std::min(iChatInput->cursorPosition, iChatInput->selectionPosition);
 	int rightPosition = std::max(iChatInput->cursorPosition, iChatInput->selectionPosition);
@@ -1525,8 +1514,8 @@ void iChatInputEditing(SDL_Event *event) {
 		}
 
 		if (keycode == SDLK_LEFT) {
-			iChatCursorFlag = true;
-			iChatCursorTimer = 0;
+			vangers::legacy::chat_cursor_flag() = true;
+			vangers::legacy::chat_cursor_timer() = 0;
 
 			int position = iChatInput->cursorPosition;
 
@@ -1552,8 +1541,8 @@ void iChatInputEditing(SDL_Event *event) {
 			iChatInput->rightDrawPosition =
 				iChatInput->getRightDrawPositionByLeft(iChatInput->leftDrawPosition);
 		} else if (keycode == SDLK_RIGHT) {
-			iChatCursorFlag = true;
-			iChatCursorTimer = 0;
+			vangers::legacy::chat_cursor_flag() = true;
+			vangers::legacy::chat_cursor_timer() = 0;
 
 			int position = iChatInput->cursorPosition;
 
@@ -1579,8 +1568,8 @@ void iChatInputEditing(SDL_Event *event) {
 			iChatInput->leftDrawPosition =
 				iChatInput->getLeftDrawPositionByRight(iChatInput->rightDrawPosition);
 		} else if (keycode == SDLK_UP) {
-			iChatCursorFlag = true;
-			iChatCursorTimer = 0;
+			vangers::legacy::chat_cursor_flag() = true;
+			vangers::legacy::chat_cursor_timer() = 0;
 
 			if (iChatInput->cursorPosition == 1) {
 				iChatHistory->scrollUp();
@@ -1595,8 +1584,8 @@ void iChatInputEditing(SDL_Event *event) {
 			iChatInput->rightDrawPosition =
 				iChatInput->getRightDrawPositionByLeft(iChatInput->leftDrawPosition);
 		} else if (keycode == SDLK_DOWN) {
-			iChatCursorFlag = true;
-			iChatCursorTimer = 0;
+			vangers::legacy::chat_cursor_flag() = true;
+			vangers::legacy::chat_cursor_timer() = 0;
 
 			if (iChatInput->cursorPosition == (int)((iChatInput->string).length())) {
 				iChatHistory->scrollDown();
@@ -1688,18 +1677,18 @@ int getCharGroup(char chr) {
 }
 
 void iInitChatScreen(void) {
-	int teamFilterID = ICS_GREEN_BUTTON + iChatFilterID;
+	int teamFilterID = ICS_GREEN_BUTTON + vangers::legacy::chat_filter_id();
 	iChatButton *p;
 	MessageElement *el;
 
 	iInitChatButtons();
 	iChatClearButtons();
 
-	if (iChatFilterID > 3) {
+	if (vangers::legacy::chat_filter_id() > 3) {
 		teamFilterID = teamFilterID + 9;
 	}
 
-	switch (iChatFilter) {
+	switch (vangers::legacy::chat_filter()) {
 	case MESSAGE_FOR_ALL:
 		p = iGetChatButton(ICS_ALL_BUTTON);
 		p->CurState = 1;
@@ -1709,20 +1698,20 @@ void iInitChatScreen(void) {
 		p->CurState = 1;
 		break;
 	case MESSAGE_FOR_PLAYER:
-		if (!players_list.find(iChatFilterID)) {
+		if (!vangers::legacy::players_list().find(vangers::legacy::chat_filter_id())) {
 			p = iGetChatButton(ICS_ALL_BUTTON);
 			p->CurState = 1;
-			iChatFilter = MESSAGE_FOR_ALL;
-			iChatFilterID = 0;
+			vangers::legacy::chat_filter() = MESSAGE_FOR_ALL;
+			vangers::legacy::chat_filter_id() = 0;
 		}
-		p = iGetChatPlayerButton(iChatFilterID);
+		p = iGetChatPlayerButton(vangers::legacy::chat_filter_id());
 		if (!p) {
-			iChatSkip = 0;
+			vangers::legacy::chat_skip() = 0;
 			while (!p) {
 				iInitChatButtons();
-				p = iGetChatPlayerButton(iChatFilterID);
+				p = iGetChatPlayerButton(vangers::legacy::chat_filter_id());
 				if (!p)
-					iChatSkip++;
+					vangers::legacy::chat_skip()++;
 			}
 		}
 		p->CurState = 1;
@@ -1737,7 +1726,7 @@ void iInitChatScreen(void) {
 
 	el = message_dispatcher.first();
 	(iChatHistory->data).clear();
-	if (!iChatMUTE) {
+	if (!vangers::legacy::chat_mute()) {
 		while (el) {
 			iChatHistory->add_str(el->message, el->color);
 			el = (MessageElement *)el->next;
@@ -1749,14 +1738,14 @@ void iInitChatScreen(void) {
 
 void iInitChatButtons(void) {
 	int i;
-	PlayerData *p = players_list.first();
+	PlayerData *p = vangers::legacy::players_list().first();
 	iChatButton *bt;
 
 	if (!p)
 		return;
 
-	if (players_list.size() < 5) {
-		iChatSkip = 0;
+	if (vangers::legacy::players_list().size() < 5) {
+		vangers::legacy::chat_skip() = 0;
 		bt = iGetChatButton(ICS_UP_BUTTON);
 		bt->flags |= ICS_HIDDEN_OBJECT;
 		bt = iGetChatButton(ICS_DN_BUTTON);
@@ -1772,12 +1761,12 @@ void iInitChatButtons(void) {
 		bt = iGetChatButton(ICS_PLAYER1_BUTTON + i);
 		bt->flags |= ICS_HIDDEN_OBJECT;
 	}
-	for (i = 0; i < iChatSkip; i++) {
+	for (i = 0; i < vangers::legacy::chat_skip(); i++) {
 		if (p) {
 			p = (PlayerData *)p->next;
 		} else {
-			iChatSkip = 0;
-			p = players_list.first();
+			vangers::legacy::chat_skip() = 0;
+			p = vangers::legacy::players_list().first();
 		}
 	}
 	for (i = 0; i < 5; i++) {
@@ -1823,6 +1812,6 @@ void iChatClearLog(void) {
 }
 
 void iChatHistoryScreen::add_str(char *str, int col) {
-	int color = (iScreenChat) ? aciChatColors0[col] : aciChatColors1[col];
+	int color = (vangers::legacy::screen_chat()) ? aciChatColors0[col] : aciChatColors1[col];
 	data.push_back(Message(str, color));
 }

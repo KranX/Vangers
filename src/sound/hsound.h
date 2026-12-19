@@ -2,6 +2,7 @@
 #define __HSOUND_H
 
 #include "../../lib/xsound/_xsound.h"
+#include "../legacy/legacy_state.h"
 
 #ifdef _LEGACY_VS_DEBUG
 // #define _NO_CDAUDIO_
@@ -172,10 +173,6 @@ void MainMenuSoundQuant(int TRACK = ST_INTRO);
 
 void LocalEffectFree(void);
 
-extern int sndBackgroundMax, sndStepMax, sndScratchMax;
-extern int SoundFlag;
-extern int EngineNoise, Backgroundound;
-
 const int SoundCopterig = 0x00000001;
 const int SoundCrotrig = 0x00000002;
 const int SoundCutterig = 0x00000004;
@@ -183,13 +180,13 @@ const int SoundUnderWater = 0x00000008;
 const int SoundMotor = 0x00000010;
 
 #define SOUND_START_MOTOR() \
-	if (EngineNoise)        \
+	if (vangers::legacy::engine_noise())        \
 		StartEFFECT(EFF_DRIVING, 1);
 #define SOUND_STOP_MOTOR() \
-	if (EngineNoise)       \
+	if (vangers::legacy::engine_noise())       \
 		StopEFFECT(EFF_DRIVING);
 #define SOUND_MOTOR_PARAMETER(speed) \
-	if (EngineNoise)                 \
+	if (vangers::legacy::engine_noise())                 \
 		SetMotorSound(speed);
 #define SOUND_OBJECT_TO_OBJECT_COLLISION() StartEFFECT(EFF_MECHOS_COLLISION);
 
@@ -225,7 +222,7 @@ const int SoundMotor = 0x00000010;
 #define SOUND_RAFFA_SHOT(p) StartEFFECT(EFF_SHOT_RAFFA, 0, p);
 
 #define SOUND_GLOBAL() \
-	StartEFFECT((EFFECT_VALUE)((int)EFF_BACKGROUND_0 + realRND(sndBackgroundMax)));
+	StartEFFECT((EFFECT_VALUE)((int)EFF_BACKGROUND_0 + realRND(vangers::legacy::snd_background_max())));
 
 #define SOUND_BARREL_DESTROY(p) StartEFFECT(EFF_BARREL, 0, p);
 
@@ -297,10 +294,10 @@ const int SoundMotor = 0x00000010;
 #define SOUND_ANGRY() StartEFFECT(EFF_ANGRY);
 #define SOUND_GETOUT() StartEFFECT(EFF_GETOUT);
 #define SOUND_GATE() StartEFFECT(EFF_GATE);
-#define SOUND_STEP() StartEFFECT((EFFECT_VALUE)((int)EFF_STEP0 + realRND(sndStepMax)));
+#define SOUND_STEP() StartEFFECT((EFFECT_VALUE)((int)EFF_STEP0 + realRND(vangers::legacy::snd_step_max())));
 #define SOUND_HAND() StartEFFECT(EFF_HAND);
 #define SOUND_PUT() StartEFFECT(EFF_PUT);
-#define SOUND_SCRATCH() StartEFFECT((EFFECT_VALUE)((int)EFF_SCRATCH0 + realRND(sndScratchMax)));
+#define SOUND_SCRATCH() StartEFFECT((EFFECT_VALUE)((int)EFF_SCRATCH0 + realRND(vangers::legacy::snd_scratch_max())));
 #define SOUND_CLAP() StartEFFECT(EFF_CLAP);
 
 #define SOUND_BUTTON0() StartEFFECT(EFF_BUTTON0);

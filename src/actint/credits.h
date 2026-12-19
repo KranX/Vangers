@@ -1,26 +1,20 @@
 
-extern int aciCurCredits00;
-extern int aciCurCredits01;
-extern int aciCurCredits02;
-extern int aciCurCredits03;
-extern int aciCurCredits04;
-extern int aciCurCredits05;
-extern int aciCurCredits06;
-extern int aciCurCredits07;
+#include "../legacy/legacy_state.h"
 
 inline int aciGetCurCredits(void) {
-	return aciCurCredits00 | (aciCurCredits01 << 4) | (aciCurCredits02 << 8) |
-		   (aciCurCredits03 << 12) | (aciCurCredits04 << 16) | (aciCurCredits05 << 20) |
-		   (aciCurCredits06 << 24) | (aciCurCredits07 << 28);
+	int (&credits)[8] = vangers::legacy::credits();
+	return credits[0] | (credits[1] << 4) | (credits[2] << 8) | (credits[3] << 12) |
+		   (credits[4] << 16) | (credits[5] << 20) | (credits[6] << 24) | (credits[7] << 28);
 };
 
 inline void aciUpdateCurCredits(int val) {
-	aciCurCredits00 = val & 0x0F;
-	aciCurCredits01 = (val >> 4) & 0x0F;
-	aciCurCredits02 = (val >> 8) & 0x0F;
-	aciCurCredits03 = (val >> 12) & 0x0F;
-	aciCurCredits04 = (val >> 16) & 0x0F;
-	aciCurCredits05 = (val >> 20) & 0x0F;
-	aciCurCredits06 = (val >> 24) & 0x0F;
-	aciCurCredits07 = (val >> 28) & 0x0F;
+	int (&credits)[8] = vangers::legacy::credits();
+	credits[0] = val & 0x0F;
+	credits[1] = (val >> 4) & 0x0F;
+	credits[2] = (val >> 8) & 0x0F;
+	credits[3] = (val >> 12) & 0x0F;
+	credits[4] = (val >> 16) & 0x0F;
+	credits[5] = (val >> 20) & 0x0F;
+	credits[6] = (val >> 24) & 0x0F;
+	credits[7] = (val >> 28) & 0x0F;
 };

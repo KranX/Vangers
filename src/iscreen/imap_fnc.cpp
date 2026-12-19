@@ -12,7 +12,6 @@
 
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
-extern iScreenDispatcher *iScrDisp;
 extern char *iMouseBMP;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
@@ -381,7 +380,7 @@ void put_buf2col(int x, int y, int sx, int sy, unsigned char *buf, int null_lev,
 }
 
 void put_frame(int x, int y, int sx, int sy, unsigned char *buf, int null_lev, int n_mode) {
-	int i, j, index = 0, scr_offs = iScreenOffs;
+	int i, j, index = 0, scr_offs = vangers::legacy::screen_offs();
 	unsigned t, l, n = null_lev;
 	unsigned char **lta = ivMap->lineT;
 	unsigned char **ltc = ivMap->lineTcolor;
@@ -438,7 +437,7 @@ void put_sframe(
 	unsigned char **ltc = ivMap->lineTcolor;
 	int yy, xx;
 
-	int scr_offs = iScreenOffs;
+	int scr_offs = vangers::legacy::screen_offs();
 
 	if (shape) {
 		if (!n_mode) {
@@ -543,7 +542,7 @@ void put_sframe(
 }
 
 void put_frame2scr(int x, int y, int sx, int sy, unsigned char *buf) {
-	x -= iScreenOffs;
+	x -= vangers::legacy::screen_offs();
 	XGR_PutSpr(x, y, sx, sy, buf, XGR_BLACK_FON);
 }
 
@@ -702,7 +701,7 @@ void put_map(int x, int y, int sx, int sy) {
 	unsigned char **ltc = ivMap->lineTcolor;
 	int yy, x0, x1, bsx, index;
 
-	int scr_offs = iScreenOffs;
+	int scr_offs = vangers::legacy::screen_offs();
 
 	x0 = x;
 	x1 = x + sx;
@@ -787,7 +786,7 @@ void iPutStr(
 	int hide_mode
 ) {
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str);
-	HFont *p = HFntTable[fnt];
+	HFont *p = vangers::legacy::hfont_table()[fnt];
 	HChar *ch;
 	unsigned char *ptr, *ptr1;
 
@@ -827,7 +826,7 @@ void i_terrPutStr(
 	int terr
 ) {
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str);
-	HFont *p = HFntTable[fnt];
+	HFont *p = vangers::legacy::hfont_table()[fnt];
 	HChar *ch;
 	unsigned char *ptr, *ptr1;
 
@@ -867,7 +866,7 @@ void iPutStr2buf(
 	int space
 ) {
 	int _x, _y, i, sx, sy, ss, sz = strlen((char *)str);
-	HFont *p = HFntTable[fnt];
+	HFont *p = vangers::legacy::hfont_table()[fnt];
 	HChar *ch;
 	unsigned char *ptr;
 
@@ -895,7 +894,7 @@ int iStrLen(unsigned char *p, int f, int space) {
 	int i, len = 0, sz = strlen((char *)p);
 	unsigned char s;
 
-	HFont *fnt = HFntTable[f];
+	HFont *fnt = vangers::legacy::hfont_table()[f];
 
 	for (i = 0; i < sz; i++) {
 		s = p[i];
@@ -907,8 +906,8 @@ int iStrLen(unsigned char *p, int f, int space) {
 int iS_StrLen(unsigned char *str, int font, int space) {
 	int s, sz = strlen((char *)str), len = 0;
 	for (s = 0; s < sz; s++)
-		len += iScrFontTable[font]->SizeX -
-			   (iScrFontTable[font]->LeftOffs[str[s]] + iScrFontTable[font]->RightOffs[str[s]]) +
+		len += vangers::legacy::iscreen_font_table()[font]->SizeX -
+			   (vangers::legacy::iscreen_font_table()[font]->LeftOffs[str[s]] + vangers::legacy::iscreen_font_table()[font]->RightOffs[str[s]]) +
 			   space;
 	return len;
 }
@@ -927,12 +926,12 @@ void iPutS_Str(
 	int i, j, s, xs, ys, offs = 0, sz = strlen((char *)str), X = 0, col = color;
 	int buf_index = 0, buf_offs = 0;
 
-	if (iScrFontTable[font] == NULL)
+	if (vangers::legacy::iscreen_font_table()[font] == NULL)
 		ErrH.Abort("MISSING FONT...");
 
-	char *p = iScrFontTable[font]->data;
-	xs = iScrFontTable[font]->SizeX;
-	ys = iScrFontTable[font]->SizeY;
+	char *p = vangers::legacy::iscreen_font_table()[font]->data;
+	xs = vangers::legacy::iscreen_font_table()[font]->SizeX;
+	ys = vangers::legacy::iscreen_font_table()[font]->SizeY;
 
 	buf_index = x + y * bsx;
 
@@ -942,7 +941,7 @@ void iPutS_Str(
 
 		col = color;
 
-		X -= iScrFontTable[font]->LeftOffs[str[s]];
+		X -= vangers::legacy::iscreen_font_table()[font]->LeftOffs[str[s]];
 
 		offs = ys * str[s];
 		for (i = 0; i < ys; i++) {
@@ -953,7 +952,7 @@ void iPutS_Str(
 			offs++;
 			buf_offs += bsx;
 		}
-		X += xs + space - iScrFontTable[font]->RightOffs[str[s]];
+		X += xs + space - vangers::legacy::iscreen_font_table()[font]->RightOffs[str[s]];
 	}
 	/*
 		XStream fh("s_str.bmp",XS_OUT);
@@ -965,7 +964,7 @@ void iPutS_Str(
 
 #ifdef _LEGACY_VS_DEBUG
 void map_rectangle(int x, int y, int sx, int sy, int col) {
-	int i, scr_offs = iScreenOffs;
+	int i, scr_offs = vangers::legacy::screen_offs();
 	unsigned char **ltc = ivMap->lineTcolor;
 	int yy, xx;
 

@@ -123,17 +123,9 @@ struct iMultiResultString {
 
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
-extern iScreenDispatcher *iScrDisp;
-extern int aci_SecondMatrixID;
-extern int aciCurMechosID;
 
-extern int iCurHall;
 
-extern int actIntLog;
-extern int iEvLineID;
 
-extern int MuteLog;
-extern int EffectInUsePriory, EffectInUse;
 
 extern XBuffer *iResBuf;
 
@@ -202,11 +194,9 @@ int *iSoundIndex;
 int *iSoundVolume;
 int *iSoundVolumeMax;
 
-iScreenOption **iScrOpt = NULL;
 iStringElement **iControlsStr = NULL;
 iMultiGameData **iMP_Games;
 
-int iCurMultiGame = iMP_VAN_WAR;
 
 iMultiResultString **iPlaces;
 iMultiResultString **iResults;
@@ -219,25 +209,25 @@ double *iPlayerRatings = NULL;
 void i_preExtQuant(void) {
 	iScreen *scr;
 	iScreen *scrTmp;
-	switch (CurEvComm->EvType) {
+	switch (vangers::legacy::current_event_command()->EvType) {
 	case EV_EXT_SCREEN_JUMP:
-		if (!strcmp(CurEvComm->pvalue, "ExtScreen00")) {
-			scr = iScrDisp->get_ext_screen("ExtScreen00");
+		if (!strcmp(vangers::legacy::current_event_command()->pvalue, "ExtScreen00")) {
+			scr = vangers::legacy::iscreen_dispatcher()->get_ext_screen("ExtScreen00");
 			if (!scr) {
-				scrTmp = (iScreen *)iScrDisp->get_object("Test template");
+				scrTmp = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Test template");
 				scr = iCreateScreen("ExtScreen00", scrTmp);
 				scr->init();
 
-				iScrDisp->add_ext_screen(scr);
+				vangers::legacy::iscreen_dispatcher()->add_ext_screen(scr);
 			}
 		}
-		if (!strcmp(CurEvComm->pvalue, "ExtScreen01")) {
-			scr = iScrDisp->get_ext_screen("ExtScreen01");
+		if (!strcmp(vangers::legacy::current_event_command()->pvalue, "ExtScreen01")) {
+			scr = vangers::legacy::iscreen_dispatcher()->get_ext_screen("ExtScreen01");
 			if (!scr) {
 				scr = create_screen();
 				scr->init();
 
-				iScrDisp->add_ext_screen(scr);
+				vangers::legacy::iscreen_dispatcher()->add_ext_screen(scr);
 			}
 		}
 		break;
@@ -500,9 +490,9 @@ void RegisterValues(void) {
 	iTriggerObject *trg;
 	iScreen *scr;
 
-	AVI_index = &aciCurMechosID;
+	AVI_index = &vangers::legacy::cur_mechos_id();
 
-	scr = (iScreen *)iScrDisp->get_object("Options screen");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Options screen");
 	if (!scr)
 		return;
 
@@ -558,126 +548,126 @@ void iSetResolution(int state) {
 		XGR_Obj.set_resolution(XGR_Obj.hdWidth, XGR_Obj.hdHeight);
 		break;
 	}
-	put_map(iScreenOffs, 0, I_RES_X, I_RES_Y);
+	put_map(vangers::legacy::screen_offs(), 0, I_RES_X, I_RES_Y);
 }
 
 void iPrepareOptions(void) {
 	int i;
-	iScrOpt = new iScreenOption *[iMAX_OPTION_ID];
+	vangers::legacy::screen_options() = new iScreenOption *[iMAX_OPTION_ID];
 	for (i = 0; i < iMAX_OPTION_ID; i++)
-		iScrOpt[i] = NULL;
+		vangers::legacy::screen_options()[i] = NULL;
 
-	iScrOpt[iJOYSTICK_TYPE] = new iScreenOption(iTRIGGER, 0, "Joystick screen", "JoyTypeID");
+	vangers::legacy::screen_options()[iJOYSTICK_TYPE] = new iScreenOption(iTRIGGER, 0, "Joystick screen", "JoyTypeID");
 
-	iScrOpt[iSOUND_ON] = new iScreenOption(iTRIGGER, 0, "Sound screen", "SoundTrig");
-	iScrOpt[iSOUND_VOLUME_CUR] =
+	vangers::legacy::screen_options()[iSOUND_ON] = new iScreenOption(iTRIGGER, 0, "Sound screen", "SoundTrig");
+	vangers::legacy::screen_options()[iSOUND_VOLUME_CUR] =
 		new iScreenOption(iSCROLLER, 0, "Sound screen", "SndVolumeScroller");
-	iScrOpt[iSOUND_VOLUME_MAX] =
+	vangers::legacy::screen_options()[iSOUND_VOLUME_MAX] =
 		new iScreenOption(iSCROLLER, 1, "Sound screen", "SndVolumeScroller");
 
-	iScrOpt[iMECH_SOUND] = new iScreenOption(iTRIGGER, 0, "Sound screen", "MechSndTrig");
-	iScrOpt[iBACK_SOUND] = new iScreenOption(iTRIGGER, 0, "Sound screen", "BackSndTrig");
+	vangers::legacy::screen_options()[iMECH_SOUND] = new iScreenOption(iTRIGGER, 0, "Sound screen", "MechSndTrig");
+	vangers::legacy::screen_options()[iBACK_SOUND] = new iScreenOption(iTRIGGER, 0, "Sound screen", "BackSndTrig");
 
-	iScrOpt[iMUSIC_ON] = new iScreenOption(iTRIGGER, 0, "Sound screen", "MusicTrig");
-	iScrOpt[iPANNING_ON] = new iScreenOption(iTRIGGER, 0, "Sound screen", "PanningTrig");
-	iScrOpt[iMUSIC_VOLUME_CUR] =
+	vangers::legacy::screen_options()[iMUSIC_ON] = new iScreenOption(iTRIGGER, 0, "Sound screen", "MusicTrig");
+	vangers::legacy::screen_options()[iPANNING_ON] = new iScreenOption(iTRIGGER, 0, "Sound screen", "PanningTrig");
+	vangers::legacy::screen_options()[iMUSIC_VOLUME_CUR] =
 		new iScreenOption(iSCROLLER, 0, "Sound screen", "MusVolumeScroller");
-	iScrOpt[iMUSIC_VOLUME_MAX] =
+	vangers::legacy::screen_options()[iMUSIC_VOLUME_MAX] =
 		new iScreenOption(iSCROLLER, 1, "Sound screen", "MusVolumeScroller");
 
-	iScrOpt[iTUTORIAL_ON] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "TutorialTrig");
-	iScrOpt[iDETAIL_SETTING] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "DetailTrig");
+	vangers::legacy::screen_options()[iTUTORIAL_ON] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "TutorialTrig");
+	vangers::legacy::screen_options()[iDETAIL_SETTING] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "DetailTrig");
 
-	iScrOpt[iSCREEN_RESOLUTION] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "ResTrig");
+	vangers::legacy::screen_options()[iSCREEN_RESOLUTION] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "ResTrig");
 
-	iScrOpt[iPLAYER_COLOR3] = new iScreenOption(iTRIGGER, 0, "Identification screen2", "ColorTrig");
-	iScrOpt[iPLAYER_COLOR] = new iScreenOption(iTRIGGER, 0, "Identification screen", "ColorTrig");
+	vangers::legacy::screen_options()[iPLAYER_COLOR3] = new iScreenOption(iTRIGGER, 0, "Identification screen2", "ColorTrig");
+	vangers::legacy::screen_options()[iPLAYER_COLOR] = new iScreenOption(iTRIGGER, 0, "Identification screen", "ColorTrig");
 
-	iScrOpt[iPLAYER_NAME2] = new iScreenOption(iSTRING, 0, "Identification screen", "PlayerName");
-	iScrOpt[iPLAYER_NAME_CR] =
+	vangers::legacy::screen_options()[iPLAYER_NAME2] = new iScreenOption(iSTRING, 0, "Identification screen", "PlayerName");
+	vangers::legacy::screen_options()[iPLAYER_NAME_CR] =
 		new iScreenOption(iSTRING, 0, "Identification screen2", "PlayerName");
-	iScrOpt[iPLAYER_NAME3] = new iScreenOption(iSTRING, 0, "Configuration screen 2", "PlayerName");
+	vangers::legacy::screen_options()[iPLAYER_NAME3] = new iScreenOption(iSTRING, 0, "Configuration screen 2", "PlayerName");
 
-	iScrOpt[iPLAYER_COLOR2] = new iScreenOption(iTRIGGER, 0, "Configuration screen 2", "ColorTrig");
-	iScrOpt[iPLAYER_PASSWORD] =
+	vangers::legacy::screen_options()[iPLAYER_COLOR2] = new iScreenOption(iTRIGGER, 0, "Configuration screen 2", "ColorTrig");
+	vangers::legacy::screen_options()[iPLAYER_PASSWORD] =
 		new iScreenOption(iSTRING, 0, "Identification screen", "PasswordString");
-	iScrOpt[iPLAYER_PASSWORD_CR] =
+	vangers::legacy::screen_options()[iPLAYER_PASSWORD_CR] =
 		new iScreenOption(iSTRING, 0, "Identification screen2", "PasswordString");
 
-	iScrOpt[iPLAYER_PASSWORD]->add_link(iScrOpt[iPLAYER_PASSWORD_CR]);
-	iScrOpt[iPLAYER_PASSWORD_CR]->add_link(iScrOpt[iPLAYER_PASSWORD]);
+	vangers::legacy::screen_options()[iPLAYER_PASSWORD]->add_link(vangers::legacy::screen_options()[iPLAYER_PASSWORD_CR]);
+	vangers::legacy::screen_options()[iPLAYER_PASSWORD_CR]->add_link(vangers::legacy::screen_options()[iPLAYER_PASSWORD]);
 
-	iScrOpt[iPLAYER_NAME3]->add_link(iScrOpt[iPLAYER_NAME2]);
-	iScrOpt[iPLAYER_NAME2]->add_link(iScrOpt[iPLAYER_NAME3]);
+	vangers::legacy::screen_options()[iPLAYER_NAME3]->add_link(vangers::legacy::screen_options()[iPLAYER_NAME2]);
+	vangers::legacy::screen_options()[iPLAYER_NAME2]->add_link(vangers::legacy::screen_options()[iPLAYER_NAME3]);
 
-	iScrOpt[iPLAYER_NAME_CR]->add_link(iScrOpt[iPLAYER_NAME2]);
-	iScrOpt[iPLAYER_NAME_CR]->add_link(iScrOpt[iPLAYER_NAME3]);
+	vangers::legacy::screen_options()[iPLAYER_NAME_CR]->add_link(vangers::legacy::screen_options()[iPLAYER_NAME2]);
+	vangers::legacy::screen_options()[iPLAYER_NAME_CR]->add_link(vangers::legacy::screen_options()[iPLAYER_NAME3]);
 
-	iScrOpt[iPLAYER_NAME2]->add_link(iScrOpt[iPLAYER_NAME_CR]);
-	iScrOpt[iPLAYER_NAME3]->add_link(iScrOpt[iPLAYER_NAME_CR]);
+	vangers::legacy::screen_options()[iPLAYER_NAME2]->add_link(vangers::legacy::screen_options()[iPLAYER_NAME_CR]);
+	vangers::legacy::screen_options()[iPLAYER_NAME3]->add_link(vangers::legacy::screen_options()[iPLAYER_NAME_CR]);
 
-	iScrOpt[iPLAYER_COLOR]->add_link(iScrOpt[iPLAYER_COLOR2]);
-	iScrOpt[iPLAYER_COLOR]->add_link(iScrOpt[iPLAYER_COLOR3]);
+	vangers::legacy::screen_options()[iPLAYER_COLOR]->add_link(vangers::legacy::screen_options()[iPLAYER_COLOR2]);
+	vangers::legacy::screen_options()[iPLAYER_COLOR]->add_link(vangers::legacy::screen_options()[iPLAYER_COLOR3]);
 
-	iScrOpt[iPLAYER_COLOR2]->add_link(iScrOpt[iPLAYER_COLOR]);
-	iScrOpt[iPLAYER_COLOR2]->add_link(iScrOpt[iPLAYER_COLOR3]);
+	vangers::legacy::screen_options()[iPLAYER_COLOR2]->add_link(vangers::legacy::screen_options()[iPLAYER_COLOR]);
+	vangers::legacy::screen_options()[iPLAYER_COLOR2]->add_link(vangers::legacy::screen_options()[iPLAYER_COLOR3]);
 
-	iScrOpt[iPLAYER_COLOR3]->add_link(iScrOpt[iPLAYER_COLOR]);
-	iScrOpt[iPLAYER_COLOR3]->add_link(iScrOpt[iPLAYER_COLOR2]);
+	vangers::legacy::screen_options()[iPLAYER_COLOR3]->add_link(vangers::legacy::screen_options()[iPLAYER_COLOR]);
+	vangers::legacy::screen_options()[iPLAYER_COLOR3]->add_link(vangers::legacy::screen_options()[iPLAYER_COLOR2]);
 
-	iScrOpt[iSERVER_NAME] = new iScreenOption(iSTRING, 0, "Server Config screen", "ServerName");
-	iScrOpt[iSERVER_NAME2] = new iScreenOption(iSTRING, 0, "Server Info screen", "ServerName");
-	iScrOpt[iSERVER_NAME2]->add_link(iScrOpt[iSERVER_NAME]);
-	iScrOpt[iSERVER_NAME]->add_link(iScrOpt[iSERVER_NAME2]);
+	vangers::legacy::screen_options()[iSERVER_NAME] = new iScreenOption(iSTRING, 0, "Server Config screen", "ServerName");
+	vangers::legacy::screen_options()[iSERVER_NAME2] = new iScreenOption(iSTRING, 0, "Server Info screen", "ServerName");
+	vangers::legacy::screen_options()[iSERVER_NAME2]->add_link(vangers::legacy::screen_options()[iSERVER_NAME]);
+	vangers::legacy::screen_options()[iSERVER_NAME]->add_link(vangers::legacy::screen_options()[iSERVER_NAME2]);
 
-	iScrOpt[iMPGAME0_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr0");
-	iScrOpt[iMPGAME1_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr1");
-	iScrOpt[iMPGAME2_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr2");
-	iScrOpt[iMPGAME3_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr3");
-	iScrOpt[iMPGAME4_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr4");
+	vangers::legacy::screen_options()[iMPGAME0_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr0");
+	vangers::legacy::screen_options()[iMPGAME1_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr1");
+	vangers::legacy::screen_options()[iMPGAME2_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr2");
+	vangers::legacy::screen_options()[iMPGAME3_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr3");
+	vangers::legacy::screen_options()[iMPGAME4_ID] = new iScreenOption(iSTRING, 0, "Select Game", "GameStr4");
 
-	iScrOpt[iCUR_MPGAME_ID] = new iScreenOption(iSTRING, 0, "Server Config screen", "GameNameStr");
-	iScrOpt[iCUR_MPGAME_ID2] = new iScreenOption(iSTRING, 0, "Server Info screen", "GameNameStr");
+	vangers::legacy::screen_options()[iCUR_MPGAME_ID] = new iScreenOption(iSTRING, 0, "Server Config screen", "GameNameStr");
+	vangers::legacy::screen_options()[iCUR_MPGAME_ID2] = new iScreenOption(iSTRING, 0, "Server Info screen", "GameNameStr");
 
-	iScrOpt[iCUR_MPGAME_ID]->add_link(iScrOpt[iCUR_MPGAME_ID2]);
-	iScrOpt[iCUR_MPGAME_ID2]->add_link(iScrOpt[iCUR_MPGAME_ID]);
+	vangers::legacy::screen_options()[iCUR_MPGAME_ID]->add_link(vangers::legacy::screen_options()[iCUR_MPGAME_ID2]);
+	vangers::legacy::screen_options()[iCUR_MPGAME_ID2]->add_link(vangers::legacy::screen_options()[iCUR_MPGAME_ID]);
 
-	iScrOpt[iHOST_NAME] = new iScreenOption(iSTRING, 0, "INet Host screen", "HostName");
-	iScrOpt[iIP_ADDRESS] = new iScreenOption(iSTRING, 0, "INet Host screen", "IP_AddrID");
+	vangers::legacy::screen_options()[iHOST_NAME] = new iScreenOption(iSTRING, 0, "INet Host screen", "HostName");
+	vangers::legacy::screen_options()[iIP_ADDRESS] = new iScreenOption(iSTRING, 0, "INet Host screen", "IP_AddrID");
 
-	iScrOpt[iKEEP_IN_USE] = new iScreenOption(iSTRING, 0, "Graphics screen", "InUseStr");
-	iScrOpt[iKEEP_CLEAN_UP] = new iScreenOption(iSTRING, 0, "Graphics screen", "CleanUpStr");
+	vangers::legacy::screen_options()[iKEEP_IN_USE] = new iScreenOption(iSTRING, 0, "Graphics screen", "InUseStr");
+	vangers::legacy::screen_options()[iKEEP_CLEAN_UP] = new iScreenOption(iSTRING, 0, "Graphics screen", "CleanUpStr");
 
-	iScrOpt[iKEEP_MODE] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "KeepTrig");
-	iScrOpt[iDESTR_MODE] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "DestrTrig");
+	vangers::legacy::screen_options()[iKEEP_MODE] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "KeepTrig");
+	vangers::legacy::screen_options()[iDESTR_MODE] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "DestrTrig");
 
-	iScrOpt[iPROXY_USAGE] = new iScreenOption(iTRIGGER, 0, "INet Host screen", "ProxyTrg");
-	iScrOpt[iPROXY_SERVER] = new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyServerName");
-	iScrOpt[iPROXY_PORT] = new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyPortNum");
+	vangers::legacy::screen_options()[iPROXY_USAGE] = new iScreenOption(iTRIGGER, 0, "INet Host screen", "ProxyTrg");
+	vangers::legacy::screen_options()[iPROXY_SERVER] = new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyServerName");
+	vangers::legacy::screen_options()[iPROXY_PORT] = new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyPortNum");
 
-	iScrOpt[iSERVER_PORT] = new iScreenOption(iSTRING, 0, "Port screen", "PortStrID");
+	vangers::legacy::screen_options()[iSERVER_PORT] = new iScreenOption(iSTRING, 0, "Port screen", "PortStrID");
 
-	iScrOpt[iPROXY_SERVER_STR] =
+	vangers::legacy::screen_options()[iPROXY_SERVER_STR] =
 		new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyServerStrID");
-	iScrOpt[iPROXY_PORT_STR] = new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyPortStrID");
+	vangers::legacy::screen_options()[iPROXY_PORT_STR] = new iScreenOption(iSTRING, 0, "INet Host screen", "ProxyPortStrID");
 
 	// Camera settings are shared with the in-game ACI and have no main-menu object.
-	iScrOpt[iCAMERA_TURN] = new iScreenOption(iTRIGGER, 0, NULL, "CameraTurn");
-	iScrOpt[iCAMERA_TURN]->objPtr = new iTriggerObject();
-	iScrOpt[iCAMERA_SLOPE] = new iScreenOption(iTRIGGER, 0, NULL, "CameraSlope");
-	iScrOpt[iCAMERA_SLOPE]->objPtr = new iTriggerObject();
-	iScrOpt[iCAMERA_SCALE] = new iScreenOption(iTRIGGER, 0, NULL, "CameraScale");
-	iScrOpt[iCAMERA_SCALE]->objPtr = new iTriggerObject();
+	vangers::legacy::screen_options()[iCAMERA_TURN] = new iScreenOption(iTRIGGER, 0, NULL, "CameraTurn");
+	vangers::legacy::screen_options()[iCAMERA_TURN]->objPtr = new iTriggerObject();
+	vangers::legacy::screen_options()[iCAMERA_SLOPE] = new iScreenOption(iTRIGGER, 0, NULL, "CameraSlope");
+	vangers::legacy::screen_options()[iCAMERA_SLOPE]->objPtr = new iTriggerObject();
+	vangers::legacy::screen_options()[iCAMERA_SCALE] = new iScreenOption(iTRIGGER, 0, NULL, "CameraScale");
+	vangers::legacy::screen_options()[iCAMERA_SCALE]->objPtr = new iTriggerObject();
 
-	iScrOpt[iFULLSCREEN] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "FullScreenTrig");
-	((iTriggerObject *)iScrOpt[iFULLSCREEN]->objPtr)->callback = &iSetFullscreen;
-	((iTriggerObject *)iScrOpt[iSCREEN_RESOLUTION]->objPtr)->callback = &iSetResolution;
+	vangers::legacy::screen_options()[iFULLSCREEN] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "FullScreenTrig");
+	((iTriggerObject *)vangers::legacy::screen_options()[iFULLSCREEN]->objPtr)->callback = &iSetFullscreen;
+	((iTriggerObject *)vangers::legacy::screen_options()[iSCREEN_RESOLUTION]->objPtr)->callback = &iSetResolution;
 
-	iScrOpt[iAUTO_ACCELERATION] =
+	vangers::legacy::screen_options()[iAUTO_ACCELERATION] =
 		new iScreenOption(iTRIGGER, 0, "Controls screen", "AutoAccelerationTrig");
 
-	iScrOpt[iFPS_60] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "FpsTrig");
-	((iTriggerObject *)iScrOpt[iFPS_60]->objPtr)->callback = &iSetFPS;
+	vangers::legacy::screen_options()[iFPS_60] = new iScreenOption(iTRIGGER, 0, "Graphics screen", "FpsTrig");
+	((iTriggerObject *)vangers::legacy::screen_options()[iFPS_60]->objPtr)->callback = &iSetFPS;
 
 	iPrepareControls();
 }
@@ -701,10 +691,10 @@ iListElement *iGetObject(const char *scr, const char *obj) {
 	iScreen *p;
 	iListElement *el = NULL;
 	if (scr) {
-		p = (iScreen *)iScrDisp->get_object(scr);
+		p = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(scr);
 		el = p->get_object(obj);
 	} else {
-		el = iScrDisp->get_object(obj);
+		el = vangers::legacy::iscreen_dispatcher()->get_object(obj);
 	}
 	return el;
 }
@@ -871,38 +861,38 @@ int iGetOptionValue(int id) {
 		return 1;
 	}
 #endif
-	if (iScrOpt && iScrOpt[id])
-		return iScrOpt[id]->GetValueINT();
+	if (vangers::legacy::screen_options() && vangers::legacy::screen_options()[id])
+		return vangers::legacy::screen_options()[id]->GetValueINT();
 	else
 		return 1;
 }
 
 iListElement *iGetOptionObj(int id) {
-	if (iScrOpt && iScrOpt[id])
-		return iScrOpt[id]->objPtr;
+	if (vangers::legacy::screen_options() && vangers::legacy::screen_options()[id])
+		return vangers::legacy::screen_options()[id]->objPtr;
 	return NULL;
 }
 
 void iSetOptionValue(int id, int val) {
-	if (iScrOpt && iScrOpt[id])
-		iScrOpt[id]->SetValueINT(val);
+	if (vangers::legacy::screen_options() && vangers::legacy::screen_options()[id])
+		vangers::legacy::screen_options()[id]->SetValueINT(val);
 }
 
 void iUpdateOptionValue(int id) {
-	if (iScrOpt && iScrOpt[id])
-		iScrOpt[id]->update();
+	if (vangers::legacy::screen_options() && vangers::legacy::screen_options()[id])
+		vangers::legacy::screen_options()[id]->update();
 }
 
 char *iGetOptionValueCHR(int id) {
-	if (iScrOpt && iScrOpt[id])
-		return iScrOpt[id]->GetValueCHR();
+	if (vangers::legacy::screen_options() && vangers::legacy::screen_options()[id])
+		return vangers::legacy::screen_options()[id]->GetValueCHR();
 	else
 		return NULL;
 }
 
 void iSetOptionValueCHR(int id, const char *p) {
-	if (iScrOpt && iScrOpt[id])
-		iScrOpt[id]->SetValueCHR(p);
+	if (vangers::legacy::screen_options() && vangers::legacy::screen_options()[id])
+		vangers::legacy::screen_options()[id]->SetValueCHR(p);
 }
 
 void iPrepareControls(void) {
@@ -928,7 +918,7 @@ void iProcessControlsScreen(const char *name) {
 	int i, j;
 	XBuffer XBuf;
 	iStringElement *el;
-	iScreen *scr = (iScreen *)iScrDisp->get_object(name);
+	iScreen *scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(name);
 
 	if (scr) {
 		for (i = 1; i < iKEY_MAX_ID; i++) {
@@ -1177,7 +1167,7 @@ void iInitMultiGames(void) {
 	for (i = 0; i < iMP_MAX_ID; i++) {
 		iMP_Games[i] = new iMultiGameData;
 	}
-	scr = (iScreen *)iScrDisp->get_object("Game Params 0");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Game Params 0");
 	if (!scr)
 		ErrH.Abort("iMP_Screen not found...");
 	iMP_Games[iMP_VAN_WAR]->alloc_mem(8);
@@ -1235,7 +1225,7 @@ void iInitMultiGames(void) {
 	iMP_Games[iMP_VAN_WAR]->pData[iMP_MAX_TIME]->alloc_mem(1);
 	iMP_Games[iMP_VAN_WAR]->pData[iMP_MAX_TIME]->add_obj(el);
 
-	scr = (iScreen *)iScrDisp->get_object("Game Params 1");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Game Params 1");
 	if (!scr)
 		ErrH.Abort("iMP_Screen not found...");
 	iMP_Games[iMP_MECHOSOMA]->alloc_mem(8);
@@ -1300,7 +1290,7 @@ void iInitMultiGames(void) {
 	iMP_Games[iMP_MECHOSOMA]->pData[iMP_QUANTITY2]->alloc_mem(1);
 	iMP_Games[iMP_MECHOSOMA]->pData[iMP_QUANTITY2]->add_obj(el);
 
-	scr = (iScreen *)iScrDisp->get_object("Game Params 2");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Game Params 2");
 	if (!scr)
 		ErrH.Abort("iMP_Screen not found...");
 	iMP_Games[iMP_PASSEMBLOSS]->alloc_mem(5);
@@ -1338,7 +1328,7 @@ void iInitMultiGames(void) {
 	iMP_Games[iMP_PASSEMBLOSS]->pData[iMP_ESCAVE]->alloc_mem(1);
 	iMP_Games[iMP_PASSEMBLOSS]->pData[iMP_ESCAVE]->add_obj(el);
 
-	scr = (iScreen *)iScrDisp->get_object("Game Params 3");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Game Params 3");
 	if (!scr)
 		ErrH.Abort("iMP_Screen not found...");
 	iMP_Games[iMP_HUNTAGE]->alloc_mem(3);
@@ -1363,7 +1353,7 @@ void iInitMultiGames(void) {
 	iMP_Games[iMP_HUNTAGE]->pData[iMP_IN_ESCAVE_TIME]->alloc_mem(1);
 	iMP_Games[iMP_HUNTAGE]->pData[iMP_IN_ESCAVE_TIME]->add_obj(el);
 
-	scr = (iScreen *)iScrDisp->get_object("Game Params 4");
+	scr = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Game Params 4");
 	if (!scr)
 		ErrH.Abort("iMP_Screen not found...");
 	iMP_Games[iMP_MUSTODONT]->alloc_mem(5);
@@ -1475,100 +1465,100 @@ void iGetMultiGameParameters(void) {
 	int value;
 	time_t tm;
 
-	my_server_data.GameType = iCurMultiGame;
+	vangers::legacy::my_server_data().GameType = vangers::legacy::cur_multi_game();
 
-	switch (iCurMultiGame) {
+	switch (vangers::legacy::cur_multi_game()) {
 	case iMP_VAN_WAR:
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_INITIAL_CASH);
-		my_server_data.Van_War.InitialCash = value;
+		vangers::legacy::my_server_data().Van_War.InitialCash = value;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_ARTEFACTS_USING);
-		my_server_data.Van_War.ArtefactsUsing = value;
+		vangers::legacy::my_server_data().Van_War.ArtefactsUsing = value;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_IN_ESCAVE_TIME);
-		my_server_data.Van_War.InEscaveTime = value;
+		vangers::legacy::my_server_data().Van_War.InEscaveTime = value;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_TEAM_MODE);
-		my_server_data.Van_War.TeamMode = value;
+		vangers::legacy::my_server_data().Van_War.TeamMode = value;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_NASCENCY);
-		my_server_data.Van_War.Nascency = value - 1;
+		vangers::legacy::my_server_data().Van_War.Nascency = value - 1;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_ACCESS);
-		my_server_data.Van_War.WorldAccess = value;
+		vangers::legacy::my_server_data().Van_War.WorldAccess = value;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_MAX_KILLS);
-		my_server_data.Van_War.MaxKills = value;
+		vangers::legacy::my_server_data().Van_War.MaxKills = value;
 
 		value = iGetMultiGameParameter(iMP_VAN_WAR, iMP_MAX_TIME);
-		my_server_data.Van_War.MaxTime = value;
+		vangers::legacy::my_server_data().Van_War.MaxTime = value;
 		break;
 	case iMP_MECHOSOMA:
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_INITIAL_CASH);
-		my_server_data.Mechosoma.InitialCash = value;
+		vangers::legacy::my_server_data().Mechosoma.InitialCash = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_ARTEFACTS_USING);
-		my_server_data.Mechosoma.ArtefactsUsing = value;
+		vangers::legacy::my_server_data().Mechosoma.ArtefactsUsing = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_IN_ESCAVE_TIME);
-		my_server_data.Mechosoma.InEscaveTime = value;
+		vangers::legacy::my_server_data().Mechosoma.InEscaveTime = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_TEAM_MODE);
-		my_server_data.Mechosoma.TeamMode = value;
+		vangers::legacy::my_server_data().Mechosoma.TeamMode = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_WORLD);
-		my_server_data.Mechosoma.World = value;
+		vangers::legacy::my_server_data().Mechosoma.World = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_QUANTITY1);
-		my_server_data.Mechosoma.ProductQuantity1 = value;
+		vangers::legacy::my_server_data().Mechosoma.ProductQuantity1 = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_QUANTITY2);
-		my_server_data.Mechosoma.ProductQuantity2 = value;
+		vangers::legacy::my_server_data().Mechosoma.ProductQuantity2 = value;
 
 		value = iGetMultiGameParameter(iMP_MECHOSOMA, iMP_ONE_AT_A_TIME);
-		my_server_data.Mechosoma.One_at_a_time = value;
+		vangers::legacy::my_server_data().Mechosoma.One_at_a_time = value;
 		break;
 	case iMP_PASSEMBLOSS:
 		value = iGetMultiGameParameter(iMP_PASSEMBLOSS, iMP_INITIAL_CASH);
-		my_server_data.Passembloss.InitialCash = value;
+		vangers::legacy::my_server_data().Passembloss.InitialCash = value;
 
 		value = iGetMultiGameParameter(iMP_PASSEMBLOSS, iMP_ARTEFACTS_USING);
-		my_server_data.Passembloss.ArtefactsUsing = value;
+		vangers::legacy::my_server_data().Passembloss.ArtefactsUsing = value;
 
 		value = iGetMultiGameParameter(iMP_PASSEMBLOSS, iMP_IN_ESCAVE_TIME);
-		my_server_data.Passembloss.InEscaveTime = value;
+		vangers::legacy::my_server_data().Passembloss.InEscaveTime = value;
 
 		time(&tm);
 
 		value = iGetMultiGameParameter(iMP_PASSEMBLOSS, iMP_CHECKPOINTS_NUM);
-		my_server_data.Passembloss.CheckpointsNumber = value;
+		vangers::legacy::my_server_data().Passembloss.CheckpointsNumber = value;
 
 		value = iGetMultiGameParameter(iMP_PASSEMBLOSS, iMP_ESCAVE);
-		my_server_data.Passembloss.RandomEscave = value - 1;
+		vangers::legacy::my_server_data().Passembloss.RandomEscave = value - 1;
 		//			my_server_data.Passembloss.RandomEscave = tm % 3;
 		break;
 	case iMP_HUNTAGE:
 		value = iGetMultiGameParameter(iMP_HUNTAGE, iMP_INITIAL_CASH);
-		my_server_data.Huntage.InitialCash = value;
+		vangers::legacy::my_server_data().Huntage.InitialCash = value;
 
 		value = iGetMultiGameParameter(iMP_HUNTAGE, iMP_ARTEFACTS_USING);
-		my_server_data.Huntage.ArtefactsUsing = value;
+		vangers::legacy::my_server_data().Huntage.ArtefactsUsing = value;
 
 		value = iGetMultiGameParameter(iMP_HUNTAGE, iMP_IN_ESCAVE_TIME);
-		my_server_data.Huntage.InEscaveTime = value;
+		vangers::legacy::my_server_data().Huntage.InEscaveTime = value;
 		break;
 	case iMP_MUSTODONT:
 		value = iGetMultiGameParameter(iMP_MUSTODONT, iMP_INITIAL_CASH);
-		my_server_data.Mustodont.InitialCash = value;
+		vangers::legacy::my_server_data().Mustodont.InitialCash = value;
 
 		value = iGetMultiGameParameter(iMP_MUSTODONT, iMP_ARTEFACTS_USING);
-		my_server_data.Mustodont.ArtefactsUsing = value;
+		vangers::legacy::my_server_data().Mustodont.ArtefactsUsing = value;
 
 		value = iGetMultiGameParameter(iMP_MUSTODONT, iMP_IN_ESCAVE_TIME);
-		my_server_data.Mustodont.InEscaveTime = value;
+		vangers::legacy::my_server_data().Mustodont.InEscaveTime = value;
 
 		value = iGetMultiGameParameter(iMP_MUSTODONT, iMP_TEAM_MODE);
-		my_server_data.Mustodont.TeamMode = value;
+		vangers::legacy::my_server_data().Mustodont.TeamMode = value;
 		break;
 	}
 
@@ -1578,7 +1568,7 @@ void iGetMultiGameParameters(void) {
 	if (mod_mode != NULL && mod_mode[0] != '\0') {
 		const int base = network_game_mode_base_game_type(mod_mode);
 		if (base >= 0) {
-			my_server_data.GameType = base;
+			vangers::legacy::my_server_data().GameType = base;
 		}
 	}
 }
@@ -1586,104 +1576,104 @@ void iGetMultiGameParameters(void) {
 void iSetMultiGameParameters(void) {
 	int value = 0;
 
-	iCurMultiGame = my_server_data.GameType;
+	vangers::legacy::cur_multi_game() = vangers::legacy::my_server_data().GameType;
 	const char *mod_mode = network_get_game_mode();
 	if (mod_mode != NULL && mod_mode[0] != '\0') {
 		const int base = network_game_mode_base_game_type(mod_mode);
 		if (base >= 0) {
-			iCurMultiGame = iMultiGameIndexForGameType(base);
+			vangers::legacy::cur_multi_game() = iMultiGameIndexForGameType(base);
 		}
 	}
 
-	switch (iCurMultiGame) {
+	switch (vangers::legacy::cur_multi_game()) {
 	case iMP_VAN_WAR:
-		value = my_server_data.Van_War.InitialCash;
+		value = vangers::legacy::my_server_data().Van_War.InitialCash;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_INITIAL_CASH, value);
 
-		value = my_server_data.Van_War.ArtefactsUsing;
+		value = vangers::legacy::my_server_data().Van_War.ArtefactsUsing;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_ARTEFACTS_USING, value);
 
-		value = my_server_data.Van_War.InEscaveTime;
+		value = vangers::legacy::my_server_data().Van_War.InEscaveTime;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_IN_ESCAVE_TIME, value);
 
-		value = my_server_data.Van_War.TeamMode;
+		value = vangers::legacy::my_server_data().Van_War.TeamMode;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_TEAM_MODE, value);
 
-		value = my_server_data.Van_War.Nascency + 1;
+		value = vangers::legacy::my_server_data().Van_War.Nascency + 1;
 		if (value > 3)
 			value = 0;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_NASCENCY, value);
 
-		value = my_server_data.Van_War.WorldAccess;
+		value = vangers::legacy::my_server_data().Van_War.WorldAccess;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_ACCESS, value);
 
-		value = my_server_data.Van_War.MaxKills;
+		value = vangers::legacy::my_server_data().Van_War.MaxKills;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_MAX_KILLS, value);
 
-		value = my_server_data.Van_War.MaxTime;
+		value = vangers::legacy::my_server_data().Van_War.MaxTime;
 		iSetMultiGameParameter(iMP_VAN_WAR, iMP_MAX_TIME, value);
 		break;
 	case iMP_MECHOSOMA:
-		value = my_server_data.Mechosoma.InitialCash;
+		value = vangers::legacy::my_server_data().Mechosoma.InitialCash;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_INITIAL_CASH, value);
 
-		value = my_server_data.Mechosoma.ArtefactsUsing;
+		value = vangers::legacy::my_server_data().Mechosoma.ArtefactsUsing;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_ARTEFACTS_USING, value);
 
-		value = my_server_data.Mechosoma.InEscaveTime;
+		value = vangers::legacy::my_server_data().Mechosoma.InEscaveTime;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_IN_ESCAVE_TIME, value);
 
-		value = my_server_data.Mechosoma.TeamMode;
+		value = vangers::legacy::my_server_data().Mechosoma.TeamMode;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_TEAM_MODE, value);
 
-		value = my_server_data.Mechosoma.World;
+		value = vangers::legacy::my_server_data().Mechosoma.World;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_WORLD, value);
 
-		value = my_server_data.Mechosoma.ProductQuantity1;
+		value = vangers::legacy::my_server_data().Mechosoma.ProductQuantity1;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_QUANTITY1, value);
 
-		value = my_server_data.Mechosoma.ProductQuantity2;
+		value = vangers::legacy::my_server_data().Mechosoma.ProductQuantity2;
 		iSetMultiGameParameter(iMP_MECHOSOMA, iMP_QUANTITY2, value);
 		break;
 	case iMP_PASSEMBLOSS:
-		value = my_server_data.Passembloss.InitialCash;
+		value = vangers::legacy::my_server_data().Passembloss.InitialCash;
 		iSetMultiGameParameter(iMP_PASSEMBLOSS, iMP_INITIAL_CASH, value);
 
-		value = my_server_data.Passembloss.ArtefactsUsing;
+		value = vangers::legacy::my_server_data().Passembloss.ArtefactsUsing;
 		iSetMultiGameParameter(iMP_PASSEMBLOSS, iMP_ARTEFACTS_USING, value);
 
-		value = my_server_data.Passembloss.InEscaveTime;
+		value = vangers::legacy::my_server_data().Passembloss.InEscaveTime;
 		iSetMultiGameParameter(iMP_PASSEMBLOSS, iMP_IN_ESCAVE_TIME, value);
 
-		value = my_server_data.Passembloss.CheckpointsNumber;
+		value = vangers::legacy::my_server_data().Passembloss.CheckpointsNumber;
 		iSetMultiGameParameter(iMP_PASSEMBLOSS, iMP_CHECKPOINTS_NUM, value);
 
-		value = my_server_data.Passembloss.RandomEscave + 1;
+		value = vangers::legacy::my_server_data().Passembloss.RandomEscave + 1;
 		if (value > 3)
 			value = 0;
 		iSetMultiGameParameter(iMP_PASSEMBLOSS, iMP_ESCAVE, value);
 		break;
 	case iMP_HUNTAGE:
-		value = my_server_data.Huntage.InitialCash;
+		value = vangers::legacy::my_server_data().Huntage.InitialCash;
 		iSetMultiGameParameter(iMP_HUNTAGE, iMP_INITIAL_CASH, value);
 
-		value = my_server_data.Huntage.ArtefactsUsing;
+		value = vangers::legacy::my_server_data().Huntage.ArtefactsUsing;
 		iSetMultiGameParameter(iMP_HUNTAGE, iMP_ARTEFACTS_USING, value);
 
-		value = my_server_data.Huntage.InEscaveTime;
+		value = vangers::legacy::my_server_data().Huntage.InEscaveTime;
 		iSetMultiGameParameter(iMP_HUNTAGE, iMP_IN_ESCAVE_TIME, value);
 		break;
 	case iMP_MUSTODONT:
-		value = my_server_data.Mustodont.InitialCash;
+		value = vangers::legacy::my_server_data().Mustodont.InitialCash;
 		iSetMultiGameParameter(iMP_MUSTODONT, iMP_INITIAL_CASH, value);
 
-		value = my_server_data.Mustodont.ArtefactsUsing;
+		value = vangers::legacy::my_server_data().Mustodont.ArtefactsUsing;
 		iSetMultiGameParameter(iMP_MUSTODONT, iMP_ARTEFACTS_USING, value);
 
-		value = my_server_data.Mustodont.InEscaveTime;
+		value = vangers::legacy::my_server_data().Mustodont.InEscaveTime;
 		iSetMultiGameParameter(iMP_MUSTODONT, iMP_IN_ESCAVE_TIME, value);
 
-		value = my_server_data.Mustodont.TeamMode;
+		value = vangers::legacy::my_server_data().Mustodont.TeamMode;
 		iSetMultiGameParameter(iMP_MUSTODONT, iMP_TEAM_MODE, value);
 		break;
 	}
@@ -1699,7 +1689,7 @@ void iUpdateMultiGameName(void) {
 			return;
 		}
 	}
-	switch (iCurMultiGame) {
+	switch (vangers::legacy::cur_multi_game()) {
 	case 0:
 		name = iGetOptionValueCHR(iMPGAME0_ID);
 		break;
@@ -1874,8 +1864,8 @@ void iSortPlayers(int mode) {
 	int i, flag = 1, num;
 	double tmp;
 
-	PlayerData *p = players_list.first();
-	num = players_list.size();
+	PlayerData *p = vangers::legacy::players_list().first();
+	num = vangers::legacy::players_list().size();
 
 	if (iPlayers)
 		delete iPlayers;
@@ -1900,7 +1890,7 @@ void iSortPlayers(int mode) {
 		while (flag) {
 			flag = 0;
 			for (i = 0; i < iNumPlayers - 1; i++) {
-				if (iCurMultiGame == iMP_VAN_WAR || iCurMultiGame == iMP_HUNTAGE) {
+				if (vangers::legacy::cur_multi_game() == iMP_VAN_WAR || vangers::legacy::cur_multi_game() == iMP_HUNTAGE) {
 					if (iPlayers[i]->body.kills - iPlayers[i]->body.deaths <
 						iPlayers[i + 1]->body.kills - iPlayers[i + 1]->body.deaths) {
 						p = iPlayers[i];
@@ -1909,7 +1899,7 @@ void iSortPlayers(int mode) {
 						flag = 1;
 					}
 				}
-				if (iCurMultiGame == iMP_MECHOSOMA) {
+				if (vangers::legacy::cur_multi_game() == iMP_MECHOSOMA) {
 					if (iPlayers[i]->body.MechosomaStat.ItemCount1 +
 							iPlayers[i]->body.MechosomaStat.ItemCount2 <
 						iPlayers[i + 1]->body.MechosomaStat.ItemCount1 +
@@ -1920,7 +1910,7 @@ void iSortPlayers(int mode) {
 						flag = 1;
 					}
 				}
-				if (iCurMultiGame == iMP_PASSEMBLOSS) {
+				if (vangers::legacy::cur_multi_game() == iMP_PASSEMBLOSS) {
 					if (iPlayers[i]->body.PassemblossStat.CheckpointLighting <
 						iPlayers[i + 1]->body.PassemblossStat.CheckpointLighting) {
 						p = iPlayers[i];
@@ -1929,7 +1919,7 @@ void iSortPlayers(int mode) {
 						flag = 1;
 					}
 				}
-				if (iCurMultiGame == iMP_MUSTODONT) {
+				if (vangers::legacy::cur_multi_game() == iMP_MUSTODONT) {
 					if (!iPlayers[i]->body.MustodontStat.MakeTime &&
 						iPlayers[i + 1]->body.MustodontStat.MakeTime) {
 						p = iPlayers[i];
@@ -2047,7 +2037,7 @@ void iPreparePlayerResults(int id) {
 	XBuffer XBuf;
 	PlayerData *p = iPlayers[id];
 
-	if (iCurMultiGame == iMP_VAN_WAR) {
+	if (vangers::legacy::cur_multi_game() == iMP_VAN_WAR) {
 		XBuf.init();
 		XBuf <= p->body.kills;
 		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
@@ -2102,7 +2092,7 @@ void iPreparePlayerResults(int id) {
 			iResults[i]->redraw();
 		}
 	}
-	if (iCurMultiGame == iMP_MECHOSOMA) {
+	if (vangers::legacy::cur_multi_game() == iMP_MECHOSOMA) {
 		XBuf.init();
 		XBuf <= p->body.kills;
 		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
@@ -2156,7 +2146,7 @@ void iPreparePlayerResults(int id) {
 			iResults[i]->redraw();
 		}
 	}
-	if (iCurMultiGame == iMP_PASSEMBLOSS) {
+	if (vangers::legacy::cur_multi_game() == iMP_PASSEMBLOSS) {
 		XBuf.init();
 		XBuf <= p->body.kills;
 		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
@@ -2205,7 +2195,7 @@ void iPreparePlayerResults(int id) {
 			iResults[i]->redraw();
 		}
 	}
-	if (iCurMultiGame == iMP_HUNTAGE) {
+	if (vangers::legacy::cur_multi_game() == iMP_HUNTAGE) {
 		XBuf.init();
 		XBuf <= p->body.kills;
 		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
@@ -2222,7 +2212,7 @@ void iPreparePlayerResults(int id) {
 			iResults[i]->redraw();
 		}
 	}
-	if (iCurMultiGame == iMP_MUSTODONT) {
+	if (vangers::legacy::cur_multi_game() == iMP_MUSTODONT) {
 		XBuf.init();
 		XBuf <= p->body.kills;
 		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
@@ -2303,7 +2293,7 @@ void iPrepareHallOfFame(void) {
 	int i, num;
 	RatingData *p;
 	XBuffer XPlace, XNum;
-	TopList top_list(iCurHall);
+	TopList top_list(vangers::legacy::cur_hall());
 
 	XNum.digits = 3;
 
@@ -2331,6 +2321,6 @@ void iPrepareHallOfFame(void) {
 }
 
 int iGetEscaveTime(void) {
-	int value = iGetMultiGameParameter(iCurMultiGame, iMP_IN_ESCAVE_TIME);
+	int value = iGetMultiGameParameter(vangers::legacy::cur_multi_game(), iMP_IN_ESCAVE_TIME);
 	return (value + 1) * 1200;
 }

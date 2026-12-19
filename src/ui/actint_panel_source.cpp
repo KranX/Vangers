@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_panel_source.h"
 
 #include <toml.hpp>
@@ -19,7 +20,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -187,7 +187,7 @@ InfoPanel *BuildPanel(const PanelSource &source) {
 }
 
 bool CreatePanels(const std::vector<PanelSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	std::set<std::pair<std::string, int>> keys;
@@ -200,13 +200,13 @@ bool CreatePanels(const std::vector<PanelSource> &sources, std::string *error) {
 		}
 		InfoPanel *panel = BuildPanel(source);
 		if (source.list == "main") {
-			aScrDisp->iP = panel;
+			vangers::legacy::act_int_dispatcher()->iP = panel;
 		} else if (source.list == "iscr_main") {
-			aScrDisp->iscr_iP = panel;
+			vangers::legacy::act_int_dispatcher()->iscr_iP = panel;
 		} else if (source.list == "info") {
-			aScrDisp->infoPanels->connect(panel);
+			vangers::legacy::act_int_dispatcher()->infoPanels->connect(panel);
 		} else if (source.list == "iscreen") {
-			aScrDisp->i_infoPanels->connect(panel);
+			vangers::legacy::act_int_dispatcher()->i_infoPanels->connect(panel);
 		} else {
 			return Fail(error, "unknown InfoPanel list " + source.list);
 		}
@@ -219,7 +219,7 @@ bool CreatePanels(const std::vector<PanelSource> &sources, std::string *error) {
 } // namespace
 
 bool LoadSourceActIntPanels(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

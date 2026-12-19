@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_menu_source.h"
 
 #include <toml.hpp>
@@ -19,7 +20,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -354,7 +354,7 @@ bool CreateMenus(
 	const std::vector<MenuSource> &iscreen_item_sources,
 	std::string *error
 ) {
-	if (aScrDisp == nullptr || aScrDisp->menuList == nullptr || aScrDisp->i_menuList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->menuList == nullptr || vangers::legacy::act_int_dispatcher()->i_menuList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	int index = 0;
@@ -366,9 +366,9 @@ bool CreateMenus(
 			);
 		}
 		fncMenu *menu = BuildMenu(source);
-		aScrDisp->menuList->connect(menu);
+		vangers::legacy::act_int_dispatcher()->menuList->connect(menu);
 		if (source.owner_item >= 0) {
-			invItem *owner = FindSourceItem(aScrDisp->itemList, source.owner_item);
+			invItem *owner = FindSourceItem(vangers::legacy::act_int_dispatcher()->itemList, source.owner_item);
 			if (owner == nullptr) {
 				return Fail(
 					error, "game item " + std::to_string(source.owner_item) + " does not exist"
@@ -386,7 +386,7 @@ bool CreateMenus(
 				"iScreen menu list order is not contiguous at index " + std::to_string(source.index)
 			);
 		}
-		aScrDisp->i_menuList->connect(BuildMenu(source));
+		vangers::legacy::act_int_dispatcher()->i_menuList->connect(BuildMenu(source));
 		++index;
 	}
 	std::set<int> item_ids;
@@ -399,7 +399,7 @@ bool CreateMenus(
 				error, "iScreen item " + std::to_string(source.owner_item) + " has two menus"
 			);
 		}
-		invItem *owner = FindSourceItem(aScrDisp->i_itemList, source.owner_item);
+		invItem *owner = FindSourceItem(vangers::legacy::act_int_dispatcher()->i_itemList, source.owner_item);
 		if (owner == nullptr) {
 			return Fail(
 				error, "iScreen item " + std::to_string(source.owner_item) + " does not exist"
@@ -420,7 +420,7 @@ bool CreateMenus(
 } // namespace
 
 bool LoadSourceActIntMenus(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

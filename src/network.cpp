@@ -151,19 +151,13 @@ static int network_snapshot_state = NETWORK_SNAPSHOT_IDLE;
 static int network_snapshot_world = -1;
 
 XBuffer network_analysis_buffer(10000);
-InputEventBuffer events_in(IN_BUFFER_SIZE);
-OutputEventBuffer events_out(OUT_BUFFER_SIZE);
 
-ServerData my_server_data;
 ServersList avaible_servers;
 
 // zmod
 zServerData z_my_server_data;
 zCreateObjectQueue *z_create_object_queue;
 
-PlayerBody my_player_body;
-PlayerData *my_player_data = 0;
-PlayersList players_list;
 
 static Uint64 total_players_data_list_query_last_time = 0;
 static int total_players_data_list_query_pending = 0;
@@ -171,12 +165,10 @@ static const unsigned int TOTAL_PLAYERS_DATA_LIST_QUERY_RETRY_MS = 1000;
 
 MessageDispatcher message_dispatcher;
 
-XSocket main_socket;
 ServerFindChain current_server_addr;
 int number_of_reconnection_attempt = 5;
 std::string network_last_connect_error;
 
-int object_ID_offsets[16];
 
 #ifndef GIT_COMMIT_HASH
 #	define GIT_COMMIT_HASH "unknown"
@@ -954,14 +946,14 @@ static bool SendNetworkModManifest(int game_id) {
 		return false;
 	}
 
-	events_out.begin_event(MOD_MANIFEST);
+	vangers::legacy::events_out().begin_event(MOD_MANIFEST);
 	if (!payload.empty()) {
-		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+		vangers::legacy::events_out().write(payload.data(), static_cast<unsigned int>(payload.size()));
 	}
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 
-	const int received = events_in.receive_waiting_for_event(MOD_MANIFEST_ACK, main_socket, 1);
+	const int received = vangers::legacy::events_in().receive_waiting_for_event(MOD_MANIFEST_ACK, vangers::legacy::main_socket(), 1);
 	if (received != MOD_MANIFEST_ACK) {
 		network_last_connect_error =
 			"The server did not confirm the mod manifest. Please update the server.";
@@ -972,19 +964,19 @@ static bool SendNetworkModManifest(int game_id) {
 		);
 		return false;
 	}
-	if (events_in.current_body_size() < 14) {
+	if (vangers::legacy::events_in().current_body_size() < 14) {
 		network_last_connect_error = "The server sent a malformed mod manifest reply.";
 		network_log_printf(
 			"MOD_MANIFEST",
 			"result=malformed_ack size=%d",
-			static_cast<int>(events_in.current_body_size())
+			static_cast<int>(vangers::legacy::events_in().current_body_size())
 		);
 		return false;
 	}
 
 	std::uint8_t ack_data[14] = {};
-	events_in.read(ack_data, sizeof(ack_data));
-	events_in.ignore_event();
+	vangers::legacy::events_in().read(ack_data, sizeof(ack_data));
+	vangers::legacy::events_in().ignore_event();
 
 	vangers::network::NetworkModManifestAck ack;
 	std::string ack_error;
@@ -1100,7 +1092,7 @@ static const vangers::script::GameModeDefinition *ActiveNetworkGameMode() {
 		return nullptr;
 	}
 	if (!mode->compatibility.legacy_base.empty() &&
-		GameTypeForModeBase(mode->compatibility.legacy_base) != my_server_data.GameType) {
+		GameTypeForModeBase(mode->compatibility.legacy_base) != vangers::legacy::my_server_data().GameType) {
 		return nullptr;
 	}
 	return mode;
@@ -1123,51 +1115,51 @@ static vangers::network::NetworkGameSettings BuildLegacyNetworkGameSettings(
 	const vangers::network::NetworkGameSettingsHashes &hashes
 ) {
 	vangers::network::NetworkGameSettingsSource source;
-	source.game_type = my_server_data.GameType;
-	switch (my_server_data.GameType) {
+	source.game_type = vangers::legacy::my_server_data().GameType;
+	switch (vangers::legacy::my_server_data().GameType) {
 	case VAN_WAR:
-		source.initial_cash = my_server_data.Van_War.InitialCash;
-		source.artefacts_using = my_server_data.Van_War.ArtefactsUsing;
-		source.in_escave_time = my_server_data.Van_War.InEscaveTime;
-		source.color = my_server_data.Van_War.Color;
-		source.mode_values[0] = my_server_data.Van_War.Nascency;
-		source.mode_values[1] = my_server_data.Van_War.TeamMode;
-		source.mode_values[2] = my_server_data.Van_War.WorldAccess;
-		source.mode_values[3] = my_server_data.Van_War.MaxKills;
-		source.mode_values[4] = my_server_data.Van_War.MaxTime;
+		source.initial_cash = vangers::legacy::my_server_data().Van_War.InitialCash;
+		source.artefacts_using = vangers::legacy::my_server_data().Van_War.ArtefactsUsing;
+		source.in_escave_time = vangers::legacy::my_server_data().Van_War.InEscaveTime;
+		source.color = vangers::legacy::my_server_data().Van_War.Color;
+		source.mode_values[0] = vangers::legacy::my_server_data().Van_War.Nascency;
+		source.mode_values[1] = vangers::legacy::my_server_data().Van_War.TeamMode;
+		source.mode_values[2] = vangers::legacy::my_server_data().Van_War.WorldAccess;
+		source.mode_values[3] = vangers::legacy::my_server_data().Van_War.MaxKills;
+		source.mode_values[4] = vangers::legacy::my_server_data().Van_War.MaxTime;
 		break;
 	case MECHOSOMA:
-		source.initial_cash = my_server_data.Mechosoma.InitialCash;
-		source.artefacts_using = my_server_data.Mechosoma.ArtefactsUsing;
-		source.in_escave_time = my_server_data.Mechosoma.InEscaveTime;
-		source.color = my_server_data.Mechosoma.Color;
-		source.mode_values[0] = my_server_data.Mechosoma.World;
-		source.mode_values[1] = my_server_data.Mechosoma.ProductQuantity1;
-		source.mode_values[2] = my_server_data.Mechosoma.ProductQuantity2;
-		source.mode_values[3] = my_server_data.Mechosoma.One_at_a_time;
-		source.mode_values[4] = my_server_data.Mechosoma.TeamMode;
+		source.initial_cash = vangers::legacy::my_server_data().Mechosoma.InitialCash;
+		source.artefacts_using = vangers::legacy::my_server_data().Mechosoma.ArtefactsUsing;
+		source.in_escave_time = vangers::legacy::my_server_data().Mechosoma.InEscaveTime;
+		source.color = vangers::legacy::my_server_data().Mechosoma.Color;
+		source.mode_values[0] = vangers::legacy::my_server_data().Mechosoma.World;
+		source.mode_values[1] = vangers::legacy::my_server_data().Mechosoma.ProductQuantity1;
+		source.mode_values[2] = vangers::legacy::my_server_data().Mechosoma.ProductQuantity2;
+		source.mode_values[3] = vangers::legacy::my_server_data().Mechosoma.One_at_a_time;
+		source.mode_values[4] = vangers::legacy::my_server_data().Mechosoma.TeamMode;
 		break;
 	case PASSEMBLOSS:
-		source.initial_cash = my_server_data.Passembloss.InitialCash;
-		source.artefacts_using = my_server_data.Passembloss.ArtefactsUsing;
-		source.in_escave_time = my_server_data.Passembloss.InEscaveTime;
-		source.color = my_server_data.Passembloss.Color;
-		source.mode_values[0] = my_server_data.Passembloss.CheckpointsNumber;
-		source.mode_values[1] = my_server_data.Passembloss.RandomEscave;
+		source.initial_cash = vangers::legacy::my_server_data().Passembloss.InitialCash;
+		source.artefacts_using = vangers::legacy::my_server_data().Passembloss.ArtefactsUsing;
+		source.in_escave_time = vangers::legacy::my_server_data().Passembloss.InEscaveTime;
+		source.color = vangers::legacy::my_server_data().Passembloss.Color;
+		source.mode_values[0] = vangers::legacy::my_server_data().Passembloss.CheckpointsNumber;
+		source.mode_values[1] = vangers::legacy::my_server_data().Passembloss.RandomEscave;
 		break;
 	case HUNTAGE:
-		source.initial_cash = my_server_data.Huntage.InitialCash;
-		source.artefacts_using = my_server_data.Huntage.ArtefactsUsing;
-		source.in_escave_time = my_server_data.Huntage.InEscaveTime;
-		source.color = my_server_data.Huntage.Color;
+		source.initial_cash = vangers::legacy::my_server_data().Huntage.InitialCash;
+		source.artefacts_using = vangers::legacy::my_server_data().Huntage.ArtefactsUsing;
+		source.in_escave_time = vangers::legacy::my_server_data().Huntage.InEscaveTime;
+		source.color = vangers::legacy::my_server_data().Huntage.Color;
 		break;
 	case MUSTODONT:
-		source.initial_cash = my_server_data.Mustodont.InitialCash;
-		source.artefacts_using = my_server_data.Mustodont.ArtefactsUsing;
-		source.in_escave_time = my_server_data.Mustodont.InEscaveTime;
-		source.color = my_server_data.Mustodont.Color;
-		source.mode_values[0] = my_server_data.Mustodont.UniqueMechosName;
-		source.mode_values[1] = my_server_data.Mustodont.TeamMode;
+		source.initial_cash = vangers::legacy::my_server_data().Mustodont.InitialCash;
+		source.artefacts_using = vangers::legacy::my_server_data().Mustodont.ArtefactsUsing;
+		source.in_escave_time = vangers::legacy::my_server_data().Mustodont.InEscaveTime;
+		source.color = vangers::legacy::my_server_data().Mustodont.Color;
+		source.mode_values[0] = vangers::legacy::my_server_data().Mustodont.UniqueMechosName;
+		source.mode_values[1] = vangers::legacy::my_server_data().Mustodont.TeamMode;
 		break;
 	default:
 		break;
@@ -1242,13 +1234,13 @@ static bool VerifyNetworkGameSettings() {
 	if (!server_supports_game_config) {
 		return true;
 	}
-	events_out.begin_event(GAME_SETTINGS_QUERY);
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().begin_event(GAME_SETTINGS_QUERY);
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 
-	const int received = events_in.receive_waiting_for_event(
+	const int received = vangers::legacy::events_in().receive_waiting_for_event(
 		GAME_SETTINGS_RESPONSE,
-		main_socket,
+		vangers::legacy::main_socket(),
 		1
 	);
 	if (received != GAME_SETTINGS_RESPONSE) {
@@ -1260,12 +1252,12 @@ static bool VerifyNetworkGameSettings() {
 		return true;
 	}
 
-	const unsigned int size = events_in.current_body_size();
+	const unsigned int size = vangers::legacy::events_in().current_body_size();
 	std::vector<std::uint8_t> payload(size);
 	if (size != 0) {
-		events_in.read(payload.data(), size);
+		vangers::legacy::events_in().read(payload.data(), size);
 	}
-	events_in.ignore_event();
+	vangers::legacy::events_in().ignore_event();
 
 	vangers::network::NetworkGameSettings server_config;
 	std::string error;
@@ -1450,16 +1442,16 @@ static bool SendNetworkObjectTypes(int game_id) {
 	}
 	payload.insert(payload.end(), encoded.begin(), encoded.end());
 
-	events_out.begin_event(OBJECT_TYPES);
+	vangers::legacy::events_out().begin_event(OBJECT_TYPES);
 	if (!payload.empty()) {
-		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+		vangers::legacy::events_out().write(payload.data(), static_cast<unsigned int>(payload.size()));
 	}
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 
-	const int received = events_in.receive_waiting_for_event(
+	const int received = vangers::legacy::events_in().receive_waiting_for_event(
 		OBJECT_TYPES_ACK,
-		main_socket,
+		vangers::legacy::main_socket(),
 		1
 	);
 	if (received != OBJECT_TYPES_ACK) {
@@ -1473,12 +1465,12 @@ static bool SendNetworkObjectTypes(int game_id) {
 		return false;
 	}
 
-	const unsigned int size = events_in.current_body_size();
+	const unsigned int size = vangers::legacy::events_in().current_body_size();
 	std::vector<std::uint8_t> ack_data(size);
 	if (size != 0) {
-		events_in.read(ack_data.data(), size);
+		vangers::legacy::events_in().read(ack_data.data(), size);
 	}
-	events_in.ignore_event();
+	vangers::legacy::events_in().ignore_event();
 
 	vangers::network::NetworkObjectTypeAck ack;
 	std::string error;
@@ -1814,10 +1806,10 @@ vangers::network::GameModeRuntimeContext BuildGameModeRuntimeContext(
 	context.local_station = vangers::legacy::global_station();
 	context.map_size_x = static_cast<int>(map_size_x);
 	context.map_size_y = static_cast<int>(map_size_y);
-	context.has_local_player = my_player_data != nullptr;
-	if (my_player_data != nullptr) {
-		context.local_x = my_player_data->x;
-		context.local_y = my_player_data->y;
+	context.has_local_player = vangers::legacy::my_player_data() != nullptr;
+	if (vangers::legacy::my_player_data() != nullptr) {
+		context.local_x = vangers::legacy::my_player_data()->x;
+		context.local_y = vangers::legacy::my_player_data()->y;
 	}
 	return context;
 }
@@ -2024,10 +2016,10 @@ bool SendEntityCreate(const vangers::network::NetworkObjectCreateRequest &reques
 	if (payload.empty()) {
 		return false;
 	}
-	events_out.begin_event(OBJECT_CREATE);
-	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().begin_event(OBJECT_CREATE);
+	vangers::legacy::events_out().write(payload.data(), static_cast<unsigned int>(payload.size()));
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 	return true;
 }
 
@@ -2037,10 +2029,10 @@ bool SendEntityUpdate(const vangers::network::NetworkObjectUpdateRequest &reques
 	if (payload.empty()) {
 		return false;
 	}
-	events_out.begin_event(OBJECT_UPDATE);
-	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().begin_event(OBJECT_UPDATE);
+	vangers::legacy::events_out().write(payload.data(), static_cast<unsigned int>(payload.size()));
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 	return true;
 }
 
@@ -2052,10 +2044,10 @@ bool SendEntityDelete(const vangers::network::NetworkObjectId &id) {
 	if (payload.empty()) {
 		return false;
 	}
-	events_out.begin_event(OBJECT_DELETE);
-	events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().begin_event(OBJECT_DELETE);
+	vangers::legacy::events_out().write(payload.data(), static_cast<unsigned int>(payload.size()));
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 	return true;
 }
 
@@ -2678,9 +2670,9 @@ bool NetworkGameModeSpawnPoint(int *x, int *y) {
 		}
 		*x = live_game_mode_bridge.spawn_x;
 		*y = live_game_mode_bridge.spawn_y;
-		if (my_player_data != nullptr) {
-			my_player_data->x = *x;
-			my_player_data->y = *y;
+		if (vangers::legacy::my_player_data() != nullptr) {
+			vangers::legacy::my_player_data()->x = *x;
+			vangers::legacy::my_player_data()->y = *y;
 		}
 		return true;
 #else
@@ -2692,9 +2684,9 @@ bool NetworkGameModeSpawnPoint(int *x, int *y) {
 	if (!game_mode_runtime.SpawnPoint(network_game_mode_backend, context, x, y)) {
 		return false;
 	}
-	if (my_player_data != nullptr) {
-		my_player_data->x = *x;
-		my_player_data->y = *y;
+	if (vangers::legacy::my_player_data() != nullptr) {
+		vangers::legacy::my_player_data()->x = *x;
+		vangers::legacy::my_player_data()->y = *y;
 	}
 	return true;
 }
@@ -3526,8 +3518,8 @@ int InputEventBuffer::next_event() {
 		// zmod - пакет "создай предмед"
 		*this > factory_number > ammo_count;
 		body_size = 0;
-		if (my_player_body.BirthTime) {
-			temp = new zCreateObjectQueue(factory_number, my_player_body.world);
+		if (vangers::legacy::my_player_body().BirthTime) {
+			temp = new zCreateObjectQueue(factory_number, vangers::legacy::my_player_body().world);
 			if (z_create_object_queue) {
 				temp->next = z_create_object_queue;
 				z_create_object_queue->prev = temp;
@@ -3607,7 +3599,7 @@ int InputEventBuffer::next_event() {
 		if (event_ID) {
 			if (event_ID == UPDATE_OBJECT) {
 				if (GET_OBJECT_TYPE(object_ID) == NID_VANGER) {
-					PlayerData *p = players_list.find(client_ID);
+					PlayerData *p = vangers::legacy::players_list().find(client_ID);
 					if (p) {
 						p->x = x;
 						p->y = y;
@@ -3856,7 +3848,7 @@ int InputEventBuffer::next_event() {
 				);
 				ignore_event();
 			} else {
-				players_list.single_parsing(event_ID);
+				vangers::legacy::players_list().single_parsing(event_ID);
 				body_size = 0;
 				next_event();
 			}
@@ -4090,10 +4082,10 @@ void network_rollback_cancelled_connection(
 	vangers::network::NetworkSessionContext &session
 ) {
 	reset_network_session_state(
-		vangers::legacy::network_on(), main_socket, events_out, events_in, players_list, my_player_data
+		vangers::legacy::network_on(), vangers::legacy::main_socket(), vangers::legacy::events_out(), vangers::legacy::events_in(), vangers::legacy::players_list(), vangers::legacy::my_player_data()
 	);
 	session.objects.Reset();
-	events_in.BindObjectStore(&session.objects);
+	vangers::legacy::events_in().BindObjectStore(&session.objects);
 	ResetNetworkGameModeRuntime();
 	total_players_data_list_query_pending = 0;
 	network_log_printf("CONNECT_CANCEL", "stage=%s", stage);
@@ -4104,20 +4096,20 @@ int connect_to_server(
 	ServerFindChain *p,
 	vangers::network::NetworkSessionContext &session
 ) {
-	events_in.BindObjectStore(&session.objects);
+	vangers::legacy::events_in().BindObjectStore(&session.objects);
 	network_last_connect_error.clear();
 	network_log_open(p, "connect_to_server");
 	network_log_printf("CONNECT", "server_game_id=%d", p ? p->game_ID : 0);
-	p->connect(main_socket);
+	p->connect(vangers::legacy::main_socket());
 	if (XSocketWasCancelled()) {
 		network_rollback_cancelled_connection("connect", session);
 		return -1;
 	}
-	if (main_socket.is_open() && identification(main_socket)) {
+	if (vangers::legacy::main_socket().is_open() && identification(vangers::legacy::main_socket())) {
 		current_server_addr = *p;
 
-		events_out.clear();
-		events_in.reset();
+		vangers::legacy::events_out().clear();
+		vangers::legacy::events_in().reset();
 		network_snapshot_reset("connect_to_server");
 		session.objects.Reset();
 		ResetNetworkGameModeRuntime();
@@ -4130,24 +4122,24 @@ int connect_to_server(
 			return 0;
 		}
 
-		events_out.begin_event(ATTACH_TO_GAME);
-		events_out < current_server_addr.game_ID;
-		events_out.end_body();
-		events_out.send(1);
+		vangers::legacy::events_out().begin_event(ATTACH_TO_GAME);
+		vangers::legacy::events_out() < current_server_addr.game_ID;
+		vangers::legacy::events_out().end_body();
+		vangers::legacy::events_out().send(1);
 
 		// std::cout<<"ATTACH_TO_GAME_RESPONSE"<<std::endl;
-		events_in.receive_waiting_for_event(ATTACH_TO_GAME_RESPONSE);
+		vangers::legacy::events_in().receive_waiting_for_event(ATTACH_TO_GAME_RESPONSE);
 		if (XSocketWasCancelled()) {
 			network_rollback_cancelled_connection("attach", session);
 			return -1;
 		}
 		// std::cout<<"[ok]"<<std::endl;
-		current_server_addr.game_ID = events_in.get_int();
-		current_server_addr.configured = events_in.get_byte();
-		game_birth_time_offset = events_in.get_dword();
-		vangers::legacy::global_station() = events_in.get_byte();
+		current_server_addr.game_ID = vangers::legacy::events_in().get_int();
+		current_server_addr.configured = vangers::legacy::events_in().get_byte();
+		game_birth_time_offset = vangers::legacy::events_in().get_dword();
+		vangers::legacy::global_station() = vangers::legacy::events_in().get_byte();
 		for (int i = 0; i < 16; i++)
-			object_ID_offsets[i] = events_in.get_word();
+			vangers::legacy::object_id_offsets()[i] = vangers::legacy::events_in().get_word();
 		network_log_printf(
 			"ATTACH_TO_GAME_RESPONSE",
 			"game_id=%d configured=%d game_birth_time=%u GlobalStationID=%d",
@@ -4156,18 +4148,18 @@ int connect_to_server(
 			game_birth_time_offset,
 			vangers::legacy::global_station()
 		);
-		events_in.ignore_event();
+		vangers::legacy::events_in().ignore_event();
 
 		zGameBirthTime = 0;
 		if (zserver_version > 1 || SERVER_VERSION > 1) {
 			// zMod second network packet, used as a seed for world activity cycles
-			events_in.receive_waiting_for_event(zTIME_RESPONSE);
+			vangers::legacy::events_in().receive_waiting_for_event(zTIME_RESPONSE);
 			if (XSocketWasCancelled()) {
 				network_rollback_cancelled_connection("ztime", session);
 				return -1;
 			}
-			zGameBirthTime = events_in.get_int();
-			events_in.ignore_event();
+			zGameBirthTime = vangers::legacy::events_in().get_int();
+			vangers::legacy::events_in().ignore_event();
 		}
 
 		vangers::legacy::network_on() = 1;
@@ -4188,21 +4180,21 @@ int connect_to_server(
 		return -1;
 	}
 	vangers::legacy::network_on() = 0;
-	network_log_printf("CONNECT_FAIL", "socket_alive=%d", main_socket.is_open());
-	if (!main_socket.is_open())
+	network_log_printf("CONNECT_FAIL", "socket_alive=%d", vangers::legacy::main_socket().is_open());
+	if (!vangers::legacy::main_socket().is_open())
 		network_log_printf("SOCKET_CLOSED", "reason=connect_failed");
 	network_log_close("connect_failed");
 	return 0;
 }
 int restore_connection() {
-	if (main_socket.is_open())
+	if (vangers::legacy::main_socket().is_open())
 		return 1;
 	// std::cout<<"restore_connection:Connection lost"<<std::endl;
 	DOUT("Connection lost");
 	network_log_printf("RECONNECT_START", "attempts_left=%d", number_of_reconnection_attempt);
-	current_server_addr.connect(main_socket);
-	if (!main_socket || !identification(main_socket)) {
-		main_socket.close();
+	current_server_addr.connect(vangers::legacy::main_socket());
+	if (!vangers::legacy::main_socket() || !identification(vangers::legacy::main_socket())) {
+		vangers::legacy::main_socket().close();
 		network_log_printf(
 			"SOCKET_CLOSED", "reason=reconnect_failed stage=connect_or_identification"
 		);
@@ -4220,10 +4212,10 @@ int restore_connection() {
 		}
 		return 0;
 	}
-	events_out.clear();
-	events_in.reset();
+	vangers::legacy::events_out().clear();
+	vangers::legacy::events_in().reset();
 	if (!SendNetworkModManifest(current_server_addr.game_ID)) {
-		main_socket.close();
+		vangers::legacy::main_socket().close();
 		network_log_printf(
 			"SOCKET_CLOSED",
 			"reason=reconnect_failed stage=mod_manifest"
@@ -4232,7 +4224,7 @@ int restore_connection() {
 		return 0;
 	}
 	if (!SendNetworkObjectTypes(current_server_addr.game_ID)) {
-		main_socket.close();
+		vangers::legacy::main_socket().close();
 		network_log_printf(
 			"SOCKET_CLOSED",
 			"reason=reconnect_failed stage=entity_types"
@@ -4240,23 +4232,23 @@ int restore_connection() {
 		network_log_printf("RECONNECT_FAIL", "stage=entity_types");
 		return 0;
 	}
-	events_out.begin_event(RESTORE_CONNECTION);
-	events_out < current_server_addr.game_ID < (unsigned char)vangers::legacy::global_station();
-	events_out.end_body();
-	events_out.send(1);
-	int got = events_in.receive_waiting_for_event(RESTORE_CONNECTION_RESPONSE);
+	vangers::legacy::events_out().begin_event(RESTORE_CONNECTION);
+	vangers::legacy::events_out() < current_server_addr.game_ID < (unsigned char)vangers::legacy::global_station();
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
+	int got = vangers::legacy::events_in().receive_waiting_for_event(RESTORE_CONNECTION_RESPONSE);
 	if (got != RESTORE_CONNECTION_RESPONSE) {
-		main_socket.close();
+		vangers::legacy::main_socket().close();
 		network_log_printf("SOCKET_CLOSED", "reason=reconnect_failed stage=wait_response");
 		network_log_printf("RECONNECT_FAIL", "stage=wait_response got=%s", network_event_name(got));
 		return 0;
 	}
-	if (events_in.current_body_size() < 1)
-		ErrH.Abort("Bad RESTORE_CONNECTION_RESPONSE", XERR_USER, events_in.current_body_size());
-	int resp = events_in.get_byte();
-	events_in.ignore_event();
+	if (vangers::legacy::events_in().current_body_size() < 1)
+		ErrH.Abort("Bad RESTORE_CONNECTION_RESPONSE", XERR_USER, vangers::legacy::events_in().current_body_size());
+	int resp = vangers::legacy::events_in().get_byte();
+	vangers::legacy::events_in().ignore_event();
 	if (!resp) {
-		main_socket.close();
+		vangers::legacy::main_socket().close();
 		network_log_printf("SOCKET_CLOSED", "reason=reconnect_failed stage=server_refused");
 		network_log_printf("RESTORE_CONNECTION_RESPONSE", "status=%d", resp);
 		network_log_printf("RECONNECT_FAIL", "stage=server_refused");
@@ -4276,14 +4268,14 @@ int restore_connection() {
 }
 void disconnect_from_server(vangers::network::NetworkSessionContext &session) {
 	network_log_printf("CLOSE_SOCKET", "reason=disconnect_from_server");
-	events_out.send_simple_query(CLOSE_SOCKET);
-	main_socket.flush(1000);
-	main_socket.close();
+	vangers::legacy::events_out().send_simple_query(CLOSE_SOCKET);
+	vangers::legacy::main_socket().flush(1000);
+	vangers::legacy::main_socket().close();
 	network_log_printf("SOCKET_CLOSED", "reason=disconnect_from_server");
-	events_out.clear();
-	events_in.reset();
+	vangers::legacy::events_out().clear();
+	vangers::legacy::events_in().reset();
 	session.objects.Reset();
-	events_in.BindObjectStore(&session.objects);
+	vangers::legacy::events_in().BindObjectStore(&session.objects);
 	ResetNetworkGameModeRuntime();
 	network_log_close("disconnect_from_server");
 }
@@ -4295,20 +4287,20 @@ bool set_time_by_server(int n_measures) {
 	for (i = 0; i < n_measures; i++) {
 		// zmod
 		z_time_init();
-		events_out.send_simple_query(SERVER_TIME_QUERY);
-		if (events_in.receive_waiting_for_event(SERVER_TIME) != SERVER_TIME)
+		vangers::legacy::events_out().send_simple_query(SERVER_TIME_QUERY);
+		if (vangers::legacy::events_in().receive_waiting_for_event(SERVER_TIME) != SERVER_TIME)
 			return false;
-		t0 = events_in.current_time();
-		events_in.ignore_event();
+		t0 = vangers::legacy::events_in().current_time();
+		vangers::legacy::events_in().ignore_event();
 		T1 = GLOBAL_CLOCK();
 
 		// zmod
 		z_time_init();
-		events_out.send_simple_query(SERVER_TIME_QUERY);
-		if (events_in.receive_waiting_for_event(SERVER_TIME) != SERVER_TIME)
+		vangers::legacy::events_out().send_simple_query(SERVER_TIME_QUERY);
+		if (vangers::legacy::events_in().receive_waiting_for_event(SERVER_TIME) != SERVER_TIME)
 			return false;
-		t2 = events_in.current_time();
-		events_in.ignore_event();
+		t2 = vangers::legacy::events_in().current_time();
+		vangers::legacy::events_in().ignore_event();
 		dtau = T1 - (t2 + t0) / 2;
 		tau += dtau;
 		dtau2 += sqr(dtau);
@@ -4334,9 +4326,9 @@ bool set_time_by_server(int n_measures) {
 int set_world(int world, int world_y_size) // znfo - send set_world event
 {
 	network_snapshot_wait_for_world(world, "set_world_request");
-	events_out.set_world(world, world_y_size);
-	events_out.send(1);
-	int got = events_in.receive_waiting_for_event(SET_WORLD_RESPONSE);
+	vangers::legacy::events_out().set_world(world, world_y_size);
+	vangers::legacy::events_out().send(1);
+	int got = vangers::legacy::events_in().receive_waiting_for_event(SET_WORLD_RESPONSE);
 	if (got != SET_WORLD_RESPONSE) {
 		network_log_printf(
 			"SET_WORLD_RESPONSE",
@@ -4350,13 +4342,13 @@ int set_world(int world, int world_y_size) // znfo - send set_world event
 			ErrH.Abort("Time out of Server's response receiving", XERR_USER, SET_WORLD_RESPONSE);
 		}
 	}
-	if (events_in.current_body_size() < 2)
-		ErrH.Abort("Bad SET_WORLD_RESPONSE", XERR_USER, events_in.current_body_size());
-	int resp_world = events_in.get_byte();
-	int resp_status = events_in.get_byte();
+	if (vangers::legacy::events_in().current_body_size() < 2)
+		ErrH.Abort("Bad SET_WORLD_RESPONSE", XERR_USER, vangers::legacy::events_in().current_body_size());
+	int resp_world = vangers::legacy::events_in().get_byte();
+	int resp_status = vangers::legacy::events_in().get_byte();
 	if (resp_world != world)
 		ErrH.Abort("Incorrect SET_WORLD_RESPONSE", XERR_USER, resp_world);
-	events_in.ignore_event();
+	vangers::legacy::events_in().ignore_event();
 	set_world_status = resp_status;
 	enable_transferring = 1;
 	network_log_printf(
@@ -4377,7 +4369,7 @@ int set_world(int world, int world_y_size) // znfo - send set_world event
 }
 void leave_world() {
 	network_log_printf("OUT", "LEAVE_WORLD");
-	events_out.send_simple_query(LEAVE_WORLD);
+	vangers::legacy::events_out().send_simple_query(LEAVE_WORLD);
 	enable_transferring = 0;
 	network_snapshot_reset("leave_world");
 	network_log_printf(
@@ -4391,10 +4383,10 @@ bool total_players_data_list_query() {
 	total_players_data_list_query_pending = 1;
 	total_players_data_list_query_last_time = SDL_GetTicks();
 	network_log_printf("OUT", "TOTAL_PLAYERS_DATA_QUERY blocking=1");
-	events_out.send_simple_query(TOTAL_PLAYERS_DATA_QUERY);
-	const int received = events_in.receive_waiting_for_event(TOTAL_LIST_OF_PLAYERS_DATA);
+	vangers::legacy::events_out().send_simple_query(TOTAL_PLAYERS_DATA_QUERY);
+	const int received = vangers::legacy::events_in().receive_waiting_for_event(TOTAL_LIST_OF_PLAYERS_DATA);
 	if (!process_total_players_response(
-			received, events_in, players_list, vangers::legacy::global_station(), my_player_data
+			received, vangers::legacy::events_in(), vangers::legacy::players_list(), vangers::legacy::global_station(), vangers::legacy::my_player_data()
 		)) {
 		// Cancelled or failed before a complete response arrived. The input
 		// buffer has been reset, so parsing it would read stale/partial data.
@@ -4402,7 +4394,7 @@ bool total_players_data_list_query() {
 		network_log_printf("WAIT", "TOTAL_LIST_OF_PLAYERS_DATA result=not_received");
 		return false;
 	}
-	events_in.ignore_event();
+	vangers::legacy::events_in().ignore_event();
 	total_players_data_list_query_pending = 0;
 	return true;
 }
@@ -4416,13 +4408,13 @@ void request_total_players_data_list_query_async() {
 	total_players_data_list_query_pending = 1;
 	total_players_data_list_query_last_time = now;
 	network_log_printf("OUT", "TOTAL_PLAYERS_DATA_QUERY blocking=0");
-	events_out.send_simple_query(TOTAL_PLAYERS_DATA_QUERY);
+	vangers::legacy::events_out().send_simple_query(TOTAL_PLAYERS_DATA_QUERY);
 }
 void send_player_body(PlayerBody &body) {
-	if (my_player_data)
-		my_player_data->body = body;
-	events_out.set_player_body(body);
-	events_out.send(1);
+	if (vangers::legacy::my_player_data())
+		vangers::legacy::my_player_data()->body = body;
+	vangers::legacy::events_out().set_player_body(body);
+	vangers::legacy::events_out().send(1);
 }
 
 void network_analysis(XBuffer &out, int integral) {
@@ -4435,7 +4427,7 @@ void network_analysis(XBuffer &out, int integral) {
 #endif
 	out < "Set world status: " <= set_world_status < "\n";
 	out < "Players:\n";
-	PlayerData *p = players_list.first();
+	PlayerData *p = vangers::legacy::players_list().first();
 	while (p) {
 		out <= p->client_ID < "\ts:" <= p->status < "\tw:" <= p->world < "\tx:" <= p->x < "\ty:" <=
 			p->y < "\tk:" <= p->body.kills < "\td:" <= p->body.deaths < "\t";
@@ -4533,7 +4525,7 @@ void short_network_analysis(XBuffer &out) {
 	out < "Time synchronization sigma: " <= time_synchronization_sigma < " Sec\n";
 	double dt = (double)(SDL_GetTicks() - network_clock) / 1000;
 	double df = frame - network_frame;
-	out < (main_socket.is_open() ? "Connection ok\n" : "Connection lost\n");
+	out < (vangers::legacy::main_socket().is_open() ? "Connection ok\n" : "Connection lost\n");
 	out < "Rate: " <= df / dt < " FPS\n";
 	// if(delay_time_counter)
 	// out < "Average lag of events (C->S->C): " <= (double)delay_time/(delay_time_counter*256) < "
@@ -4600,36 +4592,36 @@ int is_current_server_configured(
 	vangers::network::NetworkSessionContext &session
 ) {
 	if (current_server_addr.configured) {
-		events_out.send_simple_query(GET_GAME_DATA);
-		const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
+		vangers::legacy::events_out().send_simple_query(GET_GAME_DATA);
+		const int received = vangers::legacy::events_in().receive_waiting_for_event(GAME_DATA_RESPONSE);
 		if (XSocketWasCancelled()) {
 			network_rollback_cancelled_connection("config_check", session);
 			return -1;
 		}
 		if (received) {
-			if (events_in.current_body_size()) {
-				events_in > name;
-				events_in.read(data, sizeof(ServerData));
+			if (vangers::legacy::events_in().current_body_size()) {
+				vangers::legacy::events_in() > name;
+				vangers::legacy::events_in().read(data, sizeof(ServerData));
 				MP_GAME = data->GameType;
-				events_in.ignore_event();
+				vangers::legacy::events_in().ignore_event();
 				//---------------------------zMod fixed net packet zGAME_DATA_RESPONSE
 				if (zserver_version > 1) {
-					const int zreceived = events_in.receive_waiting_for_event(zGAME_DATA_RESPONSE);
+					const int zreceived = vangers::legacy::events_in().receive_waiting_for_event(zGAME_DATA_RESPONSE);
 					if (XSocketWasCancelled()) {
 						network_rollback_cancelled_connection("config_response", session);
 						return -1;
 					}
 					if (zreceived) {
-						if (events_in.current_body_size()) {
-							zdata->mod_id = events_in.get_byte();
-							events_in.ignore_event();
+						if (vangers::legacy::events_in().current_body_size()) {
+							zdata->mod_id = vangers::legacy::events_in().get_byte();
+							vangers::legacy::events_in().ignore_event();
 							if (!VerifyNetworkGameSettings()) {
 								network_rollback_cancelled_connection("game_config", session);
 								return -1;
 							}
 							return 1;
 						}
-						events_in.ignore_event();
+						vangers::legacy::events_in().ignore_event();
 						return 0;
 					}
 				}
@@ -4640,7 +4632,7 @@ int is_current_server_configured(
 				}
 				return 1;
 			}
-			events_in.ignore_event();
+			vangers::legacy::events_in().ignore_event();
 			return 0;
 		}
 	}
@@ -4656,36 +4648,36 @@ int send_server_data(
 	MP_GAME = data->GameType;
 	network_game_is_host = false;
 	if (current_server_addr.configured) {
-		events_out.send_simple_query(GET_GAME_DATA);
-		const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
+		vangers::legacy::events_out().send_simple_query(GET_GAME_DATA);
+		const int received = vangers::legacy::events_in().receive_waiting_for_event(GAME_DATA_RESPONSE);
 		if (XSocketWasCancelled()) {
 			network_rollback_cancelled_connection("config_send", session);
 			return -1;
 		}
 		if (received) {
-			if (events_in.current_body_size()) {
-				events_in > name;
-				events_in.read(data, sizeof(ServerData));
+			if (vangers::legacy::events_in().current_body_size()) {
+				vangers::legacy::events_in() > name;
+				vangers::legacy::events_in().read(data, sizeof(ServerData));
 				MP_GAME = data->GameType;
-				events_in.ignore_event();
+				vangers::legacy::events_in().ignore_event();
 				//---------------------------zMod fixed net packet zGAME_DATA_RESPONSE
 				if (zserver_version > 1) {
-					const int zreceived = events_in.receive_waiting_for_event(zGAME_DATA_RESPONSE);
+					const int zreceived = vangers::legacy::events_in().receive_waiting_for_event(zGAME_DATA_RESPONSE);
 					if (XSocketWasCancelled()) {
 						network_rollback_cancelled_connection("config_response", session);
 						return -1;
 					}
 					if (zreceived) {
-						if (events_in.current_body_size()) {
-							zdata->mod_id = events_in.get_byte();
-							events_in.ignore_event();
+						if (vangers::legacy::events_in().current_body_size()) {
+							zdata->mod_id = vangers::legacy::events_in().get_byte();
+							vangers::legacy::events_in().ignore_event();
 							if (!VerifyNetworkGameSettings()) {
 								network_rollback_cancelled_connection("game_config", session);
 								return -1;
 							}
 							return 1;
 						}
-						events_in.ignore_event();
+						vangers::legacy::events_in().ignore_event();
 						return 0;
 					}
 				}
@@ -4696,14 +4688,14 @@ int send_server_data(
 				}
 				return 0; // zmod - MAYBE NOT NEEDED
 			}
-			events_in.ignore_event();
+			vangers::legacy::events_in().ignore_event();
 		}
 		return 0;
 	}
 
-	events_out.begin_server_data();
-	events_out < name < char(0);
-	events_out.write(data, sizeof(ServerData));
+	vangers::legacy::events_out().begin_server_data();
+	vangers::legacy::events_out() < name < char(0);
+	vangers::legacy::events_out().write(data, sizeof(ServerData));
 	if (const vangers::script::GameModeDefinition *mode = ActiveNetworkGameMode()) {
 		if (!server_supports_game_config) {
 			network_last_connect_error =
@@ -4723,7 +4715,7 @@ int send_server_data(
 			network_rollback_cancelled_connection("game_config_encode", session);
 			return -1;
 		}
-		events_out.write(payload.data(), static_cast<unsigned int>(payload.size()));
+		vangers::legacy::events_out().write(payload.data(), static_cast<unsigned int>(payload.size()));
 		network_log_printf(
 			"GAME_CONFIG",
 			"result=outgoing mode=%s hash=%llu settings=%d slots=%d",
@@ -4734,31 +4726,31 @@ int send_server_data(
 		);
 		network_game_is_host = true;
 	}
-	events_out.end_body();
-	events_out.send_simple_query(GET_GAME_DATA);
-	const int received = events_in.receive_waiting_for_event(GAME_DATA_RESPONSE);
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send_simple_query(GET_GAME_DATA);
+	const int received = vangers::legacy::events_in().receive_waiting_for_event(GAME_DATA_RESPONSE);
 	if (XSocketWasCancelled()) {
 		network_rollback_cancelled_connection("config_send", session);
 		return -1;
 	}
-	if (!received || !events_in.current_body_size())
+	if (!received || !vangers::legacy::events_in().current_body_size())
 		ErrH.Abort("Network error: unable to configure server");
 	char name_tmp[256];
 	ServerData data_tmp;
-	events_in > name_tmp;
-	events_in.read(&data_tmp, sizeof(ServerData));
-	events_in.ignore_event();
+	vangers::legacy::events_in() > name_tmp;
+	vangers::legacy::events_in().read(&data_tmp, sizeof(ServerData));
+	vangers::legacy::events_in().ignore_event();
 	//---------------------------zMod fixed net packet zGAME_DATA_RESPONSE
 	if (zserver_version > 1) {
-		const int zreceived = events_in.receive_waiting_for_event(zGAME_DATA_RESPONSE);
+		const int zreceived = vangers::legacy::events_in().receive_waiting_for_event(zGAME_DATA_RESPONSE);
 		if (XSocketWasCancelled()) {
 			network_rollback_cancelled_connection("config_send", session);
 			return -1;
 		}
-		if (!zreceived || !events_in.current_body_size())
+		if (!zreceived || !vangers::legacy::events_in().current_body_size())
 			ErrH.Abort("Network error: unable to configure server");
-		zdata->mod_id = events_in.get_byte();
-		events_in.ignore_event();
+		zdata->mod_id = vangers::legacy::events_in().get_byte();
+		vangers::legacy::events_in().ignore_event();
 	}
 	//---------------------------zMod net packet zGAME_DATA_RESPONSE
 	if (!VerifyNetworkGameSettings()) {
@@ -4774,10 +4766,10 @@ int send_server_data(
 	return 1;
 }
 void void_network_quant() {
-	events_in.receive();
-	while (events_in.current_event()) {
-		events_in.ignore_event();
-		events_in.next_event();
+	vangers::legacy::events_in().receive();
+	while (vangers::legacy::events_in().current_event()) {
+		vangers::legacy::events_in().ignore_event();
+		vangers::legacy::events_in().next_event();
 	}
 }
 /*******************************************************************************
@@ -4820,30 +4812,30 @@ static void assign_player_name(PlayerData *p, const char *name) {
 }
 
 void PlayersList::single_parsing(int event_ID) {
-	PlayerData *p = find(events_in.get_byte());
+	PlayerData *p = find(vangers::legacy::events_in().get_byte());
 	switch (event_ID) {
 	case PLAYERS_NAME: {
 		char name[257];
-		events_in > name;
+		vangers::legacy::events_in() > name;
 		assign_player_name(p, name);
 	} break;
 	case PLAYERS_POSITION:
-		p->x = events_in.get_short();
-		p->y = events_in.get_short();
+		p->x = vangers::legacy::events_in().get_short();
+		p->y = vangers::legacy::events_in().get_short();
 		break;
 	case PLAYERS_WORLD:
-		p->world = events_in.get_byte();
+		p->world = vangers::legacy::events_in().get_byte();
 		break;
 	case PLAYERS_STATUS:
-		p->status = events_in.get_byte();
+		p->status = vangers::legacy::events_in().get_byte();
 		if (p->status == FINISHED_STATUS)
 			PLAYER_REMOVAL_EVENT(p);
 		break;
 	case PLAYERS_DATA:
-		events_in.read(&(p->body), sizeof(PlayerBody));
+		vangers::legacy::events_in().read(&(p->body), sizeof(PlayerBody));
 		break;
 	case PLAYERS_RATING:
-		p->body.rating = (float)events_in.get_float();
+		p->body.rating = (float)vangers::legacy::events_in().get_float();
 		break;
 	}
 }
@@ -4864,7 +4856,7 @@ void PlayersList::merge_total_body_query() {
 	PlayerBody body;
 	PlayerData *p;
 	PlayerData *current_player_data = NULL;
-	int num = events_in.get_byte();
+	int num = vangers::legacy::events_in().get_byte();
 
 	p = first();
 	while (p) {
@@ -4873,8 +4865,8 @@ void PlayersList::merge_total_body_query() {
 	}
 
 	for (int i = 0; i < num; i++) {
-		events_in > client_ID > status > world > x > y > name;
-		events_in.read(&body, sizeof(PlayerBody));
+		vangers::legacy::events_in() > client_ID > status > world > x > y > name;
+		vangers::legacy::events_in().read(&body, sizeof(PlayerBody));
 
 		p = NULL;
 		if (status != FINISHED_STATUS) {
@@ -4928,7 +4920,7 @@ void PlayersList::merge_total_body_query() {
 	}
 
 	if (current_player_data)
-		my_player_data = current_player_data;
+		vangers::legacy::my_player_data() = current_player_data;
 
 	total_players_data_list_query_pending = 0;
 }
@@ -4953,18 +4945,18 @@ void MessageDispatcher::send(char *message, int mode, int parameter) {
 		cors = 0xffffffff & ~(1 << (vangers::legacy::global_station() - 1));
 		break;
 	case MESSAGE_FOR_TEAM:
-		cors = players_list.get_team_mask(parameter) & ~(1 << (vangers::legacy::global_station() - 1));
+		cors = vangers::legacy::players_list().get_team_mask(parameter) & ~(1 << (vangers::legacy::global_station() - 1));
 		break;
 	case MESSAGE_FOR_PLAYER:
 		cors = 1 << (parameter - 1);
 		break;
 	}
-	events_out.begin_direct_send(cors);
-	events_out < message < char(0);
-	events_out.end_body();
-	events_out.send(1);
+	vangers::legacy::events_out().begin_direct_send(cors);
+	vangers::legacy::events_out() < message < char(0);
+	vangers::legacy::events_out().end_body();
+	vangers::legacy::events_out().send(1);
 
-	MessageElement *p = new MessageElement(CurPlayerName, message, my_player_body.color);
+	MessageElement *p = new MessageElement(CurPlayerName, message, vangers::legacy::my_player_body().color);
 	AddElement(p);
 	if (ListSize > max_number_of_messages) {
 		RemoveElement(p = first());
@@ -4977,8 +4969,8 @@ void MessageDispatcher::send(char *message, int mode, int parameter) {
 void IncomingChatMessage(void);
 void MessageDispatcher::receive() {
 	char msg[512];
-	events_in > msg;
-	PlayerData *p = players_list.find(events_in.current_creator());
+	vangers::legacy::events_in() > msg;
+	PlayerData *p = vangers::legacy::players_list().find(vangers::legacy::events_in().current_creator());
 	MessageElement *pm = new MessageElement(p ? p->name : (char *)"Unknown", msg, p->body.color);
 	AddElement(pm);
 	if (ListSize > max_number_of_messages) {
@@ -5008,19 +5000,19 @@ RatingData::~RatingData() {
 	delete name;
 }
 TopList::TopList(int MP_game) {
-	events_out.send_simple_query(TOP_LIST_QUERY, MP_game);
-	events_in.receive_waiting_for_event(TOP_LIST_RESPONSE);
+	vangers::legacy::events_out().send_simple_query(TOP_LIST_QUERY, MP_game);
+	vangers::legacy::events_in().receive_waiting_for_event(TOP_LIST_RESPONSE);
 	char name[257];
 	float rating;
 	RatingData *p;
-	events_in.get_byte();
-	int num = events_in.get_byte();
+	vangers::legacy::events_in().get_byte();
+	int num = vangers::legacy::events_in().get_byte();
 	while (num--) {
-		events_in > name > rating;
+		vangers::legacy::events_in() > name > rating;
 		p = new RatingData(name, rating);
 		append(p);
 	}
-	events_in.ignore_event();
+	vangers::legacy::events_in().ignore_event();
 }
 TopList::~TopList() {
 	delete_all();
@@ -5043,24 +5035,24 @@ double single_measurement(int size, int delay, int N) {
 		size = 0;
 	for (; recv < N;) {
 		if (time < SDL_GetTicks()) {
-			events_out.begin_direct_send(1 << vangers::legacy::global_station() - 1);
-			events_out < char(0) < static_cast<Uint32>(SDL_GetTicks());
-			events_out.write(buffer, size);
-			events_out.end_body();
-			events_out.send(1);
+			vangers::legacy::events_out().begin_direct_send(1 << vangers::legacy::global_station() - 1);
+			vangers::legacy::events_out() < char(0) < static_cast<Uint32>(SDL_GetTicks());
+			vangers::legacy::events_out().write(buffer, size);
+			vangers::legacy::events_out().end_body();
+			vangers::legacy::events_out().send(1);
 			time = SDL_GetTicks() + delay;
 			sent++;
 		}
-		events_in.receive();
-		while (events_in.current_event()) {
-			if (events_in.current_event() == DIRECT_RECEIVING) {
-				events_in > recv_time;
+		vangers::legacy::events_in().receive();
+		while (vangers::legacy::events_in().current_event()) {
+			if (vangers::legacy::events_in().current_event() == DIRECT_RECEIVING) {
+				vangers::legacy::events_in() > recv_time;
 				const Uint32 elapsed = static_cast<Uint32>(SDL_GetTicks()) - recv_time;
 				sum_time += elapsed;
 				sum_time2 += sqr(static_cast<double>(elapsed));
 				recv++;
 			}
-			events_in.ignore_event();
+			vangers::legacy::events_in().ignore_event();
 		}
 		XCon <= sent < "\t" <= recv < "\r";
 	}

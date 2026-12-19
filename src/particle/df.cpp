@@ -743,8 +743,6 @@ void TeleportShowProcess(int x,int y,uchar* p)
 	};
 };
 
-extern int ScreenCX;
-extern int ScreenCY;
 
 void TeleportShowQuant(void)
 {

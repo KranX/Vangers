@@ -28,7 +28,6 @@ const int WORLD_MAX = 32;
 // ширина старых save-файлов до появления pack-миров
 const int LEGACY_WORLD_MAX = 10;
 // количество базовых миров, загруженных из worlds.prm (без pack-добавок)
-extern int BaseWorldCount;
 // количество базовых bunches, загруженных из bunches.prm
 extern int BaseBunchCount;
 // сколько миров пишется/читается в текущем save-формате
@@ -108,22 +107,9 @@ struct SpotEngine;
 struct PassageEngine;
 
 // some important externs
-extern uvsWorld *WorldTable[WORLD_MAX];
-extern uvsContimer ConTimer;
 
-extern uvsMechosType **uvsMechosTable;
-extern uvsItemType **uvsItemTable;
 
-extern int MAX_ITEM_TYPE;	//  число инвентори
-extern int MAX_MECHOS_TYPE; //  число типов мехосов
-extern uvsActInt *GMechos;
-extern uvsActInt *GItem;
-extern uvsActInt *GGamer;
-extern uvsActInt *GGamerMechos;
-extern uvsActInt *GTreasureItem;
 // extern uvsMechosList* GGamerList;
-extern int uvsKronActive;
-extern int uvsCurrentWorldUnable;
 
 /* --- Global Consts --- */
 
@@ -1062,16 +1048,16 @@ struct uvsItem: uvsTarget, listElem {
 		type = itemType;
 		pos_x = x;
 		pos_y = y;
-		param1 = uvsItemTable[itemType]->param1;
-		param2 = uvsItemTable[itemType]->param2;
+		param1 = vangers::legacy::item_table()[itemType]->param1;
+		param2 = vangers::legacy::item_table()[itemType]->param2;
 		pos_z = 0;
 	};
 	uvsItem(int x, int y, int z, int itemType) {
 		type = itemType;
 		pos_x = x;
 		pos_y = y;
-		param1 = uvsItemTable[itemType]->param1;
-		param2 = uvsItemTable[itemType]->param2;
+		param1 = vangers::legacy::item_table()[itemType]->param1;
+		param2 = vangers::legacy::item_table()[itemType]->param2;
 		pos_z = z;
 	};
 	uvsItem(XStream &pfile);
@@ -1364,7 +1350,7 @@ struct uvsVanger: uvsElement, uvsTarget {
 			status != UVS_VANGER_STATUS::MOVEMENT && status != UVS_VANGER_STATUS::FREE_MOVEMENT &&
 			status != UVS_VANGER_STATUS::GATHERING && status != UVS_VANGER_STATUS::WAIT_GAMER)
 			return 0;
-		return ((vangers::legacy::current_world() == Pworld->gIndex) && uvsKronActive);
+		return ((vangers::legacy::current_world() == Pworld->gIndex) && vangers::legacy::kron_active());
 	}
 #endif
 };
@@ -1485,9 +1471,6 @@ int uvsSetItemType(int type, int param1, int param2);
 void uniVangDelete(void);
 
 int aci_getPrice(uvsActInt *);
-extern uvsGamerResult GamerResult;
-extern int uvsCurrentCycle;
-extern int uvsBunchNumber;
 
 void uvsPrepareQuant(void);
 void uvsCloseQuant(void);

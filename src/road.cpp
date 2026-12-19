@@ -147,20 +147,9 @@ extern int iSlotNumber;
 extern int MainRqCounter, AuxRqCounter;
 extern int RQ_THREAD_COUNT;
 extern int SlopeQualityFactor;
-extern int camera_zmin;
-extern int camera_slope_min;
-extern int stop_camera;
-extern int camera_moving_xy_enable;
-extern int camera_moving_z_enable;
-extern int camera_slope_enable;
-extern int camera_rotate_enable;
 
-extern int EngineNoise;
-extern int BackgroundSound;
 
 extern int aciGroundPressingEnabled;
-extern int aciKeyboardLocked;
-extern int SoundVolumePanning;
 
 #ifdef ACTINT
 extern int aciLoadLog;
@@ -168,12 +157,10 @@ extern int acsScreenID;
 void acsDumpScreenState(const char *path);
 void acsClosePauseScreen(void);
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
-extern actIntDispatcher *aScrDisp;
 #endif
 
 extern int NumHumanModel;
 
-extern int EffectInUsePriory, EffectInUse;
 
 extern bool XGR_FULL_SCREEN;
 void iPreInitFirst();
@@ -285,14 +272,12 @@ int loadingStatus = 1;
 
 int MainRqCounter, AuxRqCounter;
 
-int MuteLog = 0;
 int Verbose;
 
 extern int SkipIntro;
 
 int PalIterLock = 0;
 
-unsigned char *palbuf, *palbufA, *palbufC, *palbufOrg, *palbufInt, *palbufBlack;
 // zmod
 sqFont sysfont, zchatfont;
 int *SI;
@@ -302,7 +287,7 @@ int zoom_delta;
 int zoom_threshold;
 
 int beebos;
-int idOS, inHighPriority;
+int inHighPriority;
 
 const char *roadFNTname = "road.fnt";
 // zmod
@@ -325,7 +310,7 @@ static void record_camera_zoom_setting(void) {
 	if (!manager.is_loaded())
 		manager.load();
 	manager.get_mutable().gameplay.camera_zoom_level = std::clamp(
-		static_cast<float>(camera_zmin) / static_cast<float>(curGMap->xsize),
+		static_cast<float>(vangers::legacy::camera().zmin) / static_cast<float>(curGMap->xsize),
 		static_cast<float>(MIN_ZOOM) / 256.0f,
 		static_cast<float>(MAX_ZOOM) / 256.0f
 	);
@@ -486,12 +471,12 @@ void StartEscaveLayoutUI() {
 	if (layout_ui == nullptr || layout_ui->EscaveActive()) {
 		return;
 	}
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr || iPause) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr || iPause) {
 		return;
 	}
 	// Wait for the horizontal move to finish: the location page is offset 0,
 	// its shop page is offset 800.
-	if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		return;
 	}
 	// The location page is still rendered by the native iScreen. Its
@@ -500,12 +485,12 @@ void StartEscaveLayoutUI() {
 	// layout chrome here made the windows look open on re-entry and distorted
 	// their opening animation. Keep this page native until the layout
 	// renderer owns those terrain layers too.
-	if (iScrDisp->curScr->ScreenOffs == 0) {
+	if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs == 0) {
 		return;
 	}
 	const char *layout_name = "escave_shop_chrome";
-	if (aScrDisp != nullptr && aScrDisp->curLocData != nullptr) {
-		layout_ui->SetLocation(aScrDisp->curLocData->ID);
+	if (vangers::legacy::act_int_dispatcher() != nullptr && vangers::legacy::act_int_dispatcher()->curLocData != nullptr) {
+		layout_ui->SetLocation(vangers::legacy::act_int_dispatcher()->curLocData->ID);
 	}
 	std::string error;
 	if (!layout_ui->StartEscave(layout_name, &error)) {
@@ -517,15 +502,15 @@ void TickShopActIntLayoutUI();
 void TickDialogActIntLayoutUI();
 
 iScreen *CurrentIdentificationScreen() {
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		return nullptr;
 	}
-	iScreen *first = (iScreen *)iScrDisp->get_object("Identification screen");
-	if (iScrDisp->curScr == first) {
+	iScreen *first = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Identification screen");
+	if (vangers::legacy::iscreen_dispatcher()->curScr == first) {
 		return first;
 	}
-	iScreen *second = (iScreen *)iScrDisp->get_object("Identification screen2");
-	if (iScrDisp->curScr == second) {
+	iScreen *second = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Identification screen2");
+	if (vangers::legacy::iscreen_dispatcher()->curScr == second) {
 		return second;
 	}
 	return nullptr;
@@ -550,7 +535,7 @@ void TickEscaveLayoutUI() {
 		// The native identification screen keeps drawing and running its text
 		// input; the layout only provides the interactive rows. Wait until the
 		// slide/event finishes before swapping in the layout.
-		if (iScrDisp->curScr->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+		if (vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 			return;
 		}
 		std::string error;
@@ -566,11 +551,11 @@ void TickEscaveLayoutUI() {
 }
 
 void TickShopActIntLayoutUI() {
-	if (aScrDisp == nullptr || iScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher() == nullptr) {
 		return;
 	}
-	const bool active = (aScrDisp->flags & AS_ISCREEN_INV_MODE) != 0 &&
-						iScrDisp->curScr != nullptr && iScrDisp->curScr->ScreenOffs == 800;
+	const bool active = (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE) != 0 &&
+						vangers::legacy::iscreen_dispatcher()->curScr != nullptr && vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs == 800;
 	if (shop_layout_ui == nullptr) {
 		shop_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -592,12 +577,12 @@ void TickShopActIntLayoutUI() {
 }
 
 void TickDialogActIntLayoutUI() {
-	if (aScrDisp == nullptr || iScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher() == nullptr) {
 		return;
 	}
-	const bool active = aScrDisp->qMenu != nullptr &&
-						(aScrDisp->qMenu->flags & FMC_DATA_INIT) != 0 &&
-						(aScrDisp->flags & AS_ISCREEN_INV_MODE) == 0;
+	const bool active = vangers::legacy::act_int_dispatcher()->qMenu != nullptr &&
+						(vangers::legacy::act_int_dispatcher()->qMenu->flags & FMC_DATA_INIT) != 0 &&
+						(vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN_INV_MODE) == 0;
 	if (dialog_layout_ui == nullptr) {
 		dialog_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -619,11 +604,11 @@ void TickDialogActIntLayoutUI() {
 }
 
 void TickHudLayoutUI() {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
 	const bool active =
-		aScrDisp->curMode == AS_INFO_MODE && (aScrDisp->flags & AS_ISCREEN) == 0 && vangers::legacy::pause() == 0;
+		vangers::legacy::act_int_dispatcher()->curMode == AS_INFO_MODE && (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) == 0 && vangers::legacy::pause() == 0;
 	if (hud_layout_ui == nullptr) {
 		hud_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -645,10 +630,10 @@ void TickHudLayoutUI() {
 }
 
 void TickWorldMessageLayoutUI() {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
-	const bool active = aScrDisp->curPrompt != nullptr && aScrDisp->curPrompt->NumStr > 0;
+	const bool active = vangers::legacy::act_int_dispatcher()->curPrompt != nullptr && vangers::legacy::act_int_dispatcher()->curPrompt->NumStr > 0;
 	if (world_message_layout_ui == nullptr) {
 		world_message_layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -682,15 +667,15 @@ void StopEscaveLayoutUI() {
 }
 
 iScreen *CurrentResultsScreen() {
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		return nullptr;
 	}
-	iScreen *first = (iScreen *)iScrDisp->get_object("MultiGame Results screen");
-	if (iScrDisp->curScr == first) {
+	iScreen *first = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("MultiGame Results screen");
+	if (vangers::legacy::iscreen_dispatcher()->curScr == first) {
 		return first;
 	}
-	iScreen *second = (iScreen *)iScrDisp->get_object("MultiGame Results screen 2");
-	if (iScrDisp->curScr == second) {
+	iScreen *second = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("MultiGame Results screen 2");
+	if (vangers::legacy::iscreen_dispatcher()->curScr == second) {
 		return second;
 	}
 	return nullptr;
@@ -749,7 +734,7 @@ void TickIdentificationLayoutUI() {
 	if (current == nullptr) {
 		return;
 	}
-	if (current->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+	if (current->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		return;
 	}
 	std::string error;
@@ -766,11 +751,11 @@ void TickIdentificationLayoutUI() {
 // the title/options and running the original row/back/network events; the
 // layout owns the source rows and named actions and forwards the click.
 iScreen *CurrentNativeScreen(const char *name) {
-	if (iScrDisp == nullptr || iScrDisp->curScr == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr || vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		return nullptr;
 	}
-	iScreen *screen = (iScreen *)iScrDisp->get_object(name);
-	return iScrDisp->curScr == screen ? screen : nullptr;
+	iScreen *screen = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(name);
+	return vangers::legacy::iscreen_dispatcher()->curScr == screen ? screen : nullptr;
 }
 
 void TickNativeMapLayoutUI(NativeMapPage &page) {
@@ -804,7 +789,7 @@ void TickNativeMapLayoutUI(NativeMapPage &page) {
 	}
 	// Wait for the page slide/event to finish: the layout keeps the page's
 	// world offset (0 for the server pages, 800 for the network pages).
-	if (current->ScreenOffs != iScreenOffs || iScrDisp->ActiveEv != nullptr) {
+	if (current->ScreenOffs != vangers::legacy::screen_offs() || vangers::legacy::iscreen_dispatcher()->ActiveEv != nullptr) {
 		return;
 	}
 	// The native page owns this frame; never let the main-menu layout paint
@@ -847,11 +832,11 @@ void StopNativeMapLayoutUIs() {
 // and validates the named actions; KeyQuant still runs the native button
 // events and ActInt keeps drawing the background/matrix/panels.
 void TickInventoryLayoutUI() {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
 	const bool is_inventory =
-		aScrDisp->curMode == AS_INV_MODE && (aScrDisp->flags & AS_ISCREEN) == 0;
+		vangers::legacy::act_int_dispatcher()->curMode == AS_INV_MODE && (vangers::legacy::act_int_dispatcher()->flags & AS_ISCREEN) == 0;
 	if (layout_ui == nullptr) {
 		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
 	}
@@ -1267,14 +1252,14 @@ void InventoryTestWrite(const char *suffix) {
 		std::cerr << "inventory snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "mode=" << (aScrDisp->curMode == AS_INV_MODE ? "inventory" : "info") << '\n';
-	stream << "flags=" << aScrDisp->flags << '\n';
-	stream << "cur_mode=" << aScrDisp->curMode << '\n';
-	stream << "cur_screen=" << aScrDisp->curScrMode << ",prev_screen=" << aScrDisp->prevScrMode
+	stream << "mode=" << (vangers::legacy::act_int_dispatcher()->curMode == AS_INV_MODE ? "inventory" : "info") << '\n';
+	stream << "flags=" << vangers::legacy::act_int_dispatcher()->flags << '\n';
+	stream << "cur_mode=" << vangers::legacy::act_int_dispatcher()->curMode << '\n';
+	stream << "cur_screen=" << vangers::legacy::act_int_dispatcher()->curScrMode << ",prev_screen=" << vangers::legacy::act_int_dispatcher()->prevScrMode
 		   << '\n';
-	stream << "cur_item=" << (aScrDisp->curItem != nullptr ? aScrDisp->curItem->ID : -1) << '\n';
-	stream << "pickup_items=" << aciPickupItems << '\n';
-	stream << "pickup_devices=" << aciPickupDevices << '\n';
+	stream << "cur_item=" << (vangers::legacy::act_int_dispatcher()->curItem != nullptr ? vangers::legacy::act_int_dispatcher()->curItem->ID : -1) << '\n';
+	stream << "pickup_items=" << vangers::legacy::pickup_items() << '\n';
+	stream << "pickup_devices=" << vangers::legacy::pickup_devices() << '\n';
 	stream << "layout="
 		   << (layout_ui != nullptr && layout_ui->InventoryActive() ? "active" : "inactive")
 		   << '\n';
@@ -1299,18 +1284,18 @@ void InventoryTestWrite(const char *suffix) {
 	stream << "surface_source=" << (vangers::ui::SourceActIntSurfacesActive() ? "source" : "native")
 		   << '\n';
 	stream << "surface_parity=" << vangers::ui::SourceActIntSurfacesParityReport() << '\n';
-	DumpInventoryButtons(stream, "int_button", aScrDisp->intButtons);
-	DumpInventoryButtons(stream, "inv_button", aScrDisp->invButtons);
-	DumpInventoryButtons(stream, "inf_button", aScrDisp->infButtons);
-	DumpInventoryMatrix(stream, "cur_matrix", aScrDisp->curMatrix);
-	DumpInventoryMatrix(stream, "second_matrix", aScrDisp->secondMatrix);
-	DumpInventoryCounters(stream, "int_counter", aScrDisp->intCounters);
-	DumpInventoryCounters(stream, "inv_counter", aScrDisp->invCounters);
-	DumpInventoryCounters(stream, "inf_counter", aScrDisp->infCounters);
-	DumpInventoryInds(stream, aScrDisp->indList);
-	DumpInventoryInfoPanel(stream, "info_panel", aScrDisp->iP);
-	if (aScrDisp->iP != aScrDisp->ascr_iP) {
-		DumpInventoryInfoPanel(stream, "ascr_info_panel", aScrDisp->ascr_iP);
+	DumpInventoryButtons(stream, "int_button", vangers::legacy::act_int_dispatcher()->intButtons);
+	DumpInventoryButtons(stream, "inv_button", vangers::legacy::act_int_dispatcher()->invButtons);
+	DumpInventoryButtons(stream, "inf_button", vangers::legacy::act_int_dispatcher()->infButtons);
+	DumpInventoryMatrix(stream, "cur_matrix", vangers::legacy::act_int_dispatcher()->curMatrix);
+	DumpInventoryMatrix(stream, "second_matrix", vangers::legacy::act_int_dispatcher()->secondMatrix);
+	DumpInventoryCounters(stream, "int_counter", vangers::legacy::act_int_dispatcher()->intCounters);
+	DumpInventoryCounters(stream, "inv_counter", vangers::legacy::act_int_dispatcher()->invCounters);
+	DumpInventoryCounters(stream, "inf_counter", vangers::legacy::act_int_dispatcher()->infCounters);
+	DumpInventoryInds(stream, vangers::legacy::act_int_dispatcher()->indList);
+	DumpInventoryInfoPanel(stream, "info_panel", vangers::legacy::act_int_dispatcher()->iP);
+	if (vangers::legacy::act_int_dispatcher()->iP != vangers::legacy::act_int_dispatcher()->ascr_iP) {
+		DumpInventoryInfoPanel(stream, "ascr_info_panel", vangers::legacy::act_int_dispatcher()->ascr_iP);
 	}
 }
 
@@ -1318,7 +1303,7 @@ void InventoryTestBegin() {
 	if (!InventoryTestEnabled() || inventory_test_started) {
 		return;
 	}
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return;
 	}
 	// The escave-to-surface transition fades the palette in; wait for the same
@@ -1326,12 +1311,12 @@ void InventoryTestBegin() {
 	if (++inventory_test_wait_frames < 60) {
 		return;
 	}
-	if (aScrDisp->curMode != AS_INV_MODE) {
+	if (vangers::legacy::act_int_dispatcher()->curMode != AS_INV_MODE) {
 		// Mirror the fullscreen Enter shortcut: set_mode and fullscreen_change
 		// are queued together and dispatched by the next actIntQuant tick.
-		aScrDisp->set_fullscreen(true);
-		aScrDisp->send_event(ActIntAction::set_mode, AS_INV_MODE);
-		aScrDisp->send_event(ActIntAction::fullscreen_change);
+		vangers::legacy::act_int_dispatcher()->set_fullscreen(true);
+		vangers::legacy::act_int_dispatcher()->send_event(ActIntAction::set_mode, AS_INV_MODE);
+		vangers::legacy::act_int_dispatcher()->send_event(ActIntAction::fullscreen_change);
 	}
 	inventory_test_started = true;
 	inventory_test_frames = 0;
@@ -1342,7 +1327,7 @@ void InventoryTestExit(const char *mode) {
 	if (output == nullptr) {
 		std::exit(1);
 	}
-	if (aScrDisp == nullptr || aScrDisp->curMode != AS_INFO_MODE) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->curMode != AS_INFO_MODE) {
 		std::cerr << "inventory close path did not leave AS_INV_MODE\n";
 		std::exit(1);
 	}
@@ -1414,11 +1399,11 @@ bool HudTestEnabled() {
 }
 
 void DumpHudIndicators(std::ofstream &stream) {
-	if (aScrDisp == nullptr || aScrDisp->indList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->indList == nullptr) {
 		return;
 	}
 	int index = 0;
-	aIndData *indicator = (aIndData *)aScrDisp->indList->last;
+	aIndData *indicator = (aIndData *)vangers::legacy::act_int_dispatcher()->indList->last;
 	while (indicator != nullptr && index < 128) {
 		stream << "indicator=" << index << ",id=" << indicator->ID << ",type=" << indicator->type
 			   << ",x=" << indicator->PosX << ",y=" << indicator->PosY << ",sx=" << indicator->SizeX
@@ -1490,11 +1475,11 @@ void DumpHudCounters(std::ofstream &stream, const char *kind, iList *counters) {
 }
 
 void DumpHudPanels(std::ofstream &stream) {
-	if (aScrDisp == nullptr || aScrDisp->infoPanels == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->infoPanels == nullptr) {
 		return;
 	}
 	int index = 0;
-	InfoPanel *panel = (InfoPanel *)aScrDisp->infoPanels->last;
+	InfoPanel *panel = (InfoPanel *)vangers::legacy::act_int_dispatcher()->infoPanels->last;
 	while (panel != nullptr && index < 32) {
 		// Hidden panels keep uninitialized geometry until their mode opens.
 		if (panel->SizeX <= 0 || panel->SizeY <= 0) {
@@ -1548,9 +1533,9 @@ void HudTestWrite() {
 		std::cerr << "hud snapshot: cannot write dump\n";
 		std::exit(1);
 	}
-	stream << "mode=" << (aScrDisp->curMode == AS_INFO_MODE ? "info" : "other") << '\n';
-	stream << "flags=" << aScrDisp->flags << '\n';
-	stream << "cur_mode=" << aScrDisp->curMode << '\n';
+	stream << "mode=" << (vangers::legacy::act_int_dispatcher()->curMode == AS_INFO_MODE ? "info" : "other") << '\n';
+	stream << "flags=" << vangers::legacy::act_int_dispatcher()->flags << '\n';
+	stream << "cur_mode=" << vangers::legacy::act_int_dispatcher()->curMode << '\n';
 	stream << "layout=" << (iHudLayoutActive() ? "active" : "inactive") << '\n';
 	stream << "ml_source=" << (vangers::ui::SourceMlDatasetsActive() ? "source" : "native") << '\n';
 	stream << "ml_parity=" << vangers::ui::SourceMlParityReport() << '\n';
@@ -1587,19 +1572,19 @@ void HudTestWrite() {
 	stream << "surface_source=" << (vangers::ui::SourceActIntSurfacesActive() ? "source" : "native")
 		   << '\n';
 	stream << "surface_parity=" << vangers::ui::SourceActIntSurfacesParityReport() << '\n';
-	stream << "cur_ibs=" << aScrDisp->curIbsID << '\n';
-	if (aScrDisp->curIbs != nullptr) {
-		stream << "ibs=x=" << aScrDisp->curIbs->PosX << ",y=" << aScrDisp->curIbs->PosY
-			   << ",bsx=" << aScrDisp->curIbs->bSizeX << ",bsy=" << aScrDisp->curIbs->bSizeY
-			   << ",sx=" << aScrDisp->curIbs->SizeX << ",sy=" << aScrDisp->curIbs->SizeY << '\n';
+	stream << "cur_ibs=" << vangers::legacy::act_int_dispatcher()->curIbsID << '\n';
+	if (vangers::legacy::act_int_dispatcher()->curIbs != nullptr) {
+		stream << "ibs=x=" << vangers::legacy::act_int_dispatcher()->curIbs->PosX << ",y=" << vangers::legacy::act_int_dispatcher()->curIbs->PosY
+			   << ",bsx=" << vangers::legacy::act_int_dispatcher()->curIbs->bSizeX << ",bsy=" << vangers::legacy::act_int_dispatcher()->curIbs->bSizeY
+			   << ",sx=" << vangers::legacy::act_int_dispatcher()->curIbs->SizeX << ",sy=" << vangers::legacy::act_int_dispatcher()->curIbs->SizeY << '\n';
 	}
 	DumpHudIndicators(stream);
-	DumpHudMenus(stream, "menu", aScrDisp->menuList);
-	DumpHudMenus(stream, "imenu", aScrDisp->i_menuList);
-	DumpHudButtons(stream, "int_button", aScrDisp->intButtons);
-	DumpHudButtons(stream, "inf_button", aScrDisp->infButtons);
-	DumpHudCounters(stream, "int_counter", aScrDisp->intCounters);
-	DumpHudCounters(stream, "inf_counter", aScrDisp->infCounters);
+	DumpHudMenus(stream, "menu", vangers::legacy::act_int_dispatcher()->menuList);
+	DumpHudMenus(stream, "imenu", vangers::legacy::act_int_dispatcher()->i_menuList);
+	DumpHudButtons(stream, "int_button", vangers::legacy::act_int_dispatcher()->intButtons);
+	DumpHudButtons(stream, "inf_button", vangers::legacy::act_int_dispatcher()->infButtons);
+	DumpHudCounters(stream, "int_counter", vangers::legacy::act_int_dispatcher()->intCounters);
+	DumpHudCounters(stream, "inf_counter", vangers::legacy::act_int_dispatcher()->infCounters);
 	DumpHudPanels(stream);
 	if (hud_layout_ui != nullptr && hud_layout_ui->HudActive()) {
 		stream << hud_layout_ui->HudMenusForTest();
@@ -1671,7 +1656,7 @@ void WorldMessageTestWrite() {
 		std::exit(1);
 	}
 	stream << "layout=" << (iWorldMessageLayoutActive() ? "active" : "inactive") << '\n';
-	aciPromptData *prompt = aScrDisp != nullptr ? aScrDisp->curPrompt : nullptr;
+	aciPromptData *prompt = vangers::legacy::act_int_dispatcher() != nullptr ? vangers::legacy::act_int_dispatcher()->curPrompt : nullptr;
 	if (prompt == nullptr) {
 		stream << "prompt=none\n";
 	} else {
@@ -1714,7 +1699,7 @@ void WorldMessageTestCapture() {
 		return;
 	}
 	world_message_test_frames++;
-	aciPromptData *prompt = aScrDisp != nullptr ? aScrDisp->curPrompt : nullptr;
+	aciPromptData *prompt = vangers::legacy::act_int_dispatcher() != nullptr ? vangers::legacy::act_int_dispatcher()->curPrompt : nullptr;
 	bool ours = prompt != nullptr && prompt->NumStr == 2 && prompt->StrBuf != nullptr &&
 				prompt->StrBuf[0] != nullptr &&
 				std::strcmp((const char *)prompt->StrBuf[0], "You have a") == 0;
@@ -2109,15 +2094,15 @@ void MainMenuRTO::Init(int id) {
 		iQuantPrepare();
 #	ifdef VANGERS_SCRIPTING
 		if (const char *test_page = UiTestPageName()) {
-			iScreen *target = (iScreen *)iScrDisp->get_object(test_page);
+			iScreen *target = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(test_page);
 			if (target == nullptr) {
 				std::cerr << "UI page test: unknown native screen: " << test_page << '\n';
 				std::exit(1);
 			}
 			iKeyClear();
-			iScrDisp->curScr = target;
-			iScreenOffs = target->ScreenOffs;
-			iScreenOffsDelta = 0;
+			vangers::legacy::iscreen_dispatcher()->curScr = target;
+			vangers::legacy::screen_offs() = target->ScreenOffs;
+			vangers::legacy::screen_offs_delta() = 0;
 			// Normal navigation calls show_screen(), which prepares the target
 			// before the first frame. Without it every object stays at the
 			// hidden scale the dispatcher assigned to non-current screens, so
@@ -2189,7 +2174,7 @@ void MainMenuRTO::Init(int id) {
 	// layout here would paint the menu over the native results frame.
 	if (test_page == nullptr && uvsLiveUiRendererEnabled() && CurrentResultsScreen() == nullptr) {
 		layout_ui = std::make_unique<vangers::ui::LayoutUiRenderer>();
-		iLayoutEscaveInputHook = LayoutEscaveInputHook;
+		vangers::legacy::layout_escave_input_hook() = LayoutEscaveInputHook;
 		std::string ui_error;
 		if (!layout_ui->Start(&ui_error)) {
 			std::cerr << "layout UI disabled: " << ui_error << '\n';
@@ -2275,10 +2260,10 @@ int MainMenuRTO::Quant(void) {
 		// so hand the menu back to the Lua/TOML layout. Wait for the page slide
 		// to finish first; the network pages live at the 800 offset and jumping
 		// to the layout mid-slide would snap the transition.
-		if (layout_ui && !layout_ui->Active() && iScrDisp != nullptr &&
-			iScrDisp->curScr->ScreenOffs == iScreenOffs && iScrDisp->ActiveEv == nullptr) {
-			iScreen *main_screen = (iScreen *)iScrDisp->get_object("Main Screen");
-			if (main_screen != nullptr && iScrDisp->curScr == main_screen) {
+		if (layout_ui && !layout_ui->Active() && vangers::legacy::iscreen_dispatcher() != nullptr &&
+			vangers::legacy::iscreen_dispatcher()->curScr->ScreenOffs == vangers::legacy::screen_offs() && vangers::legacy::iscreen_dispatcher()->ActiveEv == nullptr) {
+			iScreen *main_screen = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object("Main Screen");
+			if (main_screen != nullptr && vangers::legacy::iscreen_dispatcher()->curScr == main_screen) {
 				std::string ui_error;
 				if (!layout_ui->Start(&ui_error)) {
 					std::cerr << "layout UI disabled: " << ui_error << '\n';
@@ -2293,10 +2278,10 @@ int MainMenuRTO::Quant(void) {
 			}
 			if (command.rfind("legacy:", 0) == 0) {
 				const std::string screen_name = command.substr(7);
-				iScreen *target = (iScreen *)iScrDisp->get_object(screen_name.c_str());
+				iScreen *target = (iScreen *)vangers::legacy::iscreen_dispatcher()->get_object(screen_name.c_str());
 				if (target != nullptr) {
 					iKeyClear();
-					iScrDisp->move2screen(target, 10);
+					vangers::legacy::iscreen_dispatcher()->move2screen(target, 10);
 					layout_ui->Stop();
 					return 0;
 				}
@@ -2369,10 +2354,10 @@ void MainMenuRTO::Finit(void) {
 	if (flags & RTO_FINIT_FLAG) {
 		// actintLowResFlag = !iGetOptionValue(iSCREEN_RESOLUTION);
 		actintLowResFlag = 0;
-		SoundVolumePanning = !iGetOptionValue(iPANNING_ON);
+		vangers::legacy::sound_volume_panning() = !iGetOptionValue(iPANNING_ON);
 		aciGroundPressingEnabled = iGetOptionValue(iDESTR_MODE);
-		EngineNoise = !iGetOptionValue(iMECH_SOUND);
-		BackgroundSound = !iGetOptionValue(iBACK_SOUND);
+		vangers::legacy::engine_noise() = !iGetOptionValue(iMECH_SOUND);
+		vangers::legacy::background_sound() = !iGetOptionValue(iBACK_SOUND);
 		iFinitQuant();
 		ClearFlag(RTO_ALL_FLAGS);
 
@@ -2385,14 +2370,14 @@ void MainMenuRTO::Finit(void) {
 
 void LoadingRTO1::Init(int id) {
 	RAM16 = 0; // iGetOptionValue(iDETAIL_SETTING);
-	if (!MuteLog && EffectInUsePriory) {
+	if (!vangers::legacy::mute_log() && vangers::legacy::effect_in_use_priory()) {
 		if (!iGetOptionValue(iSOUND_ON)) {
 			SetSoundVolume(
 				iGetOptionValue(iSOUND_VOLUME_CUR) * 256 / iGetOptionValue(iSOUND_VOLUME_MAX)
 			);
 		} else {
-			MuteLog = 1;
-			EffectInUsePriory = EffectInUse = 0;
+			vangers::legacy::mute_log() = 1;
+			vangers::legacy::effect_in_use_priory() = vangers::legacy::effect_in_use() = 0;
 		}
 	}
 
@@ -2410,8 +2395,8 @@ void LoadingRTO1::Init(int id) {
 
 #ifdef ACTINT
 	if (XGR_Obj.get_screen_scale_x() == 1) {
-		vangers::legacy::xside() = aScrDisp->curIbs->SideX;
-		vangers::legacy::yside() = aScrDisp->curIbs->SideY;
+		vangers::legacy::xside() = vangers::legacy::act_int_dispatcher()->curIbs->SideX;
+		vangers::legacy::yside() = vangers::legacy::act_int_dispatcher()->curIbs->SideY;
 	} else {
 		vangers::legacy::xside() = XGR_MAXX / 2;
 		vangers::legacy::yside() = XGR_MAXY / 2;
@@ -2478,8 +2463,8 @@ int EscaveOutRTO::Quant(void) {
 #ifdef ISCREEN
 	int val = iOutEscaveQuant();
 	if (val) {
-		if (iAbortGameFlag) {
-			iAbortGameMode = 2;
+		if (vangers::legacy::abort_game_flag()) {
+			vangers::legacy::abort_game_mode() = 2;
 			return RTO_LOADING3_ID;
 		} else
 			return NextID;
@@ -2496,7 +2481,7 @@ void EscaveOutRTO::Finit(void) {
 #ifdef ISCREEN
 	iOutEscaveFinit();
 	aci_LocationQuantFinit();
-	if (!iAbortGameFlag)
+	if (!vangers::legacy::abort_game_flag())
 		uvsCloseQuant();
 #endif
 	_MEM_STATISTIC_("AFTER ESCAVE FINIT -> ");
@@ -2525,8 +2510,8 @@ int FirstEscaveOutRTO::Quant(void) {
 	val = 1;
 #	endif
 	if (val) {
-		if (iAbortGameFlag) {
-			iAbortGameMode = 0;
+		if (vangers::legacy::abort_game_flag()) {
+			vangers::legacy::abort_game_mode() = 0;
 			return RTO_LOADING3_ID;
 		} else
 			return NextID;
@@ -2573,7 +2558,7 @@ void LoadingRTO2::Init(int id) {
 	_MEM_STATISTIC_("AFTER ML LOAD  -> ");
 	PrepareLight();
 	_MEM_STATISTIC_("AFTER PREPARE LIGHT  -> ");
-	EffD.CalcWave();
+	vangers::legacy::effect_dispatcher().CalcWave();
 
 	dastCreateResource("resource/bml/mole.bml");
 	_MEM_STATISTIC_("AFTER DAST  -> ");
@@ -2586,7 +2571,7 @@ void LoadingRTO2::Init(int id) {
 
 #ifdef ACTINT
 	if (XGR_Obj.get_screen_scale_x() == 1) {
-		curGMap = new iGameMap(aScrDisp->curIbs->CenterX, aScrDisp->curIbs->CenterY, vangers::legacy::xside(), vangers::legacy::yside());
+		curGMap = new iGameMap(vangers::legacy::act_int_dispatcher()->curIbs->CenterX, vangers::legacy::act_int_dispatcher()->curIbs->CenterY, vangers::legacy::xside(), vangers::legacy::yside());
 		COMPAS_RIGHT = DEFAULT_COMPAS_RIGHT;
 	} else {
 		curGMap = new iGameMap(XGR_MAXX / 2, XGR_MAXY / 2, XGR_MAXX / 2, XGR_MAXY / 2);
@@ -2618,16 +2603,16 @@ void LoadingRTO2::Init(int id) {
 #endif
 
 #ifdef ISCREEN
-	palTr->set(NULL, palbufOrg, 0, 255);
+	palTr->set(NULL, vangers::legacy::palbuf_org(), 0, 255);
 #else
-	XGR_SetPal(palbufOrg, 0, 255);
+	XGR_SetPal(vangers::legacy::palbuf_org(), 0, 255);
 #endif
 
 #ifdef _ACI_SKIP_SHOP_
-	XGR_SetPal(palbuf, 0, 255);
+	XGR_SetPal(vangers::legacy::palbuf(), 0, 255);
 #endif
 
-	if (idOS == 1)
+	if (vangers::legacy::os_id() == 1)
 		vMap->lockMem();
 	XGR_Flush(0, 0, XGR_MAXX, XGR_MAXY);
 	_MEM_STATISTIC_("AFTER LOADING RTO2 INIT -> ");
@@ -2826,7 +2811,7 @@ int GameQuantRTO::Quant(void) {
 		}
 		//		if(!PalIterLock && !palTr -> quant()) pal_iter();
 		if (!PalIterLock)
-			PalCD.Quant();
+			vangers::legacy::pal_constructor().Quant();
 		if (vSoundOFF) {
 			vSoundOFF = 0;
 			EffectsOff();
@@ -2995,9 +2980,8 @@ void LoadingRTO3::Init(int id) {
 
 #ifdef ACTINT
 	XGR_MouseHide();
-	extern int actIntLog;
-	if (!actIntLog) {
-		palTr->set(palbuf, NULL, 0, 255, &vangers::legacy::quit());
+	if (!vangers::legacy::act_int_log()) {
+		palTr->set(vangers::legacy::palbuf(), NULL, 0, 255, &vangers::legacy::quit());
 		vangers::legacy::quit() = 1;
 		Uint64 cnt = CLOCK();
 		while (vangers::legacy::quit()) {
@@ -3011,10 +2995,10 @@ void LoadingRTO3::Init(int id) {
 #endif
 
 	aciFreeUVS();
-	FreeAll(iAbortGameMode);
-	iAbortGameMode = 1;
+	FreeAll(vangers::legacy::abort_game_mode());
+	vangers::legacy::abort_game_mode() = 1;
 	LocalEffectFree();
-	iAbortGameFlag = 0;
+	vangers::legacy::abort_game_flag() = 0;
 #ifdef ACTINT
 
 	aciFreeAll();
@@ -3023,8 +3007,8 @@ void LoadingRTO3::Init(int id) {
 	SetNext(RTO_SHOW_IMAGE_ID);
 	rtoSetNextID(RTO_SHOW_IMAGE_ID, RTO_MAIN_MENU_ID);
 
-	vangers::legacy::game_over_trigger() = GameOverID;
-	aciInitEndGame(GameOverID);
+	vangers::legacy::game_over_trigger() = vangers::legacy::game_over_id();
+	aciInitEndGame(vangers::legacy::game_over_id());
 }
 
 int LoadingRTO3::Quant(void) {
@@ -3047,7 +3031,7 @@ void xtDoneApplication(void) {
 void restore(void) {
 	flush_camera_zoom_setting();
 	KDWIN::destroy_server();
-	main_socket.close();
+	vangers::legacy::main_socket().close();
 	XSocketFinit();
 #ifdef _LEGACY_VS_DEBUG
 	network_analysis(network_analysis_buffer, 1);
@@ -3077,46 +3061,46 @@ void PalettePrepare(void) {
 	//	palbufC = new unsigned char[768];
 	//	palbufA = new unsigned char[768];
 	//	palbufOrg = new unsigned char[768];
-	palbuf = palbufA;
+	vangers::legacy::palbuf() = vangers::legacy::palbuf_a();
 	int k;
-	memset(palbuf, 0, 768);
+	memset(vangers::legacy::palbuf(), 0, 768);
 	int i, j;
-	memset(palbufC, 0, 768);
+	memset(vangers::legacy::palbuf_c(), 0, 768);
 
 	if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
-		vangers::legacy::world_pal_current() = WorldTable[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
+		vangers::legacy::world_pal_current() = vangers::legacy::world_table()[vangers::legacy::current_world()]->escT[0]->Pbunch->currentStage;
 		light_modulation = WorldLightParam[vangers::legacy::current_world()][vangers::legacy::world_pal_current()];
-		memcpy(palbufC, vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()], 768);
+		memcpy(vangers::legacy::palbuf_c(), vangers::legacy::world_pal_data()[vangers::legacy::world_pal_current()], 768);
 	} else {
 		vangers::legacy::world_pal_current() = 0;
 		light_modulation = WorldLightParam[vangers::legacy::current_world()][0];
 		XStream fpal(GetTargetName(vMap->paletteName), XS_IN);
-		fpal.read(palbufC, 768);
+		fpal.read(vangers::legacy::palbuf_c(), 768);
 		fpal.close();
 	};
 
 	XStream ffp("resource/pal/objects.pal", XS_IN);
 	ffp.seek(3 * (ENDCOLOR[TERRAIN_MAX - 1] + 1), XS_BEG);
 	ffp.read(
-		palbufC + 3 * (ENDCOLOR[TERRAIN_MAX - 1] + 1), 768 - 3 - 3 * (ENDCOLOR[TERRAIN_MAX - 1])
+		vangers::legacy::palbuf_c() + 3 * (ENDCOLOR[TERRAIN_MAX - 1] + 1), 768 - 3 - 3 * (ENDCOLOR[TERRAIN_MAX - 1])
 	);
 	ffp.close();
 
-	palbufC[0] = palbufC[1] = palbufC[2] = 0;
+	vangers::legacy::palbuf_c()[0] = vangers::legacy::palbuf_c()[1] = vangers::legacy::palbuf_c()[2] = 0;
 	//	palbufC[3*BEGCOLOR[1]] = palbufC[3*BEGCOLOR[1] + 1] = palbufC[3*BEGCOLOR[1] + 2] = 1;
 
 	for (i = 0; i < TERRAIN_MAX; i++) {
-		palbufC[3 * BEGCOLOR[i] + 0] >>= 1;
-		palbufC[3 * BEGCOLOR[i] + 1] >>= 1;
-		palbufC[3 * BEGCOLOR[i] + 2] >>= 1;
+		vangers::legacy::palbuf_c()[3 * BEGCOLOR[i] + 0] >>= 1;
+		vangers::legacy::palbuf_c()[3 * BEGCOLOR[i] + 1] >>= 1;
+		vangers::legacy::palbuf_c()[3 * BEGCOLOR[i] + 2] >>= 1;
 	}
 
-	palbuf = palbufC;
+	vangers::legacy::palbuf() = vangers::legacy::palbuf_c();
 
 	for (i = 0; i < 16; i++)
-		palbuf[3 * (224 + i) + 0] = palbuf[3 * (224 + i) + 1] = palbuf[3 * (224 + i) + 2] =
+		vangers::legacy::palbuf()[3 * (224 + i) + 0] = vangers::legacy::palbuf()[3 * (224 + i) + 1] = vangers::legacy::palbuf()[3 * (224 + i) + 2] =
 			i * 4; //(uchar)(10 + (pow((double)i/16.,.70)*UNIT)*54/UNIT);
-	memcpy(palbufOrg, palbuf, 768);
+	memcpy(vangers::legacy::palbuf_org(), vangers::legacy::palbuf(), 768);
 
 #if defined(ISCREEN) && defined(ACTINT)
 	//	memcpy(palbuf + 0*32*3,palbufOrg + 32*3,32*3);
@@ -3126,41 +3110,41 @@ void PalettePrepare(void) {
 	//	memset(palbuf + 2*32*3,0,32*3);
 	//	memset(palbuf + 3*32*3,0,32*3);
 
-	if (palbufInt) {
-		delete[] palbufInt;
+	if (vangers::legacy::palbuf_int()) {
+		delete[] vangers::legacy::palbuf_int();
 	}
-	palbufInt = new uchar[768];
-	uchar r = palbufOrg[3 * (32 + 10) + 0];
-	uchar g = palbufOrg[3 * (32 + 10) + 1];
-	uchar b = palbufOrg[3 * (32 + 10) + 2];
+	vangers::legacy::palbuf_int() = new uchar[768];
+	uchar r = vangers::legacy::palbuf_org()[3 * (32 + 10) + 0];
+	uchar g = vangers::legacy::palbuf_org()[3 * (32 + 10) + 1];
+	uchar b = vangers::legacy::palbuf_org()[3 * (32 + 10) + 2];
 	for (i = 0; i < 256; i++) {
-		palbufInt[i * 3 + 0] = r;
-		palbufInt[i * 3 + 1] = g;
-		palbufInt[i * 3 + 2] = b;
+		vangers::legacy::palbuf_int()[i * 3 + 0] = r;
+		vangers::legacy::palbuf_int()[i * 3 + 1] = g;
+		vangers::legacy::palbuf_int()[i * 3 + 2] = b;
 	}
 #endif
 	if (vangers::legacy::current_world() < MAIN_WORLD_MAX - 1) {
 		for (k = 0; k < vangers::legacy::world_pal_num(); k++)
-			memcpy(vangers::legacy::world_pal_data()[k] + 128 * 3, palbufOrg + 128 * 3, 128 * 3);
+			memcpy(vangers::legacy::world_pal_data()[k] + 128 * 3, vangers::legacy::palbuf_org() + 128 * 3, 128 * 3);
 	};
 
-	if (vangers::legacy::current_world() == WORLD_XPLO && ActD.SpobsDestroy) {
+	if (vangers::legacy::current_world() == WORLD_XPLO && vangers::legacy::action_dispatcher().SpobsDestroy) {
 		for (i = BEGCOLOR[SPOBS_PAL_TERRAIN] * 3; i <= ENDCOLOR[SPOBS_PAL_TERRAIN] * 3; i++)
-			palbuf[i] = palbufSrc[i] = palbufOrg[i] =
+			vangers::legacy::palbuf()[i] = vangers::legacy::palbuf_src()[i] = vangers::legacy::palbuf_org()[i] =
 				5 * (i - BEGCOLOR[SPOBS_PAL_TERRAIN] * 3) /
 				(3 * (ENDCOLOR[SPOBS_PAL_TERRAIN] - BEGCOLOR[SPOBS_PAL_TERRAIN]));
 	};
 
-	if (vangers::legacy::current_world() == WORLD_THREALL && ActD.ThreallDestroy) {
+	if (vangers::legacy::current_world() == WORLD_THREALL && vangers::legacy::action_dispatcher().ThreallDestroy) {
 		for (j = 0; j < TERRAIN_MAX; j++) {
 			if (j == 3 || j == 5 || j == 6 || j == 4)
 				break;
 			for (i = BEGCOLOR[j]; i <= ENDCOLOR[j]; i++) {
-				palbufSrc[i * 3] = palbufOrg[i * 3] =
+				vangers::legacy::palbuf_src()[i * 3] = vangers::legacy::palbuf_org()[i * 3] =
 					63 * (i - BEGCOLOR[j]) / (ENDCOLOR[j] - BEGCOLOR[j]);
-				palbufSrc[i * 3 + 1] = palbufOrg[i * 3 + 1] =
+				vangers::legacy::palbuf_src()[i * 3 + 1] = vangers::legacy::palbuf_org()[i * 3 + 1] =
 					63 * (i - BEGCOLOR[j]) / (ENDCOLOR[j] - BEGCOLOR[j]);
-				palbufSrc[i * 3 + 2] = palbufOrg[i * 3 + 2] =
+				vangers::legacy::palbuf_src()[i * 3 + 2] = vangers::legacy::palbuf_org()[i * 3 + 2] =
 					63 * (i - BEGCOLOR[j]) / (ENDCOLOR[j] - BEGCOLOR[j]);
 			};
 		};
@@ -3181,7 +3165,7 @@ void ComlineAnalyze(int argc, char **argv) {
 					break;
 				case 'M':
 				case 'm':
-					MuteLog = 1;
+					vangers::legacy::mute_log() = 1;
 					break;
 				case 'U':
 				case 'u':
@@ -3336,7 +3320,7 @@ void KeyCenter(SDL_Event *key) {
 	extern int entry_scan_code;
 	SDL_Keymod mod;
 
-	if (aciKeyboardLocked) {
+	if (vangers::legacy::keyboard_locked()) {
 #ifdef ACTINT
 		aKeyTrap(key);
 #endif
@@ -3410,20 +3394,20 @@ void KeyCenter(SDL_Event *key) {
 		break;
 	case SDL_SCANCODE_F5:
 		if (!vangers::legacy::pause()) {
-			camera_rotate_enable = 1 - camera_rotate_enable;
+			vangers::legacy::camera().rotate_enable = 1 - vangers::legacy::camera().rotate_enable;
 			aciSetCameraMenu();
 		}
 		break;
 	case SDL_SCANCODE_F6:
 		if (!vangers::legacy::pause()) {
-			camera_moving_xy_enable = 1 - camera_moving_xy_enable;
-			camera_moving_z_enable = 1 - camera_moving_z_enable;
+			vangers::legacy::camera().moving_xy_enable = 1 - vangers::legacy::camera().moving_xy_enable;
+			vangers::legacy::camera().moving_z_enable = 1 - vangers::legacy::camera().moving_z_enable;
 			aciSetCameraMenu();
 		}
 		break;
 	case SDL_SCANCODE_F7:
 		if (!vangers::legacy::pause()) {
-			camera_slope_enable = 1 - camera_slope_enable;
+			vangers::legacy::camera().slope_enable = 1 - vangers::legacy::camera().slope_enable;
 			aciSetCameraMenu();
 		}
 		break;
@@ -3431,21 +3415,21 @@ void KeyCenter(SDL_Event *key) {
 
 	if (iKeyPressed(iKEY_ZOOM_IN)) {
 		if (!vangers::legacy::pause()) {
-			if ((camera_zmin -= 8) < curGMap->xsize * MIN_ZOOM >> 8)
-				camera_zmin = curGMap->xsize * MIN_ZOOM >> 8;
+			if ((vangers::legacy::camera().zmin -= 8) < curGMap->xsize * MIN_ZOOM >> 8)
+				vangers::legacy::camera().zmin = curGMap->xsize * MIN_ZOOM >> 8;
 			record_camera_zoom_setting();
 		}
 	}
 	if (iKeyPressed(iKEY_ZOOM_OUT)) {
 		if (!vangers::legacy::pause()) {
-			if ((camera_zmin += 8) > curGMap->xsize * MAX_ZOOM >> 8)
-				camera_zmin = curGMap->xsize * MAX_ZOOM >> 8;
+			if ((vangers::legacy::camera().zmin += 8) > curGMap->xsize * MAX_ZOOM >> 8)
+				vangers::legacy::camera().zmin = curGMap->xsize * MAX_ZOOM >> 8;
 			record_camera_zoom_setting();
 		}
 	}
 	if (iKeyPressed(iKEY_ZOOM_STANDART)) {
 		if (!vangers::legacy::pause()) {
-			camera_zmin = curGMap->xsize;
+			vangers::legacy::camera().zmin = curGMap->xsize;
 			record_camera_zoom_setting();
 		}
 	}
@@ -3475,8 +3459,8 @@ iGameMap::iGameMap(int _x, int _y, int _xside, int _yside) {
 	xc = x + sx / 2;
 	yc = y + sy / 2;
 
-	ScreenCX = xc;
-	ScreenCY = yc;
+	vangers::legacy::camera().screen_cx = xc;
+	vangers::legacy::camera().screen_cy = yc;
 
 	UcutLeft = xc - xside;
 	UcutRight = xc + xside;
@@ -3533,8 +3517,8 @@ void iGameMap::change(int Dx, int Dy, int mode, int xcenter, int ycenter) {
 	xc = x + sx / 2;
 	yc = y + sy / 2;
 
-	ScreenCX = xc;
-	ScreenCY = yc;
+	vangers::legacy::camera().screen_cx = xc;
+	vangers::legacy::camera().screen_cy = yc;
 
 	UcutLeft = xc - xside;
 	UcutRight = xc + xside;
@@ -3542,7 +3526,7 @@ void iGameMap::change(int Dx, int Dy, int mode, int xcenter, int ycenter) {
 	VcutDown = yc + yside;
 
 	TurnSecX = TurnSecX * xsize / xsize_old;
-	camera_zmin = camera_zmin * xsize / xsize_old;
+	vangers::legacy::camera().zmin = vangers::legacy::camera().zmin * xsize / xsize_old;
 
 	calc_view_factors();
 
@@ -3564,10 +3548,10 @@ void iGameMap::reset(void) {
 	//	ViewX = XCYCL(854);
 	//	ViewY = YCYCL(14826);
 
-	ViewZ = focus;
-	TurnAngle = 0;
+	vangers::legacy::camera().view_z = focus;
+	vangers::legacy::camera().turn_angle = 0;
 	prmFlag = 0;
-	SlopeAngle = 0; // -Pi/4;
+	vangers::legacy::camera().slope_angle = 0; // -Pi/4;
 	vangers::legacy::depth_show() = 0;
 	auto &settings_mgr = vangers::settings::settings_manager();
 	if (!settings_mgr.is_loaded())
@@ -3577,24 +3561,24 @@ void iGameMap::reset(void) {
 		const int min_z = (xsize * MIN_ZOOM) >> 8;
 		const int max_z = (xsize * MAX_ZOOM) >> 8;
 		const int restored = static_cast<int>(std::lround(saved_zoom * xsize));
-		camera_zmin = TurnSecX = std::clamp(restored, min_z, max_z);
+		vangers::legacy::camera().zmin = TurnSecX = std::clamp(restored, min_z, max_z);
 	} else {
-		camera_zmin = TurnSecX = xsize / XGR_Obj.get_screen_scale_x();
+		vangers::legacy::camera().zmin = TurnSecX = xsize / XGR_Obj.get_screen_scale_x();
 	}
 	TurnSecY = ysize;
 	TurnSideX = TurnSecX >> 1;
 	TurnSideY = TurnSecY >> 1;
-	ScaleMapFlt = 1;
-	ScaleMapInvFlt = 1;
-	ScaleMap = 256;
-	ScaleMapInv = 256;
+	vangers::legacy::camera().scale_map_flt = 1;
+	vangers::legacy::camera().scale_map_inv_flt = 1;
+	vangers::legacy::camera().scale_map = 256;
+	vangers::legacy::camera().scale_map_inv = 256;
 
-	if (ViewX == 0 && ViewY == 0) {
-		ViewX = XCYCL(1517);
-		ViewY = YCYCL(15879);
-		vMap->accept(ViewY - 100, ViewY + 100);
+	if (vangers::legacy::camera().view_x == 0 && vangers::legacy::camera().view_y == 0) {
+		vangers::legacy::camera().view_x = XCYCL(1517);
+		vangers::legacy::camera().view_y = YCYCL(15879);
+		vMap->accept(vangers::legacy::camera().view_y - 100, vangers::legacy::camera().view_y + 100);
 	} else {
-		vMap->accept(ViewY - 100, ViewY + 100);
+		vMap->accept(vangers::legacy::camera().view_y - 100, vangers::legacy::camera().view_y + 100);
 		GeneralLoadReleaseFlag = 1;
 	}
 	camera_reset();
@@ -3621,39 +3605,39 @@ void calc_view_factors() {
 
 	prev_frame_time = SDL_GetTicks();
 
-	cycleTor(ViewX, ViewY);
+	cycleTor(vangers::legacy::camera().view_x, vangers::legacy::camera().view_y);
 	TurnSecY = curGMap->ysize * TurnSecX / curGMap->xsize;
 	TurnSideX = TurnSecX >> 1;
 	TurnSideY = TurnSecY >> 1;
-	ViewZ = focus * TurnSecX / curGMap->xsize;
-	ScaleMapFlt = (double)TurnSecX / curGMap->xsize;
-	ScaleMapInvFlt = (double)curGMap->xsize / TurnSecX;
-	ScaleMap = round(ScaleMapFlt * 256);
-	ScaleMapInv = round(ScaleMapInvFlt * 256);
-	vangers::legacy::depth_show() = SlopeAngle < -PI / 512;
+	vangers::legacy::camera().view_z = focus * TurnSecX / curGMap->xsize;
+	vangers::legacy::camera().scale_map_flt = (double)TurnSecX / curGMap->xsize;
+	vangers::legacy::camera().scale_map_inv_flt = (double)curGMap->xsize / TurnSecX;
+	vangers::legacy::camera().scale_map = round(vangers::legacy::camera().scale_map_flt * 256);
+	vangers::legacy::camera().scale_map_inv = round(vangers::legacy::camera().scale_map_inv_flt * 256);
+	vangers::legacy::depth_show() = vangers::legacy::camera().slope_angle < -PI / 512;
 
 	ModulatedNORMAL = (double)NORMAL * light_modulation / 256.;
 	Light =
 		Vector(DBV(ModulatedNORMAL, 0, ModulatedNORMAL * SHADOWDEEP / 256.).norm(ModulatedNORMAL));
 
-	CurrShadowDirection = DBV(-Cos(TurnAngle), -Sin(TurnAngle), (double)SHADOWDEEP / 256.);
+	CurrShadowDirection = DBV(-Cos(vangers::legacy::camera().turn_angle), -Sin(vangers::legacy::camera().turn_angle), (double)SHADOWDEEP / 256.);
 
 	if (vangers::legacy::depth_show()) {
-		A_g2s = DBM(SlopeAngle, X_AXIS) * DBM(TurnAngle, Z_AXIS);
-		A_s2g = DBM(-TurnAngle, Z_AXIS) * DBM(-SlopeAngle, X_AXIS);
+		A_g2s = DBM(vangers::legacy::camera().slope_angle, X_AXIS) * DBM(vangers::legacy::camera().turn_angle, Z_AXIS);
+		A_s2g = DBM(-vangers::legacy::camera().turn_angle, Z_AXIS) * DBM(-vangers::legacy::camera().slope_angle, X_AXIS);
 	} else {
-		A_g2s = DBM(TurnAngle, Z_AXIS);
-		A_s2g = DBM(-TurnAngle, Z_AXIS);
+		A_g2s = DBM(vangers::legacy::camera().turn_angle, Z_AXIS);
+		A_s2g = DBM(-vangers::legacy::camera().turn_angle, Z_AXIS);
 	}
 
 	A_g2sZ = A_g2s * DBM(1, 1, -1, DIAGONAL);
 
-	sinTurnInvFlt = sinTurnFlt = Sin(TurnAngle);
-	cosTurnInvFlt = cosTurnFlt = Cos(TurnAngle);
-	sinTurnFlt *= ScaleMapInvFlt;
-	cosTurnFlt *= ScaleMapInvFlt;
-	sinTurnInvFlt *= ScaleMapFlt;
-	cosTurnInvFlt *= ScaleMapFlt;
+	sinTurnInvFlt = sinTurnFlt = Sin(vangers::legacy::camera().turn_angle);
+	cosTurnInvFlt = cosTurnFlt = Cos(vangers::legacy::camera().turn_angle);
+	sinTurnFlt *= vangers::legacy::camera().scale_map_inv_flt;
+	cosTurnFlt *= vangers::legacy::camera().scale_map_inv_flt;
+	sinTurnInvFlt *= vangers::legacy::camera().scale_map_flt;
+	cosTurnInvFlt *= vangers::legacy::camera().scale_map_flt;
 
 	sinTurn = round(UNIT * sinTurnFlt);
 	cosTurn = round(UNIT * cosTurnFlt);
@@ -3667,7 +3651,7 @@ void calc_view_factors() {
 	double N_y = A_g2s[4] * focus_flt;
 	double M_z = A_g2s[6];
 	double N_z = A_g2s[7];
-	double H = ViewZ << 16;
+	double H = vangers::legacy::camera().view_z << 16;
 
 	Ha = N_y * H;
 	Va = -N_x * H;
@@ -3696,7 +3680,7 @@ void iGameMap::draw(int self) {
 	static int blink;
 	static Uint64 clcnt;
 
-	if (!MuteLog && ((ConTimer.counter & 7) == 0)) {
+	if (!vangers::legacy::mute_log() && ((vangers::legacy::con_timer().counter & 7) == 0)) {
 		SoundQuant();
 	}
 
@@ -3719,7 +3703,7 @@ void iGameMap::draw(int self) {
 				MLQuantFrame = 0;
 			}
 			// try {
-			GameD.Quant();
+			vangers::legacy::game_dispatcher().Quant();
 			/*} catch (...) {
 				std::cout<<"ERROR:Some GameD.Quant is error."<<std::endl;
 			}*/
@@ -3729,25 +3713,25 @@ void iGameMap::draw(int self) {
 			if (vangers::legacy::skip_show()) {
 				// Наклон изображения
 				vMap->SlopTurnSkip(
-					TurnAngle, SlopeAngle, ViewZ, focus, ViewX, ViewY, xc, yc, xsize / 2, ysize / 2
+					vangers::legacy::camera().turn_angle, vangers::legacy::camera().slope_angle, vangers::legacy::camera().view_z, focus, vangers::legacy::camera().view_x, vangers::legacy::camera().view_y, xc, yc, xsize / 2, ysize / 2
 				);
 			} else {
 				vMap->scaling_3D(
-					A_g2s, ViewZ, focus, ViewX, ViewY, xc, yc, xside, yside, TurnAngle
+					A_g2s, vangers::legacy::camera().view_z, focus, vangers::legacy::camera().view_x, vangers::legacy::camera().view_y, xc, yc, xside, yside, vangers::legacy::camera().turn_angle
 				);
 			}
 		} else {
-			if (TurnAngle) {
+			if (vangers::legacy::camera().turn_angle) {
 				// Вращение
-				vMap->turning(TurnSecX, -TurnAngle, ViewX, ViewY, xc, yc, xside, yside);
+				vMap->turning(TurnSecX, -vangers::legacy::camera().turn_angle, vangers::legacy::camera().view_x, vangers::legacy::camera().view_y, xc, yc, xside, yside);
 			} else {
-				vMap->scaling(TurnSecX, ViewX, ViewY, xc, yc, xside, yside);
+				vMap->scaling(TurnSecX, vangers::legacy::camera().view_x, vangers::legacy::camera().view_y, xc, yc, xside, yside);
 			}
 		}
 
 		// Отрисовка 3д моделей
 		if (curGMap) {
-			GameD.DrawQuant();
+			vangers::legacy::game_dispatcher().DrawQuant();
 		}
 
 		/*
@@ -3813,7 +3797,7 @@ void iGameMap::draw(int self) {
 
 					zChat.init();
 					zChat < msg->message;
-					if (!iChatMUTE) {
+					if (!vangers::legacy::chat_mute()) {
 						zchatfont.draw(
 							xc - xside + 80,
 							yc - yside + 20 + (zCHAT_ROWLIMIT * zCHAT_ROWHEIGHT) -
@@ -3838,7 +3822,7 @@ void iGameMap::draw(int self) {
 					xc + xside - 150, yc - yside + 80, (unsigned char *)fps_string, 224 + 15, -1
 				);
 				status.init();
-				status <= ViewX < " " <= ViewY /* < ":" <= ActD.NumResolve*/;
+				status <= vangers::legacy::camera().view_x < " " <= vangers::legacy::camera().view_y /* < ":" <= ActD.NumResolve*/;
 				sysfont.draw(
 					xc + xside - 150,
 					yc - yside + 96,
@@ -3863,9 +3847,9 @@ void iGameMap::draw(int self) {
 
 			case 1:
 				status.init();
-				if (ActD.Active) {
-					status <= ActD.Active->R_curr.x < "," <= ActD.Active->R_curr.y < "," <=
-						ActD.Active->R_curr.z < ";" <= ActD.Active->radius;
+				if (vangers::legacy::action_dispatcher().Active) {
+					status <= vangers::legacy::action_dispatcher().Active->R_curr.x < "," <= vangers::legacy::action_dispatcher().Active->R_curr.y < "," <=
+						vangers::legacy::action_dispatcher().Active->R_curr.z < ";" <= vangers::legacy::action_dispatcher().Active->radius;
 					sysfont.draw(
 						xc - xside + 3,
 						yc - yside + 3,
@@ -3877,8 +3861,8 @@ void iGameMap::draw(int self) {
 						xc + xside - 80, yc - yside + 3, (unsigned char *)fps_string, 224 + 15, -1
 					);
 					status.init();
-					status <= (ActD.UnitStorage[ACTION_VANGER].Max -
-								  ActD.UnitStorage[ACTION_VANGER].ObjectPointer);
+					status <= (vangers::legacy::action_dispatcher().UnitStorage[ACTION_VANGER].Max -
+								  vangers::legacy::action_dispatcher().UnitStorage[ACTION_VANGER].ObjectPointer);
 					sysfont.draw(
 						UcutRight - 200,
 						VcutDown - 70,
@@ -3917,7 +3901,7 @@ void iGameMap::draw(int self) {
 		XGR_Obj.set_2d_render_buffer();
 		// XGR_Obj.fill(2);
 #	ifdef VANGERS_SCRIPTING
-		if (HudTestEnabled() && aScrDisp != nullptr && aScrDisp->curMode == AS_INFO_MODE) {
+		if (HudTestEnabled() && vangers::legacy::act_int_dispatcher() != nullptr && vangers::legacy::act_int_dispatcher()->curMode == AS_INFO_MODE) {
 			// The surface HUD sits over an animated world and contains
 			// time/gauge readouts. Use the same deterministic backdrop as the
 			// inventory baseline and pin every dynamic HUD value.
@@ -3929,24 +3913,24 @@ void iGameMap::draw(int self) {
 			aci_tmp = 0;
 			// Nearby-entrance hints are queued at the exit from the escave and
 			// are timing-dependent; keep them out of the HUD-only snapshot.
-			if (aScrDisp->curPrompt != nullptr) {
-				aScrDisp->curPrompt->free_mem();
+			if (vangers::legacy::act_int_dispatcher()->curPrompt != nullptr) {
+				vangers::legacy::act_int_dispatcher()->curPrompt->free_mem();
 			}
-			ConTimer.day = 8;
-			ConTimer.hour = 8;
-			ConTimer.min = 10;
-			ConTimer.sec = 59;
-			ConTimer.counter = 0;
+			vangers::legacy::con_timer().day = 8;
+			vangers::legacy::con_timer().hour = 8;
+			vangers::legacy::con_timer().min = 10;
+			vangers::legacy::con_timer().sec = 59;
+			vangers::legacy::con_timer().counter = 0;
 			// The function menu draws the live minimap; pin the camera and hide
 			// the moving object markers so the map window is independent of
 			// player/AI physics.
-			ViewX = XCYCL(1517);
-			ViewY = YCYCL(15879);
+			vangers::legacy::camera().view_x = XCYCL(1517);
+			vangers::legacy::camera().view_y = YCYCL(15879);
 			extern bool aciHudTestFreezeMapMarkers;
 			aciHudTestFreezeMapMarkers = true;
 			extern void aciSetTimePanel(void);
 			aciSetTimePanel();
-			aIndData *indicator = (aIndData *)aScrDisp->indList->last;
+			aIndData *indicator = (aIndData *)vangers::legacy::act_int_dispatcher()->indList->last;
 			while (indicator != nullptr) {
 				for (int value = 0; value < indicator->NumVals; value++) {
 					if (indicator->value_ptr[value] == nullptr)
@@ -3962,9 +3946,9 @@ void iGameMap::draw(int self) {
 				}
 				indicator = (aIndData *)indicator->prev;
 			}
-			aScrDisp->flags &= ~AS_FULL_REDRAW;
+			vangers::legacy::act_int_dispatcher()->flags &= ~AS_FULL_REDRAW;
 		}
-		if (InventoryTestEnabled() && aScrDisp != nullptr && aScrDisp->curMode == AS_INV_MODE) {
+		if (InventoryTestEnabled() && vangers::legacy::act_int_dispatcher() != nullptr && vangers::legacy::act_int_dispatcher()->curMode == AS_INV_MODE) {
 			// The world behind the inventory is animated. A test baseline needs
 			// the ActInt overlay over a deterministic backdrop, so clear both
 			// the world and 2D surfaces and force the full background pass
@@ -3979,7 +3963,7 @@ void iGameMap::draw(int self) {
 			// The clock indicator follows wall time; freeze its current value
 			// so the golden does not depend on how long the fixture took to
 			// load on this machine.
-			aIndData *indicator = (aIndData *)aScrDisp->indList->last;
+			aIndData *indicator = (aIndData *)vangers::legacy::act_int_dispatcher()->indList->last;
 			while (indicator != nullptr) {
 				if (indicator->type == IND_CLOCK && indicator->NumVals > 1 &&
 					indicator->value_ptr[1] != nullptr) {
@@ -3987,13 +3971,13 @@ void iGameMap::draw(int self) {
 				}
 				indicator = (aIndData *)indicator->prev;
 			}
-			aScrDisp->flags &= ~AS_FULL_REDRAW;
+			vangers::legacy::act_int_dispatcher()->flags &= ~AS_FULL_REDRAW;
 		}
 #	endif
 		if (GeneralSystemSkip) {
-			aScrDisp->redraw();
+			vangers::legacy::act_int_dispatcher()->redraw();
 		}
-		aScrDisp->flush();
+		vangers::legacy::act_int_dispatcher()->flush();
 		// aScrDisp->pal_flush();
 		XGR_Obj.set_default_render_buffer();
 #	ifdef VANGERS_SCRIPTING
@@ -4003,9 +3987,9 @@ void iGameMap::draw(int self) {
 			XGR_Obj.fill(0);
 		}
 #	endif
-		aScrDisp->text_redraw();
+		vangers::legacy::act_int_dispatcher()->text_redraw();
 #	ifdef VANGERS_SCRIPTING
-		if (InventoryTestEnabled() && aScrDisp != nullptr && aScrDisp->curMode == AS_INV_MODE) {
+		if (InventoryTestEnabled() && vangers::legacy::act_int_dispatcher() != nullptr && vangers::legacy::act_int_dispatcher()->curMode == AS_INV_MODE) {
 			// World messages/typewriter prompts are time-based; keep the test
 			// backdrop black so only the ActInt inventory overlay is measured.
 			XGR_Obj.fill(0);
@@ -4093,11 +4077,11 @@ void ShowImageRTO::Init(int id) {
 	XBuf->init();
 	if (!(Flags[curFile] & IMG_RTO_NO_IMAGE)) {
 		if (Flags[curFile] & IMG_RTO_CD_IMAGE) {
-			*XBuf < iVideoPathDefault < fileNames[curFile];
+			*XBuf < vangers::legacy::video_path_default() < fileNames[curFile];
 
 			if (!fh.open(XBuf->address(), XS_IN)) {
 				XBuf->init();
-				*XBuf < iVideoPath < fileNames[curFile];
+				*XBuf < vangers::legacy::video_path() < fileNames[curFile];
 				if (!fh.open(XBuf->address(), XS_IN)) {
 					Flags[curFile] |= IMG_RTO_NO_IMAGE;
 				} else
@@ -4565,9 +4549,8 @@ void SetupPath(void) {
 	char *path = getVideoPath();
 	if (!path)
 		ErrH.Abort("Software is NOT properly installed. Please, reinstall the Game!");
-	extern const char *iVideoPath;
 	strcat(path, "\\");
-	iVideoPath = path;
+	vangers::legacy::video_path() = path;
 #endif
 }
 

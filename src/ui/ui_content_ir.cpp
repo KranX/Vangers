@@ -37,6 +37,7 @@
 //   vangers_ui_content_ir --emit-toml surfaces actint/aci_low.scr out/surfaces.toml
 //   vangers_ui_content_ir --emit-lua surfaces actint/aci_low.scr out/surfaces.lua
 
+#include "../legacy/legacy_state.h"
 #include "../global.h"
 
 #include "../actint/a_consts.h"
@@ -57,13 +58,6 @@
 #include <string_view>
 #include <vector>
 
-extern aciScreenDispatcher *acsScrD;
-extern actIntDispatcher *aScrDisp;
-extern int aCellSize;
-extern int iCellSize;
-extern int aciColSchemeLen;
-extern int aciNumColSchemes;
-extern unsigned char **aciColorSchemes;
 void LoadNativeAcsScreens(const char *fname, const char *bname);
 void LoadNativeActInt(const char *fname, const char *bname);
 void InitScreenFonts(void);
@@ -219,7 +213,7 @@ aciScreenResource *find_resource(aciScreen *screen, int id) {
 		if (resource->ID == id)
 			return resource;
 	}
-	for (auto *resource = static_cast<aciScreenResource *>(acsScrD->resources->fPtr);
+	for (auto *resource = static_cast<aciScreenResource *>(vangers::legacy::screen_dispatcher()->resources->fPtr);
 		resource != nullptr;
 		resource = next_item(resource)) {
 		if (resource->ID == id)
@@ -477,7 +471,7 @@ void write_screen(std::ostringstream &out, aciScreen *screen, int indent) {
 
 bool emit_acs_ir(const char *source, const char *output) {
 	LoadNativeAcsScreens(source, nullptr);
-	if (acsScrD == nullptr) {
+	if (vangers::legacy::screen_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ACS source: " << source << std::endl;
 		return false;
 	}
@@ -487,11 +481,11 @@ bool emit_acs_ir(const char *source, const char *output) {
 	json << "  \"dialect\": \"acs\",\n";
 	json << "  \"source\": " << json_string(source) << ",\n";
 	json << "  \"global_resources\": ";
-	write_resources(json, acsScrD->resources, 2);
+	write_resources(json, vangers::legacy::screen_dispatcher()->resources, 2);
 	json << ",\n";
 	json << "  \"screens\": [";
 	bool first = true;
-	for (auto *screen = static_cast<aciScreen *>(acsScrD->scrList->fPtr); screen != nullptr;
+	for (auto *screen = static_cast<aciScreen *>(vangers::legacy::screen_dispatcher()->scrList->fPtr); screen != nullptr;
 		screen = next_item(screen)) {
 		if (!first)
 			json << ",";
@@ -517,7 +511,7 @@ bool emit_acs_ir(const char *source, const char *output) {
 bool emit_iscreen_ir(const char *source, const char *output) {
 	InitScreenFonts();
 	LoadNativeIScreen(source, nullptr, false);
-	if (iScrDisp == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr) {
 		std::cerr << "failed to parse iScreen source: " << source << std::endl;
 		return false;
 	}
@@ -528,8 +522,8 @@ bool emit_iscreen_ir(const char *source, const char *output) {
 	json << "  \"source\": " << json_string(source) << ",\n";
 	json << "  \"screens\": [";
 	bool first = true;
-	int remaining_screens = iScrDisp->Size;
-	for (auto *screen = static_cast<iScreen *>(iScrDisp->first);
+	int remaining_screens = vangers::legacy::iscreen_dispatcher()->Size;
+	for (auto *screen = static_cast<iScreen *>(vangers::legacy::iscreen_dispatcher()->first);
 		screen != nullptr && remaining_screens > 0;
 		screen = next_item(screen), --remaining_screens) {
 		if (!first)
@@ -830,13 +824,13 @@ void write_iscreen_object(std::ostringstream &out, iScreenObject *object, const 
 void write_iscreen_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Native iScreen compatibility graph; do not edit by hand.\n";
-	out << "num_fonts = " << iNumFonts << "\n";
+	out << "num_fonts = " << vangers::legacy::num_fonts() << "\n";
 	out << "default_screen = ";
-	write_iscreen_string(out, iScrDisp->t_scrID);
+	write_iscreen_string(out, vangers::legacy::iscreen_dispatcher()->t_scrID);
 	out << "\n";
 
-	int remaining = iScrDisp->texts->Size;
-	for (auto *text = static_cast<iTextData *>(iScrDisp->texts->first);
+	int remaining = vangers::legacy::iscreen_dispatcher()->texts->Size;
+	for (auto *text = static_cast<iTextData *>(vangers::legacy::iscreen_dispatcher()->texts->first);
 		text != nullptr && remaining > 0;
 		text = next_item(text), --remaining) {
 		out << "\n[[texts]]\n";
@@ -849,8 +843,8 @@ void write_iscreen_toml(std::ostringstream &out, const char *source) {
 		out << "\n";
 	}
 
-	remaining = iScrDisp->Size;
-	for (auto *screen = static_cast<iScreen *>(iScrDisp->first); screen != nullptr && remaining > 0;
+	remaining = vangers::legacy::iscreen_dispatcher()->Size;
+	for (auto *screen = static_cast<iScreen *>(vangers::legacy::iscreen_dispatcher()->first); screen != nullptr && remaining > 0;
 		screen = next_item(screen), --remaining) {
 		out << "\n[[screens]]\n";
 		out << "id = " << screen->ID << "\n";
@@ -890,7 +884,7 @@ void write_iscreen_toml(std::ostringstream &out, const char *source) {
 bool emit_iscreen_toml(const char *source, const char *output) {
 	InitScreenFonts();
 	LoadNativeIScreen(source, nullptr, false);
-	if (iScrDisp == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr) {
 		std::cerr << "failed to parse iScreen source: " << source << std::endl;
 		return false;
 	}
@@ -909,7 +903,7 @@ bool emit_iscreen_toml(const char *source, const char *output) {
 bool emit_iscreen_lua(const char *source, const char *output) {
 	InitScreenFonts();
 	LoadNativeIScreen(source, nullptr, false);
-	if (iScrDisp == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher() == nullptr) {
 		std::cerr << "failed to parse iScreen source: " << source << std::endl;
 		return false;
 	}
@@ -1081,11 +1075,11 @@ void write_toml_int_array(std::ostringstream &out, const int *values, int count)
 void write_ml_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Do not edit by hand; regenerate after changing the legacy ML sources.\n\n";
-	out << "startup_time = " << aciML_D->startup_timer << "\n";
-	out << "shutdown_time = " << aciML_D->shutdown_timer << "\n";
+	out << "startup_time = " << vangers::legacy::ml_dispatcher()->startup_timer << "\n";
+	out << "shutdown_time = " << vangers::legacy::ml_dispatcher()->shutdown_timer << "\n";
 
-	int remaining_sets = aciML_D->ml_data_sets->Size;
-	for (auto *dataset = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->first);
+	int remaining_sets = vangers::legacy::ml_dispatcher()->ml_data_sets->Size;
+	for (auto *dataset = static_cast<aciML_DataSet *>(vangers::legacy::ml_dispatcher()->ml_data_sets->first);
 		dataset != nullptr && remaining_sets > 0;
 		dataset = next_item(dataset), --remaining_sets) {
 		out << "\n[[datasets]]\n";
@@ -1175,7 +1169,7 @@ void write_ml_toml(std::ostringstream &out, const char *source) {
 
 bool emit_ml_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aciML_D == nullptr) {
+	if (vangers::legacy::ml_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1195,7 +1189,7 @@ bool emit_ml_toml(const char *source, const char *output) {
 
 bool emit_ml_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aciML_D == nullptr) {
+	if (vangers::legacy::ml_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1238,8 +1232,8 @@ void write_prm_toml(std::ostringstream &out, const char *source) {
 	out << "# Mech params: [energy_shield, restoring_speed, mechanic_armor, velocity,"
 		<< " spiral_capacity, air_reserve].\n";
 
-	int remaining_items = aScrDisp->i_itemList->Size;
-	for (auto *item = static_cast<invItem *>(aScrDisp->i_itemList->first);
+	int remaining_items = vangers::legacy::act_int_dispatcher()->i_itemList->Size;
+	for (auto *item = static_cast<invItem *>(vangers::legacy::act_int_dispatcher()->i_itemList->first);
 		item != nullptr && remaining_items > 0;
 		item = next_item(item), --remaining_items) {
 		if (item->pData == nullptr) {
@@ -1257,8 +1251,8 @@ void write_prm_toml(std::ostringstream &out, const char *source) {
 		out << "]\n";
 	}
 
-	int remaining_mechs = aScrDisp->i_matrixList->Size;
-	for (auto *matrix = static_cast<invMatrix *>(aScrDisp->i_matrixList->first);
+	int remaining_mechs = vangers::legacy::act_int_dispatcher()->i_matrixList->Size;
+	for (auto *matrix = static_cast<invMatrix *>(vangers::legacy::act_int_dispatcher()->i_matrixList->first);
 		matrix != nullptr && remaining_mechs > 0;
 		matrix = next_item(matrix), --remaining_mechs) {
 		if (matrix->pData == nullptr) {
@@ -1279,7 +1273,7 @@ void write_prm_toml(std::ostringstream &out, const char *source) {
 
 bool emit_prm_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1299,7 +1293,7 @@ bool emit_prm_toml(const char *source, const char *output) {
 
 bool emit_prm_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1395,8 +1389,8 @@ void write_menu_body(
 }
 
 int find_menu_owner_item(const fncMenu *menu) {
-	int remaining = aScrDisp->itemList->Size;
-	for (auto *item = static_cast<invItem *>(aScrDisp->itemList->first);
+	int remaining = vangers::legacy::act_int_dispatcher()->itemList->Size;
+	for (auto *item = static_cast<invItem *>(vangers::legacy::act_int_dispatcher()->itemList->first);
 		item != nullptr && remaining > 0;
 		item = next_item(item), --remaining) {
 		if (item->menu == static_cast<const iListElement *>(menu)) {
@@ -1412,9 +1406,9 @@ void write_menus_toml(std::ostringstream &out, const char *source) {
 	out << "# Game menuList menus, iScreen i_menuList menus and the menus attached to\n";
 	out << "# iScreen item prototypes are emitted with their final pre-init fields.\n";
 
-	int remaining_menus = aScrDisp->menuList->Size;
+	int remaining_menus = vangers::legacy::act_int_dispatcher()->menuList->Size;
 	int index = 0;
-	for (auto *menu = static_cast<fncMenu *>(aScrDisp->menuList->first);
+	for (auto *menu = static_cast<fncMenu *>(vangers::legacy::act_int_dispatcher()->menuList->first);
 		menu != nullptr && remaining_menus > 0;
 		menu = next_item(menu), --remaining_menus) {
 		const bool item_menu = (menu->flags & FM_ITEM_MENU) != 0;
@@ -1423,18 +1417,18 @@ void write_menus_toml(std::ostringstream &out, const char *source) {
 		++index;
 	}
 
-	int remaining_iscreen_menus = aScrDisp->i_menuList->Size;
+	int remaining_iscreen_menus = vangers::legacy::act_int_dispatcher()->i_menuList->Size;
 	index = 0;
-	for (auto *menu = static_cast<fncMenu *>(aScrDisp->i_menuList->first);
+	for (auto *menu = static_cast<fncMenu *>(vangers::legacy::act_int_dispatcher()->i_menuList->first);
 		menu != nullptr && remaining_iscreen_menus > 0;
 		menu = next_item(menu), --remaining_iscreen_menus) {
 		write_menu_body(out, "iscreen_menus", index, menu, nullptr, -1);
 		++index;
 	}
 
-	int remaining_items = aScrDisp->i_itemList->Size;
+	int remaining_items = vangers::legacy::act_int_dispatcher()->i_itemList->Size;
 	index = 0;
-	for (auto *item = static_cast<invItem *>(aScrDisp->i_itemList->first);
+	for (auto *item = static_cast<invItem *>(vangers::legacy::act_int_dispatcher()->i_itemList->first);
 		item != nullptr && remaining_items > 0;
 		item = next_item(item), --remaining_items) {
 		if (item->menu == nullptr) {
@@ -1448,7 +1442,7 @@ void write_menus_toml(std::ostringstream &out, const char *source) {
 
 bool emit_menus_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1468,7 +1462,7 @@ bool emit_menus_toml(const char *source, const char *output) {
 
 bool emit_menus_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1497,8 +1491,8 @@ void write_bitmap_menus_toml(std::ostringstream &out, const char *source) {
 	out << "# Only the static aciBitmapMenu/aciBitmapMenuItem fields are emitted; BML\n";
 	out << "# size/state data and the camera option states stay runtime state.\n";
 
-	int remaining_menus = aScrDisp->b_menuList->Size;
-	for (auto *menu = static_cast<aciBitmapMenu *>(aScrDisp->b_menuList->first);
+	int remaining_menus = vangers::legacy::act_int_dispatcher()->b_menuList->Size;
+	for (auto *menu = static_cast<aciBitmapMenu *>(vangers::legacy::act_int_dispatcher()->b_menuList->first);
 		menu != nullptr && remaining_menus > 0;
 		menu = next_item(menu), --remaining_menus) {
 		out << "\n[[bitmap_menus]]\n";
@@ -1525,7 +1519,7 @@ void write_bitmap_menus_toml(std::ostringstream &out, const char *source) {
 
 bool emit_bitmap_menus_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1545,7 +1539,7 @@ bool emit_bitmap_menus_toml(const char *source, const char *output) {
 
 bool emit_bitmap_menus_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1610,8 +1604,8 @@ void write_locations_toml(std::ostringstream &out, const char *source) {
 	out << "# emitted; resolved object pointers, loaded shutter pixels and map data stay\n";
 	out << "# runtime state.\n";
 
-	int remaining_locations = aScrDisp->locationList->Size;
-	for (auto *location = static_cast<aciLocationInfo *>(aScrDisp->locationList->first);
+	int remaining_locations = vangers::legacy::act_int_dispatcher()->locationList->Size;
+	for (auto *location = static_cast<aciLocationInfo *>(vangers::legacy::act_int_dispatcher()->locationList->first);
 		location != nullptr && remaining_locations > 0;
 		location = next_item(location), --remaining_locations) {
 		out << "\n[[locations]]\n";
@@ -1716,7 +1710,7 @@ void write_locations_toml(std::ostringstream &out, const char *source) {
 
 bool emit_locations_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1736,7 +1730,7 @@ bool emit_locations_toml(const char *source, const char *output) {
 
 bool emit_locations_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1763,8 +1757,8 @@ void write_indicators_toml(std::ostringstream &out, const char *source) {
 	out << "# Do not edit by hand; regenerate after changing the legacy indicator sources.\n";
 	out << "# Only the static aIndData fields are emitted; values stay runtime state.\n";
 
-	int remaining = aScrDisp->indList->Size;
-	for (auto *indicator = static_cast<aIndData *>(aScrDisp->indList->first);
+	int remaining = vangers::legacy::act_int_dispatcher()->indList->Size;
+	for (auto *indicator = static_cast<aIndData *>(vangers::legacy::act_int_dispatcher()->indList->first);
 		indicator != nullptr && remaining > 0;
 		indicator = next_item(indicator), --remaining) {
 		out << "\n[[indicators]]\n";
@@ -1786,7 +1780,7 @@ void write_indicators_toml(std::ostringstream &out, const char *source) {
 
 bool emit_indicators_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1806,7 +1800,7 @@ bool emit_indicators_toml(const char *source, const char *output) {
 
 bool emit_indicators_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1857,15 +1851,15 @@ void write_counters_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Do not edit by hand; regenerate after changing the legacy counter sources.\n";
 	out << "# Only the static CounterPanel fields are emitted; values stay runtime state.\n";
-	write_counter_list(out, "int", aScrDisp->intCounters);
-	write_counter_list(out, "inf", aScrDisp->infCounters);
-	write_counter_list(out, "inv", aScrDisp->invCounters);
-	write_counter_list(out, "i", aScrDisp->i_Counters);
+	write_counter_list(out, "int", vangers::legacy::act_int_dispatcher()->intCounters);
+	write_counter_list(out, "inf", vangers::legacy::act_int_dispatcher()->infCounters);
+	write_counter_list(out, "inv", vangers::legacy::act_int_dispatcher()->invCounters);
+	write_counter_list(out, "i", vangers::legacy::act_int_dispatcher()->i_Counters);
 }
 
 bool emit_counters_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1885,7 +1879,7 @@ bool emit_counters_toml(const char *source, const char *output) {
 
 bool emit_counters_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -1972,14 +1966,14 @@ bool write_buttons_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Do not edit by hand; regenerate after changing the legacy HUD button sources.\n";
 	out << "# Only the static aButton fields and the BML frame header are emitted.\n";
-	return write_button_list(out, "int", aScrDisp->intButtons) &&
-		   write_button_list(out, "inv", aScrDisp->invButtons) &&
-		   write_button_list(out, "inf", aScrDisp->infButtons);
+	return write_button_list(out, "int", vangers::legacy::act_int_dispatcher()->intButtons) &&
+		   write_button_list(out, "inv", vangers::legacy::act_int_dispatcher()->invButtons) &&
+		   write_button_list(out, "inf", vangers::legacy::act_int_dispatcher()->infButtons);
 }
 
 bool emit_buttons_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2001,7 +1995,7 @@ bool emit_buttons_toml(const char *source, const char *output) {
 
 bool emit_buttons_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2058,20 +2052,20 @@ void write_panels_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Do not edit by hand; regenerate after changing the legacy InfoPanel sources.\n";
 	out << "# Only the static InfoPanel fields are emitted; rows stay runtime state.\n";
-	if (aScrDisp->iP != nullptr) {
-		write_panel(out, "main", aScrDisp->iP);
+	if (vangers::legacy::act_int_dispatcher()->iP != nullptr) {
+		write_panel(out, "main", vangers::legacy::act_int_dispatcher()->iP);
 	}
-	int remaining = aScrDisp->infoPanels->Size;
-	for (auto *panel = static_cast<InfoPanel *>(aScrDisp->infoPanels->first);
+	int remaining = vangers::legacy::act_int_dispatcher()->infoPanels->Size;
+	for (auto *panel = static_cast<InfoPanel *>(vangers::legacy::act_int_dispatcher()->infoPanels->first);
 		panel != nullptr && remaining > 0;
 		panel = next_item(panel), --remaining) {
 		write_panel(out, "info", panel);
 	}
-	if (aScrDisp->iscr_iP != nullptr) {
-		write_panel(out, "iscr_main", aScrDisp->iscr_iP);
+	if (vangers::legacy::act_int_dispatcher()->iscr_iP != nullptr) {
+		write_panel(out, "iscr_main", vangers::legacy::act_int_dispatcher()->iscr_iP);
 	}
-	int remaining_iscreen = aScrDisp->i_infoPanels->Size;
-	for (auto *panel = static_cast<InfoPanel *>(aScrDisp->i_infoPanels->first);
+	int remaining_iscreen = vangers::legacy::act_int_dispatcher()->i_infoPanels->Size;
+	for (auto *panel = static_cast<InfoPanel *>(vangers::legacy::act_int_dispatcher()->i_infoPanels->first);
 		panel != nullptr && remaining_iscreen > 0;
 		panel = next_item(panel), --remaining_iscreen) {
 		write_panel(out, "iscreen", panel);
@@ -2080,7 +2074,7 @@ void write_panels_toml(std::ostringstream &out, const char *source) {
 
 bool emit_panels_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2100,7 +2094,7 @@ bool emit_panels_toml(const char *source, const char *output) {
 
 bool emit_panels_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2187,17 +2181,17 @@ void write_matrices_toml(std::ostringstream &out, const char *source) {
 	out << "# Do not edit by hand; regenerate after changing the legacy matrix sources.\n";
 	out << "# Only the static invMatrix fields and cell data are emitted; items stay runtime "
 		   "state.\n";
-	int remaining = aScrDisp->matrixList->Size;
+	int remaining = vangers::legacy::act_int_dispatcher()->matrixList->Size;
 	int index = 0;
-	for (auto *matrix = static_cast<invMatrix *>(aScrDisp->matrixList->first);
+	for (auto *matrix = static_cast<invMatrix *>(vangers::legacy::act_int_dispatcher()->matrixList->first);
 		matrix != nullptr && remaining > 0;
 		matrix = next_item(matrix), --remaining) {
 		write_matrix(out, "matrix", index, matrix);
 		++index;
 	}
-	remaining = aScrDisp->i_matrixList->Size;
+	remaining = vangers::legacy::act_int_dispatcher()->i_matrixList->Size;
 	index = 0;
-	for (auto *matrix = static_cast<invMatrix *>(aScrDisp->i_matrixList->first);
+	for (auto *matrix = static_cast<invMatrix *>(vangers::legacy::act_int_dispatcher()->i_matrixList->first);
 		matrix != nullptr && remaining > 0;
 		matrix = next_item(matrix), --remaining) {
 		write_matrix(out, "imatrix", index, matrix);
@@ -2207,7 +2201,7 @@ void write_matrices_toml(std::ostringstream &out, const char *source) {
 
 bool emit_matrices_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2227,7 +2221,7 @@ bool emit_matrices_toml(const char *source, const char *output) {
 
 bool emit_matrices_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2314,17 +2308,17 @@ void write_items_toml(std::ostringstream &out, const char *source) {
 	out << "# Generated from " << source << " by vangers_ui_content_ir.\n";
 	out << "# Do not edit by hand; regenerate after changing the legacy item sources.\n";
 	out << "# Only the static invItem prototype fields are emitted; runtime item state is not.\n";
-	int remaining = aScrDisp->itemList->Size;
+	int remaining = vangers::legacy::act_int_dispatcher()->itemList->Size;
 	int index = 0;
-	for (auto *item = static_cast<invItem *>(aScrDisp->itemList->first);
+	for (auto *item = static_cast<invItem *>(vangers::legacy::act_int_dispatcher()->itemList->first);
 		item != nullptr && remaining > 0;
 		item = next_item(item), --remaining) {
 		write_item(out, "item", index, item);
 		++index;
 	}
-	remaining = aScrDisp->i_itemList->Size;
+	remaining = vangers::legacy::act_int_dispatcher()->i_itemList->Size;
 	index = 0;
-	for (auto *item = static_cast<invItem *>(aScrDisp->i_itemList->first);
+	for (auto *item = static_cast<invItem *>(vangers::legacy::act_int_dispatcher()->i_itemList->first);
 		item != nullptr && remaining > 0;
 		item = next_item(item), --remaining) {
 		write_item(out, "iitem", index, item);
@@ -2334,7 +2328,7 @@ void write_items_toml(std::ostringstream &out, const char *source) {
 
 bool emit_items_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2354,7 +2348,7 @@ bool emit_items_toml(const char *source, const char *output) {
 
 bool emit_items_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2402,27 +2396,27 @@ void write_world_toml(std::ostringstream &out, const char *source) {
 	out << "# Do not edit by hand; regenerate after changing the legacy world sources.\n";
 	out << "# Only the static world map, map names and world node fields are emitted.\n";
 	out << "\n[[world_maps]]\n";
-	out << "cell_size = " << aCellSize << "\n";
-	out << "i_cell_size = " << iCellSize << "\n";
-	out << "cur_ibs = " << aScrDisp->curIbsID << "\n";
+	out << "cell_size = " << vangers::legacy::cell_size() << "\n";
+	out << "i_cell_size = " << vangers::legacy::iscreen_cell_size() << "\n";
+	out << "cur_ibs = " << vangers::legacy::act_int_dispatcher()->curIbsID << "\n";
 	out << "map_names = [";
 	for (int index = 0; index < MAX_NUM_MAP; ++index) {
 		if (index != 0) {
 			out << ", ";
 		}
-		out << json_string(aScrDisp->map_names[index] != nullptr ? aScrDisp->map_names[index] : "");
+		out << json_string(vangers::legacy::act_int_dispatcher()->map_names[index] != nullptr ? vangers::legacy::act_int_dispatcher()->map_names[index] : "");
 	}
 	out << "]\n";
-	out << "size_x = " << aScrDisp->wMap->SizeX << "\n";
-	out << "size_y = " << aScrDisp->wMap->SizeY << "\n";
-	out << "flags = " << aScrDisp->wMap->flags << "\n";
+	out << "size_x = " << vangers::legacy::act_int_dispatcher()->wMap->SizeX << "\n";
+	out << "size_y = " << vangers::legacy::act_int_dispatcher()->wMap->SizeY << "\n";
+	out << "flags = " << vangers::legacy::act_int_dispatcher()->wMap->flags << "\n";
 	out << "shape_files = [";
 	for (int index = 0; index < AS_NUM_WORLD_SHAPES; ++index) {
 		if (index != 0) {
 			out << ", ";
 		}
 		out << json_string(
-			aScrDisp->wMap->shape_files[index] != nullptr ? aScrDisp->wMap->shape_files[index] : ""
+			vangers::legacy::act_int_dispatcher()->wMap->shape_files[index] != nullptr ? vangers::legacy::act_int_dispatcher()->wMap->shape_files[index] : ""
 		);
 	}
 	out << "]\n";
@@ -2431,7 +2425,7 @@ void write_world_toml(std::ostringstream &out, const char *source) {
 		if (index != 0) {
 			out << ", ";
 		}
-		out << aScrDisp->wMap->ShapeOffsX[index];
+		out << vangers::legacy::act_int_dispatcher()->wMap->ShapeOffsX[index];
 	}
 	out << "]\n";
 	out << "shape_offs_y = [";
@@ -2439,12 +2433,12 @@ void write_world_toml(std::ostringstream &out, const char *source) {
 		if (index != 0) {
 			out << ", ";
 		}
-		out << aScrDisp->wMap->ShapeOffsY[index];
+		out << vangers::legacy::act_int_dispatcher()->wMap->ShapeOffsY[index];
 	}
 	out << "]\n";
-	int remaining = aScrDisp->wMap->world_list->Size;
+	int remaining = vangers::legacy::act_int_dispatcher()->wMap->world_list->Size;
 	int index = 0;
-	for (auto *world = static_cast<aciWorldInfo *>(aScrDisp->wMap->world_list->first);
+	for (auto *world = static_cast<aciWorldInfo *>(vangers::legacy::act_int_dispatcher()->wMap->world_list->first);
 		world != nullptr && remaining > 0;
 		world = next_item(world), --remaining) {
 		write_world_data(out, index, world);
@@ -2454,7 +2448,7 @@ void write_world_toml(std::ostringstream &out, const char *source) {
 
 bool emit_world_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr || aScrDisp->wMap == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->wMap == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2474,7 +2468,7 @@ bool emit_world_toml(const char *source, const char *output) {
 
 bool emit_world_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr || aScrDisp->wMap == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->wMap == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2501,8 +2495,8 @@ void write_surfaces_toml(std::ostringstream &out, const char *source) {
 	out << "# Do not edit by hand; regenerate after changing the legacy surface sources.\n";
 	out << "# Only the static BML/IBS objects and color-scheme bytes are emitted.\n";
 
-	int remaining = aScrDisp->backList->Size;
-	for (auto *back = static_cast<bmlObject *>(aScrDisp->backList->first);
+	int remaining = vangers::legacy::act_int_dispatcher()->backList->Size;
+	for (auto *back = static_cast<bmlObject *>(vangers::legacy::act_int_dispatcher()->backList->first);
 		back != nullptr && remaining > 0;
 		back = next_item(back), --remaining) {
 		out << "\n[[bml_objects]]\n";
@@ -2514,8 +2508,8 @@ void write_surfaces_toml(std::ostringstream &out, const char *source) {
 		}
 	}
 
-	remaining = aScrDisp->ibsList->Size;
-	for (auto *ibs = static_cast<ibsObject *>(aScrDisp->ibsList->first);
+	remaining = vangers::legacy::act_int_dispatcher()->ibsList->Size;
+	for (auto *ibs = static_cast<ibsObject *>(vangers::legacy::act_int_dispatcher()->ibsList->first);
 		ibs != nullptr && remaining > 0;
 		ibs = next_item(ibs), --remaining) {
 		out << "\n[[ibs_objects]]\n";
@@ -2539,23 +2533,23 @@ void write_surfaces_toml(std::ostringstream &out, const char *source) {
 	}
 
 	out << "\n[[color_scheme_meta]]\n";
-	out << "count = " << aciNumColSchemes << "\n";
-	out << "length = " << aciColSchemeLen << "\n";
-	for (int scheme = 0; scheme < aciNumColSchemes; ++scheme) {
+	out << "count = " << vangers::legacy::num_color_schemes() << "\n";
+	out << "length = " << vangers::legacy::color_scheme_len() << "\n";
+	for (int scheme = 0; scheme < vangers::legacy::num_color_schemes(); ++scheme) {
 		out << "\n[[color_schemes]]\n";
 		out << "index = " << scheme << "\n";
 		std::vector<int> colors;
-		colors.reserve(aciColSchemeLen);
-		for (int color = 0; color < aciColSchemeLen; ++color) {
-			colors.push_back(aciColorSchemes[scheme][color]);
+		colors.reserve(vangers::legacy::color_scheme_len());
+		for (int color = 0; color < vangers::legacy::color_scheme_len(); ++color) {
+			colors.push_back(vangers::legacy::color_schemes()[scheme][color]);
 		}
-		write_int_array(out, "colors", colors.data(), aciColSchemeLen);
+		write_int_array(out, "colors", colors.data(), vangers::legacy::color_scheme_len());
 	}
 }
 
 bool emit_surfaces_toml(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2575,7 +2569,7 @@ bool emit_surfaces_toml(const char *source, const char *output) {
 
 bool emit_surfaces_lua(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2599,7 +2593,7 @@ bool emit_surfaces_lua(const char *source, const char *output) {
 
 bool emit_ml_ir(const char *source, const char *output) {
 	LoadNativeActInt(source, nullptr);
-	if (aciML_D == nullptr) {
+	if (vangers::legacy::ml_dispatcher() == nullptr) {
 		std::cerr << "failed to parse ActInt source: " << source << std::endl;
 		return false;
 	}
@@ -2608,12 +2602,12 @@ bool emit_ml_ir(const char *source, const char *output) {
 	json << "{\n";
 	json << "  \"dialect\": \"ml\",\n";
 	json << "  \"source\": " << json_string(source) << ",\n";
-	json << "  \"startup_time\": " << aciML_D->startup_timer << ",\n";
-	json << "  \"shutdown_time\": " << aciML_D->shutdown_timer << ",\n";
+	json << "  \"startup_time\": " << vangers::legacy::ml_dispatcher()->startup_timer << ",\n";
+	json << "  \"shutdown_time\": " << vangers::legacy::ml_dispatcher()->shutdown_timer << ",\n";
 	json << "  \"datasets\": [";
 	bool first = true;
-	int remaining_sets = aciML_D->ml_data_sets->Size;
-	for (auto *dataset = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->first);
+	int remaining_sets = vangers::legacy::ml_dispatcher()->ml_data_sets->Size;
+	for (auto *dataset = static_cast<aciML_DataSet *>(vangers::legacy::ml_dispatcher()->ml_data_sets->first);
 		dataset != nullptr && remaining_sets > 0;
 		dataset = next_item(dataset), --remaining_sets) {
 		if (!first)

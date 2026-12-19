@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_location_source.h"
 
 #include <toml.hpp>
@@ -19,7 +20,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -398,7 +398,7 @@ aciLocationInfo *BuildLocation(const LocationSource &source) {
 }
 
 bool CreateLocations(const std::vector<LocationSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->locationList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->locationList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	std::set<int> ids;
@@ -406,7 +406,7 @@ bool CreateLocations(const std::vector<LocationSource> &sources, std::string *er
 		if (!ids.insert(source.id).second) {
 			return Fail(error, "location id is duplicated: " + std::to_string(source.id));
 		}
-		aScrDisp->locationList->connect(BuildLocation(source));
+		vangers::legacy::act_int_dispatcher()->locationList->connect(BuildLocation(source));
 	}
 	g_locations_parity_report = "ok";
 	g_source_locations_active = true;
@@ -416,7 +416,7 @@ bool CreateLocations(const std::vector<LocationSource> &sources, std::string *er
 } // namespace
 
 bool LoadSourceActIntLocations(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

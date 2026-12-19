@@ -1,3 +1,4 @@
+#include "../src/legacy/legacy_state.h"
 #include "../src/global.h"
 
 #ifdef _NT
@@ -31,7 +32,6 @@ extern int shape_x, shape_y;
 extern int MLstatus;
 extern int MLprocess;
 extern int DirectLog;
-extern int ViewX, ViewY;
 extern const char *VLCsign[4];
 extern const char *VLfilenames[];
 
@@ -1130,8 +1130,8 @@ void VLshow(void) {
 void BaseValoc::show(void) {
 	const int D = 3;
 
-	int xd = getDistX(x, ViewX);
-	int yd = getDistY(y, ViewY);
+	int xd = getDistX(x, vangers::legacy::camera().view_x);
+	int yd = getDistY(y, vangers::legacy::camera().view_y);
 	if (abs(xd) < curGMap->xside - D && abs(yd) < curGMap->yside - D)
 		XGR_Rectangle(
 			curGMap->xc + xd - D, curGMap->yc + yd - D, 2 * D + 1, 2 * D + 1, COL1, COL1, XGR_FILLED
@@ -1307,18 +1307,18 @@ void ClipboardOperation(int slot, int save, int render) {
 
 	ClipFname[6] = '0' + slot;
 	if (save) {
-		ClipboardCX[slot] = ViewX;
-		ClipboardCY[slot] = ViewY;
-		int xl = XCYCL(ViewX - xside);
-		int xr = XCYCL(ViewX + xside);
+		ClipboardCX[slot] = vangers::legacy::camera().view_x;
+		ClipboardCY[slot] = vangers::legacy::camera().view_y;
+		int xl = XCYCL(vangers::legacy::camera().view_x - xside);
+		int xr = XCYCL(vangers::legacy::camera().view_x + xside);
 		XStream ff(GetTargetName(ClipFname), XS_OUT);
 		if (xr > xl)
-			for (y = YCYCL(ViewY - yside); y != YCYCL(ViewY + yside); y = YCYCL(y + 1)) {
+			for (y = YCYCL(vangers::legacy::camera().view_y - yside); y != YCYCL(vangers::legacy::camera().view_y + yside); y = YCYCL(y + 1)) {
 				ff.write(lt[y] + xl, xr - xl + 1);
 				ff.write(lt[y] + xl + H_SIZE, xr - xl + 1);
 			}
 		else
-			for (y = YCYCL(ViewY - yside); y != YCYCL(ViewY + yside); y = YCYCL(y + 1)) {
+			for (y = YCYCL(vangers::legacy::camera().view_y - yside); y != YCYCL(vangers::legacy::camera().view_y + yside); y = YCYCL(y + 1)) {
 				ff.write(lt[y] + xl, H_SIZE - xl + 1);
 				ff.write(lt[y] + xl + H_SIZE, H_SIZE - xl + 1);
 				ff.write(lt[y], xr + 1);
@@ -1339,11 +1339,11 @@ void ClipboardOperation(int slot, int save, int render) {
 			return;
 		curGMap->gotoxy(ClipboardCX[slot], ClipboardCY[slot]);
 		curGMap->draw();
-		int xl = XCYCL(ViewX - xside);
-		int xr = XCYCL(ViewX + xside);
+		int xl = XCYCL(vangers::legacy::camera().view_x - xside);
+		int xr = XCYCL(vangers::legacy::camera().view_x + xside);
 		XStream ff(GetTargetName(ClipFname), XS_IN);
 		if (xr > xl)
-			for (y = YCYCL(ViewY - yside); y != YCYCL(ViewY + yside); y = YCYCL(y + 1)) {
+			for (y = YCYCL(vangers::legacy::camera().view_y - yside); y != YCYCL(vangers::legacy::camera().view_y + yside); y = YCYCL(y + 1)) {
 				ff.read(lt[y] + xl, xr - xl + 1);
 				ff.read(lt[y] + xl + H_SIZE, xr - xl + 1);
 				if (render)
@@ -1351,7 +1351,7 @@ void ClipboardOperation(int slot, int save, int render) {
 				vMap->changedT[y] = 1;
 			}
 		else
-			for (y = YCYCL(ViewY - yside); y != YCYCL(ViewY + yside); y = YCYCL(y + 1)) {
+			for (y = YCYCL(vangers::legacy::camera().view_y - yside); y != YCYCL(vangers::legacy::camera().view_y + yside); y = YCYCL(y + 1)) {
 				ff.read(lt[y] + xl, H_SIZE - xl + 1);
 				ff.read(lt[y] + xl + H_SIZE, H_SIZE - xl + 1);
 				ff.read(lt[y], xr + 1);

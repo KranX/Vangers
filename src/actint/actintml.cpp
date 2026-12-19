@@ -1,5 +1,6 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
+#include "../legacy/legacy_state.h"
 #include "../global.h"
 
 #include "../iscreen/hfont.h"
@@ -20,8 +21,6 @@
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
-extern int iMouseX;
-extern int iMouseY;
 
 extern int iTheEND;
 extern int aciEndSpeech;
@@ -29,7 +28,6 @@ extern int aciBreathFlag;
 
 extern int ActiveTerrain[];
 
-extern actIntDispatcher *aScrDisp;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
@@ -89,8 +87,6 @@ void iSoundQuant(int value = 0);
 #define AML_MIN_SHUTDOWN_TIMER 10
 #define AML_SHUTDOWN_DELTA 3
 
-aciML_Dispatcher *aciML_D;
-
 int aciML_ToolzerON = 0;
 int aciML_ToolzerRadius = 0;
 
@@ -102,29 +98,29 @@ const char *aciML_logFileName = "iml_wr.log";
 #endif
 
 void aciML_KeyTrap(int key, int mode) {
-	aciML_D->key_trap(key, mode);
+	vangers::legacy::ml_dispatcher()->key_trap(key, mode);
 }
 
 aciML_Event *aciML_GetEvent(int key, int mode) {
-	return aciML_D->getEvent(key, mode);
+	return vangers::legacy::ml_dispatcher()->getEvent(key, mode);
 }
 
 void aciML_Pause(void) {
 	PauseIMLall();
-	aciML_D->flags |= AML_PAUSE;
+	vangers::legacy::ml_dispatcher()->flags |= AML_PAUSE;
 }
 
 void aciML_Resume(void) {
 	ResumeIMLall();
-	aciML_D->flags &= ~AML_PAUSE;
+	vangers::legacy::ml_dispatcher()->flags &= ~AML_PAUSE;
 }
 
 int isEventActive(int key, int mode) {
-	return aciML_D->isEventActive(key, mode);
+	return vangers::legacy::ml_dispatcher()->isEventActive(key, mode);
 }
 
 int isChannelActive(int ch) {
-	return aciML_D->check_channel_events(ch);
+	return vangers::legacy::ml_dispatcher()->check_channel_events(ch);
 }
 
 void dg_SendEvent(int code) {
@@ -161,7 +157,7 @@ void dg_SendEvent(int code) {
 		break;
 	case AML_LAMPASSO_THEEND:
 		iShopForcedExit();
-		GameOverID = GAME_OVER_LAMPASSO;
+		vangers::legacy::game_over_id() = GAME_OVER_LAMPASSO;
 		iTheEND = 1;
 		break;
 	case AML_KICK_OUT_FROM_ESCAVE:
@@ -198,15 +194,15 @@ void aciML_Invert(int id, int phase) {
 }
 
 int aciML_DropEvents(int channel, int pr) {
-	return aciML_D->drop_channel_events(channel, pr);
+	return vangers::legacy::ml_dispatcher()->drop_channel_events(channel, pr);
 }
 
 void aciML_SendEvent(int cd, int d0, int d1) {
-	aciML_D->send_event(cd, d0, d1);
+	vangers::legacy::ml_dispatcher()->send_event(cd, d0, d1);
 }
 
 void SetFlushIML(int x, int y, int sx, int sy) {
-	aciML_D->add_flush(x, y, sx, sy);
+	vangers::legacy::ml_dispatcher()->add_flush(x, y, sx, sy);
 }
 
 aciML_Event::aciML_Event(void) {
@@ -602,9 +598,9 @@ void aciML_Dispatcher::key_trap(int k, int mode) {
 		p->key_trap(k, mode);
 		p = (aciML_Data *)p->prev;
 	}
-	if (!iScreenOffs && mode == AML_KEY &&
+	if (!vangers::legacy::screen_offs() && mode == AML_KEY &&
 		(k == iMOUSE_LEFT_PRESS_CODE || k == iMOUSE_RIGHT_PRESS_CODE)) {
-		curDataSet->items_keytrap(iMouseX, iMouseY);
+		curDataSet->items_keytrap(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 	}
 }
 
@@ -612,7 +608,7 @@ int aciML_Data::key_trap(int key, int mode) {
 	int ch_id = 0, locked = isLockedIML(ID), ev_flag = 1;
 	aciML_Event *ev;
 	if (mode == AML_KEY && (key == -1 || key == -2)) {
-		if (!check_xy(iMouseX + iScreenOffs, iMouseY))
+		if (!check_xy(vangers::legacy::mouse_x() + vangers::legacy::screen_offs(), vangers::legacy::mouse_y()))
 			return ch_id;
 	}
 	switch (mode) {
@@ -848,9 +844,9 @@ void aciML_Dispatcher::quant(void) {
 		if (flags & AML_SHUTDOWN_MODE) {
 			key_trap(timer, AML_SHUTDOWN);
 		} else {
-			if (!iScreenOffs && aciML_ToolzerON) {
-				ToolzerQuant(iMouseX, iMouseY);
-				aScrDisp->aml_check_redraw(iMouseX, iMouseY);
+			if (!vangers::legacy::screen_offs() && aciML_ToolzerON) {
+				ToolzerQuant(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
+				vangers::legacy::act_int_dispatcher()->aml_check_redraw(vangers::legacy::mouse_x(), vangers::legacy::mouse_y());
 			}
 		}
 	}

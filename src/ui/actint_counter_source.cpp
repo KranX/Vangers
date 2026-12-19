@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_counter_source.h"
 
 #include <toml.hpp>
@@ -17,7 +18,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -146,15 +146,15 @@ bool BuildCounterSource(
 
 iList *CounterList(const std::string &name) {
 	if (name == "int") {
-		return aScrDisp->intCounters;
+		return vangers::legacy::act_int_dispatcher()->intCounters;
 	}
 	if (name == "inf") {
-		return aScrDisp->infCounters;
+		return vangers::legacy::act_int_dispatcher()->infCounters;
 	}
 	if (name == "i") {
-		return aScrDisp->i_Counters;
+		return vangers::legacy::act_int_dispatcher()->i_Counters;
 	}
-	return aScrDisp->invCounters;
+	return vangers::legacy::act_int_dispatcher()->invCounters;
 }
 
 CounterPanel *BuildCounter(const CounterSource &source) {
@@ -178,7 +178,7 @@ CounterPanel *BuildCounter(const CounterSource &source) {
 }
 
 bool CreateCounters(const std::vector<CounterSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	std::set<std::pair<std::string, int>> keys;
@@ -199,7 +199,7 @@ bool CreateCounters(const std::vector<CounterSource> &sources, std::string *erro
 } // namespace
 
 bool LoadSourceActIntCounters(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

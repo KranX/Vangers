@@ -9,9 +9,7 @@
 #define FLUSH_DELTA 48
 
 /* ----------------------------- EXTERN SECTION ---------------------------- */
-extern int idOS;
 extern int aciML_ToolzerRadius;
-extern int uvsCurrentWorldUnable;
 /* --------------------------- PROTOTYPE SECTION --------------------------- */
 void MLverify(XStream &ff);
 
@@ -1070,7 +1068,7 @@ static void deltaZone(int x, int y, int rad, int smth, int dh, int smode, int eq
 
 void ToolzerQuant(int x, int y) {
 	y += 16;
-	int period = !uvsCurrentWorldUnable ? aciGetCurCycle() : 3;
+	int period = !vangers::legacy::current_world_unable() ? aciGetCurCycle() : 3;
 	if (getWID() == 3)
 		period = 3;
 	switch (period) {

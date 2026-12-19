@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_prm_source.h"
 
 #include <toml.hpp>
@@ -16,7 +17,6 @@
 #include <string_view>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -175,11 +175,11 @@ bool ApplyParameters(
 	const std::vector<ParameterRecord> &mechs,
 	std::string *error
 ) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	for (const ParameterRecord &record : items) {
-		invItem *item = aScrDisp->get_iitem(record.key);
+		invItem *item = vangers::legacy::act_int_dispatcher()->get_iitem(record.key);
 		if (item == nullptr) {
 			return Fail(
 				error, "source item " + std::to_string(record.key) + " does not exist in ActInt"
@@ -188,7 +188,7 @@ bool ApplyParameters(
 		ApplyItem(item, record);
 	}
 	for (const ParameterRecord &record : mechs) {
-		invMatrix *matrix = aScrDisp->get_imatrix(record.key);
+		invMatrix *matrix = vangers::legacy::act_int_dispatcher()->get_imatrix(record.key);
 		if (matrix == nullptr) {
 			return Fail(
 				error, "source matrix " + std::to_string(record.key) + " does not exist in ActInt"
@@ -204,7 +204,7 @@ bool ApplyParameters(
 } // namespace
 
 bool LoadSourceActIntParameters(std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string path = LayoutSourceRoot() + "/data/actint/parameters.lua";

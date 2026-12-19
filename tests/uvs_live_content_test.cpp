@@ -96,11 +96,18 @@ vangers::uvs::LiveItemDefinition Definition(
 
 } // namespace
 
-uvsItemType **uvsItemTable = MakeTable(2);
-int MAX_ITEM_TYPE = 2;
-uvsMechosType **uvsMechosTable = MakeMechTable(4);
-int MAX_MECHOS_TYPE = 4;
-uvsWorld *WorldTable[WORLD_MAX] = {};
+namespace vangers::legacy {
+LegacyRuntime &runtime() {
+	static LegacyRuntime state;
+	return state;
+}
+} // namespace vangers::legacy
+
+uvsItemType **&uvsItemTable = vangers::legacy::item_table();
+int &MAX_ITEM_TYPE = vangers::legacy::max_item_type();
+uvsMechosType **&uvsMechosTable = vangers::legacy::mechos_table();
+int &MAX_MECHOS_TYPE = vangers::legacy::max_mechos_type();
+uvsWorld **WorldTable = vangers::legacy::world_table();
 
 // The real destructors live in univang.cpp, which this table-level test does
 // not link. The fake objects are intentionally leaked for the test process.
@@ -119,7 +126,7 @@ listElem *EscaveTail = nullptr;
 listElem *SpotTail = nullptr;
 listElem *TabuTaskTypeTail = nullptr;
 int MAX_TABUTASK = 0;
-int BaseWorldCount = 0;
+int &BaseWorldCount = vangers::legacy::base_world_count();
 
 bool uvsAppendWorld(uvsWorld *world) {
 	for (int index = 0; index < WORLD_MAX; ++index) {
@@ -181,6 +188,12 @@ int main() {
 	using vangers::uvs::LiveTabutaskOfferDefinition;
 	using vangers::uvs::LiveTownDefinition;
 	using vangers::uvs::LiveWorldDefinition;
+
+	uvsItemTable = MakeTable(2);
+	MAX_ITEM_TYPE = 2;
+	uvsMechosTable = MakeMechTable(4);
+	MAX_MECHOS_TYPE = 4;
+	BaseWorldCount = 0;
 
 	uvsItemTable[0] = MakeItem("BASE_GOODS", UVS_ITEM_STATUS::GOODS);
 	uvsItemTable[1] = MakeItem("BASE_WEAPON", UVS_ITEM_STATUS::WEAPON);

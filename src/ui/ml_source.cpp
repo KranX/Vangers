@@ -343,22 +343,22 @@ bool ReplaceDatasets(const TomlTable &root, std::string *error) {
 
 	// Parsing succeeded; replace the dataset graph as one step so a bad source
 	// file leaves the previous graph in place.
-	if (aciML_D == nullptr || aciML_D->ml_data_sets == nullptr) {
+	if (vangers::legacy::ml_dispatcher() == nullptr || vangers::legacy::ml_dispatcher()->ml_data_sets == nullptr) {
 		for (aciML_DataSet *dataset : datasets) {
 			delete dataset;
 		}
 		return Fail(error, "ActInt ML dispatcher is not initialized");
 	}
 	g_parity_report = "ok";
-	while (aciML_D->ml_data_sets->last != nullptr) {
-		auto *old = static_cast<aciML_DataSet *>(aciML_D->ml_data_sets->last);
-		aciML_D->ml_data_sets->dconnect(old);
+	while (vangers::legacy::ml_dispatcher()->ml_data_sets->last != nullptr) {
+		auto *old = static_cast<aciML_DataSet *>(vangers::legacy::ml_dispatcher()->ml_data_sets->last);
+		vangers::legacy::ml_dispatcher()->ml_data_sets->dconnect(old);
 		delete old;
 	}
-	aciML_D->startup_timer = *startup_time;
-	aciML_D->shutdown_timer = *shutdown_time;
+	vangers::legacy::ml_dispatcher()->startup_timer = *startup_time;
+	vangers::legacy::ml_dispatcher()->shutdown_timer = *shutdown_time;
 	for (aciML_DataSet *dataset : datasets) {
-		aciML_D->add_data_set(dataset);
+		vangers::legacy::ml_dispatcher()->add_data_set(dataset);
 	}
 	g_source_ml_active = true;
 	return true;
@@ -367,7 +367,7 @@ bool ReplaceDatasets(const TomlTable &root, std::string *error) {
 } // namespace
 
 bool LoadSourceMlDatasets(std::string *error) {
-	if (aciML_D == nullptr) {
+	if (vangers::legacy::ml_dispatcher() == nullptr) {
 		return Fail(error, "ActInt ML dispatcher is not initialized");
 	}
 	const std::string path = LayoutSourceRoot() + "/data/ml/escaves.lua";

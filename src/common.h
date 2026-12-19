@@ -66,7 +66,6 @@ extern const char *mapFName;
 #	include "legacy/legacy_state.h"
 #endif
 
-extern unsigned char *palbuf, *palbufA, *palbufC;
 
 
 inline unsigned RND(unsigned m) {

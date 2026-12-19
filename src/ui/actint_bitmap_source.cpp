@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_bitmap_source.h"
 
 #include <toml.hpp>
@@ -15,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -168,11 +168,11 @@ aciBitmapMenu *BuildMenu(const BitmapMenuSource &source) {
 }
 
 bool CreateMenus(const std::vector<BitmapMenuSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->b_menuList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->b_menuList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	for (const BitmapMenuSource &source : sources) {
-		aScrDisp->b_menuList->connect(BuildMenu(source));
+		vangers::legacy::act_int_dispatcher()->b_menuList->connect(BuildMenu(source));
 	}
 	g_bitmap_menus_parity_report = "ok";
 	g_source_bitmap_menus_active = true;
@@ -182,7 +182,7 @@ bool CreateMenus(const std::vector<BitmapMenuSource> &sources, std::string *erro
 } // namespace
 
 bool LoadSourceActIntBitmapMenus(bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string path =

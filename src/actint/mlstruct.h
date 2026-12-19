@@ -344,6 +344,4 @@ struct aciML_Dispatcher {
 	~aciML_Dispatcher(void);
 };
 
-extern aciML_Dispatcher *aciML_D;
-
 void aciML_SendEvent(int cd, int d0 = 0, int d1 = 0);

@@ -1,3 +1,4 @@
+#include "../legacy/legacy_state.h"
 #include "ui/actint_item_source.h"
 
 #include <toml.hpp>
@@ -17,7 +18,6 @@
 #include <utility>
 #include <vector>
 
-extern actIntDispatcher *aScrDisp;
 
 namespace vangers::ui {
 namespace {
@@ -202,9 +202,9 @@ bool BuildItemSource(
 
 iList *ItemList(const std::string &name) {
 	if (name == "item") {
-		return aScrDisp->itemList;
+		return vangers::legacy::act_int_dispatcher()->itemList;
 	}
-	return aScrDisp->i_itemList;
+	return vangers::legacy::act_int_dispatcher()->i_itemList;
 }
 
 invItem *BuildItem(const ItemSource &source) {
@@ -260,7 +260,7 @@ invItem *BuildItem(const ItemSource &source) {
 }
 
 bool CreateItems(const std::vector<ItemSource> &sources, std::string *error) {
-	if (aScrDisp == nullptr || aScrDisp->itemList == nullptr || aScrDisp->i_itemList == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr || vangers::legacy::act_int_dispatcher()->itemList == nullptr || vangers::legacy::act_int_dispatcher()->i_itemList == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	int game_index = 0;
@@ -270,10 +270,10 @@ bool CreateItems(const std::vector<ItemSource> &sources, std::string *error) {
 		iList *list = nullptr;
 		if (source.list == "item") {
 			expected = &game_index;
-			list = aScrDisp->itemList;
+			list = vangers::legacy::act_int_dispatcher()->itemList;
 		} else if (source.list == "iitem") {
 			expected = &iscreen_index;
-			list = aScrDisp->i_itemList;
+			list = vangers::legacy::act_int_dispatcher()->i_itemList;
 		} else {
 			return Fail(error, "invItem " + std::to_string(source.index) + " has an unknown list");
 		}
@@ -295,7 +295,7 @@ bool CreateItems(const std::vector<ItemSource> &sources, std::string *error) {
 } // namespace
 
 bool LoadSourceActIntItems(bool russian, bool low_res, std::string *error) {
-	if (aScrDisp == nullptr) {
+	if (vangers::legacy::act_int_dispatcher() == nullptr) {
 		return Fail(error, "ActInt dispatcher is not initialized");
 	}
 	const std::string variant = std::string(low_res ? "low_" : "high_") + (russian ? "ru" : "en");

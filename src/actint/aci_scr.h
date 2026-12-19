@@ -438,7 +438,6 @@ struct aciScreenDispatcher {
 	~aciScreenDispatcher(void);
 };
 
-extern aciScreenDispatcher *acsScrD;
 
 aciScreenResource *acsAllocResource(int type);
 void acsFreeResource(aciScreenResource *p);

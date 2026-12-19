@@ -7,15 +7,12 @@
 #include "actint/credits.h"
 #include "iscreen/iscreen.h"
 
-extern unsigned char *aciCurColorScheme;
 extern aciFont **aScrFonts32;
 #ifdef _ACI_BML_FONTS_
 extern aciFont **aScrFonts;
 #else
 extern iScreenFont **aScrFonts;
 #endif
-extern int aCellSize;
-extern unsigned char *aCellFrame;
 
 void swap_buf_col(int src, int dest, int sx, int sy, unsigned char *buf);
 void mem_putspr(
@@ -40,8 +37,8 @@ void DrawActIntButton(aButton *button) {
 }
 
 void DrawActIntCounter(CounterPanel *counter) {
-	int i, x, y, digits, ox, dx = aCellSize + 1, v = *counter->value_ptr, col,
-							 bcol = aciCurColorScheme[ACI_BACK_COL], col_sz = 0;
+	int i, x, y, digits, ox, dx = vangers::legacy::cell_size() + 1, v = *counter->value_ptr, col,
+							 bcol = vangers::legacy::cur_color_scheme()[ACI_BACK_COL], col_sz = 0;
 	char *ptr;
 	unsigned char *buf = NULL, *p = NULL;
 	iScreenObject *obj;
@@ -52,16 +49,16 @@ void DrawActIntCounter(CounterPanel *counter) {
 
 #ifdef _ACI_BML_FONTS_
 	if (counter->flags & CP_RANGE_FONT) {
-		col = aciCurColorScheme[FM_SELECT_START];
-		col_sz = aciCurColorScheme[FM_SELECT_SIZE];
+		col = vangers::legacy::cur_color_scheme()[FM_SELECT_START];
+		col_sz = vangers::legacy::cur_color_scheme()[FM_SELECT_SIZE];
 	} else {
-		col = (aciCurColorScheme[COUNTER_BORDER_COL] << 8) | aciCurColorScheme[COUNTER_COL];
+		col = (vangers::legacy::cur_color_scheme()[COUNTER_BORDER_COL] << 8) | vangers::legacy::cur_color_scheme()[COUNTER_COL];
 	}
 #else
-	col = aciCurColorScheme[COUNTER_COL];
+	col = vangers::legacy::cur_color_scheme()[COUNTER_COL];
 #endif
 
-	unsigned char *frm = aCellFrame;
+	unsigned char *frm = vangers::legacy::cell_frame();
 
 	counter->last_value = v;
 

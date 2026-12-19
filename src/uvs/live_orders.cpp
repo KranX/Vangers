@@ -59,7 +59,7 @@ void SetLiveCompassTarget(int x, int y) {
 	live_compass_target.Next = nullptr;
 	live_compass_target.Prev = nullptr;
 	live_compass_target.dFlag = 0;
-	CompasObj.CurrentTarget = &live_compass_target;
+	vangers::legacy::compas_object().CurrentTarget = &live_compass_target;
 }
 
 bool MovementAllowed(const uvsVanger *vanger, std::string *error) {
@@ -88,7 +88,7 @@ VangerUnit *FindLiveUnit(const uvsVanger *vanger) {
 	if (vanger == nullptr) {
 		return nullptr;
 	}
-	for (GeneralObject *object = ActD.Tail; object != nullptr; object = object->NextTypeList) {
+	for (GeneralObject *object = vangers::legacy::action_dispatcher().Tail; object != nullptr; object = object->NextTypeList) {
 		if (object->ID != ID_VANGER) {
 			continue;
 		}
@@ -124,7 +124,7 @@ bool UnitReady(VangerUnit *unit, std::string *error) {
 
 uvsWorld *FindWorld(std::string_view name) {
 	for (int index = 0; index < WORLD_MAX; ++index) {
-		uvsWorld *world = WorldTable[index];
+		uvsWorld *world = vangers::legacy::world_table()[index];
 		if (world != nullptr && world->name != nullptr && name == world->name) {
 			return world;
 		}
@@ -364,8 +364,8 @@ void LiveOrderController::RestoreAutopilot(Request &request) {
 		VangerUnit *unit = FindLiveUnit(request.vanger);
 		if (unit != nullptr && (unit->Status & SOBJ_ACTIVE)) {
 			unit->aiResolveFind.ClearResolve();
-			if (CompasObj.CurrentTarget == &live_compass_target) {
-				CompasObj.CurrentTarget = nullptr;
+			if (vangers::legacy::compas_object().CurrentTarget == &live_compass_target) {
+				vangers::legacy::compas_object().CurrentTarget = nullptr;
 			}
 			if (!request.autopilot_before) {
 				unit->Status &= ~SOBJ_AUTOMAT;
@@ -791,7 +791,7 @@ void LiveOrderController::Advance(const std::unordered_map<std::uint32_t, uvsVan
 
 		VangerUnit *unit = FindLiveUnit(vanger);
 		if (unit != nullptr && (unit->Status & SOBJ_ACTIVE) &&
-			(!(unit->Status & SOBJ_AUTOMAT) || CompasObj.CurrentTarget != &live_compass_target)) {
+			(!(unit->Status & SOBJ_AUTOMAT) || vangers::legacy::compas_object().CurrentTarget != &live_compass_target)) {
 			// The player cancelled autopilot or chose a different compass target.
 			RestoreAutopilot(request);
 			it = requests_.erase(it);

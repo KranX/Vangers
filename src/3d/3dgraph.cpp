@@ -23,24 +23,15 @@ double focus_flt = 512.;
 DBM A_g2s;
 DBM A_s2g;
 DBM A_g2sZ;
-int ViewX = 0, ViewY = 0, ViewZ = 512;
 Vector Refl(0, 0, NORMAL), Light(NORMAL, 0, NORMAL), View(0, 0, NORMAL);
 DBV CurrShadowDirection;
 double ModulatedNORMAL;
-int TurnAngle;
 int sinTurn = 0, cosTurn = (1 << 16);
 int sinTurnInv = 0, cosTurnInv = (1 << 16);
 double sinTurnFlt = 0, cosTurnFlt = 1;
 double sinTurnInvFlt = 0, cosTurnInvFlt = 1;
-int SlopeAngle;
-int ScreenCX;
-int ScreenCY;
 int TurnSecX;
 int TurnSecY;
-int ScaleMap = 256;
-int ScaleMapInv = 256;
-double ScaleMapFlt = 1.;
-double ScaleMapInvFlt = 1.;
 
 int CentrX = XGR_MAXX / 2;
 int CentrY = XGR_MAXY / 2;
@@ -315,8 +306,8 @@ void graph3d_init() {
 	VcutDown = XGR_MAXY ? XGR_MAXY : 480;
 
 #ifdef _MT_
-	ViewX = (XGR_MAXX ? XGR_MAXX : 640) / 2;
-	ViewY = (XGR_MAXY ? XGR_MAXY : 480) / 2;
+	vangers::legacy::camera().view_x = (XGR_MAXX ? XGR_MAXX : 640) / 2;
+	vangers::legacy::camera().view_y = (XGR_MAXY ? XGR_MAXY : 480) / 2;
 #endif
 
 #ifndef _SURMAP_
@@ -349,16 +340,16 @@ void calc_screen(int zoom_percent) {
 		//		  focus = (Xmax2*540)/180;
 		focus = 512;
 
-		ScreenCX = XGR_MAXX / 2;
-		ScreenCY = XGR_MAXY / 2;
+		vangers::legacy::camera().screen_cx = XGR_MAXX / 2;
+		vangers::legacy::camera().screen_cy = XGR_MAXY / 2;
 
-		UcutLeft = ScreenCX - Xmax2;
-		UcutRight = ScreenCX + Xmax2;
-		VcutUp = ScreenCY - Ymax2;
-		VcutDown = ScreenCY + Ymax2;
+		UcutLeft = vangers::legacy::camera().screen_cx - Xmax2;
+		UcutRight = vangers::legacy::camera().screen_cx + Xmax2;
+		VcutUp = vangers::legacy::camera().screen_cy - Ymax2;
+		VcutDown = vangers::legacy::camera().screen_cy + Ymax2;
 
-		calc_border(UcutLeft, UcutRight, ScreenCX, Xmax2, flush_x, flush_sx, XGR_MAXX);
-		calc_border(VcutUp, VcutDown, ScreenCY, Ymax2, flush_y, flush_sy, XGR_MAXY);
+		calc_border(UcutLeft, UcutRight, vangers::legacy::camera().screen_cx, Xmax2, flush_x, flush_sx, XGR_MAXX);
+		calc_border(VcutUp, VcutDown, vangers::legacy::camera().screen_cy, Ymax2, flush_y, flush_sy, XGR_MAXY);
 	}
 
 	focus_flt = focus;
@@ -366,7 +357,7 @@ void calc_screen(int zoom_percent) {
 #ifndef _SURMAP_
 	//	ViewX = XGR_MAXX/2;
 	//	ViewY = XGR_MAXY/2;
-	ViewZ = focus;
+	vangers::legacy::camera().view_z = focus;
 #endif
 }
 /*******************************************************************************

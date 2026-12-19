@@ -247,7 +247,7 @@ void Object::draw() {
 	// Put Shadow
 	if (draw_mode == NORMAL_DRAW_MODE) {
 		if (ID != ID_INSECT)
-			if (TurnAngle)
+			if (vangers::legacy::camera().turn_angle)
 				CastArbitraryShadow(
 					R_scr.x - draw_offset,
 					R_scr.y - draw_offset,
@@ -271,7 +271,7 @@ void Object::draw() {
 				dz = MIN_SHADOW_dZ;
 			if (dz > zmax)
 				dz = trace_shadow(R_curr.x, R_curr.y, R_curr.z);
-			double dzd = (double)dz * ScaleMapInvFlt;
+			double dzd = (double)dz * vangers::legacy::camera().scale_map_inv_flt;
 			int vx = -round(A_g2s[0] * dzd);
 			int vy = round(A_g2s[1] * dzd);
 			if (!vangers::legacy::depth_show())
@@ -421,7 +421,7 @@ void Object::pixel_draw() {
 
 #ifdef _ROAD_
 	if (vangers::legacy::depth_show()) {
-		double dz = (double)trace_shadow(R_curr.x, R_curr.y, R_curr.z) * ScaleMapInvFlt;
+		double dz = (double)trace_shadow(R_curr.x, R_curr.y, R_curr.z) * vangers::legacy::camera().scale_map_inv_flt;
 		int vx = -round(A_g2s[0] * dz);
 		int vy = round(A_g2s[1] * dz);
 		Draw3DPlane(
@@ -437,7 +437,7 @@ void Object::pixel_draw() {
 			R_scr.x - draw_offset, R_scr.y - draw_offset, draw_size, draw_shift, draw_buffer, 1, 0
 		);
 	} else {
-		double dz = (double)trace_shadow(R_curr.x, R_curr.y, R_curr.z) * ScaleMapInvFlt;
+		double dz = (double)trace_shadow(R_curr.x, R_curr.y, R_curr.z) * vangers::legacy::camera().scale_map_inv_flt;
 		int vx = -round(A_g2s[0] * dz);
 		int vy = round(A_g2s[1] * dz);
 		DrawLinear(
@@ -854,8 +854,8 @@ void putspr(int x, int y, int size, int shift, unsigned char *buffer, int image)
 	vbuf = XGR_VIDEOBUF + ny * XGR_MAXX + nx;
 	dbuf = buffer + ((((ny - y) << shift) + (nx - x)) << 1);
 
-	nx -= ScreenCX;
-	ny -= ScreenCY;
+	nx -= vangers::legacy::camera().screen_cx;
+	ny -= vangers::legacy::camera().screen_cy;
 
 	int delta, len;
 	int *ibuf;
@@ -1169,11 +1169,11 @@ void DrawLinear(int x, int y, int size, int shift, unsigned char *buffer, int im
 
 	draw_lt = vMap->lineT;
 
-	nx -= ScreenCX;
-	ny -= ScreenCY;
+	nx -= vangers::legacy::camera().screen_cx;
+	ny -= vangers::legacy::camera().screen_cy;
 
-	int tfx = (ViewX << 16) + (nx * cosTurnInv + ny * sinTurnInv) + (1 << 15);
-	int tfy = (ViewY << 16) + (-nx * sinTurnInv + ny * cosTurnInv) + (1 << 15);
+	int tfx = (vangers::legacy::camera().view_x << 16) + (nx * cosTurnInv + ny * sinTurnInv) + (1 << 15);
+	int tfy = (vangers::legacy::camera().view_y << 16) + (-nx * sinTurnInv + ny * cosTurnInv) + (1 << 15);
 
 	switch (image) {
 	case NORMAL_DRAW_MODE:
@@ -1277,12 +1277,12 @@ void Draw3DPlane(
 
 	draw_lt = vMap->lineT;
 
-	nx -= ScreenCX;
-	ny -= ScreenCY;
+	nx -= vangers::legacy::camera().screen_cx;
+	ny -= vangers::legacy::camera().screen_cy;
 	ny += y_offset;
 
-	int cx = ViewX << 16;
-	int cy = ViewY << 16;
+	int cx = vangers::legacy::camera().view_x << 16;
+	int cy = vangers::legacy::camera().view_y << 16;
 
 	double al = Ha * nx + Va * ny;
 	double bl = Hb * nx + Vb * ny;
@@ -1403,7 +1403,7 @@ void smart_putspr(
 	int XsizeS = ScaleXsize;
 	int YsizeS = ScaleXsize * YsizeB / XsizeB;
 	if (vangers::legacy::depth_show())
-		YsizeS = round(YsizeS * Cos(SlopeAngle));
+		YsizeS = round(YsizeS * Cos(vangers::legacy::camera().slope_angle));
 	int bKx, bKy;
 	int X = Xcenter - XsizeS / 2;
 	int Y = Ycenter - YsizeS / 2;
@@ -1451,16 +1451,16 @@ void smart_putspr(
 		return;
 	}
 
-	int x = X - ScreenCX;
-	int y = Y - ScreenCY;
+	int x = X - vangers::legacy::camera().screen_cx;
+	int y = Y - vangers::legacy::camera().screen_cy;
 
 	if (!vangers::legacy::depth_show()) {
 		draw_k_xscr_x = cosTurnInv;
 		draw_k_xscr_y = -sinTurnInv;
 		int k_yscr_x = sinTurnInv;
 		int k_yscr_y = cosTurnInv;
-		int tfx = (ViewX << 16) + (x * cosTurnInv + y * sinTurnInv) + (1 << 15);
-		int tfy = (ViewY << 16) + (-x * sinTurnInv + y * cosTurnInv) + (1 << 15);
+		int tfx = (vangers::legacy::camera().view_x << 16) + (x * cosTurnInv + y * sinTurnInv) + (1 << 15);
+		int tfy = (vangers::legacy::camera().view_y << 16) + (-x * sinTurnInv + y * cosTurnInv) + (1 << 15);
 		while (YsizeS-- > 0) {
 			if (color_table)
 				transparency_line(XsizeS, data + (by >> 15) * XsizeB, bx, bKx, tfx, tfy);
@@ -1473,8 +1473,8 @@ void smart_putspr(
 		}
 	} else {
 		int fx, fy;
-		int cx = ViewX << 16;
-		int cy = ViewY << 16;
+		int cx = vangers::legacy::camera().view_x << 16;
+		int cy = vangers::legacy::camera().view_y << 16;
 
 		double al = Ha * x + Va * y;
 		double bl = Hb * x + Vb * y;
@@ -1819,7 +1819,7 @@ void cast_shadow_line(int x_scr0, int xg0, int zg0, int len) {
 		if (x2_scr < UcutLeft)
 			return;
 
-		xg = xg0 + ((x2_scr - x_scr0) * ScaleMap >> 8);
+		xg = xg0 + ((x2_scr - x_scr0) * vangers::legacy::camera().scale_map >> 8);
 		zA += zg0;
 		zB += zg0;
 
@@ -1835,7 +1835,7 @@ void cast_shadow_line(int x_scr0, int xg0, int zg0, int len) {
 				if (z > SHR8(zA))
 					break;
 				xg--;
-				x2_scr -= ScaleMapInv;
+				x2_scr -= vangers::legacy::camera().scale_map_inv;
 				zA -= SHADOWDEEP_3D;
 				zB -= SHADOWDEEP_3D;
 			}
@@ -1874,13 +1874,13 @@ void cast_shadow_line(int x_scr0, int xg0, int zg0, int len) {
 							if (!(*(p + H_SIZE) & DOUBLE_LEVEL))
 								goto scan_lower_ray;
 							xg--;
-							x2_scr -= ScaleMapInv;
+							x2_scr -= vangers::legacy::camera().scale_map_inv;
 							zA -= SHADOWDEEP_3D;
 							zB -= SHADOWDEEP_3D;
 						}
 					}
 				}
-				x2_scr -= ScaleMapInv;
+				x2_scr -= vangers::legacy::camera().scale_map_inv;
 				if (x2_scr <= left_border_8) {
 					shadowing_line(x1_scr, left_border_8);
 					return;
@@ -1932,7 +1932,7 @@ void CastShadow(int x, int y, int zg, int size, int shift, unsigned char *buffer
 	vadd = XGR_MAXX;
 	dadd = (1 << shift) << 1;
 
-	ScreenSHADOWDEEP = round(SHADOWDEEP_3D * ScaleMapFlt);
+	ScreenSHADOWDEEP = round(SHADOWDEEP_3D * vangers::legacy::camera().scale_map_flt);
 	draw_vbuf = XGR_VIDEOBUF + ny * XGR_MAXX;
 	draw_dbuf = buffer + (((ny - y) << shift) << 1);
 
@@ -1941,11 +1941,11 @@ void CastShadow(int x, int y, int zg, int size, int shift, unsigned char *buffer
 
 	draw_lt = vMap->lineT;
 
-	nx -= ScreenCX;
-	ny -= ScreenCY;
+	nx -= vangers::legacy::camera().screen_cx;
+	ny -= vangers::legacy::camera().screen_cy;
 
-	int tfx = (ViewX << 16) + (nx * cosTurnInv + ny * sinTurnInv) + (1 << 15);
-	int tfy = (ViewY << 16) + (-nx * sinTurnInv + ny * cosTurnInv) + (1 << 15);
+	int tfx = (vangers::legacy::camera().view_x << 16) + (nx * cosTurnInv + ny * sinTurnInv) + (1 << 15);
+	int tfy = (vangers::legacy::camera().view_y << 16) + (-nx * sinTurnInv + ny * cosTurnInv) + (1 << 15);
 
 	for (i = 0; i < nys; i++) {
 		draw_mbuf = draw_lt[(tfy >> 16) & clip_mask_y];
@@ -2184,7 +2184,7 @@ void CastArbitraryShadow(int x, int y, int zg, int size, int shift, unsigned cha
 	int Y1 = y + size - 1;
 	int y_size = size;
 
-	int dborder = round(ScaleMapInvFlt);
+	int dborder = round(vangers::legacy::camera().scale_map_inv_flt);
 	if (dborder < 3)
 		dborder = 3;
 	int XS0 = UcutLeft + dborder;
@@ -2197,15 +2197,15 @@ void CastArbitraryShadow(int x, int y, int zg, int size, int shift, unsigned cha
 	int k_yscr_x = sinTurnInv;
 	int k_yscr_y = cosTurnInv;
 
-	draw_dx = -COS(TurnAngle);
-	draw_dy = -SIN(TurnAngle);
+	draw_dx = -COS(vangers::legacy::camera().turn_angle);
+	draw_dy = -SIN(vangers::legacy::camera().turn_angle);
 	dxa = abs(draw_dx);
 	dya = abs(draw_dy);
 	if (dxa > dya) {
 		draw_dy = round((double)draw_dy * 65536. / (double)dxa);
 		draw_dx = SIGN(draw_dx) << 16;
 		xy_swap = 0;
-		CosAbs = fabs(Cos(TurnAngle));
+		CosAbs = fabs(Cos(vangers::legacy::camera().turn_angle));
 		x_bmp_corner_16 = x << 16;
 		y_bmp_corner_16 = y << 16;
 		dx = draw_dx;
@@ -2220,7 +2220,7 @@ void CastArbitraryShadow(int x, int y, int zg, int size, int shift, unsigned cha
 		SWAP(XS1, YS1);
 		SWAP(k_xscr_x, k_yscr_x);
 		SWAP(k_xscr_y, k_yscr_y);
-		CosAbs = fabs(Sin(TurnAngle));
+		CosAbs = fabs(Sin(vangers::legacy::camera().turn_angle));
 		x_bmp_corner_16 = y << 16;
 		y_bmp_corner_16 = x << 16;
 		dx = draw_dy;
@@ -2281,8 +2281,8 @@ void CastArbitraryShadow(int x, int y, int zg, int size, int shift, unsigned cha
 	d_1_y = abs(d_1_y_s);
 	tg_alpha = round((double)dya * fabs((float)d_1_x_s) / 65536.);
 
-	ScaleMapTurned = round(ScaleMap / CosAbs);
-	ScaleMapInvTurned = round(ScaleMapInv * CosAbs);
+	ScaleMapTurned = round(vangers::legacy::camera().scale_map / CosAbs);
+	ScaleMapInvTurned = round(vangers::legacy::camera().scale_map_inv * CosAbs);
 	ScreenSHADOWDEEP = SHADOWDEEP_3D * ScaleMapTurned >> 8;
 	draw_x_bmp_corner_16 = x << 16;
 	draw_y_bmp_corner_16 = y << 16;
@@ -2321,14 +2321,14 @@ void CastArbitraryShadow(int x, int y, int zg, int size, int shift, unsigned cha
 	}
 
 	if (xy_swap) {
-		yy = X1 - ScreenCY;
-		xx = Y0 - ScreenCX;
+		yy = X1 - vangers::legacy::camera().screen_cy;
+		xx = Y0 - vangers::legacy::camera().screen_cx;
 	} else {
-		xx = X1 - ScreenCX;
-		yy = Y0 - ScreenCY;
+		xx = X1 - vangers::legacy::camera().screen_cx;
+		yy = Y0 - vangers::legacy::camera().screen_cy;
 	}
-	xg = (ViewX << 16) + (xx * cosTurnInv + yy * sinTurnInv) + (1 << 15);
-	yg = (ViewY << 16) + (-xx * sinTurnInv + yy * cosTurnInv) + (1 << 15);
+	xg = (vangers::legacy::camera().view_x << 16) + (xx * cosTurnInv + yy * sinTurnInv) + (1 << 15);
+	yg = (vangers::legacy::camera().view_y << 16) + (-xx * sinTurnInv + yy * cosTurnInv) + (1 << 15);
 	dxg = k_yscr_x;
 	dyg = k_yscr_y;
 	dCxg = round(((double)draw_dx * cosTurnInv + (double)draw_dy * sinTurnInv) / 65536.);

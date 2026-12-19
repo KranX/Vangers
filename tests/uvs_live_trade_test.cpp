@@ -84,11 +84,19 @@ uvsActInt *Find(uvsActInt *head, int param1) {
 } // namespace
 
 uvsItemType *g_items[3] = {nullptr, nullptr, nullptr};
-uvsItemType **uvsItemTable = g_items;
 uvsMechosType *g_mechs[1] = {nullptr};
-uvsMechosType **uvsMechosTable = g_mechs;
-int MAX_ITEM_TYPE = 3;
-int MAX_MECHOS_TYPE = 1;
+
+namespace vangers::legacy {
+LegacyRuntime &runtime() {
+	static LegacyRuntime state;
+	return state;
+}
+} // namespace vangers::legacy
+
+uvsItemType **&uvsItemTable = vangers::legacy::item_table();
+uvsMechosType **&uvsMechosTable = vangers::legacy::mechos_table();
+int &MAX_ITEM_TYPE = vangers::legacy::max_item_type();
+int &MAX_MECHOS_TYPE = vangers::legacy::max_mechos_type();
 
 int ActInt_to_Item(int type) {
 	for (int i = 0; i < MAX_ITEM_TYPE; ++i) {
@@ -102,6 +110,10 @@ int ActInt_to_Item(int type) {
 
 int main() {
 	using vangers::uvs::BuyItems;
+	uvsItemTable = g_items;
+	uvsMechosTable = g_mechs;
+	MAX_ITEM_TYPE = 3;
+	MAX_MECHOS_TYPE = 1;
 	using vangers::uvs::BuyMech;
 	using vangers::uvs::CreateShopItems;
 	using vangers::uvs::RestockItems;

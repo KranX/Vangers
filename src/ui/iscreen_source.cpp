@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-extern iScreenDispatcher *iScrDisp;
 void init_hfonts(void);
 void free_hfonts(void);
 
@@ -574,27 +573,27 @@ bool LoadSourceIScreen(bool russian, std::string *error) {
 
 	const auto num_fonts = GetInteger(root, "num_fonts");
 	if (num_fonts && *num_fonts > 0) {
-		if (HFntTable != nullptr) {
+		if (vangers::legacy::hfont_table() != nullptr) {
 			free_hfonts();
 		}
-		iNumFonts = *num_fonts;
+		vangers::legacy::num_fonts() = *num_fonts;
 	}
 	init_hfonts();
 
-	iScrDisp = new iScreenDispatcher;
+	vangers::legacy::iscreen_dispatcher() = new iScreenDispatcher;
 	std::map<std::string, iListElement *> global_ids;
 	std::vector<ScreenBuild> screens;
 
 	auto add_global_null = [&](const char *name) {
 		auto *id = new iObjID;
 		id->init(name, -1, nullptr);
-		iScrDisp->ScreenIDs->connect(id);
+		vangers::legacy::iscreen_dispatcher()->ScreenIDs->connect(id);
 	};
 	add_global_null("SELECTED_OBJ");
 	add_global_null("TERRAIN_OBJ");
 
 	if (const auto default_screen = GetString(root, "default_screen")) {
-		iScrDisp->t_scrID = CopyString(*default_screen);
+		vangers::legacy::iscreen_dispatcher()->t_scrID = CopyString(*default_screen);
 	}
 
 	const auto *texts = GetTableArray(root, "texts");
@@ -612,7 +611,7 @@ bool LoadSourceIScreen(bool russian, std::string *error) {
 			if (const auto value = GetString(record, "object")) {
 				text->objName = CopyString(*value);
 			}
-			iScrDisp->texts->connect(text);
+			vangers::legacy::iscreen_dispatcher()->texts->connect(text);
 		}
 	}
 
@@ -642,10 +641,10 @@ bool LoadSourceIScreen(bool russian, std::string *error) {
 				screen->t_objID = CopyString(*value);
 			}
 		}
-		iScrDisp->connect(screen);
+		vangers::legacy::iscreen_dispatcher()->connect(screen);
 		auto *screen_id = new iObjID;
 		screen_id->init(screen->ID_ptr.c_str(), screen->ID, screen);
-		iScrDisp->ScreenIDs->connect(screen_id);
+		vangers::legacy::iscreen_dispatcher()->ScreenIDs->connect(screen_id);
 		global_ids.emplace(screen->ID_ptr, screen);
 		ScreenBuild build;
 		build.screen = screen;
@@ -740,8 +739,8 @@ bool LoadSourceIScreen(bool russian, std::string *error) {
 		}
 	}
 
-	int remaining_screens = iScrDisp->Size;
-	for (auto *screen = static_cast<iScreen *>(iScrDisp->first);
+	int remaining_screens = vangers::legacy::iscreen_dispatcher()->Size;
+	for (auto *screen = static_cast<iScreen *>(vangers::legacy::iscreen_dispatcher()->first);
 		screen != nullptr && remaining_screens > 0;
 		screen = static_cast<iScreen *>(screen->next), --remaining_screens) {
 		int object_remaining = screen->objList->Size;
@@ -760,13 +759,13 @@ bool LoadSourceIScreen(bool russian, std::string *error) {
 	}
 	free_hfonts();
 
-	if (iScrDisp->t_scrID != nullptr) {
-		const auto default_screen = global_ids.find(iScrDisp->t_scrID);
+	if (vangers::legacy::iscreen_dispatcher()->t_scrID != nullptr) {
+		const auto default_screen = global_ids.find(vangers::legacy::iscreen_dispatcher()->t_scrID);
 		if (default_screen != global_ids.end()) {
-			iScrDisp->curScr = static_cast<iScreen *>(default_screen->second);
+			vangers::legacy::iscreen_dispatcher()->curScr = static_cast<iScreen *>(default_screen->second);
 		}
 	}
-	if (iScrDisp->curScr == nullptr) {
+	if (vangers::legacy::iscreen_dispatcher()->curScr == nullptr) {
 		return Fail(error, "iScreen default screen is missing: " + path);
 	}
 	g_source_iscreen_active = true;
