@@ -21,6 +21,12 @@ void check(bool condition, const char *message) {
 	}
 }
 
+void prime_idle(PhysicalInputOwnership<4> &ownership, bool ui_context_active) {
+	for (std::size_t slot = 0; slot < 4; ++slot)
+		ownership.update_slot(slot, ui_context_active, false, false, true);
+	ownership.finish_frame();
+}
+
 void test_driving_and_world_inventory_contexts() {
 	const UiContextState driving = evaluate_ui_context({});
 	check(!driving.cursor_context_active, "driving disables gamepad cursor");
@@ -77,9 +83,11 @@ void test_menu_escave_and_pause_precedence() {
 void test_opening_inventory_while_charging_kid_preserves_gameplay_hold() {
 	constexpr std::size_t WEST = 0;
 	PhysicalInputOwnership<4> ownership;
+	prime_idle(ownership, false);
 
 	// Player holds West (activate_kid) while driving before opening inventory.
 	ownership.update_slot(WEST, false, true, true, true);
+	ownership.finish_frame();
 	check(
 		ownership.slots[WEST].owner == PhysicalInputOwner::Gameplay,
 		"button pressed while driving is owned by gameplay"
@@ -88,6 +96,7 @@ void test_opening_inventory_while_charging_kid_preserves_gameplay_hold() {
 	// World inventory opens while West is still held: must NOT synthesize release (no premature
 	// jump) and must NOT trigger an inventory RMB click.
 	ownership.update_slot(WEST, true, true, true, true);
+	ownership.finish_frame();
 	check(
 		!ownership.suppresses_gameplay(WEST, true, true),
 		"pre-held KiD button is not suppressed when inventory opens"
@@ -104,28 +113,30 @@ void test_opening_inventory_while_charging_kid_preserves_gameplay_hold() {
 	// Releasing West returns it to Idle, after which pressing West inside inventory claims it for
 	// UI.
 	ownership.update_slot(WEST, true, false, false, true);
+	ownership.finish_frame();
 	check(ownership.slots[WEST].owner == PhysicalInputOwner::Idle, "release returns slot to idle");
 	check(
 		ownership.suppresses_gameplay(WEST, true, true),
 		"idle UI-bound button inside inventory is suppressed before press"
 	);
 	ownership.update_slot(WEST, true, true, true, true);
+	ownership.finish_frame();
 	check(
-		ownership.slots[WEST].owner == PhysicalInputOwner::Inventory,
-		"fresh press inside inventory is owned by inventory"
+		ownership.slots[WEST].owner == PhysicalInputOwner::Ui,
+		"fresh press inside inventory is owned by UI"
 	);
-	check(
-		ownership.suppresses_gameplay(WEST, true, true), "inventory-owned press suppresses gameplay"
-	);
+	check(ownership.suppresses_gameplay(WEST, true, true), "UI-owned press suppresses gameplay");
 	check(ownership.is_ui_just_pressed(WEST, true), "fresh press inside inventory emits UI edge");
 }
 
 void test_gameplay_hold_through_inventory_to_pause_emits_no_phantom_click() {
 	constexpr std::size_t SOUTH = 0;
 	PhysicalInputOwnership<4> ownership;
+	prime_idle(ownership, false);
 
 	// 1. Hold South (open) during gameplay.
 	ownership.update_slot(SOUTH, false, true, true, true);
+	ownership.finish_frame();
 	check(
 		ownership.slots[SOUTH].owner == PhysicalInputOwner::Gameplay,
 		"South pressed in gameplay is gameplay-owned"
@@ -133,26 +144,124 @@ void test_gameplay_hold_through_inventory_to_pause_emits_no_phantom_click() {
 
 	// 2. Open world inventory without releasing South.
 	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.finish_frame();
 	check(!ownership.is_ui_just_pressed(SOUTH, true), "no confirm edge in world inventory");
 	check(
 		!ownership.is_ui_pressed(SOUTH, true), "gameplay-owned South filtered in world inventory"
 	);
 
-	// 3. Enter Pause while still holding South (world_inventory_active becomes false).
-	ownership.update_slot(SOUTH, false, true, true, true);
+	// 3. Enter Pause while still holding South (ui_context_active stays true).
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.finish_frame();
 	check(
 		!ownership.is_ui_just_pressed(SOUTH, false),
 		"entering pause while still holding South must not emit a phantom click"
 	);
 
 	// 4. Release South on pause screen, then press it fresh to click a pause button.
-	ownership.update_slot(SOUTH, false, false, false, true);
+	ownership.update_slot(SOUTH, true, false, false, true);
+	ownership.finish_frame();
 	check(!ownership.is_ui_pressed(SOUTH, false), "releasing South clears pressed state");
-	ownership.update_slot(SOUTH, false, true, true, true);
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.finish_frame();
 	check(
 		ownership.is_ui_just_pressed(SOUTH, false),
 		"fresh press of South on pause screen triggers click"
 	);
+}
+
+void test_pause_press_returning_to_world_and_inventory_stays_suppressed() {
+	constexpr std::size_t SOUTH = 0;
+	constexpr std::size_t WEST = 1;
+	PhysicalInputOwnership<4> ownership;
+	prime_idle(ownership, true);
+
+	// Player presses South (e.g. clicking Resume) and West while in Pause (ui_context_active=true).
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.update_slot(WEST, true, true, true, true);
+	ownership.finish_frame();
+	check(
+		ownership.slots[SOUTH].owner == PhysicalInputOwner::Ui, "South pressed in pause is UI-owned"
+	);
+	check(
+		ownership.slots[WEST].owner == PhysicalInputOwner::Ui, "West pressed in pause is UI-owned"
+	);
+
+	// Pause closes into an open world inventory while South/West remain held: neither leaks into
+	// gameplay (`open`/`activate_kid`) nor fires a second click.
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.update_slot(WEST, true, true, true, true);
+	ownership.finish_frame();
+	check(
+		ownership.suppresses_gameplay(SOUTH, true, true),
+		"pause-pressed South stays suppressed upon returning to world inventory"
+	);
+	check(
+		ownership.suppresses_gameplay(WEST, true, true),
+		"pause-pressed West stays suppressed upon returning to world inventory"
+	);
+	check(!ownership.is_ui_just_pressed(SOUTH, true), "no duplicate click on pause -> inventory");
+
+	// Pause closes directly into world driving while South remains held: stays suppressed until
+	// physically released.
+	ownership.update_slot(SOUTH, false, true, true, true);
+	ownership.finish_frame();
+	check(
+		ownership.suppresses_gameplay(SOUTH, false, true),
+		"pause-pressed South stays suppressed upon returning to driving until released"
+	);
+
+	// Releasing South restores normal gameplay input.
+	ownership.update_slot(SOUTH, false, false, false, true);
+	ownership.finish_frame();
+	check(
+		!ownership.suppresses_gameplay(SOUTH, false, true),
+		"releasing pause-pressed South restores gameplay action"
+	);
+}
+
+void test_reconnect_or_reenable_while_held_emits_no_phantom_edge() {
+	constexpr std::size_t SOUTH = 0;
+	constexpr std::size_t START = 1;
+	constexpr std::size_t RIGHT_TRIGGER = 2;
+	PhysicalInputOwnership<4> ownership;
+
+	// After reset/reconnect/re-enable, first poll sees South, Start, and Right Trigger already
+	// held inside a UI context: must NOT emit phantom press edges, and UI-bound inputs stay
+	// UI-owned so they cannot leak into gameplay until released.
+	ownership.reset();
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.update_slot(START, true, true, true, false);
+	ownership.update_slot(RIGHT_TRIGGER, true, true, true, true);
+	ownership.finish_frame();
+
+	check(!ownership.is_ui_just_pressed(SOUTH, false), "priming held South emits no phantom click");
+	check(!ownership.is_ui_just_pressed(START, false), "priming held Start emits no phantom pause");
+	check(
+		!ownership.is_ui_just_pressed(RIGHT_TRIGGER, true),
+		"priming held trigger emits no phantom click"
+	);
+	check(
+		ownership.suppresses_gameplay(SOUTH, false, true),
+		"UI-primed South stays suppressed from gameplay until released"
+	);
+	check(
+		ownership.suppresses_gameplay(RIGHT_TRIGGER, false, true),
+		"UI-primed trigger stays suppressed from throttle until released"
+	);
+
+	// Continued hold on frame 2 also emits no edge.
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.update_slot(RIGHT_TRIGGER, true, true, true, true);
+	ownership.finish_frame();
+	check(!ownership.is_ui_just_pressed(SOUTH, false), "continued hold emits no edge");
+
+	// Releasing and pressing fresh works normally.
+	ownership.update_slot(SOUTH, true, false, false, true);
+	ownership.finish_frame();
+	ownership.update_slot(SOUTH, true, true, true, true);
+	ownership.finish_frame();
+	check(ownership.is_ui_just_pressed(SOUTH, false), "fresh press after release emits UI edge");
 }
 
 void test_multi_binding_rollover_and_trigger_axis_suppression() {
@@ -160,14 +269,17 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	constexpr std::size_t NORTH = 1;
 	constexpr std::size_t RIGHT_TRIGGER = 2;
 	PhysicalInputOwnership<4> ownership;
+	prime_idle(ownership, true);
 
 	// Configure menu_secondary = [west, north] and hold West inside inventory.
 	ownership.update_slot(WEST, true, true, true, true);
 	ownership.update_slot(NORTH, true, false, false, true);
+	ownership.finish_frame();
 
 	// Close inventory while holding West, then press North (fire_all) as a fresh gameplay press.
 	ownership.update_slot(WEST, false, true, true, true);
 	ownership.update_slot(NORTH, false, true, true, true);
+	ownership.finish_frame();
 	check(
 		ownership.suppresses_gameplay(WEST, false, true),
 		"West stays suppressed after inventory closes while still held"
@@ -180,6 +292,7 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	// Releasing West while North stays held clears West independently.
 	ownership.update_slot(WEST, false, false, false, true);
 	ownership.update_slot(NORTH, false, true, true, true);
+	ownership.finish_frame();
 	check(
 		!ownership.suppresses_gameplay(WEST, false, true),
 		"releasing West clears West suppression even while North remains held"
@@ -198,6 +311,7 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	);
 	// Analog ramp (0.2 < 0.5): physical_active=true, digital_active=false.
 	ownership.update_slot(RIGHT_TRIGGER, true, true, false, true);
+	ownership.finish_frame();
 	check(
 		ownership.suppresses_gameplay(RIGHT_TRIGGER, true, true),
 		"trigger suppresses throttle during analog ramp"
@@ -208,13 +322,15 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 	);
 	// Crosses threshold (0.6 >= 0.5): fires digital click once while keeping throttle suppressed.
 	ownership.update_slot(RIGHT_TRIGGER, true, true, true, true);
+	ownership.finish_frame();
 	check(
 		ownership.is_ui_just_pressed(RIGHT_TRIGGER, true),
 		"crossing trigger threshold fires UI click edge"
 	);
 	ownership.update_slot(RIGHT_TRIGGER, false, true, true, true);
+	ownership.finish_frame();
 	check(
-		!ownership.is_ui_just_pressed(RIGHT_TRIGGER, false),
+		!ownership.is_ui_just_pressed(RIGHT_TRIGGER, true),
 		"holding trigger across close does not re-fire UI click"
 	);
 	check(
@@ -222,6 +338,7 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 		"trigger held across close keeps suppressing throttle axis until released"
 	);
 	ownership.update_slot(RIGHT_TRIGGER, false, false, false, true);
+	ownership.finish_frame();
 	check(
 		!ownership.suppresses_gameplay(RIGHT_TRIGGER, false, true),
 		"releasing trigger restores throttle axis"
@@ -246,11 +363,13 @@ void test_overlapping_bindings_emit_balanced_mouse_press_and_release() {
 	constexpr std::size_t WEST = 0;
 	constexpr std::size_t NORTH = 1;
 	PhysicalInputOwnership<4> ownership;
+	prime_idle(ownership, true);
 	MouseButtonHoldState hold;
 
 	auto step = [&](bool allowed, bool west_down, bool north_down) {
 		ownership.update_slot(WEST, true, west_down, west_down, true);
 		ownership.update_slot(NORTH, true, north_down, north_down, true);
+		ownership.finish_frame();
 		const bool just_pressed =
 			ownership.is_ui_just_pressed(WEST, true) || ownership.is_ui_just_pressed(NORTH, true);
 		const bool any_held =
@@ -286,6 +405,8 @@ int main() {
 	test_menu_escave_and_pause_precedence();
 	test_opening_inventory_while_charging_kid_preserves_gameplay_hold();
 	test_gameplay_hold_through_inventory_to_pause_emits_no_phantom_click();
+	test_pause_press_returning_to_world_and_inventory_stays_suppressed();
+	test_reconnect_or_reenable_while_held_emits_no_phantom_edge();
 	test_multi_binding_rollover_and_trigger_axis_suppression();
 	test_overlapping_bindings_emit_balanced_mouse_press_and_release();
 	return failures == 0 ? 0 : 1;

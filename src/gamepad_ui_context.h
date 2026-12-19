@@ -44,7 +44,7 @@ constexpr bool is_world_inventory_passthrough_action(std::string_view action) {
 enum class PhysicalInputOwner {
 	Idle,
 	Gameplay,
-	Inventory,
+	Ui,
 };
 
 struct PhysicalInputSlot {
@@ -54,31 +54,49 @@ struct PhysicalInputSlot {
 };
 
 // Tracks ownership and physical press edges per button/trigger independently so:
-// 1) inputs already held for gameplay before world inventory opens (e.g. charging KiD
-//    or holding throttle) are NOT synthetically released on inventory entry;
-// 2) inputs pressed while world inventory is active stay suppressed from gameplay
-//    (both digital actions and trigger axes) until that specific physical input is
-//    released, without suppressing other physical bindings of the same UI action;
-// 3) UI edge detection tracks physical presses rather than context-filtered action
-//    state, so holding a button across gameplay -> inventory -> pause never emits a
-//    phantom click on context change.
+// 1) inputs already held for gameplay before UI opens (e.g. charging KiD or
+//    holding throttle) are NOT synthetically released on inventory entry;
+// 2) inputs pressed while any UI cursor context is active (menus, pause, or
+//    world inventory) stay owned by UI and suppressed from gameplay (both
+//    digital actions and trigger axes) until that specific physical input is
+//    released, without suppressing other physical bindings of the same action;
+// 3) UI edge detection tracks physical presses rather than context-filtered
+//    action state, and the first snapshot after reset/reconnect/re-enable
+//    primes held state without emitting phantom press edges.
 template<std::size_t SlotCount> struct PhysicalInputOwnership {
 	std::array<PhysicalInputSlot, SlotCount> slots{};
+	bool primed = false;
 
 	void reset() {
 		slots.fill(PhysicalInputSlot{});
+		primed = false;
+	}
+
+	void finish_frame() {
+		primed = true;
 	}
 
 	void update_slot(
 		std::size_t index,
-		bool world_inventory_active,
+		bool ui_context_active,
 		bool physical_active,
 		bool digital_active,
-		bool bound_to_inventory_ui
+		bool bound_to_ui
 	) {
 		if (index >= SlotCount)
 			return;
 		PhysicalInputSlot &slot = slots[index];
+		if (!primed) {
+			slot.digital_just_pressed = false;
+			slot.digital_down = digital_active;
+			if (!physical_active) {
+				slot.owner = PhysicalInputOwner::Idle;
+			} else {
+				slot.owner = (ui_context_active && bound_to_ui) ? PhysicalInputOwner::Ui
+																: PhysicalInputOwner::Gameplay;
+			}
+			return;
+		}
 		slot.digital_just_pressed = digital_active && !slot.digital_down;
 		slot.digital_down = digital_active;
 		if (!physical_active) {
@@ -86,23 +104,19 @@ template<std::size_t SlotCount> struct PhysicalInputOwnership {
 			return;
 		}
 		if (slot.owner == PhysicalInputOwner::Idle) {
-			slot.owner = (world_inventory_active && bound_to_inventory_ui)
-							 ? PhysicalInputOwner::Inventory
-							 : PhysicalInputOwner::Gameplay;
+			slot.owner = (ui_context_active && bound_to_ui) ? PhysicalInputOwner::Ui
+															: PhysicalInputOwner::Gameplay;
 		}
 	}
 
-	bool suppresses_gameplay(
-		std::size_t index,
-		bool world_inventory_active,
-		bool bound_to_inventory_ui
-	) const {
+	bool
+	suppresses_gameplay(std::size_t index, bool world_inventory_active, bool bound_to_ui) const {
 		if (index >= SlotCount)
 			return false;
 		const PhysicalInputOwner owner = slots[index].owner;
-		if (owner == PhysicalInputOwner::Inventory)
+		if (owner == PhysicalInputOwner::Ui)
 			return true;
-		return owner == PhysicalInputOwner::Idle && world_inventory_active && bound_to_inventory_ui;
+		return owner == PhysicalInputOwner::Idle && world_inventory_active && bound_to_ui;
 	}
 
 	bool allows_inventory_ui(std::size_t index) const {

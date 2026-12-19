@@ -115,6 +115,7 @@ bool open_gamepad(SDL_JoystickID instance_id) {
 
 	active_gamepad = opened;
 	active_gamepad_id = SDL_GetGamepadID(opened);
+	physical_input_ownership.reset();
 	const char *name = SDL_GetGamepadName(opened);
 	std::printf(
 		"Gamepad '%u' opened: '%s'\n",
@@ -209,13 +210,13 @@ float axis_value(SDL_GamepadAxis axis, bool inverted) {
 	);
 }
 
-void update_physical_input_ownership(bool world_inventory_cursor) {
+void update_physical_input_ownership(bool ui_context_active) {
 	for (int index = 0; index < SDL_GAMEPAD_BUTTON_COUNT; ++index) {
 		const auto button = static_cast<SDL_GamepadButton>(index);
 		const bool pressed = raw_button_pressed(button);
 		physical_input_ownership.update_slot(
 			button_slot(button),
-			world_inventory_cursor,
+			ui_context_active,
 			pressed,
 			pressed,
 			button_bound_to_world_inventory_ui(button)
@@ -227,13 +228,14 @@ void update_physical_input_ownership(bool world_inventory_cursor) {
 			const float value = axis_value(trigger, false);
 			physical_input_ownership.update_slot(
 				*slot,
-				world_inventory_cursor,
+				ui_context_active,
 				value > 0.0f,
 				vangers::settings::gamepad_trigger_pressed(value),
 				trigger_bound_to_world_inventory_ui(trigger)
 			);
 		}
 	}
+	physical_input_ownership.finish_frame();
 }
 
 bool button_suppressed_for_gameplay(SDL_GamepadButton button, bool world_inventory_active) {
@@ -445,7 +447,7 @@ void update_gamepad_input() {
 	SDL_UpdateGamepads();
 	const auto context = current_ui_context();
 	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
-	update_physical_input_ownership(cursor_active && context.world_inventory_active);
+	update_physical_input_ownership(cursor_active);
 	update_gamepad_cursor(elapsed, cursor_active);
 	update_ui_actions(cursor_active, context, !SDL_TextInputActive(XGR_Obj.get_window()));
 }
