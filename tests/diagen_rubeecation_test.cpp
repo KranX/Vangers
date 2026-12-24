@@ -75,6 +75,7 @@ void resetState() {
 }
 
 void initFreshDiagen() {
+	delete dgD;
 	dgD = new DiagenDispatcher();
 	dgD->init();
 	resetState();
@@ -382,7 +383,7 @@ Language lang() {
 	return static_cast<Language>(g_lang);
 }
 
-Parser::Parser(const std::filesystem::path &name, const char *): XBuffer(1024U) {
+Parser::Parser(const std::filesystem::path &name, const char *): XBuffer(0, 0) {
 	const auto path = name.is_absolute() ? name : std::filesystem::path(TEST_DATA_DIR) / name;
 	std::ifstream file(path, std::ios::binary | std::ios::ate);
 	check(file.is_open(), "Failed to open diagen container");
@@ -468,5 +469,6 @@ int main() {
 	runSuiteForLanguage(RUSSIAN, "ru");
 	runSuiteForLanguage(ENGLISH, "en");
 	runSuiteForLanguage(ENGLISH, "ja");
+	delete dgD;
 	return 0;
 }

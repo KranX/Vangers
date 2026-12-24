@@ -21,10 +21,13 @@ VANGERS: One for the Road
 
 3. Building:
 
-   $ mkdir build
-   $ cd build
-   $ cmake ..
-   $ make
+   $ cmake -S . -B build -G Ninja
+   $ cmake --build build --parallel
+
+   When updating interface scripts in a complete game data tree, rebuild all
+   eight `.scb` files with:
+
+   $ cmake --build build --target compile_interface_scripts
 
 4. Running:
 
@@ -143,6 +146,8 @@ static `vangers` library and exports the standard SDL3 `SDL_main()` entry point
 for the host activity's native entry point. The host build must also provide a
 toml11 4.4.x CMake package and bundle `data/locales` alongside the packaged
 runtime (the desktop `vangers_locale_files` copy target is disabled on Android).
-Save-game files keep their existing binary format.
+Legacy save-game files remain readable; new saves mark UTF-8 titles/descriptions
+in the header and store Diagen v5 progress, so new saves are not compatible with
+older executables.
 User preferences migrate once from `options.dat` and `controls.dat` to
 `settings.toml`; the legacy files are left unchanged.

@@ -2626,8 +2626,9 @@ unsigned int PlayersList::get_team_mask(int color) {
 	unsigned int mask = 0;
 	PlayerData *p = first();
 	while (p) {
-		if (p->body.color == color && p->status != FINISHED_STATUS)
-			mask |= 1 << (p->client_ID - 1);
+		if (p->body.color == color && p->status != FINISHED_STATUS && p->client_ID >= 1 &&
+			p->client_ID <= 32)
+			mask |= 1u << (p->client_ID - 1);
 		p = p->next;
 	}
 	return mask;

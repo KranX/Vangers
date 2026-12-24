@@ -942,7 +942,9 @@ void run_legacy_indices(const std::filesystem::path &root) {
 	}
 	check(files.size() == 12, "Incomplete legacy index matrix");
 	for (auto language : {RUSSIAN, ENGLISH})
-		for (const auto &[file, cases] : files) {
+		for (const auto &entry_set : files) {
+			const auto &file = entry_set.first;
+			const auto &cases = entry_set.second;
 			setLang(language);
 			dgD = new DiagenDispatcher;
 			dgD->init();

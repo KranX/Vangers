@@ -472,6 +472,7 @@ DiagenDispatcher::~DiagenDispatcher() {
 }
 
 void diagenPrepare(void) {
+	delete dgD;
 	dgD = new DiagenDispatcher;
 	dgD->init();
 #ifdef DIAGEN_TEST
