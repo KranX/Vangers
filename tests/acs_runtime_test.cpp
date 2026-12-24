@@ -729,15 +729,21 @@ void runtime() {
 		acsScrD->QuantCode = 0;
 		acsScrD->PrepareInput(2);
 		text("Temp");
+		SDL_Event drained{};
+		while (SDL_PollEvent(&drained)) {
+		}
+		// Between-quant Start cancel: button arrives via SDL_PollEvent -> xtDispatchMessage
+		// WITHOUT running xtSysQuant() before CancelInput() stops SDL text input.
 		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_START, true);
-		xtSysQuant(); // rising edge observed while SDL_TextInputActive is true
+		SDL_UpdateGamepads();
+		while (SDL_PollEvent(&drained)) {
+			xtDispatchMessage(&drained);
+		}
 		push_pad(SDL_GAMEPAD_BUTTON_START, gamepad_id);
 		check(
 			!acsScrD->activeInput && std::string(field->string) == "Saved" && !acsScrD->QuantCode,
 			"Gamepad pause did not cancel ACS input cleanly"
 		);
-		// Drain any pending SDL events, then keep Start held on the next quant after IME stops.
-		SDL_Event drained{};
 		while (SDL_PollEvent(&drained)) {
 		}
 		xtSysQuant();
@@ -752,10 +758,17 @@ void runtime() {
 		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_START, false);
 		xtSysQuant();
 
+		// Between-quant South confirm: button arrives via SDL_PollEvent -> xtDispatchMessage
+		// WITHOUT running xtSysQuant() before DoneInput() stops SDL text input.
 		acsScrD->PrepareInput(2);
 		text("New");
+		while (SDL_PollEvent(&drained)) {
+		}
 		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_SOUTH, true);
-		xtSysQuant(); // rising edge observed while SDL_TextInputActive is true
+		SDL_UpdateGamepads();
+		while (SDL_PollEvent(&drained)) {
+			xtDispatchMessage(&drained);
+		}
 		push_pad(SDL_GAMEPAD_BUTTON_SOUTH, gamepad_id);
 		check(
 			!acsScrD->activeInput && std::string(field->string) == "SavedNew" &&

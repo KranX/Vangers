@@ -422,7 +422,8 @@ void handle_gamepad_event(SDL_Event *event) {
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-		if (event->gbutton.which == active_gamepad_id && controller_enabled() && iChatON != 0) {
+		if (event->gbutton.which == active_gamepad_id && controller_enabled() &&
+			(iChatON != 0 || text_input_or_rebind_active())) {
 			physical_input_ownership.claim_ui_if_idle(
 				button_slot(static_cast<SDL_GamepadButton>(event->gbutton.button)), true
 			);
@@ -444,7 +445,8 @@ void handle_gamepad_event(SDL_Event *event) {
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-		if (event->gaxis.which == active_gamepad_id && controller_enabled() && iChatON != 0) {
+		if (event->gaxis.which == active_gamepad_id && controller_enabled() &&
+			(iChatON != 0 || text_input_or_rebind_active())) {
 			const auto axis = static_cast<SDL_GamepadAxis>(event->gaxis.axis);
 			if (const auto slot = axis_slot(axis)) {
 				const auto &settings = current_settings().input.sdl_gamepad;
