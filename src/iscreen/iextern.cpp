@@ -4,6 +4,7 @@
 #include "../global.h"
 #include "../network.h"
 #include "../runtime.h"
+#include "localization/catalog.h"
 
 #include "ivmap.h"
 #include "iworld.h"
@@ -11,6 +12,8 @@
 #include "controls.h"
 #include "hfont.h"
 #include "iscreen.h"
+#include "iscreen_options.h"
+#include "settings/text_encoding.h"
 
 #include "../actint/a_consts.h"
 #include "../actint/actint.h"
@@ -105,9 +108,9 @@ struct iMultiGameData {
 #define iMP_MAX_HALL_RESULT 10
 
 struct iMultiResultString {
-	char *place;
-	char *prmString;
-	char *prmNum;
+	std::string place;
+	std::string prmString;
+	std::string prmNum;
 
 	iListElement *placePtr;
 	iListElement *stringPtr;
@@ -116,7 +119,7 @@ struct iMultiResultString {
 	void init(const char *scr, char *pl, char *str, char *num);
 	void redraw(void);
 
-	void set_data(const char *pl, const char *ptr, const char *num);
+	void set_data(const char *pl, const char *ptr, const char *num, bool utf8 = false);
 
 	iMultiResultString(void);
 };
@@ -136,28 +139,6 @@ extern int MuteLog;
 extern int EffectInUsePriory, EffectInUse;
 
 extern XBuffer *iResBuf;
-
-extern const char *iSTR_MP_Kills;
-extern const char *iSTR_MP_Deaths;
-extern const char *iSTR_MP_DeathTimeMin;
-extern const char *iSTR_MP_DeathTimeMax;
-extern const char *iSTR_MP_Kills_rate;
-extern const char *iSTR_MP_Deaths_rate;
-extern const char *iSTR_MP_Ware01_Delivery;
-extern const char *iSTR_MP_Ware02_Delivery;
-extern const char *iSTR_MP_Min_delivery_time;
-extern const char *iSTR_MP_Max_delivery_time;
-extern const char *iSTR_MP_StolenWares;
-extern const char *iSTR_MP_Wares_lost;
-extern const char *iSTR_MP_Total_time;
-extern const char *iSTR_MP_Min_checkpoint_time;
-extern const char *iSTR_MP_Max_checkpoint_time;
-extern const char *iSTR_MP_1st_part_delivery;
-extern const char *iSTR_MP_2nd_part_delivery;
-extern const char *iSTR_MP_Mechos_frame;
-extern const char *iSTR_MP_Mechos_assembled_in;
-extern const char *iSTR_NONE;
-extern const char *iSTR_Checkpoints_Number;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
@@ -815,7 +796,7 @@ void iScreenOption::SetValueCHR(const char *p) {
 		case iSTRING:
 			if (ValueType == iOPTION_VALUE_CUR) {
 				if (((iStringElement *)objPtr)->string != p) {
-					strcpy(((iStringElement *)objPtr)->string, p);
+					((iStringElement *)objPtr)->init_string(p);
 				}
 				((iStringElement *)objPtr)->init_size();
 				((iStringElement *)objPtr)->init_align();
@@ -827,7 +808,7 @@ void iScreenOption::SetValueCHR(const char *p) {
 		case iS_STRING:
 			if (ValueType == iOPTION_VALUE_CUR) {
 				if (((iS_StringElement *)objPtr)->string != p) {
-					strcpy(((iS_StringElement *)objPtr)->string, p);
+					((iS_StringElement *)objPtr)->init_string(p);
 				}
 				((iS_StringElement *)objPtr)->init_size();
 				((iS_StringElement *)objPtr)->init_align();
@@ -842,7 +823,7 @@ void iScreenOption::SetValueCHR(const char *p) {
 		switch (ptr->optionPtr->ObjectType) {
 		case iSTRING:
 			if (ptr->optionPtr->ValueType == iOPTION_VALUE_CUR) {
-				strcpy(((iStringElement *)ptr->optionPtr->objPtr)->string, p);
+				((iStringElement *)ptr->optionPtr->objPtr)->init_string(p);
 				((iStringElement *)ptr->optionPtr->objPtr)->init_size();
 				((iStringElement *)ptr->optionPtr->objPtr)->init_align();
 				obj = (iScreenObject *)((iStringElement *)ptr->optionPtr->objPtr)->owner;
@@ -852,7 +833,7 @@ void iScreenOption::SetValueCHR(const char *p) {
 			break;
 		case iS_STRING:
 			if (ptr->optionPtr->ValueType == iOPTION_VALUE_CUR) {
-				strcpy(((iS_StringElement *)ptr->optionPtr->objPtr)->string, p);
+				((iS_StringElement *)ptr->optionPtr->objPtr)->init_string(p);
 				((iS_StringElement *)ptr->optionPtr->objPtr)->init_size();
 				((iS_StringElement *)ptr->optionPtr->objPtr)->init_align();
 				obj = (iScreenObject *)((iS_StringElement *)ptr->optionPtr->objPtr)->owner;
@@ -861,8 +842,10 @@ void iScreenOption::SetValueCHR(const char *p) {
 			}
 			break;
 		}
+		ptr->optionPtr->GetLegacyText();
 		ptr = (iScreenOptionPtr *)ptr->next;
 	}
+	GetLegacyText();
 }
 
 int iGetOptionValue(int id) {
@@ -893,16 +876,33 @@ void iUpdateOptionValue(int id) {
 		iScrOpt[id]->update();
 }
 
-char *iGetOptionValueCHR(int id) {
-	if (iScrOpt && iScrOpt[id])
-		return iScrOpt[id]->GetValueCHR();
-	else
-		return NULL;
+const char *iGetOptionText(int id) {
+	return iScrOpt && iScrOpt[id] ? iScrOpt[id]->GetValueCHR() : nullptr;
 }
 
-void iSetOptionValueCHR(int id, const char *p) {
-	if (iScrOpt && iScrOpt[id])
-		iScrOpt[id]->SetValueCHR(p);
+void iSetOptionText(int id, const char *utf8) {
+	if (iScrOpt && iScrOpt[id]) {
+		iScrOpt[id]->SetValueCHR(utf8);
+	}
+}
+
+char *iScreenOption::GetLegacyText() {
+	const auto *value = GetValueCHR();
+	if (!value)
+		return nullptr;
+	const auto legacy = vangers::settings::utf8_to_cp866(value);
+	const auto size = std::min(legacy.size(), sizeof(legacyText) - 1);
+	std::memcpy(legacyText, legacy.data(), size);
+	legacyText[size] = 0;
+	return legacyText;
+}
+
+char *iGetOptionValueCHR(int id) {
+	return iScrOpt && iScrOpt[id] ? iScrOpt[id]->GetLegacyText() : nullptr;
+}
+
+void iSetOptionValueCHR(int id, const char *legacy) {
+	iSetOptionText(id, vangers::settings::cp866_to_utf8(legacy).c_str());
 }
 
 void iPrepareControls(void) {
@@ -961,14 +961,19 @@ void iInitControlObjects(void) {
 
 				if (str) {
 					if (strcasecmp(iControlsStr[index]->string, str)) {
-						strcpy(iControlsStr[index]->string, str);
+						iControlsStr[index]->init_string(str);
 						obj = (iScreenObject *)iControlsStr[index]->owner;
 						obj->flags |= OBJ_REINIT;
 						obj->flags |= OBJ_MUST_REDRAW;
 					}
 				} else {
-					if (strcasecmp(iControlsStr[index]->string, iSTR_NONE)) {
-						strcpy(iControlsStr[index]->string, iSTR_NONE);
+					if (strcasecmp(
+							iControlsStr[index]->string,
+							vangers::localization::text("iscreen.iSTR_NONE")
+						)) {
+						iControlsStr[index]->init_string(
+							vangers::localization::text("iscreen.iSTR_NONE")
+						);
 						obj = (iScreenObject *)iControlsStr[index]->owner;
 						obj->flags |= OBJ_REINIT;
 						obj->flags |= OBJ_MUST_REDRAW;
@@ -990,7 +995,9 @@ void iDeleteControl(int vkey, int id) {
 				key = iGetControlCode(i, j);
 				if (key == vkey) {
 					iSetControlCode(i, 0, j);
-					strcpy(iControlsStr[index]->string, iSTR_NONE);
+					iControlsStr[index]->init_string(
+						vangers::localization::text("iscreen.iSTR_NONE")
+					);
 					obj = (iScreenObject *)iControlsStr[index]->owner;
 					obj->flags |= OBJ_REINIT;
 					obj->flags |= OBJ_MUST_REDRAW;
@@ -1048,7 +1055,7 @@ void iMultiGameParameter::set_value(int num) {
 		*iResBuf <= num;
 		for (i = 0; i < NumObjects; i++) {
 			str = (iStringElement *)objData[i];
-			strcpy(str->string, iResBuf->address());
+			str->init_string(iResBuf->address());
 			str->init_size();
 			str->init_align();
 			obj = (iScreenObject *)str->owner;
@@ -1656,27 +1663,27 @@ void iSetMultiGameParameters(void) {
 }
 
 void iUpdateMultiGameName(void) {
-	char *name = NULL;
+	const char *name = NULL;
 	switch (iCurMultiGame) {
 	case 0:
-		name = iGetOptionValueCHR(iMPGAME0_ID);
+		name = iGetOptionText(iMPGAME0_ID);
 		break;
 	case 1:
-		name = iGetOptionValueCHR(iMPGAME1_ID);
+		name = iGetOptionText(iMPGAME1_ID);
 		break;
 	case 2:
-		name = iGetOptionValueCHR(iMPGAME2_ID);
+		name = iGetOptionText(iMPGAME2_ID);
 		break;
 	case 3:
-		name = iGetOptionValueCHR(iMPGAME3_ID);
+		name = iGetOptionText(iMPGAME3_ID);
 		break;
 	case 4:
-		name = iGetOptionValueCHR(iMPGAME4_ID);
+		name = iGetOptionText(iMPGAME4_ID);
 		break;
 	}
 	if (!name)
 		return;
-	iSetOptionValueCHR(iCUR_MPGAME_ID, name);
+	iSetOptionText(iCUR_MPGAME_ID, name);
 }
 
 void iLockMultiGameParameters(void) {
@@ -1694,10 +1701,6 @@ void iUnlockMultiGameParameters(void) {
 }
 
 iMultiResultString::iMultiResultString(void) {
-	place = new char[256];
-	prmString = new char[256];
-	prmNum = new char[256];
-
 	placePtr = stringPtr = numberPtr = NULL;
 }
 
@@ -1715,10 +1718,7 @@ void iMultiResultString::redraw(void) {
 		el = (iStringElement *)placePtr;
 		obj = (iScreenObject *)el->owner;
 
-		iResBuf->init();
-		*iResBuf < place;
-
-		strcpy(el->string, iResBuf->address());
+		el->init_string(place.c_str());
 		obj->flags |= OBJ_REINIT;
 		obj->flags |= OBJ_MUST_REDRAW;
 	}
@@ -1726,29 +1726,26 @@ void iMultiResultString::redraw(void) {
 		el = (iStringElement *)stringPtr;
 		obj = (iScreenObject *)el->owner;
 
-		strcpy(el->string, prmString);
+		el->init_string(prmString.c_str());
 		obj->flags |= OBJ_REINIT;
 		obj->flags |= OBJ_MUST_REDRAW;
-		if (!strlen(prmString))
+		if (prmString.empty())
 			obj->flags |= OBJ_LOCKED;
 	}
 	if (numberPtr) {
 		el = (iStringElement *)numberPtr;
 		obj = (iScreenObject *)el->owner;
 
-		iResBuf->init();
-		*iResBuf < prmNum;
-
-		strcpy(el->string, iResBuf->address());
+		el->init_string(prmNum.c_str());
 		obj->flags |= OBJ_REINIT;
 		obj->flags |= OBJ_MUST_REDRAW;
 	}
 }
 
-void iMultiResultString::set_data(const char *pl, const char *ptr, const char *num) {
-	strcpy(place, pl);
-	strcpy(prmString, ptr);
-	strcpy(prmNum, num);
+void iMultiResultString::set_data(const char *pl, const char *ptr, const char *num, bool utf8) {
+	place = vangers::settings::cp866_to_utf8(pl);
+	prmString = utf8 ? ptr : vangers::settings::cp866_to_utf8(ptr);
+	prmNum = vangers::settings::cp866_to_utf8(num);
 }
 
 void iPrepareResults(void) {
@@ -1767,7 +1764,7 @@ void iPrepareResults(void) {
 
 		XNum <= (int)round(iPlayerRatings[i]);
 
-		iPlaces[i]->set_data(XPlace.address(), iPlayers[i]->name, XNum.address());
+		iPlaces[i]->set_data(XPlace.address(), iPlayers[i]->name.c_str(), XNum.address(), true);
 		iPlaces[i]->redraw();
 	}
 
@@ -1784,10 +1781,8 @@ void iSortPlayers(int mode) {
 	PlayerData *p = players_list.first();
 	num = players_list.size();
 
-	if (iPlayers)
-		delete iPlayers;
-	if (iPlayerRatings)
-		delete iPlayerRatings;
+	delete[] iPlayers;
+	delete[] iPlayerRatings;
 
 	iPlayers = new PlayerData *[num];
 	iPlayerRatings = new double[num];
@@ -1795,7 +1790,8 @@ void iSortPlayers(int mode) {
 	iNumPlayers = 0;
 	for (i = 0; i < num; i++) {
 		// Играющие отображаются всегда, прошедшие - только в результатах игры
-		if (p->name && (p->status == GAMING_STATUS || (p->status == FINISHED_STATUS && !mode))) {
+		if (!p->name.empty() &&
+			(p->status == GAMING_STATUS || (p->status == FINISHED_STATUS && !mode))) {
 			iPlayers[iNumPlayers] = p;
 			iPlayerRatings[iNumPlayers] = p->body.rating;
 			iNumPlayers++;
@@ -1953,29 +1949,32 @@ void iPreparePlayerResults(int id) {
 	int i, num, num0, num1, num2;
 	XBuffer XBuf;
 	PlayerData *p = iPlayers[id];
+	const auto result = [&](int row, const char *key) {
+		iResults[row]->set_data("", vangers::localization::text(key), XBuf.address(), true);
+	};
 
 	if (iCurMultiGame == iMP_VAN_WAR) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		result(1, "iscreen.iSTR_MP_Deaths");
 		/*
 				XBuf.init();
 				if(p -> body.VanVarStat.MinLiveTime)
 					XBuf <= p -> body.VanVarStat.MinLiveTime;
 				else
 					XBuf < "-";
-				iResults[2] -> set_data("",iSTR_MP_DeathTimeMin,XBuf.address());
+				result(2, "iscreen.iSTR_MP_DeathTimeMin");
 
 				XBuf.init();
 				if(p -> body.VanVarStat.MaxLiveTime)
 					XBuf <= p -> body.VanVarStat.MaxLiveTime;
 				else
 					XBuf < "-";
-				iResults[3] -> set_data("",iSTR_MP_DeathTimeMax,XBuf.address());
+				result(3, "iscreen.iSTR_MP_DeathTimeMax");
 		*/
 		num = p->body.VanVarStat.KillFreq;
 		num0 = num / 3600;
@@ -1987,7 +1986,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[2]->set_data("", iSTR_MP_Kills_rate, XBuf.address());
+		result(2, "iscreen.iSTR_MP_Kills_rate");
 
 		num = p->body.VanVarStat.DeathFreq;
 		num0 = num / 3600;
@@ -1999,7 +1998,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_Deaths_rate, XBuf.address());
+		result(3, "iscreen.iSTR_MP_Deaths_rate");
 
 		for (i = 0; i < 4; i++)
 			iResults[i]->redraw();
@@ -2012,19 +2011,19 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_MECHOSOMA) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.ItemCount1;
-		iResults[2]->set_data("", iSTR_MP_Ware01_Delivery, XBuf.address());
+		result(2, "iscreen.iSTR_MP_Ware01_Delivery");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.ItemCount2;
-		iResults[3]->set_data("", iSTR_MP_Ware02_Delivery, XBuf.address());
+		result(3, "iscreen.iSTR_MP_Ware02_Delivery");
 
 		/*
 				XBuf.init();
@@ -2032,7 +2031,7 @@ void iPreparePlayerResults(int id) {
 					XBuf <= p -> body.MechosomaStat.MinTransitTime;
 				else
 					XBuf < "-";
-				iResults[4] -> set_data("",iSTR_MP_Min_delivery_time,XBuf.address());
+				result(4, "iscreen.iSTR_MP_Min_delivery_time");
 		*/
 
 		num = p->body.MechosomaStat.MaxTransitTime;
@@ -2045,15 +2044,15 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[4]->set_data("", iSTR_MP_Max_delivery_time, XBuf.address());
+		result(4, "iscreen.iSTR_MP_Max_delivery_time");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.SneakCount;
-		iResults[5]->set_data("", iSTR_MP_StolenWares, XBuf.address());
+		result(5, "iscreen.iSTR_MP_StolenWares");
 
 		XBuf.init();
 		XBuf <= p->body.MechosomaStat.LostCount;
-		iResults[6]->set_data("", iSTR_MP_Wares_lost, XBuf.address());
+		result(6, "iscreen.iSTR_MP_Wares_lost");
 
 		for (i = 0; i < 7; i++)
 			iResults[i]->redraw();
@@ -2066,15 +2065,15 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_PASSEMBLOSS) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		XBuf.init();
 		XBuf <= p->body.PassemblossStat.CheckpointLighting;
-		iResults[2]->set_data("", iSTR_Checkpoints_Number, XBuf.address());
+		result(2, "iscreen.iSTR_Checkpoints_Number");
 
 		num = p->body.PassemblossStat.TotalTime;
 		num0 = num / 3600;
@@ -2086,7 +2085,7 @@ void iPreparePlayerResults(int id) {
 			XBuf <= num0 < ":" <= num1 < ":" <= num2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_Total_time, XBuf.address());
+		result(3, "iscreen.iSTR_MP_Total_time");
 
 		/*
 				XBuf.init();
@@ -2094,14 +2093,14 @@ void iPreparePlayerResults(int id) {
 					XBuf <= p -> body.PassemblossStat.MinTime;
 				else
 					XBuf < "-";
-				iResults[3] -> set_data("",iSTR_MP_Min_checkpoint_time,XBuf.address());
+				result(3, "iscreen.iSTR_MP_Min_checkpoint_time");
 
 				XBuf.init();
 				if(p -> body.PassemblossStat.MaxTime)
 					XBuf <= p -> body.PassemblossStat.MaxTime;
 				else
 					XBuf < "-";
-				iResults[4] -> set_data("",iSTR_MP_Max_checkpoint_time,XBuf.address());
+				result(4, "iscreen.iSTR_MP_Max_checkpoint_time");
 		*/
 
 		for (i = 0; i < 4; i++)
@@ -2115,11 +2114,11 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_HUNTAGE) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		for (i = 0; i < 2; i++)
 			iResults[i]->redraw();
@@ -2132,39 +2131,39 @@ void iPreparePlayerResults(int id) {
 	if (iCurMultiGame == iMP_MUSTODONT) {
 		XBuf.init();
 		XBuf <= p->body.kills;
-		iResults[0]->set_data("", iSTR_MP_Kills, XBuf.address());
+		result(0, "iscreen.iSTR_MP_Kills");
 
 		XBuf.init();
 		XBuf <= p->body.deaths;
-		iResults[1]->set_data("", iSTR_MP_Deaths, XBuf.address());
+		result(1, "iscreen.iSTR_MP_Deaths");
 
 		XBuf.init();
 		if (p->body.MustodontStat.PartTime1)
 			XBuf <= p->body.MustodontStat.PartTime1;
 		else
 			XBuf < "-";
-		iResults[2]->set_data("", iSTR_MP_1st_part_delivery, XBuf.address());
+		result(2, "iscreen.iSTR_MP_1st_part_delivery");
 
 		XBuf.init();
 		if (p->body.MustodontStat.PartTime2)
 			XBuf <= p->body.MustodontStat.PartTime2;
 		else
 			XBuf < "-";
-		iResults[3]->set_data("", iSTR_MP_2nd_part_delivery, XBuf.address());
+		result(3, "iscreen.iSTR_MP_2nd_part_delivery");
 
 		XBuf.init();
 		if (p->body.MustodontStat.BodyTime)
 			XBuf <= p->body.MustodontStat.BodyTime;
 		else
 			XBuf < "-";
-		iResults[4]->set_data("", iSTR_MP_Mechos_frame, XBuf.address());
+		result(4, "iscreen.iSTR_MP_Mechos_frame");
 
 		XBuf.init();
 		if (p->body.MustodontStat.MakeTime)
 			XBuf <= p->body.MustodontStat.MakeTime;
 		else
 			XBuf < "-";
-		iResults[5]->set_data("", iSTR_MP_Mechos_assembled_in, XBuf.address());
+		result(5, "iscreen.iSTR_MP_Mechos_assembled_in");
 
 		for (i = 0; i < 6; i++)
 			iResults[i]->redraw();
@@ -2176,9 +2175,6 @@ void iPreparePlayerResults(int id) {
 	}
 }
 
-const char *STR_NONE1 = "NONE";
-const char STR_NONE2[] = {(char)0x8D, (char)0x85, (char)0x92, (char)0x00}; // cp866 - НЕТ
-
 const char *iGetKeyNameText(int vkey, Language lang, bool scan) {
 	// std::cout<<"iGetKeyNameText:"<<vkey<<" lang:"<<lang<<std::endl;
 	/*char* ret = NULL;
@@ -2188,13 +2184,9 @@ const char *iGetKeyNameText(int vkey, Language lang, bool scan) {
 	if(vkey>=256&&vkey-256<256)
 		ret = iKeyNamesSDL[vkey-256];
 	return ret;*/
-	if (vkey == 0) {
-		if (lang == RUSSIAN) {
-			return STR_NONE2;
-		} else {
-			return STR_NONE1;
-		}
-	}
+	(void)lang; // The selected package, not a two-language enum, owns display labels.
+	if (vkey == 0)
+		return vangers::localization::text("iscreen.iSTR_NONE");
 	if (vkey & SDLK_GAMEPAD_BUTTON_MASK) {
 		return SDL_GetGamepadStringForButton((SDL_GamepadButton)(vkey ^ SDLK_GAMEPAD_BUTTON_MASK));
 	} else if (vkey & SDLK_SCANCODE_MASK) {

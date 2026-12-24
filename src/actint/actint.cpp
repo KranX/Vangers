@@ -1,6 +1,7 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
+#include "localization/catalog.h"
 
 #include "../runtime.h"
 
@@ -11,13 +12,15 @@
 #include "a_consts.h"
 #include "aci_evnt.h"
 #include "aci_scr.h"
-#include "aci_str.h"
+
 #include "actint.h"
 #include "credits.h"
 #include "item_api.h"
+#include "text.h"
 
 #include "mlconsts.h"
 #include "mlstruct.h"
+#include "mouse_prompt.h"
 
 #include "../units/uvsapi.h"
 
@@ -26,6 +29,11 @@
 
 #include "../sound/hsound.h"
 #include "layout.h"
+
+using vangers::actint::set_mouse_prompt;
+using vangers::settings::cp866_to_utf8;
+using vangers::settings::utf8_to_cp866;
+
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
 
@@ -119,40 +127,6 @@ extern int aciWorldIndex;
 
 extern int Pause;
 
-extern const char *aciSTR_OFF;
-extern const char *aciSTR_DAY;
-extern const char *aciSTR_UNDEFINED_PRICE;
-extern const char *aciSTR_PRICE;
-extern const char *aciSTR_EMPTY_SLOT;
-extern const char *aciSTR_UNNAMED_SAVE;
-extern const char *aciSTR_AUTOSAVE;
-extern const char *aciSTR_WINS;
-extern const char *aciSTR_LOSSES;
-extern const char *aciSTR_LUCK;
-extern const char *aciSTR_DOMINANCE;
-extern const char *aciSTR_BROKEN;
-extern const char *aciSTR_ENERGY_SHIELD;
-extern const char *aciSTR_RESTORING_SPEED;
-extern const char *aciSTR_MECHANIC_ARMOR;
-extern const char *aciSTR_VELOCITY;
-extern const char *aciSTR_SPIRAL_CAPACITY;
-extern const char *aciSTR_AIR_RESERVE;
-extern const char *aciSTR_DAMAGE;
-extern const char *aciSTR_LOAD;
-extern const char *aciSTR_SHOTS;
-extern const char *aciSTR_BURST;
-extern const char *aciSTR_WORKING_TIME;
-extern const char *aciSTR_SECONDS;
-extern const char *aciSTR_IN_PACK;
-extern const char *aciSTR_NO_CASH;
-extern const char *aciSTR_PICKUP_ITEMS_OFF;
-extern const char *aciSTR_PICKUP_WEAPONS_OFF;
-extern const char *aciSTR_PutThis;
-
-extern const char *aciSTR_RESTRICTIONS;
-extern const char *aciSTR_STATISTICS;
-extern const char *aciSTR_MINUTES;
-
 extern int aciItmTextQueueSize;
 
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
@@ -162,12 +136,6 @@ void LoadingMessage(int flush = 0);
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
 
 void aciShowLocationPicture(void);
-void aciPrepareScreenText(char *ptr, int sz, int max_len);
-
-void aOutText32(int x, int y, int color, void *text, int font, int hspace, int vspace);
-void aOutText32clip(int x, int y, int color, void *text, int font, int hspace, int vspace);
-int aTextWidth32(void *text, int font, int hspace);
-int aTextHeight32(void *text, int font, int vspace);
 
 void aciInitItmTextQueue(void);
 void aciReadItmText(void);
@@ -279,7 +247,7 @@ int aciGetScreenMechos(int x, int y);
 
 void redraw_fnc(int x, int y, int sx, int sy, int fnc);
 
-char *GetCompasTarget(void);
+const char *GetCompasTarget(void);
 
 void swap_buf_col(int src, int dest, int sx, int sy, unsigned char *buf);
 
@@ -676,11 +644,11 @@ aciFont::aciFont(void) {
 
 aciFont::~aciFont(void) {
 	if (data)
-		delete data;
+		delete[] data;
 	if (LeftOffs)
-		delete LeftOffs;
+		delete[] LeftOffs;
 	if (RightOffs)
-		delete RightOffs;
+		delete[] RightOffs;
 }
 
 void aciFont::load(char *fname) {
@@ -1767,7 +1735,16 @@ void CounterPanel::redraw(void) {
 
 	x = (MaxLen - digits) * dx;
 	for (i = 0; i < digits; i++) {
-		if (flags & CP_RANGE_FONT)
+		if (aUsingTtf()) {
+			char digit[]{ptr[i], 0};
+			if (flags & CP_RANGE_FONT)
+				aPutStr32Utf8(x + ox, y, font, col, col_sz, digit, SizeX, SizeY, buf, 0);
+			else {
+				// Only aPutChar uses the full cell; aPutChar32 already trims bearings.
+				const int left = aScrFonts[font]->LeftOffs[(unsigned char)ptr[i]];
+				aPutStrUtf8(x + ox + left, y, font, col, digit, SizeX, SizeY, buf, 0);
+			}
+		} else if (flags & CP_RANGE_FONT)
 			aPutChar32(x + ox, y, font, col, col_sz, ptr[i], SizeX, buf);
 		else
 			aPutChar(x + ox, y, font, col, ptr[i], SizeX, SizeY, buf);
@@ -1832,16 +1809,30 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 
 		buf = new unsigned char[aCellSize * aCellSize];
 		memset(buf, 0, aCellSize * aCellSize);
-		aPutNum(
-			aCellSize / 2 - aScrFonts[INV_FONT]->SizeX / 2,
-			aCellSize / 2 - aScrFonts[INV_FONT]->SizeY / 2,
-			INV_FONT,
-			col,
-			dropCount,
-			aCellSize,
-			buf,
-			1
-		);
+		if (aUsingTtf()) {
+			const auto value = std::to_string(dropCount);
+			aPutStrUtf8(
+				aCellSize / 2 - aScrFonts[INV_FONT]->SizeX / 2,
+				aCellSize / 2 - aScrFonts[INV_FONT]->SizeY / 2,
+				INV_FONT,
+				col,
+				value.c_str(),
+				aCellSize,
+				aCellSize,
+				buf,
+				1
+			);
+		} else
+			aPutNum(
+				aCellSize / 2 - aScrFonts[INV_FONT]->SizeX / 2,
+				aCellSize / 2 - aScrFonts[INV_FONT]->SizeY / 2,
+				INV_FONT,
+				col,
+				dropCount,
+				aCellSize,
+				buf,
+				1
+			);
 
 		if (aciBufRedrawFlag) {
 			put_buf2col(800 + x + dx, y + dy, aCellSize, aCellSize, buf, 300, 0);
@@ -1852,7 +1843,6 @@ void invItem::redraw(int x, int y, int drop_mode, int flush_mode) {
 			if (flush_mode)
 				XGR_Flush(x + dx, y + dy, aCellSize, aCellSize);
 		}
-
 		delete[] buf;
 	}
 	if (aciBufRedrawFlag && flush_mode) {
@@ -1941,7 +1931,7 @@ void invItem::clone(invItem *p) {
 	p->flags |= INV_CLONE;
 }
 
-void invItem::init_name(char *p) {
+void invItem::init_name(const char *p) {
 	init_id(p);
 }
 
@@ -2520,7 +2510,7 @@ void fncMenuItem::init_name(const char *p) {
 
 	if (!name_len || sz > name_len) {
 		if (name_len)
-			delete name;
+			delete[] name;
 		name = new char[sz];
 		name_len = sz;
 	}
@@ -2729,9 +2719,19 @@ CounterPanel::~CounterPanel(void) {
 }
 
 void InfoPanel::add_items(int num, char **ptr, int fnt, int col) {
-	int i;
-	for (i = 0; i < num; i++) {
-		add_item(ptr[i], fnt, col);
+	const int face = fnt == -1 ? font : fnt;
+	const auto measure = [&](std::string_view line) {
+		const std::string text(line);
+		return flags & IP_RANGE_FONT ? aStrLen32Utf8(text.c_str(), face, hSpace)
+									 : aStrLenUtf8(text.c_str(), face, hSpace);
+	};
+	for (int i = 0; i < num; i++) {
+		// A comment is one translation unit, not a locale-specific row in SCB.
+		// Keep intentional original breaks and use the existing measured wrapper.
+		for (const auto &line : vangers::text::layout_lines(
+				 ptr[i], std::max(1, SizeX - 1), measure, vangers::text::LineMode::Preserve, true
+			 ))
+			add_item(line.c_str(), fnt, col);
 	}
 }
 
@@ -3462,7 +3462,7 @@ void actIntDispatcher::text_redraw() {
 		ScrTextData->redraw();
 		ScrTextData->Quant();
 	}
-	if (curPrompt->NumStr) {
+	if (!curPrompt->lines().empty()) {
 		if (flags & AS_FULLSCR || !curIbs) {
 			curPrompt->redraw(0, 0, XGR_MAXX, XGR_MAXY);
 		} else {
@@ -4357,9 +4357,9 @@ void actIntDispatcher::i_finit(void) {
 
 void fncMenuItem::init(void) {
 	if (flags & FM_RANGE_FONT)
-		SizeX = aStrLen32((unsigned char *)name, font, space);
+		SizeX = aStrLen32Utf8((unsigned char *)name, font, space);
 	else
-		SizeX = aStrLen((unsigned char *)name, font, space);
+		SizeX = aStrLenUtf8((unsigned char *)name, font, space);
 	SizeY = aScrFonts[font]->SizeY;
 }
 
@@ -4395,6 +4395,35 @@ void InfoPanel::finit(void) {
 }
 
 void InfoPanel::free_list(void) {
+	textPages.clear();
+	textPage = 0;
+	clear_items();
+}
+
+void InfoPanel::set_text_pages(vangers::text::Pages pages, int color) {
+	textPages = std::move(pages);
+	textPage = 0;
+	textColor = color;
+	show_text_page();
+}
+
+void InfoPanel::show_text_page() {
+	clear_items();
+	if (textPage < textPages.size())
+		for (const auto &line : textPages[textPage])
+			add_item(line.c_str(), -1, textColor);
+	set_redraw();
+}
+
+bool InfoPanel::next_text_page() {
+	if (!has_next_text_page())
+		return false;
+	++textPage;
+	show_text_page();
+	return true;
+}
+
+void InfoPanel::clear_items() {
 	InfoPanelItem *p, *p1;
 
 	p = (InfoPanelItem *)items->last;
@@ -4496,9 +4525,9 @@ void fncMenuItem::redraw(int bsx, int bsy, unsigned char *buf, int x, int y) {
 								: aciCurColorScheme[FM_UNSELECT_COL];
 #endif
 	if (flags & FM_RANGE_FONT)
-		aPutStr32(x, y, font, col, col_sz, name, bsx, buf, space);
+		aPutStr32Utf8(x, y, font, col, col_sz, name, bsx, bsy, buf, space);
 	else
-		aPutStr(x, y, font, col, (unsigned char *)name, bsx, buf, space);
+		aPutStrUtf8(x, y, font, col, name, bsx, bsy, buf, space);
 }
 
 void fncMenuItem::redraw_str(
@@ -4515,7 +4544,7 @@ void fncMenuItem::redraw_str(
 #else
 	col = aciCurColorScheme[FM_SELECT_COL];
 #endif
-	aPutStr(x, y, font, col, str, bsx, buf, space);
+	aPutStrUtf8(x, y, font, col, str, bsx, bsy, buf, space);
 }
 
 void fncMenu::redraw(void) {
@@ -4547,6 +4576,9 @@ void fncMenu::redraw(void) {
 			sx = iScreenOwner->SizeX;
 			sy = iScreenOwner->SizeY;
 		}
+
+		// The menu set clears its shared canvas once. A child's allocation can
+		// overlap its neighbours when its selected label is shorter than SizeX.
 
 		if (!(flags & FM_NO_ALIGN)) {
 			b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
@@ -4641,7 +4673,6 @@ void InfoPanel::redraw(void) {
 			obj->flags |= OBJ_CLEAR_FON;
 		buf = (unsigned char *)iScreenOwner->fdata;
 	}
-
 	int b_col = (bCol == -1) ? aciCurColorScheme[ACI_BACK_COL] : bCol;
 	memset(buf, b_col, SizeX * SizeY);
 
@@ -4701,16 +4732,16 @@ void InfoPanel::redraw(void) {
 		} else {
 			if (!(flags & IP_RANGE_FONT))
 				x = OffsX +
-					((SizeX - aStrLen((unsigned char *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
+					((SizeX - aStrLenUtf8((unsigned char *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
 			else
-				x = OffsX + ((SizeX - aStrLen32((void *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
+				x = OffsX + ((SizeX - aStrLen32Utf8((void *)p->ID_ptr.c_str(), font, hSpace)) >> 1);
 		}
 		if (y < 0)
 			ErrH.Abort("InfoPanel overflow...");
 		if (!(flags & IP_RANGE_FONT)) {
-			aPutStr(x, y, fnt, col, (unsigned char *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
+			aPutStrUtf8(x, y, fnt, col, p->ID_ptr.c_str(), SizeX, SizeY, buf, hSpace);
 		} else {
-			aPutStr32(x, y, fnt, col, col_sz, (void *)p->ID_ptr.c_str(), SizeX, buf, hSpace);
+			aPutStr32Utf8(x, y, fnt, col, col_sz, p->ID_ptr.c_str(), SizeX, SizeY, buf, hSpace);
 		}
 
 		if (!(flags & IP_RANGE_FONT))
@@ -4818,18 +4849,16 @@ void actIntDispatcher::KeyQuant(void) {
 	if (aciKeyboardLocked && !(flags & AS_CHAT_MODE))
 		return;
 
-	if (flags & AS_LOCKED) {
-		if (flags & AS_CHAT_MODE) {
-			if (!iChatON) {
-				flags &= ~AS_CHAT_MODE;
-				unlock();
-				flags &= ~aMS_PRESS;
-				KeyBuf->clear();
-				return;
-			}
+	// The chat flag owns input; other UI events can clear the generic lock
+	// during a screen transition while the chat is still open.
+	if (flags & AS_CHAT_MODE) {
+		if (!iChatON) {
+			flags &= ~AS_CHAT_MODE;
+			unlock();
+		} else {
 			while (KeyBuf->size)
 				iChatKeyQuant(KeyBuf->get());
-			if (flags & aMS_LEFT_PRESS || flags & aMS_RIGHT_PRESS) {
+			if (flags & (aMS_LEFT_PRESS | aMS_RIGHT_PRESS)) {
 				iChatMouseQuant(
 					XGR_MouseObj.PosX + XGR_MouseObj.SpotX,
 					XGR_MouseObj.PosY + XGR_MouseObj.SpotY,
@@ -4837,6 +4866,11 @@ void actIntDispatcher::KeyQuant(void) {
 				);
 			}
 		}
+		flags &= ~aMS_PRESS;
+		KeyBuf->clear();
+		return;
+	}
+	if (flags & AS_LOCKED) {
 		flags &= ~aMS_PRESS;
 		KeyBuf->clear();
 		return;
@@ -5964,8 +5998,6 @@ int fncMenu::change(int x, int y, int mode) {
 }
 
 void actIntDispatcher::init_submenu(fncMenu *m) {
-	char *ptr;
-
 	fncMenu *p = NULL;
 	aciBitmapMenu *bm = NULL;
 
@@ -6002,11 +6034,7 @@ void actIntDispatcher::init_submenu(fncMenu *m) {
 	case FMENU_TARGETS:
 		if (!p)
 			return;
-		ptr = GetCompasTarget();
-		if (!ptr)
-			p->curItem = p->get_obj(aciSTR_OFF);
-		else
-			p->curItem = p->get_obj(ptr);
+		p->curItem = p->get_compass_item(GetCompasTarget());
 
 		if (p->VItems < p->items->Size)
 			p->firstItem = p->curItem;
@@ -7350,7 +7378,9 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			bt_pr1 = XGR_MouseObj.promptData->getData(ACI_PICKUP_WPN_OFF);
 			if (!bt_pr1) {
 				bt_pr1 = new XGR_MousePromptData;
-				bt_pr1->set_text(aciSTR_PICKUP_WEAPONS_OFF);
+				set_mouse_prompt(
+					bt_pr1, vangers::localization::text("actint.aciSTR_PICKUP_WEAPONS_OFF")
+				);
 				bt_pr1->ID = ACI_PICKUP_WPN_OFF;
 				XGR_MouseObj.promptData->AddElement((XListElement *)bt_pr1);
 			}
@@ -7382,7 +7412,9 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 			bt_pr1 = XGR_MouseObj.promptData->getData(ACI_PICKUP_ITM_OFF);
 			if (!bt_pr1) {
 				bt_pr1 = new XGR_MousePromptData;
-				bt_pr1->set_text(aciSTR_PICKUP_ITEMS_OFF);
+				set_mouse_prompt(
+					bt_pr1, vangers::localization::text("actint.aciSTR_PICKUP_ITEMS_OFF")
+				);
 				bt_pr1->ID = ACI_PICKUP_ITM_OFF;
 				XGR_MouseObj.promptData->AddElement((XListElement *)bt_pr1);
 			}
@@ -7514,7 +7546,7 @@ void actIntDispatcher::inv_mouse_move_quant(void) {
 									pr->ID = ACI_ITEM_PROMPT;
 									XGR_MouseObj.promptData->AddElement((XListElement *)pr);
 								}
-								pr->set_text(p->promptData);
+								set_mouse_prompt(pr, p->promptData);
 								curMatrix->get_item_coords(
 									p, pr->StartX, pr->StartY, pr->SizeX, pr->SizeY
 								);
@@ -7569,7 +7601,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 				avi_pr2 = new XGR_MousePromptData;
 				avi_pr2->ID = ACI_AVI_PROMPT2;
 				XGR_MouseObj.promptData->AddElement((XListElement *)avi_pr2);
-				avi_pr2->set_text(aciSTR_PutThis);
+				set_mouse_prompt(avi_pr2, vangers::localization::text("actint.aciSTR_PutThis"));
 			}
 			obj = (iScreenObject *)curLocData->objList[ACI_AVI_OBJ_ID];
 			if (flags & AS_INV_MOVE_ITEM) {
@@ -7600,7 +7632,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 		pr0 = new XGR_MousePromptData;
 		pr0->ID = ACI_NO_CASH_PROMPT2;
 		XGR_MouseObj.promptData->AddElement((XListElement *)pr0);
-		pr0->set_text(aciSTR_NO_CASH);
+		set_mouse_prompt(pr0, vangers::localization::text("actint.aciSTR_NO_CASH"));
 	}
 
 	if (secondMatrix) {
@@ -7657,7 +7689,7 @@ void actIntDispatcher::inv_mouse_imove_quant(void) {
 				pr = new XGR_MousePromptData;
 				pr->ID = ACI_NO_CASH_PROMPT;
 				XGR_MouseObj.promptData->AddElement((XListElement *)pr);
-				pr->set_text(aciSTR_NO_CASH);
+				set_mouse_prompt(pr, vangers::localization::text("actint.aciSTR_NO_CASH"));
 			}
 			pr->StartX = curMatrix->ScreenX + iScreenOffs;
 			pr->StartY = curMatrix->ScreenY;
@@ -8252,7 +8284,22 @@ void aciWorldInfo::redraw(int bsx, int bsy, unsigned char *buf) {
 	x = PosX - (aScrFonts[font]->SizeX >> 1) + ox;
 	y = PosY - (aScrFonts[font]->SizeY >> 1) + oy;
 
-	aPutChar(x, y, font, border_col, letter, bsx, bsy, buf);
+	if (aUsingTtf()) {
+		const char legacy[]{static_cast<char>(letter), 0};
+		const auto text = vangers::settings::cp866_to_utf8(legacy);
+		aPutStrUtf8(
+			x + aScrFonts[font]->LeftOffs[(unsigned char)letter],
+			y,
+			font,
+			border_col,
+			text.c_str(),
+			bsx,
+			bsy,
+			buf,
+			0
+		);
+	} else
+		aPutChar(x, y, font, border_col, letter, bsx, bsy, buf);
 	delete[] shape1;
 }
 
@@ -8392,9 +8439,9 @@ void fncMenu::set_prefix(unsigned char *p) {
 	prefix = p;
 
 	if (postfix)
-		psx = aStrLen(postfix, curItem->font, curItem->space) + FM_PREFIX_DELTA;
+		psx = aStrLenUtf8(postfix, curItem->font, curItem->space) + FM_PREFIX_DELTA;
 
-	PrefixSX = aStrLen(p, curItem->font, curItem->space);
+	PrefixSX = aStrLenUtf8(p, curItem->font, curItem->space);
 	PrefixSY = aScrFonts[curItem->font]->SizeY;
 
 	PrefixX = (SizeX - (PrefixSX + curItem->SizeX + FM_PREFIX_DELTA + psx)) / 2;
@@ -8526,6 +8573,14 @@ fncMenuItem *fncMenu::get_obj(const char *ptr) {
 		p = (fncMenuItem *)p->prev;
 	}
 	return NULL;
+}
+
+fncMenuItem *fncMenu::get_compass_item(const char *key) {
+	for (auto *p = static_cast<fncMenuItem *>(items->last); p;
+		p = static_cast<fncMenuItem *>(p->prev))
+		if (p->compass_id == (key ? key : ""))
+			return p;
+	return nullptr;
 }
 
 void fncMenu::go2upmenu(int mode) {
@@ -8759,7 +8814,6 @@ fncMenuSet::fncMenuSet(void) {
 
 fncMenuSet::~fncMenuSet(void) {
 	iListElement *p, *p1;
-	iScreenElement *el = (iScreenElement *)redraw_data;
 	fncMenu *m;
 	if (items) {
 		p = items->last;
@@ -8772,8 +8826,7 @@ fncMenuSet::~fncMenuSet(void) {
 		delete items;
 		items = NULL;
 	}
-	if (el)
-		delete el;
+	delete redraw_data;
 }
 
 void fncMenuSet::init(void) {
@@ -9150,6 +9203,17 @@ void actIntDispatcher::remove_menu_item(fncMenu *p) {
 }
 
 void fncMenuItem::clone(fncMenuItem *p) {
+	if (p == this)
+		return;
+	// Clones borrow these resources. Release the destination's owned ones
+	// before replacing them (even a fresh item owns a default key object).
+	if (!(p->flags & FM_CLONE)) {
+		delete p->scankey;
+		delete p->eventPtr;
+		delete[] p->name;
+	}
+	p->dialogue_id = dialogue_id;
+	p->compass_id = compass_id;
 	p->PosX = PosX;
 	p->PosY = PosY;
 
@@ -9173,7 +9237,7 @@ void fncMenuItem::clone(fncMenuItem *p) {
 
 aciLocationShutterInfo::~aciLocationShutterInfo(void) {
 	if (data)
-		delete data;
+		delete[] data;
 	if (name)
 		delete[] name;
 }
@@ -9444,13 +9508,13 @@ void actIntDispatcher::init_prompt(void) {
 		if (ind->promptData) {
 			p = new XGR_MousePromptData;
 			p->ID = ind->ID;
-			p->set_text(ind->promptData);
+			set_mouse_prompt(p, ind->promptData);
 
 			invPrompt->AddElement((XListElement *)p);
 
 			p = new XGR_MousePromptData;
 			p->ID = ind->ID;
-			p->set_text(ind->promptData);
+			set_mouse_prompt(p, ind->promptData);
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9461,12 +9525,12 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			set_mouse_prompt(p, b->promptData);
 
 			invPrompt->AddElement((XListElement *)p);
 
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			set_mouse_prompt(p, b->promptData);
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9477,7 +9541,7 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			set_mouse_prompt(p, b->promptData);
 
 			switch (b->ID) {
 			case ACI_WPN_PICKUP_BUTTON:
@@ -9497,7 +9561,7 @@ void actIntDispatcher::init_prompt(void) {
 		b->init();
 		if (b->promptData) {
 			p = new XGR_MousePromptData(b->PosX, b->PosY, b->SizeX, b->SizeY, 0);
-			p->set_text(b->promptData);
+			set_mouse_prompt(p, b->promptData);
 
 			infPrompt->AddElement((XListElement *)p);
 		}
@@ -9512,7 +9576,7 @@ aciScreenTextPage::aciScreenTextPage(void) {
 
 aciScreenTextPage::~aciScreenTextPage(void) {
 	if (StrTable)
-		delete StrTable;
+		delete[] StrTable;
 }
 
 aciScreenText::aciScreenText(void) {
@@ -9528,13 +9592,13 @@ aciScreenText::aciScreenText(void) {
 
 	font = 0;
 	color = 255;
-	MaxStrLen = 60;
 	MaxPageStr = ACI_TEXT_PAGE_SIZE;
 
 	PageTable = new iList;
 	StrTable = new iList;
 
 	CurPage = CurStr = 0;
+	CurPageData = nullptr;
 
 	NextPageKey = new aKeyObj;
 	NextPageKey->add_key(SDL_SCANCODE_SPACE);
@@ -9557,11 +9621,14 @@ void aciScreenText::free(void) {
 	aciScreenTextPage *p, *p1;
 
 	CurStr = CurPage = 0;
+	CurPageData = nullptr;
 
 	if (data)
-		delete data;
+		delete[] data;
 	data = NULL;
 	dataSize = 0;
+	source_text.clear();
+	layout_width = 0;
 
 	s = (aciScreenTextString *)StrTable->last;
 	while (s) {
@@ -9583,88 +9650,97 @@ void aciScreenText::free(void) {
 }
 
 void aciScreenText::alloc(char *ptr, int sz) {
+	alloc_utf8(cp866_to_utf8(std::string_view(ptr, sz)));
+}
+
+void aciScreenText::alloc_utf8(std::string_view text, vangers::text::LineMode mode) {
+	if (!vangers::settings::is_valid_utf8(text)) {
+		ErrH.Abort("Invalid actint UTF-8 text", XERR_USER, -1, "aciScreenText::alloc_utf8");
+		return;
+	}
+	// The caller may be passing a view into the previous page.
+	std::string source(text);
 	free();
-	data = new char[sz + 1];
-	memcpy(data, ptr, sz);
-	data[sz] = '\n';
-	dataSize = sz + 1;
-
-	aciPrepareScreenText(data, dataSize, MaxStrLen);
-
-	prepare();
-	CurPageData = (aciScreenTextPage *)PageTable->first;
+	source_text = std::move(source);
+	flow_mode = mode;
+	// Canonical storage is immediately available even before fonts/video initialize.
+	data = vangers::actint::copy_text(source_text);
+	dataSize = source_text.size();
+	layout_width = 0;
+	CurPageData = nullptr;
 	flags |= ACI_TEXT_INIT;
 	flags &= ~ACI_TEXT_END;
 }
 
-void aciScreenText::prepare(void) {
-	int i, j, cur_str, start_str, cur_text_str;
-	char *strStart;
-	aciScreenTextString *s;
-	aciScreenTextPage *p;
+bool aciScreenText::ensure_layout() {
+	if (!(flags & ACI_TEXT_INIT) || !aScrFonts32 || !aScrFonts32[font])
+		return false;
+	const int width = std::max(1, (XGR_Obj.get_is_scaled_renderer() ? I_RES_X : XGR_MAXX) - 120);
+	const int height = std::max(1, (XGR_Obj.get_is_scaled_renderer() ? I_RES_Y : XGR_MAXY) - 80);
+	if (width != layout_width || height != layout_height || font != layout_font ||
+		DeltaY != layout_delta)
+		prepare();
+	return CurPageData != nullptr;
+}
 
-	strStart = data;
-	start_str = cur_str = cur_text_str = 0;
-	for (i = 0; i < dataSize; i++) {
-		if (data[i] == '\\' && i < (dataSize - 1) && data[i + 1] == '\\') {
-			cur_text_str = MaxPageStr;
-			data[i] = 0;
-			data[i + 1] = 0;
-			while (i < (dataSize - 1) && data[i] != '\n')
-				i++;
+void aciScreenText::prepare() {
+	const int width = std::max(1, (XGR_Obj.get_is_scaled_renderer() ? I_RES_X : XGR_MAXX) - 120);
+	const int height = std::max(1, (XGR_Obj.get_is_scaled_renderer() ? I_RES_Y : XGR_MAXY) - 80);
+	const int step = std::max(1, DeltaY + aTextHeight32Utf8((void *)"", font, 1));
+	int rows = std::max(1, height / step);
+	if (flow_mode == vangers::text::LineMode::Preserve && MaxPageStr > 0)
+		rows = std::min(rows, MaxPageStr);
+	auto source = std::move(source_text);
+	free();
+	source_text = std::move(source);
+	auto input = source_text;
+	for (size_t pos = 0; (pos = input.find("\\\\", pos)) != std::string::npos;)
+		input.replace(pos, 2, "\f");
+	const auto measure = [&](std::string_view line) {
+		const std::string owned(line);
+		return aTextWidth32Utf8((void *)owned.c_str(), font, 1);
+	};
+	const auto pages = vangers::text::paginate(
+		vangers::text::layout_lines(input, width, measure, flow_mode), rows
+	);
+	std::string buffer;
+	for (const auto &lines : pages)
+		for (const auto &line : lines) {
+			buffer += line;
+			buffer += '\0';
 		}
-		if (data[i] == '\n') {
-			data[i] = 0;
-			s = new aciScreenTextString;
-			s->data = strStart;
-			StrTable->connect((iListElement *)s);
-			if (i < (dataSize - 1))
-				strStart = data + i + 1;
-
-			cur_text_str++;
-			cur_str++;
+	dataSize = buffer.size();
+	data = new char[buffer.size() + 1]{};
+	std::memcpy(data, buffer.data(), buffer.size());
+	char *cursor = data;
+	for (const auto &lines : pages) {
+		auto *p = new aciScreenTextPage;
+		p->StartStr = StrTable->Size;
+		p->NumStr = int(lines.size()) + 1; // Existing reveal API excludes a final sentinel.
+		p->StrTable = new char *[p->NumStr]{};
+		for (size_t i = 0; i < lines.size(); ++i) {
+			auto *line = new aciScreenTextString;
+			line->data = cursor;
+			p->StrTable[i] = cursor;
+			cursor += lines[i].size() + 1;
+			StrTable->connect(line);
 		}
-		if (cur_text_str >= MaxPageStr) {
-			p = new aciScreenTextPage;
-			p->StartStr = start_str;
-			p->NumStr = cur_str - start_str + 1;
-			if (p->NumStr)
-				p->StrTable = new char *[p->NumStr];
-			PageTable->connect((iListElement *)p);
-
-			start_str = cur_str;
-			cur_text_str = 0;
-		}
+		PageTable->connect(p);
 	}
-	if (cur_text_str) {
-		p = new aciScreenTextPage;
-		p->StartStr = start_str;
-		p->NumStr = cur_str - start_str + 1;
-		if (p->NumStr)
-			p->StrTable = new char *[p->NumStr];
-		PageTable->connect((iListElement *)p);
-
-		start_str = cur_str + 1;
-		cur_text_str = 0;
-	}
-	p = (aciScreenTextPage *)PageTable->first;
-	for (i = 0; i < PageTable->Size; i++) {
-		s = (aciScreenTextString *)StrTable->first;
-		for (j = 0; j < p->StartStr; j++) {
-			s = (aciScreenTextString *)s->next;
-		}
-		for (j = 0; j < p->NumStr; j++) {
-			p->StrTable[j] = s->data;
-			s = (aciScreenTextString *)s->next;
-		}
-		p = (aciScreenTextPage *)p->next;
-	}
-	for (i = 0; i < dataSize; i++)
-		if (data[i] == '\r')
-			data[i] = 0;
+	// A changed logical box/font invalidates page indices. Restart rather than
+	// silently skipping source text that moved to an earlier display page.
+	CurPageData = (aciScreenTextPage *)PageTable->first;
+	layout_width = width;
+	layout_height = height;
+	layout_font = font;
+	layout_delta = DeltaY;
+	flags |= ACI_TEXT_INIT;
+	flags &= ~ACI_TEXT_END;
 }
 
 void aciScreenText::redraw(void) {
+	if (!ensure_layout())
+		return;
 	int i, x, y;
 	aciScreenTextPage *p;
 	char *str;
@@ -9679,18 +9755,26 @@ void aciScreenText::redraw(void) {
 
 	int screenSizeX = XGR_Obj.get_is_scaled_renderer() ? I_RES_X : XGR_MAXX;
 	int screenSizeY = XGR_Obj.get_is_scaled_renderer() ? I_RES_Y : XGR_MAXY;
-	y = (screenSizeY - (DeltaY + aTextHeight32((void *)"", font, 1)) * p->NumStr) / 2;
+	// Keep the historical half-row offset for authored resources.
+	const int rows = p->NumStr - (flow_mode == vangers::text::LineMode::Paragraphs ? 1 : 0);
+	y = (screenSizeY - (DeltaY + aTextHeight32Utf8((void *)"", font, 1)) * rows) / 2;
+	int left, top, right, bottom;
+	XGR_GetClip(left, top, right, bottom);
+	XGR_SetClip(0, 0, screenSizeX, screenSizeY);
 	for (i = 0; i < CurStr; i++) {
 		str = p->StrTable[i];
-		x = (screenSizeX - aTextWidth32(str, font, 1)) / 2;
+		x = (screenSizeX - aTextWidth32Utf8(str, font, 1)) / 2;
 
-		aOutText32(x, y, color, str, font, 1, 1);
-		y += DeltaY + aTextHeight32(str, font, 1);
+		aOutText32Utf8(x, y, color, str, font, 1, 1);
+		y += DeltaY + aTextHeight32Utf8(str, font, 1);
 	}
+	XGR_SetClip(left, top, right, bottom);
 	CurPageData = p;
 }
 
 void aciScreenText::Quant(void) {
+	if (!ensure_layout())
+		return;
 	int ticks = (int)round(StrTimer * GAME_TIME_COEFF);
 	if (ticks <= 0)
 		ticks = 1;
@@ -9708,8 +9792,11 @@ void aciScreenText::Quant(void) {
 }
 
 int aciScreenText::NextPage(void) {
+	if (!ensure_layout())
+		return 0;
 	if (CurPage < (PageTable->Size - 1)) {
 		CurPage++;
+		CurPageData = (aciScreenTextPage *)CurPageData->next;
 		CurStr = 0;
 		return 1;
 	}
@@ -9760,7 +9847,7 @@ void actIntDispatcher::save_items(void) {
 }
 #endif
 
-void invItem::set_template(char *p) {
+void invItem::set_template(const char *p) {
 	int sz = strlen(p) + 1;
 	pTemplate = new char[sz];
 	strcpy(pTemplate, p);

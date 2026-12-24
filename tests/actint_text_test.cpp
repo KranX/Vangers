@@ -1,0 +1,93 @@
+#include "actint/text.h"
+#include "localization/catalog.h"
+#include "text/utf8.h"
+
+#include "test_check.h"
+
+#include <algorithm>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+
+using test::fatal::check;
+
+using namespace vangers::actint;
+using namespace vangers::settings;
+using namespace vangers::text;
+
+int main() {
+	vangers::localization::request_locale("ru");
+	std::string legacy;
+	for (int i = 1; i < 256; ++i)
+		legacy += static_cast<char>(i);
+	const auto canonical = decode_text(legacy, TextEncoding::Cp866);
+	check(is_valid_utf8(canonical), "CP866 import must produce UTF-8");
+	check(text_length(canonical) == 255, "CP866 characters must not be counted as UTF-8 bytes");
+	check(raster_text(canonical, 256) == legacy, "All legacy glyph bytes must round-trip");
+
+	const std::string unicode = "Ёж ä 日本 😀 e\u0301 $\x1e\x1f";
+	check(
+		decode_text(unicode, TextEncoding::Utf8) == unicode, "Explicit UTF-8 must not be transcoded"
+	);
+	check(raster_text(unicode, 256) == utf8_to_cp866(unicode), "Only bitmap view may use fallback");
+	check(raster_text("A日", 58) == "  ", "Numeric font must never index nonexistent glyphs");
+	check(raster_text(unicode, 0).empty(), "Empty font has no glyphs");
+	check(raster_text(unicode, 32).empty(), "Font without a printable fallback has no text view");
+	check(raster_text("A日", 33) == "  ", "Smallest printable font must use its space glyph");
+	check(raster_text("$\x1e\x1f", 256) == "$\x1e\x1f", "Game icons/control glyphs must survive");
+
+	for (const auto encoding : {TextEncoding::Utf8, static_cast<TextEncoding>(-1)}) {
+		bool rejected = false;
+		try {
+			decode_text("\xff", encoding);
+		} catch (const std::invalid_argument &) {
+			rejected = true;
+		}
+		check(rejected, "Invalid explicit UTF-8/encoding must be rejected, not guessed");
+	}
+	check(
+		decode_text("\xc3\xa4", TextEncoding::Cp866) != "ä",
+		"CP866 import must not autodetect UTF-8"
+	);
+
+	auto *copy = copy_text(unicode);
+	check(std::strcmp(copy, unicode.c_str()) == 0, "Owned model must preserve unsupported Unicode");
+	std::string clipped = copy;
+	delete[] copy;
+	const auto count = text_length(unicode);
+	std::string long_text;
+	for (int i = 0; i < 2000; ++i)
+		long_text += "Я日";
+	auto *long_copy = copy_text(long_text);
+	check(
+		std::string(long_copy) == long_text, "Canonical storage must not have a 512/2048 byte cap"
+	);
+	delete[] long_copy;
+	for (std::size_t i = count; i; --i) {
+		check(
+			clipped.size() == prefix_bytes(unicode, i),
+			"Clipping/reveal must share scalar boundaries"
+		);
+		pop_back(clipped);
+		check(is_valid_utf8(clipped), "Clipping must never leave a partial UTF-8 sequence");
+	}
+	pop_back(clipped);
+	check(clipped.empty(), "Clipping empty text must not underflow");
+	for (std::size_t i = 0; i <= count + 2; ++i) {
+		const auto prefix = unicode.substr(0, prefix_bytes(unicode, i));
+		check(is_valid_utf8(prefix), "Animated prefix must be valid UTF-8");
+		check(text_length(prefix) == std::min(i, count), "Reveal budget counts characters");
+	}
+
+	check(
+		is_valid_utf8(vangers::localization::text("actint.aciSTR_OFF")) &&
+			std::string(vangers::localization::text("actint.aciSTR_OFF")) == "Выкл.",
+		"Source labels must be canonical UTF-8 too"
+	);
+	check(
+		is_valid_utf8(vangers::localization::text("actint.aciSTR_PRICE")) &&
+			std::string(vangers::localization::text("actint.aciSTR_PRICE")) == "Цена: ",
+		"Composed shop strings must not mix UTF-8 and CP866"
+	);
+	std::cout << "actint UTF-8 boundaries, glyph compatibility, clipping and reveal passed\n";
+}

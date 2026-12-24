@@ -110,6 +110,10 @@ void load_bindings(
 
 GameSettings decode_settings(const TomlValue &document) {
 	GameSettings settings = default_settings();
+	if (const auto value = read_string(document, {"locale"}))
+		settings.locale = *value;
+	if (const auto value = read_bool(document, {"video", "ttf_text"}))
+		settings.video.ttf_text = *value;
 
 	if (const auto value = read_bool(document, {"video", "fullscreen"}))
 		settings.video.fullscreen = *value;
@@ -246,6 +250,7 @@ void update_bindings(TomlValue &table, const BindingMap &bindings) {
 void encode_settings(TomlValue &document, const GameSettings &settings) {
 	if (!document.is_table())
 		document = TomlTable{};
+	set_value(document, "locale", TomlValue(settings.locale));
 	set_value(
 		document,
 		"format_version",
@@ -254,6 +259,12 @@ void encode_settings(TomlValue &document, const GameSettings &settings) {
 	);
 
 	TomlValue &video = ensure_table(document, "video", "Display and rendering settings.");
+	set_value(
+		video,
+		"ttf_text",
+		TomlValue(settings.video.ttf_text),
+		"Actint/iscreen TTF text. Restart required; false uses the original bitmap fonts."
+	);
 	set_value(video, "fullscreen", TomlValue(settings.video.fullscreen));
 	set_value(
 		video,

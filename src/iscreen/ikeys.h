@@ -1,8 +1,6 @@
 #ifndef __IKEYS_H__
 #define __IKEYS_H__
-#include <string>
-
-#include <SDL3/SDL.h>
+#include "xmsgbuf.h"
 
 // #define _ISCREEN_GERMAN_
 
@@ -18,8 +16,7 @@ const int SHIFT_PRESSED = 0x02;
 const int KBD_ENABLE = 0x04;
 
 struct KeyBuffer {
-	SDL_Event *table;
-	std::string *text_table;
+	XBufferedEvent *table;
 	char *state_table;
 
 	int size;

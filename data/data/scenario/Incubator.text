@@ -1,0 +1,88 @@
+utf8_text
+[quotha] @l10n:quotha.0
+[Empty Question] @l10n:empty_question.0
+[Empty Molecule] @l10n:empty_molecule.0
+[Block Molecule:B] @l10n:block_molecule.0
+[Out Molecule:B] @l10n:out_molecule.0
+[Dead Molecule] @l10n:dead_molecule.0
+[empty] @l10n:empty.0
+[Feenger Introduction] @l10n:feenger_introduction.0 {#topic.vangers} @l10n:feenger_introduction.1
+    @l10n:feenger_introduction.2 {#topic.feenger} {#topic.leepky} {#topic.pod} @l10n:feenger_introduction.3
+    {#topic.feenger} {#topic.pod} @l10n:feenger_introduction.4 {#topic.leepky} @l10n:feenger_introduction.5
+    {#topic.pod} {#topic.eleepods} @l10n:feenger_introduction.6 {#topic.eleech} {#topic.podish} {#topic.bunch}
+    {#topic.eleepods} @l10n:feenger_introduction.7 {#topic.incubator} {#topic.fostral} {#topic.podish}
+    @l10n:feenger_introduction.8 {#topic.mechos} {#topic.phlegma} {#topic.escave}
+[Eleerection Story] @l10n:eleerection_story.0 {#topic.eleepods} {#topic.incubator} {#topic.eleech}
+    @l10n:eleerection_story.1 {#topic.chain} {#topic.bunch} {#topic.creature_soup} {#topic.larvae}
+    @l10n:eleerection_story.2 {#topic.eleepods} {#topic.eleech} {#topic.podish} {#topic.vangers} {#topic.raffa}
+    @l10n:eleerection_story.3 {#topic.plump_up} {#topic.pod} {#topic.nymbos} @l10n:eleerection_story.4
+    {#topic.nymbos} {#topic.incubator} @l10n:eleerection_story.5 {#topic.eleech} {#topic.eleepods} {#topic.eleection}
+    @l10n:eleerection_story.6 {#topic.eleech} {#topic.pod} @l10n:eleerection_story.7 {#topic.fostral}
+    @l10n:eleerection_story.8 @l10n:eleerection_story.9 {#topic.eleech} {#topic.podish}
+    @l10n:eleerection_story.10 {#topic.gulp_down} {#topic.plump_up} {#topic.eleepods}
+    @l10n:eleerection_story.11 {#topic.pod} {#topic.nymbos} @l10n:eleerection_story.12 {#topic.eleepods}
+    {#topic.fostral}
+[Passages Story] @l10n:passages_story.0 {#topic.vangers} {#topic.eleepods} {#topic.mechos}
+    @l10n:passages_story.1 {#topic.mechos} {#topic.chain} {#topic.fostral} {#topic.glorx}
+    @l10n:passages_story.2 {#topic.softie} {#topic.passage} {#topic.fostral} @l10n:passages_story.3 {#topic.glorx}
+    {#topic.xplo} {#topic.necross} @l10n:passages_story.4 {#topic.clash} {#topic.creature_soup} {#topic.zeexen}
+    @l10n:passages_story.5 {#topic.passage} @l10n:passages_story.6 {#topic.eleepods} {#topic.chain}
+    @l10n:passages_story.7 {#topic.mechos} {#topic.spiral} {#topic.passage} @l10n:passages_story.8 {#topic.passage}
+    @l10n:passages_story.9 {#topic.softie} {#topic.spiral} @l10n:passages_story.10 {#topic.eleepods} {#topic.glorx}
+    {#topic.fostral} {#topic.eleection} @l10n:passages_story.11 {#topic.pod} {#topic.eleech} {#topic.vangers}
+    {#topic.glorx} {#topic.chain}
+[eLeech in Inventory:B] @l10n:eleech_in_inventory.0 {#topic.podish} {#topic.eleection} {#topic.eleech}
+[Nymbos in Inventory:G] @l10n:nymbos_in_inventory.0 {#topic.nymbos} {#topic.eleepods} {#topic.incubator}
+[Vangers Killing Comments] @l10n:vangers_killing_comments.0 {#topic.vangers} {#topic.pod}
+[Eleerection Participation Question] @l10n:eleerection_participation_question.0 {#topic.vangers} {#topic.eleection}
+    {#topic.eleepods} {#topic.eleech} {#topic.plump_up}
+    @? 2 2 0 @l10n:eleerection_participation_question.yes
+    @l10n:eleerection_participation_question.yes.comment @l10n:eleerection_participation_question.no
+    @l10n:eleerection_participation_question.no.comment
+[Cirt in Inventory] @l10n:cirt_in_inventory.0
+[BadCirt in Inventory:B] @l10n:badcirt_in_inventory.0
+[GoodCirt in Inventory:G] @l10n:goodcirt_in_inventory.0
+[Larva in Inventory] @l10n:larva_in_inventory.0 @l10n:larva_in_inventory.1
+[MP0 Start] @l10n:mp0_start.0
+[MP1 Start] @l10n:mp1_start.0
+[MP2 Start] @l10n:mp2_start.0
+[MP3 Start] @l10n:mp3_start.0
+[MP4 Start] @l10n:mp4_start.0
+[MP0 Comment] @l10n:mp0_comment.0
+[MP1 Comment] @l10n:mp1_comment.0
+[MP2 Comment] @l10n:mp2_comment.0
+[MP3 Comment] @l10n:mp3_comment.0
+[MP4 Comment] @l10n:mp4_comment.0
+[Protractor in Inventory] @l10n:protractor_in_inventory.0 {#topic.protractor}
+[Mechanic Messiah in Inventory:B] @l10n:mechanic_messiah_in_inventory.0 {#topic.mechanical_messiah}
+[Function-83 in Inventory] @l10n:function_83_in_inventory.0 {#topic.function_83_plus}
+[Spummy in Inventory:B] @l10n:spummy_in_inventory.0 @l10n:spummy_in_inventory.1 {#topic.chomper}
+[Boot Sector in Inventory] @l10n:boot_sector_in_inventory.0 {#topic.boot_sector}
+[Peelot in Inventory] @l10n:peelot_in_inventory.0 {#topic.flymatic}
+[Heroin in Inventory:B] @l10n:heroin_in_inventory.0
+[Shrub in Inventory] @l10n:shrub_in_inventory.0 {#topic.shrub}
+[Poponka in Inventory:G] @l10n:poponka_in_inventory.0 {#topic.popon}
+[Toxick in Inventory] @l10n:toxick_in_inventory.0 {#topic.toxick}
+[Kernoboo in Inventory] @l10n:kernoboo_in_inventory.0 {#topic.nucleoboom}
+[Pipetka in Inventory] @l10n:pipetka_in_inventory.0 {#topic.peeperette}
+[WeeZyk in Inventory:G] @l10n:weezyk_in_inventory.0 {#topic.protozeek}
+[Eleerection Reject:B] @l10n:eleerection_reject.0 @l10n:eleerection_reject.1
+[Palochka Return (Good):G] @l10n:palochka_return_good.0 @l10n:palochka_return_good.1
+[Palochka Return (Bad):B] @l10n:palochka_return_bad.0
+[Boorawchick in Inventory:B] @l10n:boorawchick_in_inventory.0 @l10n:boorawchick_in_inventory.1
+[Wormaster part note] @l10n:wormaster_part_note.0 @l10n:wormaster_part_note.1
+[Last Moggy part note] @l10n:last_moggy_part_note.0 @l10n:last_moggy_part_note.1
+[Weexow visit] @l10n:weexow_visit.0 {#topic.weexow}
+[Boozeena visit] @l10n:boozeena_visit.0 {#topic.boozeena}
+[Ark-a-Znoy visit] @l10n:ark_a_znoy_visit.0 {#topic.ark_a_noi}
+[Khox visit] @l10n:khox_visit.0 {#topic.khox}
+[hMok visit] @l10n:hmok_visit.0 {#topic.hmok}
+[Threall visit] @l10n:threall_visit.0 {#topic.threall}
+[Eleepod in Inventory:G] @l10n:eleepod_in_inventory.0
+[Beeboorat in Inventory:B] @l10n:beeboorat_in_inventory.0
+[Zeex in Inventory] @l10n:zeex_in_inventory.0
+[Ark-a-Znoy key] @l10n:ark_a_znoy_key.0 {#topic.ark_a_noi}
+[ruBeecation warning] @l10n:rubeecation_warning.0 @l10n:rubeecation_warning.1 @l10n:rubeecation_warning.2
+    {#topic.rubeecation} {#topic.lampasso}
+[Boozeena Code] "@l10n:boozeena_code.0 $(Boozeena Secret Code)"
+[Larvae Vision note:G] @l10n:larvae_vision_note.0 {#topic.larvae}

@@ -62,5 +62,15 @@
 			"file"	"Vangers.app/Contents/Libs/libSDL3_net.0.dylib"
 			"mode"	"755"
 		}
+		"11"
+		{
+			"file"	"Vangers.app/Contents/Libs/libSDL3_ttf.0.dylib"
+			"mode"	"755"
+		}
+		"12"
+		{
+			"file"	"Vangers.app/Contents/Libs/libharfbuzz.0.dylib"
+			"mode"	"755"
+		}
 	}
 }

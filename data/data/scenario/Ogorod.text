@@ -1,0 +1,102 @@
+utf8_text
+[quotha] @l10n:quotha.0 {#topic.oboorez}
+[Empty Question] @l10n:empty_question.0
+[Empty Molecule] @l10n:empty_molecule.0
+[Block Molecule:B] @l10n:block_molecule.0
+[Out Molecule:B] @l10n:out_molecule.0
+[Dead Molecule] @l10n:dead_molecule.0
+[empty] @l10n:empty.0
+[Order to Go ViGBoo:B] @l10n:order_to_go_vigboo.0 {#topic.vigboo} {#topic.boorawchick}
+    @l10n:order_to_go_vigboo.1
+[Transition to ViGBoo:B] @l10n:transition_to_vigboo.0 {#topic.rubbox} {#topic.oboorez} {#topic.manual}
+    @l10n:transition_to_vigboo.1 {#topic.boorawchick}
+[Pipiska Win (Boond):B] @l10n:pipiska_win_boond.0 {#topic.peeperette} {#topic.rubbox} {#topic.slave} {#topic.buro}
+    @l10n:pipiska_win_boond.1
+[Pipiska Participation (Boond):B] @l10n:pipiska_participation_boond.0 {#topic.manual} {#topic.slave}
+    {#topic.peeperette} @l10n:pipiska_participation_boond.1 {#topic.boorawchick} {#topic.shrub}
+    @l10n:pipiska_participation_boond.2
+[Pipiska Win (Commissar):G] @l10n:pipiska_win_commissar.0 {#topic.peepshow} {#topic.manual} {#topic.slave}
+    @l10n:pipiska_win_commissar.1 {#topic.vigboo} {#topic.rubbox}
+[Pipiska Participation (Commissar):G] @l10n:pipiska_participation_commissar.0 {#topic.oboorez} {#topic.peeperette}
+    @l10n:pipiska_participation_commissar.1
+[Pipiska Win (Agent)] @l10n:pipiska_win_agent.0 {#topic.peepshow} {#topic.agent}
+[Pipiska Participation (Agent)] @l10n:pipiska_participation_agent.0 {#topic.peeperette} {#topic.commissar}
+    {#topic.buro} @l10n:pipiska_participation_agent.1 {#topic.rubbox}
+[Boond Arrival] @l10n:boond_arrival.0 {#topic.oboorez}
+[Commissar Arrival] @l10n:commissar_arrival.0 {#topic.commissar} {#topic.oboorez}
+[Agent Arrival] @l10n:agent_arrival.0 {#topic.agent} {#topic.ogorod} {#topic.oboorez}
+[Shrub in Inventory (Boond):G] @l10n:shrub_in_inventory_boond.0 {#topic.shrub} {#topic.slave}
+[Heroin in Inventory (Boond):B] @l10n:heroin_in_inventory_boond.0 {#topic.slave} {#topic.valorin} {#topic.ogorod}
+    @l10n:heroin_in_inventory_boond.1 {#topic.geer_ah}
+[+Heroin in Inventory (Boond):B] @l10n:plus_heroin_in_inventory_boond.0
+    @l10n:plus_heroin_in_inventory_boond.1 @l10n:plus_heroin_in_inventory_boond.2
+[Kernoboo in Inventory (Boond):B] @l10n:kernoboo_in_inventory_boond.0 {#topic.nucleoboom}
+[+Kernoboo in Inventory (Boond):B] @l10n:plus_kernoboo_in_inventory_boond.0 {#topic.nucleoboom}
+    @l10n:plus_kernoboo_in_inventory_boond.1
+[Shrub in Inventory (Commissar):G] @l10n:shrub_in_inventory_commissar.0 {#topic.commissar} {#topic.manual}
+    {#topic.peeperette}
+[Heroin in Inventory (Commissar)] @l10n:heroin_in_inventory_commissar.0 {#topic.commissar} {#topic.valorin}
+    {#topic.buro}
+[+Heroin in Inventory (Commissar):B] @l10n:plus_heroin_in_inventory_commissar.0
+    @l10n:plus_heroin_in_inventory_commissar.1
+[Kernoboo in Inventory (Commissar):B] @l10n:kernoboo_in_inventory_commissar.0 {#topic.commissar} {#topic.nucleoboom}
+    {#topic.oboorez} {#topic.lampasso}
+[+Kernoboo in Inventory (Commissar):B] @l10n:plus_kernoboo_in_inventory_commissar.0
+    @l10n:plus_kernoboo_in_inventory_commissar.1
+[Shrub in Inventory (Agent)] @l10n:shrub_in_inventory_agent.0 {#topic.agent} {#topic.shrub}
+[Heroin in Inventory (Agent):B] @l10n:heroin_in_inventory_agent.0 {#topic.oboorez} {#topic.shrub} {#topic.valorin}
+    {#topic.geer_ah}
+[+Heroin in Inventory (Agent):B] @l10n:plus_heroin_in_inventory_agent.0
+    @l10n:plus_heroin_in_inventory_agent.1
+[Kernoboo in Inventory (Agent):B] @l10n:kernoboo_in_inventory_agent.0 {#topic.boorawchick} {#topic.buro}
+    {#topic.agent} {#topic.nucleoboom} @l10n:kernoboo_in_inventory_agent.1
+[+Kernoboo in Inventory (Agent):B] @l10n:plus_kernoboo_in_inventory_agent.0
+    @l10n:plus_kernoboo_in_inventory_agent.1
+[Pipiska Waiting?] @l10n:pipiska_waiting.0 {#topic.commissar} {#topic.peeperette} {#topic.peepshow} {#topic.oboorez}
+    {#topic.buro}
+    @? 2 6 0 @l10n:pipiska_waiting.yes @l10n:pipiska_waiting.yes.comment @l10n:pipiska_waiting.no
+    @l10n:pipiska_waiting.no.comment
+[Nymbos in Inventory:G] @l10n:nymbos_in_inventory.0
+[Phlegma in Inventory:G] @l10n:phlegma_in_inventory.0
+[Poponka in Inventory:B] @l10n:poponka_in_inventory.0 {#topic.popon}
+[Toxick in Inventory:B] @l10n:toxick_in_inventory.0 {#topic.toxick}
+[eLeech in Inventory:G] @l10n:eleech_in_inventory.0 {#topic.buro} {#topic.oboorez}
+[WeeZyk in Inventory:B] @l10n:weezyk_in_inventory.0 {#topic.protozeek} @l10n:weezyk_in_inventory.1
+[MP0 Start] @l10n:mp0_start.0
+[MP1 Start] @l10n:mp1_start.0
+[MP2 Start] @l10n:mp2_start.0
+[MP3 Start] @l10n:mp3_start.0
+[MP4 Start] @l10n:mp4_start.0
+[MP0 Comment] @l10n:mp0_comment.0
+[MP1 Comment] @l10n:mp1_comment.0
+[MP2 Comment] @l10n:mp2_comment.0
+[MP3 Comment] @l10n:mp3_comment.0
+[MP4 Comment] @l10n:mp4_comment.0
+[Cirt in Inventory] @l10n:cirt_in_inventory.0
+[BadCirt in Inventory:B] @l10n:badcirt_in_inventory.0
+[GoodCirt in Inventory:G] @l10n:goodcirt_in_inventory.0
+[Larva in Inventory] @l10n:larva_in_inventory.0 @l10n:larva_in_inventory.1 @l10n:larva_in_inventory.2
+[Protractor in Inventory] @l10n:protractor_in_inventory.0 {#topic.protractor}
+[Mechanic Messiah in Inventory:B] @l10n:mechanic_messiah_in_inventory.0 {#topic.mechanical_messiah}
+[Function-83 in Inventory] @l10n:function_83_in_inventory.0 @l10n:function_83_in_inventory.1
+    {#topic.function_83_plus}
+[Spummy in Inventory:B] @l10n:spummy_in_inventory.0 @l10n:spummy_in_inventory.1 {#topic.chomper}
+[Boot Sector in Inventory] @l10n:boot_sector_in_inventory.0 @l10n:boot_sector_in_inventory.1
+    @l10n:boot_sector_in_inventory.2 @l10n:boot_sector_in_inventory.3 {#topic.boot_sector}
+[Peelot in Inventory] @l10n:peelot_in_inventory.0 {#topic.flymatic}
+[Fake Pipetka found] @l10n:fake_pipetka_found.0 @l10n:fake_pipetka_found.1 {#topic.peeperette}
+[Boorawchick in Inventory] @l10n:boorawchick_in_inventory.0 @l10n:boorawchick_in_inventory.1
+[Queen Frog part note] @l10n:queen_frog_part_note.0 @l10n:queen_frog_part_note.1
+[Lawn Mower part note] @l10n:lawn_mower_part_note.0 @l10n:lawn_mower_part_note.1
+[Weexow visit] @l10n:weexow_visit.0 {#topic.weexow}
+[Boozeena visit] @l10n:boozeena_visit.0 {#topic.boozeena}
+[Ark-a-Znoy visit] @l10n:ark_a_znoy_visit.0 {#topic.ark_a_noi}
+[Khox visit] @l10n:khox_visit.0 {#topic.khox}
+[hMok visit] @l10n:hmok_visit.0 {#topic.hmok}
+[Threall visit] @l10n:threall_visit.0 {#topic.threall}
+[Eleepod in Inventory] @l10n:eleepod_in_inventory.0
+[Beeboorat in Inventory] @l10n:beeboorat_in_inventory.0 @l10n:beeboorat_in_inventory.1
+[Zeex in Inventory] @l10n:zeex_in_inventory.0 @l10n:zeex_in_inventory.1
+[Zyklope warning] @l10n:zyklope_warning.0 @l10n:zyklope_warning.1 {#topic.zeepa} {#topic.b_zone} {#topic.zeephra}
+[Boozeena Code] "@l10n:boozeena_code.0 $(Boozeena Secret Code)"
+[Larvae Vision note:G] @l10n:larvae_vision_note.0 {#topic.larvae}

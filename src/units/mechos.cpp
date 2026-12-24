@@ -47,9 +47,11 @@
 #include "track.h"
 
 #include "../uvs/diagen.h"
-#include "magnum.h"
 
 #include "../actint/credits.h"
+#include "../actint/raster_text.h"
+#include "../localization/catalog.h"
+#include "../settings/text_encoding.h"
 
 #include <cstdint>
 
@@ -3371,7 +3373,7 @@ void ActionDispatcher::Quant(void) {
 			aciTextEndFlag = 0;
 			ThreallText = dgGetThreallPhrase();
 			if (ThreallText)
-				aciPrepareText(ThreallText);
+				aciPrepareTextUtf8(ThreallText);
 		};
 	};
 
@@ -4187,7 +4189,7 @@ void VangerUnit::DrawQuant(void) {
 	if (NetworkON && (Status & SOBJ_AUTOMAT)) {
 		pl = players_list.first();
 		while (pl) {
-			if (uvsPoint == ((uvsVanger *)(pl->uvsPoint)) && pl->name) {
+			if (uvsPoint == ((uvsVanger *)(pl->uvsPoint)) && !pl->name.empty()) {
 				ccm = XGR_Obj.ClipMode;
 				XGR_SetClipMode(XGR_CLIP_ALL);
 				cclx = XGR_Obj.clipLeft;
@@ -4195,7 +4197,7 @@ void VangerUnit::DrawQuant(void) {
 				ccrx = XGR_Obj.clipRight;
 				ccry = XGR_Obj.clipBottom;
 				XGR_SetClip(UcutLeft, VcutUp, UcutRight, VcutDown);
-				aOutText32clip(R_scr.x, R_scr.y, 165 | (2 << 16), pl->name, 0, 0, 0);
+				aOutText32ClipUtf8(R_scr.x, R_scr.y, 165 | (2 << 16), pl->name.c_str(), 0, 0, 0);
 				XGR_SetClip(cclx, ccly, ccrx, ccry);
 				XGR_SetClipMode(ccm);
 				break;
@@ -7260,10 +7262,7 @@ void ActionDispatcher::PromptQuant(void) {
 									AI_MESSAGE_INCUBATOR_WAY, 0, 0xff, 0
 								); // aiMessageData[AI_MESSAGE_INCUBATOR_WAY].Send(0,0xff,0);
 								if (!GetCompasTarget()) {
-									if (lang() == RUSSIAN)
-										SelectCompasTarget(rCmpIncubator);
-									else
-										SelectCompasTarget(eCmpIncubator);
+									SelectCompasTarget("compass.CmpIncubator");
 									aciRefreshTargetsMenu();
 								};
 								return;
@@ -7304,10 +7303,7 @@ void ActionDispatcher::PromptQuant(void) {
 									AI_MESSAGE_PODISH_WAY, 0, 0xff, 0
 								); // aiMessageData[AI_MESSAGE_PODISH_WAY].Send(0,0xff,0);
 								if (!GetCompasTarget()) {
-									if (lang() == RUSSIAN)
-										SelectCompasTarget(rCmpPodish);
-									else
-										SelectCompasTarget(eCmpPodish);
+									SelectCompasTarget("compass.CmpPodish");
 									aciRefreshTargetsMenu();
 								};
 								return;
@@ -7323,10 +7319,7 @@ void ActionDispatcher::PromptQuant(void) {
 							AI_MESSAGE_GLORX_WAY, 0, 0xff, 0
 						); // aiMessageData[AI_MESSAGE_GLORX_WAY].Send(0,0xff,0);
 						if (!GetCompasTarget()) {
-							if (lang() == RUSSIAN)
-								SelectCompasTarget(rCmpPassGlorx);
-							else
-								SelectCompasTarget(eCmpPassGlorx);
+							SelectCompasTarget("compass.CmpPassGlorx");
 							aciRefreshTargetsMenu();
 						};
 					} else {
@@ -7336,10 +7329,7 @@ void ActionDispatcher::PromptQuant(void) {
 									AI_MESSAGE_ELR_LOW, 0, 0xff, 0
 								); // aiMessageData[AI_MESSAGE_ELR_LOW].Send(0,0xff,0);
 								if (!GetCompasTarget()) {
-									if (lang() == RUSSIAN)
-										SelectCompasTarget(rCmpIncubator);
-									else
-										SelectCompasTarget(eCmpIncubator);
+									SelectCompasTarget("compass.CmpIncubator");
 									aciRefreshTargetsMenu();
 								};
 							} else {
@@ -7348,10 +7338,7 @@ void ActionDispatcher::PromptQuant(void) {
 										AI_MESSAGE_ELR_HI, 0, 0xff, 0
 									); // aiMessageData[AI_MESSAGE_ELR_HI].Send(0,0xff,0);
 									if (!GetCompasTarget()) {
-										if (lang() == RUSSIAN)
-											SelectCompasTarget(rCmpIncubator);
-										else
-											SelectCompasTarget(eCmpIncubator);
+										SelectCompasTarget("compass.CmpIncubator");
 										aciRefreshTargetsMenu();
 									};
 								};
@@ -9147,32 +9134,16 @@ void aciSendEvent2itmdsp(int code, actintItemData *p, int data) {
 			break;
 		case ACI_SHOW_ITEM_TEXT:
 			if (p->type == ACI_TABUTASK_SUCCESSFUL) {
-				RaceTxtBuff.init();
-				if (lang() == RUSSIAN) {
-					// GERMAN
-					RaceTxtBuff < uvsGetNameByID(p->data1 & 0xffff, i);
-					RaceTxtBuff < rFirstTabuTaskMessage;
-					RaceTxtBuff < rSecondTabuTaskMessage;
-					RaceTxtBuff <= TabuTable[p->data1 & 0xffff]->cash < "$";
-					// ENGLISH
-					/*
-										RaceTxtBuff < rFirstTabuTaskMessage;
-										RaceTxtBuff < uvsGetNameByID(p->data1 & 0xffff,i);
-										RaceTxtBuff < rSecondTabuTaskMessage;
-										RaceTxtBuff <= TabuTable[p->data1 & 0xffff]->cash < "$";*/
-				} else {
-					RaceTxtBuff < uvsGetNameByID(p->data1 & 0xffff, i);
-					RaceTxtBuff < FirstTabuTaskMessage;
-					RaceTxtBuff < SecondTabuTaskMessage;
-					RaceTxtBuff <= TabuTable[p->data1 & 0xffff]->cash < "$";
-				};
-				aciPrepareText(RaceTxtBuff.address());
+				const auto message = aciFormatTaskCompleteUtf8(
+					p->data1 & 0xffff, TabuTable[p->data1 & 0xffff]->cash
+				);
+				aciPrepareTextUtf8(message.c_str());
 			} else {
 				dev = resolve_stuff_owner(active, p);
 				if (dev && uvsPrepareItemToDiagen(
 							   dev->uvsDeviceType, p->data0, p->data1, what, id, name_from, name_to
 						   ))
-					aciPrepareText(dgD->getInvText(what, id, name_from, name_to));
+					aciPrepareTextUtf8(dgD->getInvText(what, id, name_from, name_to));
 			};
 			break;
 		};
@@ -9573,8 +9544,13 @@ void AddPhantomTarget(PlayerData *n) {
 			break;
 		p = p->Next;
 	};
-	if (!p)
-		CompasObj.AddTarget(CMP_OBJECT_PHANTOM, UnitOrderType(n->client_ID), NULL, n->name);
+	if (!p) {
+		const auto key = std::string("player:") + n->name;
+		const auto &caption = n->name;
+		CompasObj.AddTarget(
+			CMP_OBJECT_PHANTOM, UnitOrderType(n->client_ID), NULL, key.c_str(), caption.c_str()
+		);
+	}
 };
 
 void CreateArtefactTarget(StuffObject *n) {
@@ -9587,44 +9563,27 @@ void CreateArtefactTarget(StuffObject *n) {
 	};
 
 	if (!p) {
-		if (lang() == RUSSIAN) {
-			switch (n->ActIntBuffer.type) {
-			case ACI_PROTRACTOR:
-				CompasObj.AddTarget(
-					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rProtractorCompasTarget
-				);
-				break;
-			case ACI_MECHANIC_MESSIAH:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rMessiahCompasTarget);
-				break;
-			case ACI_FUNCTION83:
-				CompasObj.AddTarget(
-					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rFunction83CompasTarget
-				);
-				break;
-			case ACI_SPUMMY:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, rSpummyCompasTarget);
-				break;
-			};
-		} else {
-			switch (n->ActIntBuffer.type) {
-			case ACI_PROTRACTOR:
-				CompasObj.AddTarget(
-					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, ProtractorCompasTarget
-				);
-				break;
-			case ACI_MECHANIC_MESSIAH:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, MessiahCompasTarget);
-				break;
-			case ACI_FUNCTION83:
-				CompasObj.AddTarget(
-					CMP_OBJECT_ITEM, UnitOrderType(n), NULL, Function83CompasTarget
-				);
-				break;
-			case ACI_SPUMMY:
-				CompasObj.AddTarget(CMP_OBJECT_ITEM, UnitOrderType(n), NULL, SpummyCompasTarget);
-				break;
-			};
+		switch (n->ActIntBuffer.type) {
+		case ACI_PROTRACTOR:
+			CompasObj.AddTarget(
+				CMP_OBJECT_ITEM, UnitOrderType(n), NULL, "compass.ProtractorCompasTarget"
+			);
+			break;
+		case ACI_MECHANIC_MESSIAH:
+			CompasObj.AddTarget(
+				CMP_OBJECT_ITEM, UnitOrderType(n), NULL, "compass.MessiahCompasTarget"
+			);
+			break;
+		case ACI_FUNCTION83:
+			CompasObj.AddTarget(
+				CMP_OBJECT_ITEM, UnitOrderType(n), NULL, "compass.Function83CompasTarget"
+			);
+			break;
+		case ACI_SPUMMY:
+			CompasObj.AddTarget(
+				CMP_OBJECT_ITEM, UnitOrderType(n), NULL, "compass.SpummyCompasTarget"
+			);
+			break;
 		};
 	};
 };
@@ -9663,16 +9622,14 @@ void CreateTabutaskTarget(void) {
 					n = n->Next;
 				};
 				if (!n) {
-					RaceTxtBuff.init();
-					if (lang() == RUSSIAN)
-						RaceTxtBuff < rTaskCompasTarget <= i;
-					else
-						RaceTxtBuff < TaskCompasTarget <= i;
-
-					CompasObj.AddTarget(
-						CMP_OBJECT_VANGER, UnitOrderType(c), NULL, RaceTxtBuff.GetBuf()
+					const auto key = std::string("compass.TaskCompasTarget.") + std::to_string(i);
+					const auto caption = vangers::localization::format_integer(
+						vangers::localization::text("compass.TaskCompasTarget"), i
 					);
-					SelectCompasTarget(RaceTxtBuff.GetBuf());
+					CompasObj.AddTarget(
+						CMP_OBJECT_VANGER, UnitOrderType(c), NULL, key.c_str(), caption.c_str()
+					);
+					SelectCompasTarget(key.c_str());
 					aciRefreshTargetsMenu();
 				};
 				break;
@@ -9718,23 +9675,13 @@ void CreatePhantomTarget(void) {
 		};
 
 		if (!n) {
-			if (lang() == RUSSIAN) {
-				CompasObj.AddTarget(
-					CMP_OBJECT_VECTOR,
-					UnitOrderType(target.x, target.y, target.z),
-					NULL,
-					rCheckPointCompasTarget
-				);
-				SelectCompasTarget(rCheckPointCompasTarget);
-			} else {
-				CompasObj.AddTarget(
-					CMP_OBJECT_VECTOR,
-					UnitOrderType(target.x, target.y, target.z),
-					NULL,
-					CheckPointCompasTarget
-				);
-				SelectCompasTarget(CheckPointCompasTarget);
-			};
+			CompasObj.AddTarget(
+				CMP_OBJECT_VECTOR,
+				UnitOrderType(target.x, target.y, target.z),
+				NULL,
+				"compass.CheckPointCompasTarget"
+			);
+			SelectCompasTarget("compass.CheckPointCompasTarget");
 			aciRefreshTargetsMenu();
 		};
 	};
@@ -9774,7 +9721,7 @@ void CompasObject::Quant(void) {
 				R_curr.x = p->x;
 				R_curr.y = p->y;
 				R_curr.z = 0;
-				RaceTxtBuff < p->name < " : ";
+				RaceTxtBuff < p->name.c_str() < " : ";
 				break;
 			};
 			p = (PlayerData *)p->next;
@@ -9890,9 +9837,10 @@ void CompasObject::Quant(void) {
 	};
 
 	RaceTxtBuff <= (int)(sqrt(dx * (double)dx + dy * (double)dy)) / 100;
-	dx = ((ScreenCX - tx) * (int)(strlen(RaceTxtBuff.address())) * 10 + 32) / (int)(curGMap->xside);
+	const int label_width = aTextWidth32Utf8(RaceTxtBuff.address(), 0, 0);
+	dx = ((ScreenCX - tx) * label_width + 32) / (int)(curGMap->xside);
 	dy = ((ScreenCY - ty) * 18 + 32) / (int)(curGMap->yside);
-	aOutText32clip(tx + dx, ty + dy, 165 | (2 << 16), RaceTxtBuff.address(), 0, 0, 0);
+	aOutText32ClipUtf8(tx + dx, ty + dy, 165 | (2 << 16), RaceTxtBuff.address(), 0, 0, 0);
 	/*	if(ty < ScreenCY){
 			if(tx < ScreenCX)
 				aOutText32clip(tx + 32,ty + 32,165 | (2 << 16),RaceTxtBuff.address(),0,0,0);
@@ -9906,17 +9854,29 @@ void CompasObject::Quant(void) {
 	XGR_SetClipMode(ccm);
 };
 
-void CompasObject::AddTarget(int id, UnitOrderType d, char *n1, const char *n2) {
+void CompasObject::AddTarget(
+	int id,
+	UnitOrderType d,
+	char *n1,
+	const char *key,
+	const char *caption
+) {
+	if (!key || !*key)
+		ErrH.Abort("Empty compass target key");
+	const char *n2 = caption ? caption : vangers::localization::text(key);
+	if (!n2 || !vangers::settings::is_valid_utf8(n2))
+		ErrH.Abort("Invalid compass UTF-8 target");
 	CompasTargetType *p;
 
 	p = TargetData;
 	while (p) {
-		if (!strcmp(p->aciName, n2))
+		if (p->key == key)
 			return;
 		p = p->Next;
 	};
 
 	p = new CompasTargetType;
+	p->key = key;
 
 	if (!TargetData) {
 		p->Next = p->Prev = NULL;
@@ -9938,7 +9898,7 @@ void CompasObject::AddTarget(int id, UnitOrderType d, char *n1, const char *n2) 
 	if (n2) {
 		p->aciName = new char[strlen(n2) + 1];
 		strcpy(p->aciName, n2);
-		aciAdd2Targets(p->aciName);
+		aciAdd2Targets(p->key.c_str(), p->aciName);
 	} else
 		p->aciName = NULL;
 
@@ -9947,10 +9907,14 @@ void CompasObject::AddTarget(int id, UnitOrderType d, char *n1, const char *n2) 
 };
 
 void CompasObject::DeleteTarget(CompasTargetType *p) {
+	// Hovering a different menu row does not change the actual compass target.
+	// Clear a removed destination by identity, before its key/storage is freed.
+	if (CurrentTarget == p)
+		SelectCompasTarget(nullptr);
 	if (p->Name)
 		delete[] p->Name;
 	if (p->aciName) {
-		aciDeleteFromTargets(p->aciName);
+		aciDeleteFromTargets(p->key.c_str());
 		delete[] p->aciName;
 	};
 	if ((!p->Prev) && (!p->Next))
@@ -9993,7 +9957,7 @@ void SelectCompasTarget(const char *n) {
 	};
 	p = CompasObj.TargetData;
 	while (p) {
-		if (!strcmp(n, p->aciName)) {
+		if (p->key == n) {
 			CompasObj.CurrentTarget = p;
 			return;
 		};
@@ -10002,9 +9966,9 @@ void SelectCompasTarget(const char *n) {
 	CompasObj.CurrentTarget = NULL;
 };
 
-char *GetCompasTarget(void) {
+const char *GetCompasTarget(void) {
 	if (CompasObj.CurrentTarget) {
-		return CompasObj.CurrentTarget->aciName;
+		return CompasObj.CurrentTarget->key.c_str();
 	};
 	return NULL;
 };
@@ -13975,7 +13939,7 @@ void CheckPlayerList(void) {
 
 	p = players_list.first();
 	while (p) {
-		if (p->client_ID != GlobalStationID && p->name) {
+		if (p->client_ID != GlobalStationID && !p->name.empty()) {
 			if (p->status == GAMING_STATUS) {
 				if (p->CreatePlayerFlag == 3) {
 					if (p->body.NetID == 0) {
@@ -15789,7 +15753,6 @@ void VangerUnit::ChangeVangerProcess(void) {
 	PrevImpuseFrame = 0;
 };
 
-extern aciPromptData aiMessageBuffer;
 void NetCheckRemovePlayer(PlayerData *p) {
 	VangerUnit *v;
 	NetCheckRemoveLocationOwner(p->client_ID);
@@ -15804,122 +15767,28 @@ void NetCheckRemovePlayer(PlayerData *p) {
 		};
 	};
 
-	if (uvsKronActive && ActD.Active && p->name) {
-		RaceTxtBuff.init();
+	if (!uvsKronActive || !ActD.Active || p->name.empty())
+		return;
 
-		switch (my_server_data.GameType) {
-		case MECHOSOMA:
-			if (p->body.MechosomaStat.ItemCount1 >= my_server_data.Mechosoma.ProductQuantity1 &&
-				p->body.MechosomaStat.ItemCount2 >= my_server_data.Mechosoma.ProductQuantity2) {
-				RaceTxtBuff < p->name;
-				if (lang() == RUSSIAN)
-					RaceTxtBuff < rPlayerWinnerSecondMessage;
-				else
-					RaceTxtBuff < PlayerWinnerSecondMessage;
-				aiMessageBuffer.align_type = 0;
-				aiMessageBuffer.TimeBuf[0] = 200;
-				aiMessageBuffer.ColBuf[0] = 143;
-				aiMessageBuffer.TimeBuf[1] = 200;
-				aiMessageBuffer.ColBuf[1] = 143;
-				aiMessageBuffer.TimeBuf[2] = 200;
-				aiMessageBuffer.ColBuf[2] = 143;
-				aiMessageBuffer.NumStr = 3;
-				if (lang() == RUSSIAN) {
-					aiMessageBuffer.add_str(0, (uchar *)(rPlayerWinnerFirstMessage));
-					aiMessageBuffer.add_str(2, (uchar *)(rPlayerWinnerOtherMessage));
-				} else {
-					aiMessageBuffer.add_str(0, (uchar *)(PlayerWinnerFirstMessage));
-					aiMessageBuffer.add_str(2, (uchar *)(PlayerWinnerOtherMessage));
-				};
-				aiMessageBuffer.add_str(1, (uchar *)(RaceTxtBuff.GetBuf()));
-				aciSendPrompt(&aiMessageBuffer);
-			} else {
-				RaceTxtBuff < p->name;
-				if (lang() == RUSSIAN)
-					RaceTxtBuff < rPlayerFirstDropedMessage;
-				else
-					RaceTxtBuff < PlayerFirstDropedMessage;
-				aiMessageBuffer.align_type = 0;
-				aiMessageBuffer.TimeBuf[0] = 200;
-				aiMessageBuffer.ColBuf[0] = 143;
-				aiMessageBuffer.TimeBuf[1] = 200;
-				aiMessageBuffer.ColBuf[1] = 143;
-				aiMessageBuffer.NumStr = 2;
-				aiMessageBuffer.add_str(0, (uchar *)(RaceTxtBuff.GetBuf()));
-				if (lang() == RUSSIAN)
-					aiMessageBuffer.add_str(1, (uchar *)(rPlayerSecondDropedMessage));
-				else
-					aiMessageBuffer.add_str(1, (uchar *)(PlayerSecondDropedMessage));
-				aciSendPrompt(&aiMessageBuffer);
-			};
-			break;
-		case PASSEMBLOSS:
-			if (p->body.PassemblossStat.CheckpointLighting >=
-				my_server_data.Passembloss.CheckpointsNumber) {
-				RaceTxtBuff < p->name;
-				if (lang() == RUSSIAN)
-					RaceTxtBuff < rPlayerWinnerSecondMessage;
-				else
-					RaceTxtBuff < PlayerWinnerSecondMessage;
-				aiMessageBuffer.align_type = 0;
-				aiMessageBuffer.TimeBuf[0] = 200;
-				aiMessageBuffer.ColBuf[0] = 143;
-				aiMessageBuffer.TimeBuf[1] = 200;
-				aiMessageBuffer.ColBuf[1] = 143;
-				aiMessageBuffer.TimeBuf[2] = 200;
-				aiMessageBuffer.ColBuf[2] = 143;
-				aiMessageBuffer.NumStr = 3;
-				if (lang() == RUSSIAN) {
-					aiMessageBuffer.add_str(0, (uchar *)(rPlayerWinnerFirstMessage));
-					aiMessageBuffer.add_str(2, (uchar *)(rPlayerWinnerOtherMessage));
-				} else {
-					aiMessageBuffer.add_str(0, (uchar *)(PlayerWinnerFirstMessage));
-					aiMessageBuffer.add_str(2, (uchar *)(PlayerWinnerOtherMessage));
-				};
-				aiMessageBuffer.add_str(1, (uchar *)(RaceTxtBuff.GetBuf()));
-				aciSendPrompt(&aiMessageBuffer);
-			} else {
-				RaceTxtBuff < p->name;
-				if (lang() == RUSSIAN)
-					RaceTxtBuff < rPlayerFirstDropedMessage;
-				else
-					RaceTxtBuff < PlayerFirstDropedMessage;
-				aiMessageBuffer.align_type = 0;
-				aiMessageBuffer.TimeBuf[0] = 200;
-				aiMessageBuffer.ColBuf[0] = 143;
-				aiMessageBuffer.TimeBuf[1] = 200;
-				aiMessageBuffer.ColBuf[1] = 143;
-				aiMessageBuffer.NumStr = 2;
-				aiMessageBuffer.add_str(0, (uchar *)(RaceTxtBuff.GetBuf()));
-				if (lang() == RUSSIAN)
-					aiMessageBuffer.add_str(1, (uchar *)(rPlayerSecondDropedMessage));
-				else
-					aiMessageBuffer.add_str(1, (uchar *)(PlayerSecondDropedMessage));
-				aciSendPrompt(&aiMessageBuffer);
-			};
-			break;
-		case VAN_WAR:
-			RaceTxtBuff < p->name;
-			if (lang() == RUSSIAN)
-				RaceTxtBuff < rPlayerFirstDropedMessage;
-			else
-				RaceTxtBuff < PlayerFirstDropedMessage;
-			aiMessageBuffer.align_type = 0;
-			aiMessageBuffer.TimeBuf[0] = 200;
-			aiMessageBuffer.ColBuf[0] = 143;
-			aiMessageBuffer.TimeBuf[1] = 200;
-			aiMessageBuffer.ColBuf[1] = 143;
-			aiMessageBuffer.NumStr = 2;
-			aiMessageBuffer.add_str(0, (uchar *)(RaceTxtBuff.GetBuf()));
-			if (lang() == RUSSIAN)
-				aiMessageBuffer.add_str(1, (uchar *)(rPlayerSecondDropedMessage));
-			else
-				aiMessageBuffer.add_str(1, (uchar *)(PlayerSecondDropedMessage));
-			aciSendPrompt(&aiMessageBuffer);
-			break;
-		};
-	};
-};
+	bool winner = false;
+	switch (my_server_data.GameType) {
+	case MECHOSOMA:
+		winner = p->body.MechosomaStat.ItemCount1 >= my_server_data.Mechosoma.ProductQuantity1 &&
+				 p->body.MechosomaStat.ItemCount2 >= my_server_data.Mechosoma.ProductQuantity2;
+		break;
+	case PASSEMBLOSS:
+		winner = p->body.PassemblossStat.CheckpointLighting >=
+				 my_server_data.Passembloss.CheckpointsNumber;
+		break;
+	case VAN_WAR:
+		break;
+	default:
+		return;
+	}
+	aciSendGameNotification(
+		winner ? "notification.player_finished" : "notification.player_left", p->name
+	);
+}
 
 void VangerUnit::ClearItemList(void) {
 	StuffObject *p;

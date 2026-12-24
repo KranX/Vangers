@@ -20,6 +20,7 @@ using BindingList = std::vector<std::string>;
 using BindingMap = std::map<std::string, BindingList>;
 
 struct VideoSettings {
+	bool ttf_text = true;
 	bool fullscreen = false;
 	ResolutionMode resolution = ResolutionMode::Desktop;
 	int fps = 60;
@@ -87,6 +88,7 @@ struct InputSettings {
 };
 
 struct GameSettings {
+	std::string locale = "en";
 	VideoSettings video;
 	AudioSettings audio;
 	GameplaySettings gameplay;

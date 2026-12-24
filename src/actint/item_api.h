@@ -3,6 +3,9 @@
 #define __ITEM_API_H__
 
 #include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
 
 struct XStream;
 
@@ -210,43 +213,51 @@ struct actintItemData {
 // aciPromptData::align_type values...
 #define ACI_PROMPT_UP 0
 #define ACI_PROMPT_CENTER 1
+inline constexpr int ACI_PROMPT_REVEAL_SPEED = 2;
 
 struct aciPromptData {
-	int NumStr;
-	int align_type;
-	int fontID;
+	struct Line {
+		std::string text;
+		int duration;
+		unsigned color;
+		int x = 0;
+	};
+	int align_type = ACI_PROMPT_UP;
+	int fontID = -1;
+	std::string notification_key;
+	std::string notification_fallback;
+	bool notification_reported = false;
 
-	int CurTimer;
-
-	unsigned char **StrBuf;
-	unsigned int *ColBuf;
-	int *TimeBuf;
-
-	int *PosX;
-	int *PosY;
-
-	void alloc_mem(int size);
-	void free_mem(void);
-	void copy_data(aciPromptData *src);
-
-	void add_str(int num, unsigned char *p);
-
+	int CurTimer = 0;
+	const std::vector<Line> &lines() const {
+		return lines_;
+	}
+	void clear();
+	// Legacy game messages arrive as CP866; the HUD owns UTF-8.
+	void add_str(const char *text, int duration, unsigned color);
+	void add_utf8_str(std::string text, int duration, unsigned color);
 	void redraw(int scr_x, int scr_y, int scr_sx, int scr_sy);
 	void quant(void);
 
-	aciPromptData(void) {
-		NumStr = 0;
-		StrBuf = NULL;
-		TimeBuf = NULL;
-		align_type = ACI_PROMPT_UP;
-		CurTimer = 0;
-		PosX = PosY = NULL;
-		ColBuf = NULL;
-	}
-	aciPromptData(int size);
-
-	~aciPromptData(void);
+  private:
+	std::vector<Line> lines_;
+	struct NotificationRow {
+		std::string text;
+		int width;
+	};
+	// Only the current message. Position, colour and reveal stay dynamic.
+	struct {
+		int font = -1, width = 0, max_rows = 0;
+		std::size_t budget = 0;
+		bool native = false;
+		std::string fallback;
+		std::vector<NotificationRow> rows;
+	} layout;
+	void layout_notification(int font, int width, int max_rows, std::size_t budget);
 };
+
+// Catalog notifications use the existing prompt lifetime and reveal.
+void aciSendGameNotification(const char *key, std::string_view value);
 
 extern int aciCurEnergy;
 extern int aciMaxEnergy;
@@ -301,18 +312,20 @@ int aciPutItem(int id, int x = -1, int y = -1);
 void aciRemoveItem(actintItemData *d);
 void aciNewMechos(int newID);
 
-void aciSendPrompt(aciPromptData *p);
+void aciSendPrompt(aciPromptData &&prompt);
 
 void aciAddTeleportMenuItem(int id, int fnc_id);
 void aciDeleteTeleportMenuItem(int fnc_id);
 void aciClearTeleportMenu(void);
 
-char *aciGetPlayerName(void);
+const char *aciGetPlayerName(void);
 char *aciGetPlayerPassword(void);
 int aciGetPlayerColor(void);
 
 void aciRefreshTargetsMenu(void);
+// Existing callers supply CP866; Diagen supplies canonical UTF-8.
 void aciPrepareText(char *ptr);
+void aciPrepareTextUtf8(const char *ptr);
 
 void aciDropMoveItem(void);
 void SetWorldBeebos(int n);

@@ -1,0 +1,93 @@
+utf8_text
+[quotha] @l10n:quotha.0
+[Empty Question] @l10n:empty_question.0
+[Empty Molecule] @l10n:empty_molecule.0
+[Block Molecule:B] @l10n:block_molecule.0
+[Out Molecule:B] @l10n:out_molecule.0
+[Dead Molecule] @l10n:dead_molecule.0
+[empty] @l10n:empty.0
+[WeeZyk Incarnation:G] @l10n:weezyk_incarnation.0 @l10n:weezyk_incarnation.1 @l10n:weezyk_incarnation.2
+    @l10n:weezyk_incarnation.3 @l10n:weezyk_incarnation.4 @l10n:weezyk_incarnation.5
+    @l10n:weezyk_incarnation.6 @l10n:weezyk_incarnation.7 @l10n:weezyk_incarnation.8
+    @l10n:weezyk_incarnation.9 @l10n:weezyk_incarnation.10 @l10n:weezyk_incarnation.11
+    @l10n:weezyk_incarnation.12 @l10n:weezyk_incarnation.13 @l10n:weezyk_incarnation.14
+    @l10n:weezyk_incarnation.15 @l10n:weezyk_incarnation.16 @l10n:weezyk_incarnation.17
+    @l10n:weezyk_incarnation.18 @l10n:weezyk_incarnation.19 @l10n:weezyk_incarnation.20
+    @l10n:weezyk_incarnation.21 @l10n:weezyk_incarnation.22 @l10n:weezyk_incarnation.23
+    @l10n:weezyk_incarnation.24 @l10n:weezyk_incarnation.25 {#topic.zeepa} {#topic.b_zone} {#topic.zeephra}
+    {#topic.zeekatrix} {#topic.protozeek} {#topic.spring} {#topic.saturday} {#topic.december} {#topic.zeexen}
+    {#topic.necross}
+[Toxick Delivery:G] @l10n:toxick_delivery.0 @l10n:toxick_delivery.1 @l10n:toxick_delivery.2
+    @l10n:toxick_delivery.3 @l10n:toxick_delivery.4 @l10n:toxick_delivery.5 @l10n:toxick_delivery.6
+    @l10n:toxick_delivery.7
+[Poponka in Inventory:B] @l10n:poponka_in_inventory.0 @l10n:poponka_in_inventory.1
+    @l10n:poponka_in_inventory.2 @l10n:poponka_in_inventory.3
+[WeeZyk in Inventory:B] @l10n:weezyk_in_inventory.0 @l10n:weezyk_in_inventory.1 @l10n:weezyk_in_inventory.2
+    {#topic.popon} {#topic.toxick}
+[Zyklope Waiting] @l10n:zyklope_waiting.0 @l10n:zyklope_waiting.1 {#topic.zeeklope} {#topic.protozeek}
+    @? 2 6 0 @l10n:zyklope_waiting.yes @l10n:zyklope_waiting.yes.comment @l10n:zyklope_waiting.no
+    @l10n:zyklope_waiting.no.comment
+[WeeZyk Assignment:G] @l10n:weezyk_assignment.0
+    @? 2 7 0 @l10n:weezyk_assignment.yes @l10n:weezyk_assignment.yes.comment @l10n:weezyk_assignment.no
+    @l10n:weezyk_assignment.no.comment
+[WeeZyk Recession] @l10n:weezyk_recession.0 @l10n:weezyk_recession.1
+[Bad Cirt Delivery:B] @l10n:bad_cirt_delivery.0 @l10n:bad_cirt_delivery.1
+[Good Cirt Delivery:G] @l10n:good_cirt_delivery.0 "@l10n:good_cirt_delivery.1 $(Cirt Delivery)" {#topic.cirt}
+[NO-Cirt Delivery] @l10n:no_cirt_delivery.0 {#topic.cirt}
+[MP0 Start] @l10n:mp0_start.0
+[MP1 Start] @l10n:mp1_start.0
+[MP2 Start] @l10n:mp2_start.0
+[MP3 Start] @l10n:mp3_start.0
+[MP4 Start] @l10n:mp4_start.0
+[MP0 Comment] @l10n:mp0_comment.0
+[MP1 Comment] @l10n:mp1_comment.0
+[MP2 Comment] @l10n:mp2_comment.0
+[MP3 Comment] @l10n:mp3_comment.0
+[MP4 Comment] @l10n:mp4_comment.0
+[Larva 0 Note] "@l10n:larva_0_note.0 $(World of Larva0)"
+[Larva 1 Note] "@l10n:larva_1_note.0 $(World of Larva1)"
+[Larva 2 Note] "@l10n:larva_2_note.0 $(World of Larva2)"
+[Bad Larva Delivery:B] @l10n:bad_larva_delivery.0 @l10n:bad_larva_delivery.1 @l10n:bad_larva_delivery.2
+    @l10n:bad_larva_delivery.3 {#topic.larvae}
+[Good Larva Delivery:G] "@l10n:good_larva_delivery.0 $(Cycle Name of Locked Larva)"
+    @l10n:good_larva_delivery.1 @l10n:good_larva_delivery.2 @l10n:good_larva_delivery.3
+[Nymbos in Inventory] @l10n:nymbos_in_inventory.0
+[Phlegma in Inventory] @l10n:phlegma_in_inventory.0 @l10n:phlegma_in_inventory.1
+[Heroin in Inventory:G] @l10n:heroin_in_inventory.0
+[Shrub in Inventory] @l10n:shrub_in_inventory.0
+[eLeech in Inventory:G] @l10n:eleech_in_inventory.0 @l10n:eleech_in_inventory.1
+[Kernoboo in Inventory] @l10n:kernoboo_in_inventory.0 @l10n:kernoboo_in_inventory.1
+    @l10n:kernoboo_in_inventory.2
+[Pipetka in Inventory] @l10n:pipetka_in_inventory.0
+[Protractor in Inventory] @l10n:protractor_in_inventory.0 {#topic.protractor}
+    @l10n:protractor_in_inventory.1 @l10n:protractor_in_inventory.2 @l10n:protractor_in_inventory.3
+    @l10n:protractor_in_inventory.4 {#topic.xplo}
+[Mechanic Messiah in Inventory:B] @l10n:mechanic_messiah_in_inventory.0
+    @l10n:mechanic_messiah_in_inventory.1 @l10n:mechanic_messiah_in_inventory.2
+    @l10n:mechanic_messiah_in_inventory.3 {#topic.mechanical_messiah}
+[Function-83 in Inventory:G] @l10n:function_83_in_inventory.0 {#topic.function_83_plus}
+    @l10n:function_83_in_inventory.1 @l10n:function_83_in_inventory.2 @l10n:function_83_in_inventory.3
+[Spummy in Inventory:B] @l10n:spummy_in_inventory.0 {#topic.chomper} @l10n:spummy_in_inventory.1
+    @l10n:spummy_in_inventory.2 @l10n:spummy_in_inventory.3 @l10n:spummy_in_inventory.4
+[Boot Sector in Inventory:G] @l10n:boot_sector_in_inventory.0 {#topic.boot_sector}
+    @l10n:boot_sector_in_inventory.1 @l10n:boot_sector_in_inventory.2 @l10n:boot_sector_in_inventory.3
+[Peelot in Inventory] @l10n:peelot_in_inventory.0 {#topic.flymatic} @l10n:peelot_in_inventory.1
+    @l10n:peelot_in_inventory.2
+[Invalid poponka checking] @l10n:invalid_poponka_checking.0 @l10n:invalid_poponka_checking.1
+[Boorawchick in Inventory:G] @l10n:boorawchick_in_inventory.0 @l10n:boorawchick_in_inventory.1
+    @l10n:boorawchick_in_inventory.2 @l10n:boorawchick_in_inventory.3
+[Sandoll part note] @l10n:sandoll_part_note.0 @l10n:sandoll_part_note.1
+[Queen Frog part note] @l10n:queen_frog_part_note.0 @l10n:queen_frog_part_note.1
+[Weexow visit] @l10n:weexow_visit.0 {#topic.weexow}
+[Boozeena visit] @l10n:boozeena_visit.0 {#topic.boozeena}
+[Ark-a-Znoy visit] @l10n:ark_a_znoy_visit.0 {#topic.ark_a_noi}
+[Khox visit] @l10n:khox_visit.0 {#topic.khox}
+[hMok visit] @l10n:hmok_visit.0 {#topic.hmok}
+[Threall visit] @l10n:threall_visit.0 {#topic.threall} @l10n:threall_visit.1
+[Eleepod in Inventory] @l10n:eleepod_in_inventory.0 @l10n:eleepod_in_inventory.1
+[Beeboorat in Inventory] @l10n:beeboorat_in_inventory.0
+[Zeex in Inventory] @l10n:zeex_in_inventory.0 @l10n:zeex_in_inventory.1
+[Key to Khox Gift:G] @l10n:key_to_khox_gift.0 {#topic.boozeena}
+[Key to Ark-a-Znoy Gift:G] @l10n:key_to_ark_a_znoy_gift.0 @l10n:key_to_ark_a_znoy_gift.1 {#topic.ark_a_noi}
+    {#topic.boozeena} @l10n:key_to_ark_a_znoy_gift.2
+[Larvae Vision note:G] @l10n:larvae_vision_note.0 {#topic.larvae}

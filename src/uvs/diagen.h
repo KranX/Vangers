@@ -4,6 +4,10 @@
 	Creator: K-D Lab::KranK
 */
 
+#include <memory>
+#include <string>
+#include <vector>
+
 struct DG_EXTERNS {
 	enum {
 		ELR_RESULT, // если получил элика то возвращается номер которым ты приехал среди остальных
@@ -157,8 +161,9 @@ struct dgFile {
 	char *buf;
 	int len, index;
 	int external;
+	bool utf8_text = false;
 
-	dgFile(char *fname, int _len = 0, bool verbose = false) {
+	dgFile(char *fname, int _len = 0, bool verbose = false): dgFile() {
 		load(fname, _len, verbose);
 	}
 	dgFile(void) {
@@ -168,14 +173,15 @@ struct dgFile {
 	}
 	~dgFile(void) {
 		if (!external && buf)
-			delete buf;
+			delete[] buf;
 	}
 
 	void load(char *fname, int _len, bool verbose = false);
 	char *getElement(int DualElements, int empty_available = 0);
 	void free(void) {
 		if (!external && buf)
-			delete buf;
+			delete[] buf;
+		buf = NULL;
 		len = index = -1;
 	}
 	void reset(void) {
@@ -184,6 +190,7 @@ struct dgFile {
 };
 
 struct dgAtom {
+	std::vector<std::string> question_ids; // Resolved once at the legacy/resource boundary.
 	char *data;
 	char *qlinks;
 	int qlMax, qlPos, qlNum;
@@ -213,7 +220,7 @@ struct dgAtom {
 	}
 	~dgAtom(void) {
 		if (variants) {
-			delete variants;
+			delete[] variants;
 			variants = NULL;
 			nvariant = 0;
 		}
@@ -225,10 +232,14 @@ struct dgAtom {
 	char *findQLfirst(void);
 	char *findQLnext(void);
 
-	int getVcode(char *vars, char *&cs);
+	int getVcode(int index, char *&cs);
 };
 
 struct dgQuery {
+	std::vector<std::string>
+		legacy_answers; // Own joined legacy EN fragments at the input boundary.
+	std::string id;
+	bool explicit_id = false;
 	char *subj, *subj0, *subj1;
 	dgAtom **answers; // таблица ответов размером N
 	int *levels;	  // таблица уровней ответов
@@ -252,7 +263,7 @@ struct dgQuery {
 		for (int i = 0; i < nanswer; i++)
 			delete answers[i];
 		if (answers)
-			delete answers;
+			delete[] answers;
 	}
 
 	void link(dgQuery *&tail);
@@ -270,6 +281,7 @@ struct dgMolecule {
 	char *name;
 	dgFile *dgf;
 	int mood;
+	std::string phrase;
 
 	dgAtom *tail;
 	dgAtom *curA; // текущий атом при разговоре
@@ -285,6 +297,11 @@ struct dgMolecule {
 		mood = 0;
 	}
 	~dgMolecule(void) {
+		while (tail) {
+			auto *next = tail->next;
+			delete tail;
+			tail = next;
+		}
 		::free(name);
 	}
 
@@ -307,7 +324,7 @@ struct dgMolecule {
 	void reset(void) {
 		curA = tail;
 	}
-	int getHandledPhrase(char *s);
+	int getHandledPhrase(std::string &s);
 	char *getVarPhrase(char *s);
 };
 
@@ -346,6 +363,8 @@ struct DG_CELLSTATUS {
 };
 
 struct dgRoom {
+	// Source parser tokens and archive views must outlive all borrowed strings.
+	std::unique_ptr<dgFile> textFile, dilFile, queryFile;
 	const char *roomName;
 	const char *escaveNames[2];
 	char *counsillorNames[2];
@@ -423,6 +442,7 @@ struct dgRoom {
 		bios = 0;
 		repeatable = 0;
 	}
+	~dgRoom();
 
 	void link(dgRoom *&tail);
 	void read(dgFile *pf);
@@ -438,8 +458,8 @@ struct dgRoom {
 	void setCell(char *name, int value);
 	void updateLevel(void);
 
-	dgQuery *seekQall(char *_subj);
-	dgQuery *seekQvisible(char *_subj);
+	dgQuery *seekQall(const char *id);
+	dgQuery *seekQvisible(const char *id);
 	dgMolecule *seekM(const char *_name);
 
 	void save(XStream &ff);
@@ -451,6 +471,7 @@ struct dgRoom {
 };
 
 struct DiagenDispatcher {
+	std::unique_ptr<dgFile> roomFile;
 	dgRoom *rtail;
 	dgRoom *currentR;
 	dgRoom *lastR;
@@ -472,6 +493,8 @@ struct DiagenDispatcher {
 
 	DiagenDispatcher(void) {
 		rtail = NULL;
+		cqp = NULL;
+		cVind = 0;
 		currentR = NULL;
 		varAtom = NULL;
 		lastR = NULL;
@@ -479,6 +502,10 @@ struct DiagenDispatcher {
 		invR = NULL;
 		eStatus = bStatus = zStatus = sStatus = 0;
 	}
+	~DiagenDispatcher();
+
+	// Display text and answers are canonical UTF-8; question/link identities use stable IDs.
+	// Returned pointers are borrowed, not allocations to be freed by callers.
 
 	void init(void);
 
@@ -503,7 +530,10 @@ struct DiagenDispatcher {
 	void checkSession(const char *rname);
 	void onRubboxPickedUp();
 	char *getNextPhrase(void);
-	char *getAnswer(char *subject);
+	char *getAnswer(char *subject); // Legacy debug-console adapter only.
+	char *getAnswerById(const char *id);
+	std::string currentQuestionId() const;
+	void resolveQuestionLinks();
 	char *findQfirst(void);
 	char *findQnext(void);
 	int isEnd(void) {

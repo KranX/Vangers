@@ -1,18 +1,23 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../global.h"
+#include "../localization/catalog.h"
 #include "../settings/text_encoding.h"
+#include "../text/network_text.h"
+#include "../text/utf8.h"
 
 #include "../actint/actint.h"
 #include "../actint/item_api.h"
+#include "../actint/raster_text.h"
 #include "../network.h"
 #include "controls.h"
 #include "hfont.h"
 #include "i_chat.h"
-#include "i_str.h"
+#include "ime.h"
+
 #include "iscreen.h"
 
-#include "../network.h"
+#include <algorithm>
 
 #ifndef _WIN32
 #	include <arpa/inet.h> // ntohl() FIXME: remove
@@ -25,52 +30,9 @@ extern int aciKeyboardLocked;
 
 extern int iScreenOffs;
 
-extern const char *iSTR_WORLD_NONE_CHAR;
-extern const char *iSTR_WORLD_FOSTRAL_CHAR;
-extern const char *iSTR_WORLD_GLORX_CHAR;
-extern const char *iSTR_WORLD_NECROSS_CHAR;
-extern const char *iSTR_WORLD_XPLO_CHAR;
-extern const char *iSTR_WORLD_KHOX_CHAR;
-extern const char *iSTR_WORLD_BOOZEENA_CHAR;
-extern const char *iSTR_WORLD_WEEXOW_CHAR;
-extern const char *iSTR_WORLD_HMOK_CHAR;
-extern const char *iSTR_WORLD_THREALL_CHAR;
-extern const char *iSTR_WORLD_ARK_A_ZNOY_CHAR;
-extern const char *iSTR_COLOR_GREEN_CHAR;
-extern const char *iSTR_COLOR_ORANGE_CHAR;
-extern const char *iSTR_COLOR_BLUE_CHAR;
-extern const char *iSTR_COLOR_YELLOW_CHAR;
-extern const char *iSTR_COLOR_RED_CHAR;
-extern const char *iSTR_COLOR_WHITE_CHAR;
-extern const char *iSTR_COLOR_GRAY_CHAR;
-extern const char *iSTR_COLOR_BLACK_CHAR;
-extern const char *iSTR_COLOR_CAMOUFLAGE_CHAR;
-extern const char *iSTR_COLOR_PATROL_CHAR;
-extern const char *iSTR_MUTE_ALL;
-extern const char *iSTR_CLEAR_LOG;
-extern const char *iSTR_BACKGROUND;
-extern const char *iSTR_LEAVE_CHAT;
-extern const char *iSTR_All;
-extern const char *iSTR_Yellow;
-extern const char *iSTR_Orange;
-extern const char *iSTR_Blue;
-extern const char *iSTR_Green;
-extern const char *iSTR_Red;
-extern const char *iSTR_White;
-extern const char *iSTR_Gray;
-extern const char *iSTR_Black;
-extern const char *iSTR_Camouflage;
-extern const char *iSTR_Patrol;
-
-extern aciFont **aScrFonts32;
-
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
 int iGetKeyName(int vkey, int shift, int lng_flag);
-
-void aOutText32(int x, int y, int color, void *text, int font, int hspace, int vspace);
-int aTextWidth32(void *text, int font, int hspace);
-int aTextHeight32(void *text, int font, int vspace);
 
 void iChatInit(void);
 void iChatQuant(int flush = 0);
@@ -93,7 +55,6 @@ void iChatClearButtons(void);
 void iChatClearLog(void);
 
 iChatButton *iGetChatButton(int id);
-iChatButton *iGetChatPlayerButton(int id);
 
 void put_map(int x, int y, int sx, int sy);
 
@@ -167,6 +128,8 @@ int iChatSkip = 0;
 
 int iChatFilter = MESSAGE_FOR_ALL;
 int iChatFilterID = 0;
+static std::uint64_t iChatRecipientIdentity = 0;
+static int iChatRecipientCount = 0;
 
 int iChatMUTE = 0;
 int iChatBackLog = 1;
@@ -177,7 +140,35 @@ int iChatCursorTimer = 0;
 iChatInputField iChatInputPrev;
 
 static bool iChatReady(void) {
-	return iChatON && iChatInput && iChatInput->XConv && iChatHistory && iChatButtons;
+	return iChatON && iChatInput && iChatHistory && iChatButtons;
+}
+
+static bool is_current_chat_recipient(int slot, std::uint64_t identity) {
+	const auto *player = players_list.find_active(slot);
+	return player && player->is_chat_recipient() && player->chat_identity == identity;
+}
+
+static int chatBoundary(std::string_view text, int pos) {
+	pos = std::clamp(pos, 0, static_cast<int>(text.size()));
+	while (pos > 0 && pos < static_cast<int>(text.size()) &&
+		   (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80)
+		--pos;
+	return pos;
+}
+
+static int chatPrevious(std::string_view text, int pos) {
+	return chatBoundary(text, pos - 1);
+}
+
+static int chatNext(std::string_view text, int pos) {
+	return pos + static_cast<int>(vangers::text::prefix_bytes(text.substr(pos), 1));
+}
+
+static std::string chatInputLabel(std::string_view text) {
+	std::string label = network_player_name();
+	label += '>';
+	label += text;
+	return label;
 }
 
 static void iChatNormalizeInput(void) {
@@ -189,15 +180,16 @@ static void iChatNormalizeInput(void) {
 	else if ((iChatInput->string)[0] != '>')
 		(iChatInput->string).insert((iChatInput->string).begin(), '>');
 
-	const int length = (int)((iChatInput->string).length());
-	iChatInput->cursorPosition = std::min(std::max(iChatInput->cursorPosition, 1), length);
-	iChatInput->selectionPosition = std::min(std::max(iChatInput->selectionPosition, 1), length);
-	iChatInput->leftDrawPosition = std::min(std::max(iChatInput->leftDrawPosition, 1), length);
-	iChatInput->rightDrawPosition =
-		std::min(std::max(iChatInput->rightDrawPosition, iChatInput->leftDrawPosition), length);
-
-	if (!iChatInput->XConv)
-		return;
+	iChatInput->cursorPosition =
+		std::max(1, chatBoundary(iChatInput->string, iChatInput->cursorPosition));
+	iChatInput->selectionPosition =
+		std::max(1, chatBoundary(iChatInput->string, iChatInput->selectionPosition));
+	iChatInput->leftDrawPosition =
+		std::max(1, chatBoundary(iChatInput->string, iChatInput->leftDrawPosition));
+	iChatInput->rightDrawPosition = std::max(
+		iChatInput->leftDrawPosition,
+		chatBoundary(iChatInput->string, iChatInput->rightDrawPosition)
+	);
 
 	if (iChatInput->cursorPosition < iChatInput->leftDrawPosition) {
 		iChatInput->leftDrawPosition = iChatInput->cursorPosition;
@@ -209,9 +201,12 @@ static void iChatNormalizeInput(void) {
 			iChatInput->getLeftDrawPositionByRight(iChatInput->rightDrawPosition);
 	}
 
-	iChatInput->leftDrawPosition = std::min(std::max(iChatInput->leftDrawPosition, 1), length);
-	iChatInput->rightDrawPosition =
-		std::min(std::max(iChatInput->rightDrawPosition, iChatInput->leftDrawPosition), length);
+	iChatInput->leftDrawPosition =
+		std::max(1, chatBoundary(iChatInput->string, iChatInput->leftDrawPosition));
+	iChatInput->rightDrawPosition = std::max(
+		iChatInput->leftDrawPosition,
+		chatBoundary(iChatInput->string, iChatInput->rightDrawPosition)
+	);
 }
 
 static int aciChatColors0[10] = {(214 | (2 << 16)),
@@ -252,28 +247,28 @@ int scrollColorI = (6 | (2 << 16));	 // aciChatColors0[5] white color for scroll
 int scrollColor = (230 | (2 << 16)); // aciChatColors1[5]
 int scrollSizeX = 5;
 
-static const char *iChatWorlds[] = {iSTR_WORLD_NONE_CHAR,
-	iSTR_WORLD_FOSTRAL_CHAR,
-	iSTR_WORLD_GLORX_CHAR,
-	iSTR_WORLD_NECROSS_CHAR,
-	iSTR_WORLD_XPLO_CHAR,
-	iSTR_WORLD_KHOX_CHAR,
-	iSTR_WORLD_BOOZEENA_CHAR,
-	iSTR_WORLD_WEEXOW_CHAR,
-	iSTR_WORLD_HMOK_CHAR,
-	iSTR_WORLD_THREALL_CHAR,
-	iSTR_WORLD_ARK_A_ZNOY_CHAR};
+static constexpr const char *iChatWorlds[] = {"iscreen.iSTR_WORLD_NONE_CHAR",
+	"iscreen.iSTR_WORLD_FOSTRAL_CHAR",
+	"iscreen.iSTR_WORLD_GLORX_CHAR",
+	"iscreen.iSTR_WORLD_NECROSS_CHAR",
+	"iscreen.iSTR_WORLD_XPLO_CHAR",
+	"iscreen.iSTR_WORLD_KHOX_CHAR",
+	"iscreen.iSTR_WORLD_BOOZEENA_CHAR",
+	"iscreen.iSTR_WORLD_WEEXOW_CHAR",
+	"iscreen.iSTR_WORLD_HMOK_CHAR",
+	"iscreen.iSTR_WORLD_THREALL_CHAR",
+	"iscreen.iSTR_WORLD_ARK_A_ZNOY_CHAR"};
 
-static const char *iChatColors[] = {iSTR_COLOR_GREEN_CHAR,
-	iSTR_COLOR_ORANGE_CHAR,
-	iSTR_COLOR_BLUE_CHAR,
-	iSTR_COLOR_YELLOW_CHAR,
-	iSTR_COLOR_RED_CHAR,
-	iSTR_COLOR_WHITE_CHAR,
-	iSTR_COLOR_GRAY_CHAR,
-	iSTR_COLOR_BLACK_CHAR,
-	iSTR_COLOR_CAMOUFLAGE_CHAR,
-	iSTR_COLOR_PATROL_CHAR};
+static constexpr const char *iChatColors[] = {"iscreen.iSTR_COLOR_GREEN_CHAR",
+	"iscreen.iSTR_COLOR_ORANGE_CHAR",
+	"iscreen.iSTR_COLOR_BLUE_CHAR",
+	"iscreen.iSTR_COLOR_YELLOW_CHAR",
+	"iscreen.iSTR_COLOR_RED_CHAR",
+	"iscreen.iSTR_COLOR_WHITE_CHAR",
+	"iscreen.iSTR_COLOR_GRAY_CHAR",
+	"iscreen.iSTR_COLOR_BLACK_CHAR",
+	"iscreen.iSTR_COLOR_CAMOUFLAGE_CHAR",
+	"iscreen.iSTR_COLOR_PATROL_CHAR"};
 
 iChatScreenObject::iChatScreenObject(void) {
 	ID = 0;
@@ -301,8 +296,6 @@ void iChatScreenObject::flush(void) {
 iChatInputField::iChatInputField(void) {
 	string = std::string();
 
-	XConv = new XBuffer(256);
-
 	if (!iScreenChat)
 		color = ICS_STRING_COL1;
 	else
@@ -317,15 +310,27 @@ iChatInputField::iChatInputField(void) {
 void iChatInputField::redraw(void) {
 	iChatScreenObject::redraw();
 
-	this->selectionRedraw();
+	iChatNormalizeInput();
 	this->counterRedraw();
-
-	XConv->init();
-	*XConv < CurPlayerName <
-		(char *)((">" + string.substr(leftDrawPosition, rightDrawPosition - leftDrawPosition))
-				.c_str());
-
-	aOutText32(PosX, PosY, color, XConv->address(), font, 1, 0);
+	if (vangers::ime::composing()) {
+		const auto left = std::min(cursorPosition, selectionPosition);
+		const auto right = std::max(cursorPosition, selectionPosition);
+		const std::string_view draft(string);
+		const auto prefix = chatInputLabel({});
+		const auto measure = [&](const char *s) { return aTextWidth32Utf8(s, font, 1); };
+		const int indent = measure(prefix.c_str());
+		const auto line = vangers::ime::preview(
+			draft.substr(1, left - 1), draft.substr(right), SizeX - indent - 10, measure
+		);
+		line.place(PosX + indent, PosY, SizeY);
+		aOutText32Utf8(PosX, PosY, color, (prefix + line.text).c_str(), font, 1, 0);
+		return;
+	}
+	this->selectionRedraw();
+	const auto label = chatInputLabel(
+		std::string_view(string).substr(leftDrawPosition, rightDrawPosition - leftDrawPosition)
+	);
+	aOutText32Utf8(PosX, PosY, color, label.c_str(), font, 1, 0);
 }
 
 void iChatInputField::selectionRedraw(void) {
@@ -343,17 +348,13 @@ void iChatInputField::selectionRedraw(void) {
 		std::max(std::max(cursorPosition, selectionPosition), leftDrawPosition), rightDrawPosition
 	);
 
-	XConv->init();
-	*XConv < CurPlayerName <
-		(char *)((">" + string.substr(leftDrawPosition, leftSelectionPosition - leftDrawPosition))
-				.c_str());
-	int left_x = aTextWidth32(XConv->address(), font, 1);
-
-	XConv->init();
-	*XConv < CurPlayerName <
-		(char *)((">" + string.substr(leftDrawPosition, rightSelectionPosition - leftDrawPosition))
-				.c_str());
-	int right_x = aTextWidth32(XConv->address(), font, 1);
+	const std::string_view visible(string);
+	const auto left =
+		chatInputLabel(visible.substr(leftDrawPosition, leftSelectionPosition - leftDrawPosition));
+	const auto right =
+		chatInputLabel(visible.substr(leftDrawPosition, rightSelectionPosition - leftDrawPosition));
+	int left_x = aTextWidth32Utf8(left.c_str(), font, 1);
+	int right_x = aTextWidth32Utf8(right.c_str(), font, 1);
 
 	XGR_Rectangle(PosX + left_x, PosY, right_x - left_x, SizeY, color, color, XGR_FILLED);
 }
@@ -366,53 +367,40 @@ void iChatInputField::counterRedraw(void) {
 		color = counterColor;
 	}
 
-	XConv->init();
-	*XConv < (char *)((std::to_string(ICS_INPUT_MAX_LENGTH)).c_str());
-	int x = aTextWidth32(XConv->address(), font, 1);
-
-	XConv->init();
-	*XConv < (char *)((std::to_string(ICS_INPUT_MAX_LENGTH - (string.length() - 1))).c_str());
-
+	const auto max_label = std::to_string(ICS_INPUT_MAX_LENGTH);
+	const int x = aTextWidth32Utf8(max_label.c_str(), font, 1);
+	const auto label =
+		std::to_string(ICS_INPUT_MAX_LENGTH - (vangers::text::text_length(string) - 1));
 	XGR_Rectangle(PosX - x - 10, PosY, x + 10, SizeY, fonColor, fonColor, XGR_FILLED);
-	aOutText32(PosX - x - 10, PosY, color, XConv->address(), font, 1, 0);
+	aOutText32Utf8(PosX - x - 10, PosY, color, label.c_str(), font, 1, 0);
 }
 
 int iChatInputField::getLeftDrawPositionByRight(int rightPosition) {
-	rightPosition = std::min((int)(string.length()), rightPosition);
-
-	int leftPosition = rightPosition - 1;
-	while (leftPosition >= 1) {
-		XConv->init();
-		*XConv < CurPlayerName <
-			(char *)((">" + string.substr(leftPosition, rightPosition - leftPosition)).c_str());
-
-		if (aTextWidth32(XConv->address(), font, 1) > SizeX - 10) {
+	rightPosition = std::max(1, chatBoundary(string, rightPosition));
+	int left = rightPosition;
+	while (left > 1) {
+		const int candidate = chatPrevious(string, left);
+		const auto label =
+			chatInputLabel(std::string_view(string).substr(candidate, rightPosition - candidate));
+		if (aTextWidth32Utf8(label.c_str(), font, 1) > SizeX - 10)
 			break;
-		}
-
-		leftPosition -= 1;
+		left = candidate;
 	}
-
-	return leftPosition + 1;
+	return left;
 }
 
 int iChatInputField::getRightDrawPositionByLeft(int leftPosition) {
-	leftPosition = std::max(1, leftPosition);
-
-	int rightPosition = leftPosition + 1;
-	while (rightPosition <= (int)(string.length())) {
-		XConv->init();
-		*XConv < CurPlayerName <
-			(char *)((">" + string.substr(leftPosition, rightPosition - leftPosition)).c_str());
-
-		if (aTextWidth32(XConv->address(), font, 1) > SizeX - 10) {
+	leftPosition = std::max(1, chatBoundary(string, leftPosition));
+	int right = leftPosition;
+	while (right < static_cast<int>(string.size())) {
+		const int candidate = chatNext(string, right);
+		const auto label =
+			chatInputLabel(std::string_view(string).substr(leftPosition, candidate - leftPosition));
+		if (aTextWidth32Utf8(label.c_str(), font, 1) > SizeX - 10)
 			break;
-		}
-
-		rightPosition += 1;
+		right = candidate;
 	}
-
-	return rightPosition - 1;
+	return right;
 }
 
 iChatHistoryScreen::iChatHistoryScreen(void) {
@@ -428,10 +416,9 @@ void iChatHistoryScreen::redraw(void) {
 
 	for (int i = position; i < std::min((int)(data.size()), position + ICS_HISTORY_MAX_MESSAGES);
 		i++) {
-		if (data[i].text.length()) {
-			aOutText32(PosX, PosY + y, data[i].color, (char *)(data[i].text.c_str()), font, 1, 0);
-		}
-		y += aTextHeight32((char *)(data[i].text.c_str()), font, 0) + 2;
+		if (!data[i].text.empty())
+			aOutText32Utf8(PosX, PosY + y, data[i].color, data[i].text.c_str(), font, 1, 0);
+		y += aTextHeight32Utf8(data[i].text.c_str(), font, 0) + 2;
 	}
 }
 
@@ -468,25 +455,56 @@ iChatButton::iChatButton(int num_state) {
 	CurState = 0;
 	NumState = num_state;
 	StateColors = new int[NumState];
-
-	extData = 0;
-
-	string = new char[ISC_MAX_STRING_LEN];
-	memset(string, 0, ISC_MAX_STRING_LEN);
 }
 
 iChatButton::~iChatButton(void) {
 	delete[] StateColors;
-	delete[] string;
+}
+
+void iChatButton::set_player_label(std::string_view name, std::string_view details) {
+	const auto fits = [&] { return aTextWidth32Utf8(string.c_str(), font, 1) <= SizeX; };
+	string = std::string(name) + " " + std::string(details);
+	if (fits())
+		return;
+
+	// Keep the world/team suffix whole; shorten only the presentation of the name.
+	while (!name.empty()) {
+		name.remove_suffix(name.size() - chatPrevious(name, static_cast<int>(name.size())));
+		string = std::string(name) + "... " + std::string(details);
+		if (fits())
+			return;
+	}
+	string = details;
 }
 
 void iChatButton::redraw(void) {
 	int dx, dy;
 	iChatScreenObject::redraw();
-	dx = (SizeX - aTextWidth32(string, font, 1)) / 2;
-	dy = (SizeY - aTextHeight32(string, font, 0)) / 2;
+	if (ID == ICS_UP_BUTTON || ID == ICS_DN_BUTTON) {
+		dx = (SizeX - aTextWidth32(string.data(), font, 1)) / 2;
+		dy = (SizeY - aTextHeight32(string.data(), font, 0)) / 2;
+		aOutText32(PosX + dx, PosY + dy, StateColors[CurState], string.data(), font, 1, 0);
+		return;
+	}
+	dx = std::max(0, (SizeX - aTextWidth32Utf8(string.c_str(), font, 1)) / 2);
+	dy = (SizeY - aTextHeight32Utf8(string.c_str(), font, 0)) / 2;
 
-	aOutText32(PosX + dx, PosY + dy, StateColors[CurState], string, font, 1, 0);
+	// Names may be wider than the fixed button. Clip only this presentation;
+	// the full name remains available in chat and the player roster.
+	const int mode = XGR_Obj.ClipMode;
+	const int left = XGR_Obj.clipLeft, top = XGR_Obj.clipTop;
+	const int right = XGR_Obj.clipRight, bottom = XGR_Obj.clipBottom;
+	const int clip_left = std::max(PosX, mode == XGR_CLIP_ALL ? left : 0);
+	const int clip_top = std::max(PosY, mode == XGR_CLIP_ALL ? top : 0);
+	const int clip_right = std::min(PosX + SizeX, mode == XGR_CLIP_ALL ? right : XGR_MAXX);
+	const int clip_bottom = std::min(PosY + SizeY, mode == XGR_CLIP_ALL ? bottom : XGR_MAXY);
+	if (clip_left >= clip_right || clip_top >= clip_bottom)
+		return;
+	XGR_SetClipMode(XGR_CLIP_ALL);
+	XGR_SetClip(clip_left, clip_top, clip_right, clip_bottom);
+	aOutText32ClipUtf8(PosX + dx, PosY + dy, StateColors[CurState], string.c_str(), font, 1, 0);
+	XGR_SetClip(left, top, right, bottom);
+	XGR_SetClipMode(mode);
 }
 
 void iChatScreenObject::init(int x, int y, int sx, int sy, int col1, int col2) {
@@ -554,7 +572,7 @@ void iChatInit(void) {
 	p = new iChatButton(2);
 	p->init(x, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 	p->ID = ICS_MUTE_BUTTON;
-	p->set_string(iSTR_MUTE_ALL);
+	p->set_string(vangers::localization::text("iscreen.iSTR_MUTE_ALL"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -571,7 +589,7 @@ void iChatInit(void) {
 	p = new iChatButton(1);
 	p->init(x + bsx + ICS_DELTA, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 	p->ID = ICS_CLEAR_BUTTON;
-	p->set_string(iSTR_CLEAR_LOG);
+	p->set_string(vangers::localization::text("iscreen.iSTR_CLEAR_LOG"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -587,7 +605,7 @@ void iChatInit(void) {
 		p = new iChatButton(2);
 		p->init(x + (bsx + ICS_DELTA) * 3, y, ICS_BUTTON_SIZE_X, ICS_BUTTON_SIZE_Y, bcol, bcol);
 		p->ID = ICS_BACK_BUTTON;
-		p->set_string(iSTR_BACKGROUND);
+		p->set_string(vangers::localization::text("iscreen.iSTR_BACKGROUND"));
 		if (!iScreenChat) {
 			col0 = ICS_STRING_COL0;
 			col1 = ICS_STRING_COL1;
@@ -608,7 +626,7 @@ void iChatInit(void) {
 		p = new iChatButton(1);
 		p->init(x + bsx * 2 + ICS_DELTA * 2, y, bsx, ICS_BUTTON_SIZE_Y, bcol, bcol);
 		p->ID = ICS_EXIT_BUTTON;
-		p->set_string(iSTR_LEAVE_CHAT);
+		p->set_string(vangers::localization::text("iscreen.iSTR_LEAVE_CHAT"));
 		col0 = ICS_STRING_COL0;
 		p->set_color(0, col0);
 		iChatButtons->AddElement((XListElement *)p);
@@ -624,7 +642,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_ALL_BUTTON;
-	p->set_string(iSTR_All);
+	p->set_string(vangers::localization::text("iscreen.iSTR_All"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -646,7 +664,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_YELLOW_BUTTON;
-	p->set_string(iSTR_Yellow);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Yellow"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -668,7 +686,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_ORANGE_BUTTON;
-	p->set_string(iSTR_Orange);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Orange"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -690,7 +708,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_BLUE_BUTTON;
-	p->set_string(iSTR_Blue);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Blue"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -712,7 +730,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_GREEN_BUTTON;
-	p->set_string(iSTR_Green);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Green"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -734,7 +752,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_RED_BUTTON;
-	p->set_string(iSTR_Red);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Red"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -756,7 +774,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_WHITE_BUTTON;
-	p->set_string(iSTR_White);
+	p->set_string(vangers::localization::text("iscreen.iSTR_White"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -778,7 +796,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_GRAY_BUTTON;
-	p->set_string(iSTR_Gray);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Gray"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -800,7 +818,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_BLACK_BUTTON;
-	p->set_string(iSTR_Black);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Black"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -822,7 +840,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_CAMOUFLAGE_BUTTON;
-	p->set_string(iSTR_Camouflage);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Camouflage"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -844,7 +862,7 @@ void iChatInit(void) {
 		bcol
 	);
 	p->ID = ICS_PATROL_BUTTON;
-	p->set_string(iSTR_Patrol);
+	p->set_string(vangers::localization::text("iscreen.iSTR_Patrol"));
 	if (!iScreenChat) {
 		col0 = ICS_STRING_COL0;
 		col1 = ICS_STRING_COL1;
@@ -1017,8 +1035,7 @@ void iChatInit(void) {
 	XGR_MouseShow();
 
 	iInitChatScreen();
-	if (!SDL_StartTextInput(XGR_Obj.get_window()))
-		ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+	vangers::ime::start();
 }
 
 void iChatQuant(int flush) {
@@ -1046,9 +1063,8 @@ void iChatQuant(int flush) {
 		iChatCursorTimer = 0;
 		iChatCursorFlag = !iChatCursorFlag;
 	}
-	if (iChatCursorFlag) {
+	if (!vangers::ime::composing())
 		iChatInputDrawCursor();
-	}
 
 	if (flush) {
 		p = (iChatButton *)iChatButtons->fPtr;
@@ -1091,11 +1107,11 @@ void iChatFinit(void) {
 	iChatHistory = NULL;
 	iChatInput = NULL;
 	iChatButtons = NULL;
-	SDL_StopTextInput(XGR_Obj.get_window());
+	vangers::ime::stop();
 }
 
 void iChatKeyQuant(SDL_Event *k) {
-	if (!k || !iChatReady()) {
+	if (!k || !iChatReady() || vangers::ime::consume(*k)) {
 		return;
 	}
 
@@ -1148,7 +1164,7 @@ void iChatMouseHandler(iChatButton *bt, int bt_id) {
 			iChatSkip--;
 		break;
 	case ICS_DN_BUTTON:
-		if (iChatSkip < players_list.size() - 5)
+		if (iChatSkip < iChatRecipientCount - 5)
 			iChatSkip++;
 		break;
 
@@ -1237,9 +1253,10 @@ void iChatMouseHandler(iChatButton *bt, int bt_id) {
 	case ICS_PLAYER5_BUTTON:
 		if (!(bt->flags & ICS_HIDDEN_OBJECT)) {
 			iChatClearButtons();
-			bt->CurState = 1;
 			iChatFilter = MESSAGE_FOR_PLAYER;
-			iChatFilterID = bt->extData;
+			iChatFilterID = bt->player_slot;
+			iChatRecipientIdentity = bt->player_identity;
+			bt->CurState = is_current_chat_recipient(iChatFilterID, iChatRecipientIdentity);
 		}
 		break;
 	}
@@ -1272,35 +1289,6 @@ void iChatClearButtons(void) {
 	}
 }
 
-iChatButton *iGetChatPlayerButton(int id) {
-	iChatButton *p = (iChatButton *)iChatButtons->fPtr;
-	while (p) {
-		switch (p->ID) {
-		case ICS_ALL_BUTTON:
-		case ICS_YELLOW_BUTTON:
-		case ICS_ORANGE_BUTTON:
-		case ICS_BLUE_BUTTON:
-		case ICS_GREEN_BUTTON:
-		case ICS_RED_BUTTON:
-		case ICS_WHITE_BUTTON:
-		case ICS_GRAY_BUTTON:
-		case ICS_BLACK_BUTTON:
-		case ICS_CAMOUFLAGE_BUTTON:
-		case ICS_PATROL_BUTTON:
-		case ICS_PLAYER1_BUTTON:
-		case ICS_PLAYER2_BUTTON:
-		case ICS_PLAYER3_BUTTON:
-		case ICS_PLAYER4_BUTTON:
-		case ICS_PLAYER5_BUTTON:
-			if (p->extData == id)
-				return p;
-			break;
-		}
-		p = (iChatButton *)p->next;
-	}
-	return 0;
-}
-
 void iChatInputDrawCursor(void) {
 	if (!iChatReady())
 		return;
@@ -1318,15 +1306,14 @@ void iChatInputDrawCursor(void) {
 		std::max(iChatInput->leftDrawPosition, iChatInput->cursorPosition)
 	);
 
-	iChatInput->XConv->init();
-	*iChatInput->XConv < CurPlayerName <
-		(char *)((
-			">" +
-			(iChatInput->string)
-				.substr(iChatInput->leftDrawPosition, cursorPosition - iChatInput->leftDrawPosition)
-		)
-				.c_str());
-	int x = aTextWidth32(iChatInput->XConv->address(), iChatInput->font, 1);
+	const auto label = chatInputLabel(
+		std::string_view(iChatInput->string)
+			.substr(iChatInput->leftDrawPosition, cursorPosition - iChatInput->leftDrawPosition)
+	);
+	const int x = aTextWidth32Utf8(label.c_str(), iChatInput->font, 1);
+	XGR_Obj.textCursor = {{iChatInput->PosX + x, iChatInput->PosY, 0, iChatInput->SizeY}};
+	if (!iChatCursorFlag)
+		return;
 
 	XGR_Rectangle(
 		iChatInput->PosX + x - cursorWidth / 2,
@@ -1344,46 +1331,35 @@ void iChatInputChar(const char *input_char) {
 		return;
 	iChatNormalizeInput();
 
-	unsigned char chr;
-
-	aciFont *hfnt = aScrFonts32[iChatInput->font];
-
-	const std::string encoded = vangers::settings::utf8_to_cp866(input_char);
-	if (encoded.empty())
+	std::string_view incoming(input_char);
+	if (!vangers::settings::is_valid_utf8(incoming))
 		return;
-	chr = static_cast<unsigned char>(encoded.front());
 
-	if (hfnt && chr < hfnt->Size) {
-		int leftSelectionPosition =
-			std::min(iChatInput->cursorPosition, iChatInput->selectionPosition);
-		int rightSelectionPosition =
-			std::max(iChatInput->cursorPosition, iChatInput->selectionPosition);
+	const int left = std::min(iChatInput->cursorPosition, iChatInput->selectionPosition);
+	const int right = std::max(iChatInput->cursorPosition, iChatInput->selectionPosition);
+	const int remaining = ICS_INPUT_MAX_LENGTH -
+						  static_cast<int>(
+							  vangers::text::text_length(iChatInput->string) - 1 -
+							  vangers::text::text_length(
+								  std::string_view(iChatInput->string).substr(left, right - left)
+							  )
+						  );
+	if (remaining <= 0)
+		return;
+	const auto inserted = vangers::network_text::single_line(
+		incoming.substr(0, vangers::text::prefix_bytes(incoming, remaining))
+	);
 
-		std::string new_string = (iChatInput->string).substr(0, leftSelectionPosition);
-		new_string.push_back(chr);
-		new_string += (iChatInput->string).substr(rightSelectionPosition);
-
-		// length without string[0] = '>'
-		if (new_string.length() - 1 > ICS_INPUT_MAX_LENGTH) {
-			return;
-		}
-
-		iChatCursorFlag = true;
-		iChatCursorTimer = 0;
-
-		iChatInputPrev = *iChatInput;
-
-		iChatInput->string = new_string;
-		iChatInput->rightDrawPosition = std::max(
-			std::min(iChatInput->rightDrawPosition, (int)((iChatInput->string).length())),
-			iChatInput->cursorPosition + 1
-		);
-		iChatInput->leftDrawPosition =
-			iChatInput->getLeftDrawPositionByRight(iChatInput->rightDrawPosition);
-		iChatInput->cursorPosition = leftSelectionPosition + 1;
-		iChatInput->selectionPosition = iChatInput->cursorPosition;
-		iChatNormalizeInput();
-	}
+	iChatCursorFlag = true;
+	iChatCursorTimer = 0;
+	iChatInputPrev = *iChatInput;
+	iChatInput->string.replace(left, right - left, inserted);
+	iChatInput->cursorPosition = iChatInput->selectionPosition =
+		left + static_cast<int>(inserted.size());
+	iChatInput->rightDrawPosition = iChatInput->cursorPosition;
+	iChatInput->leftDrawPosition =
+		iChatInput->getLeftDrawPositionByRight(iChatInput->rightDrawPosition);
+	iChatNormalizeInput();
 }
 
 void iChatInputChar(SDL_Event *event) {
@@ -1400,30 +1376,37 @@ void iChatInputFlush(void) {
 	iChatCursorFlag = true;
 	iChatCursorTimer = 0;
 
-	if ((iChatInput->string).length() > 1) {
-		std::string string = iChatInput->string;
-
-		int leftPosition = 1;
-		for (int rightPosition = 2; rightPosition <= (int)(string.length()); rightPosition++) {
-			iChatInput->XConv->init();
-			*iChatInput->XConv < CurPlayerName <
-				(char *)((": " + string.substr(leftPosition, rightPosition - leftPosition))
-						.c_str());
-
-			if (aTextWidth32(iChatInput->XConv->address(), iChatInput->font, 1) >
-				iChatHistory->SizeX - 10) {
-				message_dispatcher.send(
-					(char *)(string.substr(leftPosition, rightPosition - leftPosition - 1).c_str()),
-					iChatFilter,
-					iChatFilterID
-				);
-				leftPosition = rightPosition - 1;
-			}
+	const std::string_view message = std::string_view(iChatInput->string).substr(1);
+	if (!message.empty()) {
+		if (iChatFilter == MESSAGE_FOR_PLAYER &&
+			!is_current_chat_recipient(iChatFilterID, iChatRecipientIdentity)) {
+			message_dispatcher.show_notice(
+				vangers::localization::text("chat.recipient_unavailable")
+			);
+			return; // Never retarget a private draft to a new player or to everyone.
 		}
-
-		message_dispatcher.send(
-			(char *)(string.substr(leftPosition).c_str()), iChatFilter, iChatFilterID
-		);
+		if (!message_dispatcher.can_send_text(message)) {
+			message_dispatcher.show_notice(vangers::localization::text("chat.legacy_message"));
+			return; // The user can edit or copy the unsent draft.
+		}
+		const std::string prefix = std::string(network_player_name()) + ": ";
+		const int width = iChatHistory->SizeX - 10;
+		std::size_t left = 0;
+		std::size_t right = 0;
+		while (right < message.size()) {
+			const auto next = right + vangers::text::prefix_bytes(message.substr(right), 1);
+			const auto candidate = message.substr(left, next - left);
+			const auto label = prefix + std::string(candidate);
+			if (right > left && (aTextWidth32Utf8(label.c_str(), iChatInput->font, 1) > width ||
+									!message_dispatcher.fits_wire(candidate))) {
+				message_dispatcher.send(
+					message.substr(left, right - left), iChatFilter, iChatFilterID
+				);
+				left = right;
+			}
+			right = next;
+		}
+		message_dispatcher.send(message.substr(left), iChatFilter, iChatFilterID);
 	}
 
 	iChatInput->string = ">";
@@ -1434,8 +1417,9 @@ void iChatInputFlush(void) {
 
 	iChatInputPrev = *iChatInput;
 
-	// jump to the end of new history after sending message
-	iChatHistory->position = std::max(0, message_dispatcher.ListSize - ICS_HISTORY_MAX_MESSAGES);
+	// Next refresh follows the bottom of the existing history viewport.
+	iChatHistory->position =
+		std::max(0, static_cast<int>(iChatHistory->data.size()) - ICS_HISTORY_MAX_MESSAGES);
 }
 
 void iChatInputBack(void) {
@@ -1452,7 +1436,7 @@ void iChatInputBack(void) {
 	if (leftPosition == rightPosition) {
 		if (iChatInput->cursorPosition <= 1)
 			return;
-		leftPosition = iChatInput->cursorPosition - 1;
+		leftPosition = chatPrevious(iChatInput->string, iChatInput->cursorPosition);
 		rightPosition = iChatInput->cursorPosition;
 	}
 
@@ -1471,8 +1455,9 @@ void iChatInputBack(void) {
 	iChatInput->cursorPosition = leftPosition;
 	iChatInput->selectionPosition = iChatInput->cursorPosition;
 	if (iChatInput->cursorPosition <= iChatInput->leftDrawPosition) {
-		iChatInput->leftDrawPosition =
-			iChatInput->getLeftDrawPositionByRight(iChatInput->cursorPosition + 1);
+		iChatInput->leftDrawPosition = iChatInput->getLeftDrawPositionByRight(
+			chatNext(iChatInput->string, iChatInput->cursorPosition)
+		);
 		iChatInput->rightDrawPosition =
 			iChatInput->getRightDrawPositionByLeft(iChatInput->leftDrawPosition);
 	} else {
@@ -1532,15 +1517,16 @@ void iChatInputEditing(SDL_Event *event) {
 
 			if (keymod & SDL_KMOD_CTRL) {
 				std::string string = iChatInput->string;
-				int group = getCharGroup(string[position - 1]);
+				int group = getCharGroup(string[chatPrevious(string, position)]);
 
-				while (position > 1 && getCharGroup(string[position - 1]) == group) {
-					position -= 1;
+				while (
+					position > 1 && getCharGroup(string[chatPrevious(string, position)]) == group) {
+					position = chatPrevious(string, position);
 				}
 			} else if (!(keymod & SDL_KMOD_SHIFT) && position != iChatInput->selectionPosition) {
 				position = std::min(position, iChatInput->selectionPosition);
 			} else {
-				position = std::max(1, position - 1);
+				position = std::max(1, chatPrevious(iChatInput->string, position));
 			}
 
 			iChatInput->cursorPosition = position;
@@ -1562,12 +1548,12 @@ void iChatInputEditing(SDL_Event *event) {
 				int group = getCharGroup(string[position]);
 
 				while (position < (int)string.length() && getCharGroup(string[position]) == group) {
-					position += 1;
+					position = chatNext(string, position);
 				}
 			} else if (!(keymod & SDL_KMOD_SHIFT) && position != iChatInput->selectionPosition) {
 				position = std::max(position, iChatInput->selectionPosition);
 			} else {
-				position = std::min(position + 1, (int)((iChatInput->string).length()));
+				position = chatNext(iChatInput->string, position);
 			}
 
 			iChatInput->cursorPosition = position;
@@ -1621,18 +1607,7 @@ void iChatInputEditing(SDL_Event *event) {
 
 			char *clipboard = SDL_GetClipboardText();
 			if (clipboard) {
-				for (size_t i = 0; i < strlen(clipboard); i++) {
-					char chr[3] = {clipboard[i], 0, 0};
-					if ((unsigned char)(chr[0]) >= 128 && clipboard[i + 1]) {
-						chr[1] = clipboard[i + 1];
-						i++;
-					}
-
-					if (chr[0] < 32 && chr[1] == 0)
-						chr[0] = ' ';
-
-					iChatInputChar(chr);
-				}
+				iChatInputChar(clipboard);
 				SDL_free(clipboard);
 			}
 
@@ -1650,9 +1625,7 @@ void iChatInputEditing(SDL_Event *event) {
 			std::string copy_string =
 				(iChatInput->string)
 					.substr(leftSelectionPosition, rightSelectionPosition - leftSelectionPosition);
-			const std::string new_string = vangers::settings::cp866_to_utf8(copy_string);
-
-			SDL_SetClipboardText(new_string.c_str());
+			SDL_SetClipboardText(copy_string.c_str());
 
 			if (keycode == SDLK_X) {
 				iChatInputField prevBuf = *iChatInput;
@@ -1661,9 +1634,7 @@ void iChatInputEditing(SDL_Event *event) {
 			}
 		} else if (keycode == SDLK_Z && (keymod & SDL_KMOD_CTRL)) {
 			iChatInputField prevBuf = *iChatInput;
-			XBuffer *activeXConv = iChatInput->XConv;
 			*iChatInput = iChatInputPrev;
-			iChatInput->XConv = activeXConv;
 			iChatNormalizeInput();
 			iChatInputPrev = prevBuf;
 		}
@@ -1692,8 +1663,8 @@ void iInitChatScreen(void) {
 	iChatButton *p;
 	MessageElement *el;
 
-	iInitChatButtons();
 	iChatClearButtons();
+	iInitChatButtons();
 
 	if (iChatFilterID > 3) {
 		teamFilterID = teamFilterID + 9;
@@ -1708,93 +1679,71 @@ void iInitChatScreen(void) {
 		p = iGetChatButton(teamFilterID);
 		p->CurState = 1;
 		break;
-	case MESSAGE_FOR_PLAYER:
-		if (!players_list.find(iChatFilterID)) {
-			p = iGetChatButton(ICS_ALL_BUTTON);
-			p->CurState = 1;
-			iChatFilter = MESSAGE_FOR_ALL;
-			iChatFilterID = 0;
-		}
-		p = iGetChatPlayerButton(iChatFilterID);
-		if (!p) {
-			iChatSkip = 0;
-			while (!p) {
-				iInitChatButtons();
-				p = iGetChatPlayerButton(iChatFilterID);
-				if (!p)
-					iChatSkip++;
-			}
-		}
-		p->CurState = 1;
-		break;
 	}
 
-	// jump to the end of new history if last position at the current history end
-	if (iChatHistory->position + ICS_HISTORY_MAX_MESSAGES == (int)((iChatHistory->data).size())) {
-		iChatHistory->position =
-			std::max(0, message_dispatcher.ListSize - ICS_HISTORY_MAX_MESSAGES);
-	}
+	if (iChatHistory->revision == message_dispatcher.revision && iChatHistory->muted == iChatMUTE)
+		return;
+	iChatHistory->revision = message_dispatcher.revision;
+	iChatHistory->muted = iChatMUTE;
+	const bool at_end = iChatHistory->data.empty() ||
+						iChatHistory->position >=
+							static_cast<int>(iChatHistory->data.size()) - ICS_HISTORY_MAX_MESSAGES;
 
 	el = message_dispatcher.first();
 	(iChatHistory->data).clear();
 	if (!iChatMUTE) {
 		while (el) {
-			iChatHistory->add_str(el->message, el->color);
+			iChatHistory->add_str(el->message.c_str(), el->color);
 			el = (MessageElement *)el->next;
 		}
 	}
 	int maxPosition = std::max(0, (int)(iChatHistory->data.size()) - ICS_HISTORY_MAX_MESSAGES);
-	iChatHistory->position = std::max(0, std::min(iChatHistory->position, maxPosition));
+	iChatHistory->position =
+		at_end ? maxPosition : std::clamp(iChatHistory->position, 0, maxPosition);
 }
 
 void iInitChatButtons(void) {
-	int i;
-	PlayerData *p = players_list.first();
-	iChatButton *bt;
-
-	if (!p)
-		return;
-
-	if (players_list.size() < 5) {
-		iChatSkip = 0;
-		bt = iGetChatButton(ICS_UP_BUTTON);
-		bt->flags |= ICS_HIDDEN_OBJECT;
-		bt = iGetChatButton(ICS_DN_BUTTON);
-		bt->flags |= ICS_HIDDEN_OBJECT;
-	} else {
-		bt = iGetChatButton(ICS_UP_BUTTON);
-		bt->flags &= ~ICS_HIDDEN_OBJECT;
-		bt = iGetChatButton(ICS_DN_BUTTON);
-		bt->flags &= ~ICS_HIDDEN_OBJECT;
+	iChatRecipientCount = 0;
+	for (auto *p = players_list.first(); p; p = p->next)
+		if (p->is_chat_recipient())
+			++iChatRecipientCount;
+	iChatSkip = std::clamp(iChatSkip, 0, std::max(0, iChatRecipientCount - 5));
+	for (const int id : {ICS_UP_BUTTON, ICS_DN_BUTTON}) {
+		auto *button = iGetChatButton(id);
+		if (iChatRecipientCount <= 5)
+			button->flags |= ICS_HIDDEN_OBJECT;
+		else
+			button->flags &= ~ICS_HIDDEN_OBJECT;
 	}
 
-	for (i = 0; i < 5; i++) {
-		bt = iGetChatButton(ICS_PLAYER1_BUTTON + i);
-		bt->flags |= ICS_HIDDEN_OBJECT;
-	}
-	for (i = 0; i < iChatSkip; i++) {
-		if (p) {
-			p = (PlayerData *)p->next;
-		} else {
-			iChatSkip = 0;
-			p = players_list.first();
+	for (int i = 0; i < 5; ++i)
+		iGetChatButton(ICS_PLAYER1_BUTTON + i)->flags |= ICS_HIDDEN_OBJECT;
+
+	int skip = iChatSkip;
+	int shown = 0;
+	for (auto *p = players_list.first(); p && shown < 5; p = p->next) {
+		if (!p->is_chat_recipient())
+			continue;
+		if (skip > 0) {
+			--skip;
+			continue;
 		}
-	}
-	for (i = 0; i < 5; i++) {
-		if (p->client_ID == GlobalStationID)
-			p = (PlayerData *)p->next;
-		if (!p)
-			break;
-		bt = iGetChatButton(ICS_PLAYER1_BUTTON + i);
-		iResBuf->init();
-		*iResBuf < p->name < " " < iChatWorlds[p->body.world + 1] < "/" <
-			iChatColors[p->body.color];
-		bt->set_string(iResBuf->address());
+		auto *bt = iGetChatButton(ICS_PLAYER1_BUTTON + shown++);
+		const auto world = std::clamp(
+			static_cast<int>(p->body.world) + 1, 0, static_cast<int>(std::size(iChatWorlds)) - 1
+		);
+		const auto color = std::clamp(
+			static_cast<int>(p->body.color), 0, static_cast<int>(std::size(iChatColors)) - 1
+		);
+		const auto &locale = vangers::localization::catalog();
+		bt->set_player_label(
+			p->name, locale.text(iChatWorlds[world]) + "/" + locale.text(iChatColors[color])
+		);
 		bt->flags &= ~ICS_HIDDEN_OBJECT;
-		bt->extData = p->client_ID;
-		p = (PlayerData *)p->next;
-		if (!p)
-			break;
+		bt->player_slot = p->client_ID;
+		bt->player_identity = p->chat_identity;
+		bt->CurState = iChatFilter == MESSAGE_FOR_PLAYER && p->client_ID == iChatFilterID &&
+					   p->chat_identity == iChatRecipientIdentity;
 	}
 }
 
@@ -1809,20 +1758,30 @@ iChatButton *iGetChatButton(int id) {
 }
 
 void iChatClearLog(void) {
-	MessageElement *p, *p1;
-	p = message_dispatcher.first();
-	while (p) {
-		p1 = (MessageElement *)p->next;
-		delete p;
-		p = p1;
-	}
-	message_dispatcher.ClearList();
-
-	(iChatHistory->data).clear();
+	message_dispatcher.clear_messages();
+	iChatHistory->data.clear();
 	iChatHistory->position = 0;
 }
 
-void iChatHistoryScreen::add_str(char *str, int col) {
+void iChatHistoryScreen::add_str(const char *str, int col) {
+	col = std::clamp(col, 0, 9);
 	int color = (iScreenChat) ? aciChatColors0[col] : aciChatColors1[col];
-	data.push_back(Message(str, color));
+	if (aTextWidth32Utf8(str, font, 1) <= SizeX - 10) {
+		data.emplace_back(str, color);
+		return;
+	}
+	const std::string_view text(str);
+	// Wider incoming messages may use the existing history rows and scroll.
+	for (int start = 0; start < static_cast<int>(text.size());) {
+		int end = chatNext(text, start);
+		while (end < static_cast<int>(text.size())) {
+			const int candidate = chatNext(text, end);
+			const std::string line(text.substr(start, candidate - start));
+			if (aTextWidth32Utf8(line.c_str(), font, 1) > SizeX - 10)
+				break;
+			end = candidate;
+		}
+		data.emplace_back(std::string(text.substr(start, end - start)).c_str(), color);
+		start = end;
+	}
 }

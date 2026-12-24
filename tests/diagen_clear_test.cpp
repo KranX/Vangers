@@ -1,12 +1,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "global.h"
 #include "lang.h"
+#include "localization/catalog.h"
 
 #include "common.h"
 #include "uvs/diagen.h"
@@ -110,6 +113,7 @@ void resetState() {
 }
 
 void initFreshDiagen() {
+	delete dgD;
 	dgD = new DiagenDispatcher();
 	dgD->init();
 	resetState();
@@ -362,8 +366,9 @@ void testRecoverDamagedSaves() {
 	check(g_messiah_kill_added == 1, "Already-active Messiah kill ability must not re-trigger");
 }
 
-void runSuiteForLanguage(int language) {
+void runSuiteForLanguage(int language, const char *locale) {
 	g_lang = language;
+	vangers::localization::request_locale(locale);
 	testVigBooRuBeecationPreservesStoryCells();
 	testVigBooEarlyExitRespectsClear();
 	testSpobsNoProtractorPreservesKey2Threall();
@@ -378,18 +383,16 @@ Language lang() {
 	return static_cast<Language>(g_lang);
 }
 
-Parser::Parser(const char *name, const char *): XBuffer(1024U) {
-	std::string path = std::string(TEST_DATA_DIR) + "/" + name;
-	std::FILE *file = std::fopen(path.c_str(), "rb");
-	check(file != nullptr, "Failed to open diagen container");
-	std::fseek(file, 0, SEEK_END);
-	long size = std::ftell(file);
-	std::fseek(file, 0, SEEK_SET);
+Parser::Parser(const std::filesystem::path &name, const char *): XBuffer(0, 0) {
+	const auto path = name.is_absolute() ? name : std::filesystem::path(TEST_DATA_DIR) / name;
+	std::ifstream file(path, std::ios::binary | std::ios::ate);
+	check(file.is_open(), "Failed to open diagen container");
+	const auto size = file.tellg();
 	check(size > 0, "Empty diagen container");
+	file.seekg(0, std::ios::beg);
 	alloc(static_cast<unsigned int>(size) + 1);
-	size_t readBytes = std::fread(address(), 1, static_cast<size_t>(size), file);
-	std::fclose(file);
-	check(static_cast<long>(readBytes) == size, "Short read on diagen container");
+	file.read(address(), size);
+	check(file.gcount() == size, "Short read on diagen container");
 	set(0, XB_BEG);
 }
 
@@ -454,7 +457,9 @@ int aciWorldLinkExist(int w1, int w2, int) {
 }
 
 int main() {
-	runSuiteForLanguage(RUSSIAN);
-	runSuiteForLanguage(ENGLISH);
+	runSuiteForLanguage(RUSSIAN, "ru");
+	runSuiteForLanguage(ENGLISH, "en");
+	runSuiteForLanguage(ENGLISH, "ja");
+	delete dgD;
 	return 0;
 }
