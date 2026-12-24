@@ -54,9 +54,14 @@ function Get-Msys2InstallerUrl {
 
     if ($Url) { return $Url }
     if ($Version) {
+        if ($Version -match '^(\d{4})-?(\d{2})-?(\d{2})$') {
+            $tag = "$($Matches[1])-$($Matches[2])-$($Matches[3])"
+            $compact = "$($Matches[1])$($Matches[2])$($Matches[3])"
+            return "https://github.com/msys2/msys2-installer/releases/download/$tag/msys2-x86_64-$compact.exe"
+        }
         return "https://github.com/msys2/msys2-installer/releases/download/$Version/msys2-x86_64-$Version.exe"
     }
-    return 'https://github.com/msys2/msys2-installer/releases/latest/download/msys2-x86_64-latest.exe'
+    return 'https://repo.msys2.org/distrib/msys2-x86_64-latest.exe'
 }
 
 function Install-Msys2 {
