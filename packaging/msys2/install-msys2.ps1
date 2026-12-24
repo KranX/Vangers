@@ -65,37 +65,71 @@ function Get-Msys2InstallerUrl {
 }
 
 function Install-Msys2 {
-    param([string]$Root, [string]$Url, [string]$Sha256)
+    param([string]$Root, [string]$Url, [string]$Sha256, [bool]$AlwaysDownload = $false)
 
     $cacheDir = Join-Path $env:TEMP 'msys2-installer'
     New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
 
-    $installer = Join-Path $cacheDir ([System.IO.Path]::GetFileName($Url))
-    if (-not (Test-Path $installer)) {
-        Write-Host "Downloading MSYS2 installer: $Url"
-        $previous = $ProgressPreference
-        $ProgressPreference = 'SilentlyContinue'
-        try {
-            Invoke-WebRequest -Uri $Url -OutFile $installer -UseBasicParsing
-        } finally {
-            $ProgressPreference = $previous
-        }
+    $fileName = [System.IO.Path]::GetFileName(($Url -split '\?')[0])
+    if (-not $fileName) {
+        $fileName = 'msys2-installer.exe'
+    }
+    $isLatest = $fileName -like '*-latest.exe'
+    $useReleaseCache = (-not $AlwaysDownload) -and (-not $isLatest)
+    $installer = if ($useReleaseCache) {
+        Join-Path $cacheDir $fileName
+    } else {
+        Join-Path $cacheDir "$fileName.$([System.Guid]::NewGuid().ToString('N')).exe"
     }
 
-    if ($Sha256) {
-        $actual = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash
-        if ($actual -ne $Sha256.ToUpperInvariant()) {
-            throw "MSYS2 installer checksum mismatch: expected $Sha256, got $actual."
+    try {
+        if (-not $useReleaseCache -or -not (Test-Path $installer)) {
+            Write-Host "Downloading MSYS2 installer: $Url"
+            $downloadTarget = if ($useReleaseCache) {
+                Join-Path $cacheDir "$fileName.$([System.Guid]::NewGuid().ToString('N')).tmp"
+            } else {
+                $installer
+            }
+            $previous = $ProgressPreference
+            $ProgressPreference = 'SilentlyContinue'
+            try {
+                Invoke-WebRequest -Uri $Url -OutFile $downloadTarget -UseBasicParsing
+                if ($Sha256) {
+                    $actual = (Get-FileHash -Algorithm SHA256 -Path $downloadTarget).Hash
+                    if ($actual -ne $Sha256.ToUpperInvariant()) {
+                        throw "MSYS2 installer checksum mismatch: expected $Sha256, got $actual."
+                    }
+                }
+                if ($useReleaseCache) {
+                    Move-Item -Path $downloadTarget -Destination $installer -Force
+                }
+            } catch {
+                if (Test-Path $downloadTarget) {
+                    Remove-Item -Path $downloadTarget -Force -ErrorAction SilentlyContinue
+                }
+                throw
+            } finally {
+                $ProgressPreference = $previous
+            }
+        } elseif ($Sha256) {
+            $actual = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash
+            if ($actual -ne $Sha256.ToUpperInvariant()) {
+                throw "MSYS2 installer checksum mismatch: expected $Sha256, got $actual."
+            }
         }
-    }
 
-    $rootForward = $Root -replace '\\', '/'
-    Write-Host "Installing MSYS2 into '$Root' (this may take a few minutes)..."
-    $proc = Start-Process -FilePath $installer `
-        -ArgumentList @('in', '--confirm-command', '--accept-messages', '--root', $rootForward) `
-        -Wait -PassThru
-    if ($proc.ExitCode -ne 0) {
-        throw "MSYS2 installer failed with exit code $($proc.ExitCode). Installing to '$Root' may require administrator rights."
+        $rootForward = $Root -replace '\\', '/'
+        Write-Host "Installing MSYS2 into '$Root' (this may take a few minutes)..."
+        $proc = Start-Process -FilePath $installer `
+            -ArgumentList @('in', '--confirm-command', '--accept-messages', '--root', $rootForward) `
+            -Wait -PassThru
+        if ($proc.ExitCode -ne 0) {
+            throw "MSYS2 installer failed with exit code $($proc.ExitCode). Installing to '$Root' may require administrator rights."
+        }
+    } finally {
+        if (-not $useReleaseCache -and (Test-Path $installer)) {
+            Remove-Item -Path $installer -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -106,7 +140,7 @@ if (-not (Test-Path $bash)) {
         throw "MSYS2 not found at '$Msys2Root'. Install it or omit -NoInstallMsys2."
     }
     $url = Get-Msys2InstallerUrl -Version $Msys2Version -Url $Msys2InstallerUrl
-    Install-Msys2 -Root $Msys2Root -Url $url -Sha256 $Msys2Sha256
+    Install-Msys2 -Root $Msys2Root -Url $url -Sha256 $Msys2Sha256 -AlwaysDownload ([bool]$Msys2InstallerUrl)
     if (-not (Test-Path $bash)) {
         throw "MSYS2 installation did not produce '$bash'."
     }
