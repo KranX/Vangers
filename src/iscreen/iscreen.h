@@ -13,8 +13,6 @@ class Description;
 }
 // #define iMOVE_MOUSE_OBJECTS
 
-const int iJOYSTICK_MASK = ~0xFF;
-
 const int I_PAL_START = 128;
 const int I_PAL_OFFS = I_PAL_START * 3;
 const int I_PAL_SIZE = 255 - I_PAL_START;

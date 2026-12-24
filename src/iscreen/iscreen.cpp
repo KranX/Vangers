@@ -4106,7 +4106,8 @@ void iScreenDispatcher::input_string_quant(void) {
 				default:
 					key_name = iGetKeyNameText(k, lang());
 					if (flags & SD_INPUT_STRING && key_name) {
-						if (!(ActiveEl->flags & EL_JOYSTICK_KEY) || (k & iJOYSTICK_MASK)) {
+						if (!(ActiveEl->flags & EL_JOYSTICK_KEY) ||
+							(k & SDLK_GAMEPAD_BUTTON_MASK)) {
 							vangers::iscreen::copy_text(
 								(char *)ptr,
 								key_name,

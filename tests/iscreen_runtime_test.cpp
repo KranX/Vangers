@@ -609,6 +609,38 @@ void input() {
 				std::string(value) == iGetKeyNameText(SDL_SCANCODE_X, lang()),
 			"SDL_SCANCODE_ESCAPE must cancel rebinding and restore previous label"
 		);
+		// EL_JOYSTICK_KEY must accept only real gamepad buttons (SDLK_GAMEPAD_BUTTON_MASK),
+		// not high-numbered keyboard scancodes (>= 256) such as media/navigation keys.
+		const char *media_name = iGetKeyNameText(SDL_SCANCODE_MEDIA_PLAY, lang());
+		check(
+			media_name && media_name[0] != '\0',
+			"SDL_SCANCODE_MEDIA_PLAY must resolve to a non-empty key name"
+		);
+		element->flags |= EL_JOYSTICK_KEY;
+		std::strcpy(value, "Joy");
+		iScrDisp->init_input_string(element);
+		rebind_key(
+			SDL_SCANCODE_MEDIA_PLAY,
+			SDL_GetKeyFromScancode(SDL_SCANCODE_MEDIA_PLAY, SDL_KMOD_NONE, false)
+		);
+		check(
+			(iScrDisp->flags & SD_INPUT_STRING) != 0,
+			"EL_JOYSTICK_KEY accepted a keyboard scancode >= 256"
+		);
+		{
+			SDL_Event ev{};
+			ev.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+			ev.gbutton.which = 1;
+			ev.gbutton.button = static_cast<Uint8>(SDL_GAMEPAD_BUTTON_SOUTH);
+			ev.gbutton.down = true;
+			KeyBuf->put(&ev, CUR_KEY_PRESSED);
+			iScrDisp->input_string_quant();
+		}
+		check(
+			!(iScrDisp->flags & SD_INPUT_STRING) &&
+				iScreenLastInput == (SDL_GAMEPAD_BUTTON_SOUTH | SDLK_GAMEPAD_BUTTON_MASK),
+			"EL_JOYSTICK_KEY rejected a real gamepad button"
+		);
 		object.flags &= ~OBJ_REDRAW;
 		iScrDisp->drwObjHeap->init_list();
 		iHeapOffs = 0;
