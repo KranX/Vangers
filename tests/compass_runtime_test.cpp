@@ -32,6 +32,9 @@ extern int uvsKronActive;
 extern listElem *EscaveTail, *SpotTail;
 void aciHandleSubmenuEvent(int, fncMenuItem *);
 void aciRefreshTargetsMenu();
+bool aciCycleCompasTarget();
+bool aciGamepadCycleCompass(bool shared_with_frag_info);
+extern int aciKeyboardLocked;
 char *uvsGetNameByID(int, int &);
 char *aciGetItemEscave(int);
 namespace {
@@ -227,6 +230,11 @@ void run() {
 	off->init_name(localization::text("actint.aciSTR_OFF"));
 	menu->add_item(off);
 	menu->curItem = menu->firstItem = off;
+	dispatcher.curPrompt->clear();
+	check(
+		!aciCycleCompasTarget() && !GetCompasTarget() && dispatcher.curPrompt->lines().empty(),
+		"Compass cycle must be a no-op when only OFF exists"
+	);
 	char incubator[] = "Incubator", podish[] = "Podish";
 	AddTarget2Compas(CMP_TARGET_SPOT, incubator, "compass.CmpIncubator");
 	auto *it = CompasObj.TargetData;
@@ -235,6 +243,82 @@ void run() {
 	auto *a = menu->get_compass_item("compass.CmpIncubator"),
 		 *b = menu->get_compass_item("compass.CmpPodish");
 	check(a && b && a != b, "Translated captions merged different targets");
+	const std::string compass_prefix = std::string(localization::text("hud.STR_TARGETS")) + ": ";
+	// Cycling must follow GetCompasTarget(), ignoring stale hover curItem.
+	menu->curItem = b;
+	check(aciCycleCompasTarget(), "Compass cycle from OFF failed");
+	check(
+		CompasObj.CurrentTarget == it && menu->curItem == a &&
+			dispatcher.curPrompt->lines().size() == 1 &&
+			dispatcher.curPrompt->lines()[0].text == compass_prefix + a->name,
+		"First compass cycle did not select first target and show localized prompt"
+	);
+	menu->curItem = off;
+	check(aciCycleCompasTarget(), "Compass cycle to second target failed");
+	check(
+		CompasObj.CurrentTarget == pt && menu->curItem == b &&
+			dispatcher.curPrompt->lines().size() == 1 &&
+			dispatcher.curPrompt->lines()[0].text == compass_prefix + b->name,
+		"Second compass cycle did not select second target and show localized prompt"
+	);
+	check(aciCycleCompasTarget(), "Compass cycle back to OFF failed");
+	check(
+		!GetCompasTarget() && menu->curItem == off && dispatcher.curPrompt->lines().size() == 1 &&
+			dispatcher.curPrompt->lines()[0].text == compass_prefix + off->name,
+		"Compass cycle did not wrap back to OFF"
+	);
+	// Dispatch guards: allowed during driving (fullscreen or HUD info mode), blocked in UI/locks
+	// and blocked in multiplayer when sharing Back with frag_info.
+	const int prev_flags = dispatcher.flags;
+	const int prev_mode = dispatcher.curMode;
+	const int prev_lock = aciKeyboardLocked;
+	const int prev_net = NetworkON;
+	dispatcher.curMode = AS_INFO_MODE;
+	dispatcher.flags = AS_FULLSCR;
+	aciKeyboardLocked = 0;
+	NetworkON = 0;
+	check(
+		aciGamepadCycleCompass(true) && CompasObj.CurrentTarget == it,
+		"Gamepad compass cycle failed in fullscreen driving"
+	);
+	dispatcher.flags = 0;
+	check(
+		aciGamepadCycleCompass(true) && CompasObj.CurrentTarget == pt,
+		"Gamepad compass cycle failed in HUD info driving"
+	);
+	dispatcher.curMode = AS_INV_MODE;
+	check(
+		!aciGamepadCycleCompass(false) && CompasObj.CurrentTarget == pt,
+		"Gamepad compass cycle fired while world inventory was open"
+	);
+	dispatcher.curMode = AS_INFO_MODE;
+	for (int blocked : {AS_ISCREEN, AS_CHAT_MODE, AS_TEXT_MODE, AS_LOCKED}) {
+		dispatcher.flags = blocked;
+		check(
+			!aciGamepadCycleCompass(false) && CompasObj.CurrentTarget == pt,
+			"Gamepad compass cycle fired while interface flag blocked gameplay"
+		);
+	}
+	dispatcher.flags = AS_FULLSCR;
+	aciKeyboardLocked = 1;
+	check(
+		!aciGamepadCycleCompass(false) && CompasObj.CurrentTarget == pt,
+		"Gamepad compass cycle fired while keyboard was locked"
+	);
+	aciKeyboardLocked = 0;
+	NetworkON = 1;
+	check(
+		!aciGamepadCycleCompass(true) && CompasObj.CurrentTarget == pt,
+		"Shared Back binding fired compass cycle in multiplayer"
+	);
+	check(
+		aciGamepadCycleCompass(false) && !GetCompasTarget(),
+		"Dedicated compass binding failed in multiplayer"
+	);
+	dispatcher.flags = prev_flags;
+	dispatcher.curMode = prev_mode;
+	aciKeyboardLocked = prev_lock;
+	NetworkON = prev_net;
 	check(
 		std::string(a->name) == localization::text("compass.CmpIncubator"), "Caption decoded twice"
 	);

@@ -5134,6 +5134,41 @@ void aciSendPrompt(aciPromptData &&prompt) {
 	*aScrDisp->curPrompt = std::move(prompt);
 }
 
+bool aciCycleCompasTarget(void) {
+	if (!aScrDisp)
+		return false;
+
+	fncMenu *mn = aScrDisp->get_menu(FMENU_TARGETS_MENU);
+	if (!mn || !mn->items || mn->items->Size <= 1)
+		return false;
+
+	fncMenuItem *current = mn->get_compass_item(GetCompasTarget());
+	if (!current)
+		current = static_cast<fncMenuItem *>(mn->items->first);
+	if (!current || !current->next)
+		return false;
+
+	auto *next = static_cast<fncMenuItem *>(current->next);
+	if (next == current)
+		return false;
+
+	aciHandleSubmenuEvent(FMENU_TARGETS_MENU, next);
+	if (mn->VItems < mn->items->Size)
+		mn->firstItem = next;
+	aciRefreshTargetsMenu();
+
+	if (aScrDisp->curPrompt && next->name && next->name[0] != '\0' &&
+		vangers::settings::is_valid_utf8(next->name)) {
+		const char *prefix = vangers::localization::text("hud.STR_TARGETS");
+		std::string text = (prefix && prefix[0] != '\0') ? std::string(prefix) + ": " + next->name
+														 : std::string(next->name);
+		aciPromptData prompt;
+		prompt.add_utf8_str(std::move(text), 60, ACI_PROMPT_COLOR);
+		aciSendPrompt(std::move(prompt));
+	}
+	return true;
+}
+
 void aciSendGameNotification(const char *key, std::string_view value) {
 	using namespace vangers::localization;
 	const auto &locale = catalog();
