@@ -398,6 +398,61 @@ void test_overlapping_bindings_emit_balanced_mouse_press_and_release() {
 	check(!t6.press && t6.release, "context exit releases held mouse button");
 }
 
+void test_right_stick_cursor_axis_stays_suppressed_after_closing_inventory() {
+	constexpr std::size_t LEFT_X = 0;
+	constexpr std::size_t RIGHT_X = 1;
+	constexpr std::size_t RIGHT_Y = 2;
+	PhysicalInputOwnership<4> ownership;
+	prime_idle(ownership, true);
+
+	// Player moves cursor with right stick (cursor_x/cursor_y) while also steering with left stick
+	// inside world inventory.
+	ownership.update_slot(LEFT_X, true, true, false, false);
+	ownership.update_slot(RIGHT_X, true, true, false, true);
+	ownership.update_slot(RIGHT_Y, true, true, false, true);
+	ownership.finish_frame();
+	check(
+		!ownership.suppresses_gameplay(LEFT_X, true, false),
+		"steering axis not bound to cursor stays available while inventory is open"
+	);
+	check(
+		ownership.slots[RIGHT_X].owner == PhysicalInputOwner::Ui &&
+			ownership.slots[RIGHT_Y].owner == PhysicalInputOwner::Ui,
+		"right-stick cursor axes become UI-owned while moving cursor in inventory"
+	);
+
+	// Player closes world inventory while still tilting right stick: roll/rig must remain
+	// suppressed until the stick returns to neutral.
+	ownership.update_slot(RIGHT_X, false, true, false, true);
+	ownership.update_slot(RIGHT_Y, false, true, false, true);
+	ownership.finish_frame();
+	check(
+		ownership.suppresses_gameplay(RIGHT_X, false, true),
+		"tilted right_x stays suppressed from roll after closing inventory"
+	);
+	check(
+		ownership.suppresses_gameplay(RIGHT_Y, false, true),
+		"tilted right_y stays suppressed from rig after closing inventory"
+	);
+
+	// Returning right stick to neutral clears UI ownership so fresh deflections drive roll/rig.
+	ownership.update_slot(RIGHT_X, false, false, false, true);
+	ownership.update_slot(RIGHT_Y, false, false, false, true);
+	ownership.finish_frame();
+	check(
+		!ownership.suppresses_gameplay(RIGHT_X, false, true) &&
+			!ownership.suppresses_gameplay(RIGHT_Y, false, true),
+		"returning right stick to neutral restores roll and rig"
+	);
+	ownership.update_slot(RIGHT_X, false, true, false, true);
+	ownership.finish_frame();
+	check(
+		ownership.slots[RIGHT_X].owner == PhysicalInputOwner::Gameplay &&
+			!ownership.suppresses_gameplay(RIGHT_X, false, true),
+		"fresh right-stick deflection in driving is gameplay-owned"
+	);
+}
+
 } // namespace
 
 int main() {
@@ -409,5 +464,6 @@ int main() {
 	test_reconnect_or_reenable_while_held_emits_no_phantom_edge();
 	test_multi_binding_rollover_and_trigger_axis_suppression();
 	test_overlapping_bindings_emit_balanced_mouse_press_and_release();
+	test_right_stick_cursor_axis_stays_suppressed_after_closing_inventory();
 	return failures == 0 ? 0 : 1;
 }
