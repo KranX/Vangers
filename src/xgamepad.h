@@ -16,6 +16,7 @@ bool XGamepadButtonPressed(SDL_GamepadButton button);
 bool XGamepadButtonMatchesAction(std::string_view action, SDL_GamepadButton button);
 bool XGamepadOwnsEvent(const SDL_Event &event);
 bool XGamepadGeneratedKeyEvent(const SDL_Event &event);
+bool XGamepadGeneratedButtonEvent(const SDL_Event &event);
 float XGamepadAxisValue(std::string_view logical_axis);
 bool XGamepadIsControllingCursor();
 void XGamepadUseFocusNavigation();

@@ -1,5 +1,6 @@
 #include "xgamepad.h"
 
+#include "gamepad_menu_stick.h"
 #include "gamepad_ui_context.h"
 #include "settings/gamepad_mapping.h"
 #include "settings/settings.h"
@@ -17,6 +18,7 @@ void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
 bool aciGamepadWorldInventoryActive();
 bool aciGamepadEscaveInventoryActive();
 void aciGamepadCloseWorldInventory();
+bool iScreenInputStringActive();
 
 extern int iScreenActive;
 extern int iPause;
@@ -27,6 +29,7 @@ namespace {
 constexpr int XGAMEPAD_SYSOBJ_ID = 0x05;
 constexpr float CURSOR_PIXELS_PER_SECOND = 600.0f;
 constexpr SDL_KeyboardID XGAMEPAD_VIRTUAL_KEYBOARD_ID = std::numeric_limits<SDL_KeyboardID>::max();
+constexpr SDL_JoystickID XGAMEPAD_VIRTUAL_JOYSTICK_ID = std::numeric_limits<SDL_JoystickID>::max();
 constexpr std::size_t PHYSICAL_INPUT_SLOT_COUNT =
 	static_cast<std::size_t>(SDL_GAMEPAD_BUTTON_COUNT) +
 	static_cast<std::size_t>(SDL_GAMEPAD_AXIS_COUNT);
@@ -39,6 +42,7 @@ bool quant_registered = false;
 vangers::gamepad::MouseButtonHoldState confirm_mouse_hold;
 vangers::gamepad::MouseButtonHoldState secondary_mouse_hold;
 bool focus_navigation_active = false;
+vangers::gamepad::MenuStickNavigator menu_stick_navigator;
 vangers::gamepad::PhysicalInputOwnership<PHYSICAL_INPUT_SLOT_COUNT> physical_input_ownership;
 Uint64 previous_cursor_time = 0;
 float cursor_remainder_x = 0.0f;
@@ -71,6 +75,10 @@ bool gamepad_cursor_context_active() {
 	return current_ui_context().cursor_context_active;
 }
 
+bool text_input_or_rebind_active() {
+	return SDL_TextInputActive(XGR_Obj.get_window()) || iScreenInputStringActive();
+}
+
 void release_confirm() {
 	if (!confirm_mouse_hold.pressed)
 		return;
@@ -93,6 +101,7 @@ void reset_ui_actions() {
 	release_confirm();
 	release_secondary();
 	focus_navigation_active = false;
+	menu_stick_navigator.reset();
 	physical_input_ownership.reset();
 }
 
@@ -311,6 +320,17 @@ void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode) {
 	SDL_PushEvent(&event);
 }
 
+void push_virtual_gamepad_button(SDL_GamepadButton button) {
+	SDL_Event event;
+	SDL_zero(event);
+	event.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+	event.gbutton.timestamp = SDL_GetTicksNS();
+	event.gbutton.which = XGAMEPAD_VIRTUAL_JOYSTICK_ID;
+	event.gbutton.button = static_cast<Uint8>(button);
+	event.gbutton.down = true;
+	SDL_PushEvent(&event);
+}
+
 bool gamepad_navigation_pressed() {
 	return raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_UP) ||
 		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_DOWN) ||
@@ -325,7 +345,7 @@ void update_ui_actions(
 ) {
 	if (!cursor_visible || !context.focus_navigation_allowed)
 		focus_navigation_active = false;
-	else if (gamepad_navigation_pressed())
+	else if (gamepad_navigation_pressed() || menu_stick_navigator.held_direction.has_value())
 		focus_navigation_active = true;
 
 	const bool world_inventory_cursor = cursor_visible && context.world_inventory_active;
@@ -400,9 +420,10 @@ void handle_gamepad_event(SDL_Event *event) {
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-		if (event->gbutton.which == active_gamepad_id &&
+		if ((event->gbutton.which == active_gamepad_id ||
+				event->gbutton.which == XGAMEPAD_VIRTUAL_JOYSTICK_ID) &&
 			current_ui_context().focus_navigation_allowed && XGamepadIsControllingCursor() &&
-			!SDL_TextInputActive(XGR_Obj.get_window())) {
+			!text_input_or_rebind_active()) {
 			switch (event->gbutton.button) {
 			case SDL_GAMEPAD_BUTTON_DPAD_UP:
 			case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
@@ -478,10 +499,25 @@ void update_gamepad_input() {
 
 	SDL_UpdateGamepads();
 	const auto context = current_ui_context();
+	const bool text_input_active = text_input_or_rebind_active();
 	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
+	const bool focus_nav_allowed = cursor_active && context.focus_navigation_allowed;
 	update_physical_input_ownership(cursor_active);
 	update_gamepad_cursor(elapsed, cursor_active);
-	update_ui_actions(cursor_active, context, !SDL_TextInputActive(XGR_Obj.get_window()));
+	if (const auto direction = menu_stick_navigator.update(
+			axis_bound_to_cursor(SDL_GAMEPAD_AXIS_LEFTX)
+				? 0.0f
+				: axis_value(SDL_GAMEPAD_AXIS_LEFTX, false),
+			axis_bound_to_cursor(SDL_GAMEPAD_AXIS_LEFTY)
+				? 0.0f
+				: axis_value(SDL_GAMEPAD_AXIS_LEFTY, false),
+			now,
+			focus_nav_allowed && !text_input_active
+		)) {
+		focus_navigation_active = true;
+		push_virtual_gamepad_button(*direction);
+	}
+	update_ui_actions(cursor_active, context, !text_input_active);
 }
 
 } // namespace
@@ -583,7 +619,8 @@ bool XGamepadOwnsEvent(const SDL_Event &event) {
 	if (!active_gamepad)
 		return false;
 	if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
-		return event.gbutton.which == active_gamepad_id;
+		return event.gbutton.which == active_gamepad_id ||
+			   (controller_enabled() && event.gbutton.which == XGAMEPAD_VIRTUAL_JOYSTICK_ID);
 	}
 	return false;
 }
@@ -591,6 +628,12 @@ bool XGamepadOwnsEvent(const SDL_Event &event) {
 bool XGamepadGeneratedKeyEvent(const SDL_Event &event) {
 	return (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
 		   event.key.which == XGAMEPAD_VIRTUAL_KEYBOARD_ID;
+}
+
+bool XGamepadGeneratedButtonEvent(const SDL_Event &event) {
+	return (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+			   event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+		   event.gbutton.which == XGAMEPAD_VIRTUAL_JOYSTICK_ID;
 }
 
 float XGamepadAxisValue(std::string_view logical_axis) {
