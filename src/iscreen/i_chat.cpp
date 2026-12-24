@@ -5,6 +5,7 @@
 #include "../settings/text_encoding.h"
 #include "../text/network_text.h"
 #include "../text/utf8.h"
+#include "../xgamepad.h"
 
 #include "../actint/actint.h"
 #include "../actint/item_api.h"
@@ -33,6 +34,7 @@ extern int iScreenOffs;
 /* --------------------------- PROTOTYPE SECTION ---------------------------- */
 
 int iGetKeyName(int vkey, int shift, int lng_flag);
+int sdlEventToCode(SDL_Event *event);
 
 void iChatInit(void);
 void iChatQuant(int flush = 0);
@@ -1117,6 +1119,19 @@ void iChatKeyQuant(SDL_Event *k) {
 
 	iChatInputChar(k);
 	iChatInputEditing(k);
+
+	if (k->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+		if (!XGamepadOwnsEvent(*k) || XGamepadGeneratedButtonEvent(*k)) {
+			return;
+		}
+		const auto button = static_cast<SDL_GamepadButton>(k->gbutton.button);
+		if (!iScreenChat && (iCheckKeyID(iKEY_CHAT, sdlEventToCode(k)) ||
+								XGamepadButtonMatchesAction("menu_cancel", button) ||
+								XGamepadButtonMatchesAction("pause", button))) {
+			iChatExit = 1;
+		}
+		return;
+	}
 
 	if (k->type != SDL_EVENT_KEY_DOWN) {
 		return;

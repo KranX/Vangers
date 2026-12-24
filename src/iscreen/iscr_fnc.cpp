@@ -712,6 +712,49 @@ void iQuantPrepare(void) {
 	}
 }
 
+int iGamepadButtonEventCode(const SDL_Event &event) {
+	const auto button = static_cast<SDL_GamepadButton>(event.gbutton.button);
+	int code = button | SDLK_GAMEPAD_BUTTON_MASK;
+	if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(event) &&
+		!XGamepadGeneratedButtonEvent(event) && iChatON && iScreenChat && !actIntLog &&
+		(XGamepadButtonMatchesAction("menu_cancel", button) ||
+			XGamepadButtonMatchesAction("pause", button))) {
+		return SDL_SCANCODE_ESCAPE;
+	}
+	if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadIsControllingCursor() &&
+		!SDL_TextInputActive(XGR_Obj.get_window())) {
+		if (!XGamepadGeneratedButtonEvent(event) &&
+			XGamepadButtonMatchesAction("menu_cancel", button)) {
+			if (gamepad_shop_active() && !(aScrDisp->flags & AS_INV_MOVE_ITEM)) {
+				code = gamepad_shop_back_code();
+			} else if (!actIntLog) {
+				code = SDL_SCANCODE_ESCAPE;
+			}
+		} else if (gamepad_shop_active() && !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+				   button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) {
+			code = gamepad_shop_back_code();
+		} else if (gamepad_shop_active() && !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+				   button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
+			// The shop is the rightmost Escave screen. Item browsing uses
+			// the vertical list, so Right has no second spatial destination.
+			code = button | SDLK_GAMEPAD_BUTTON_MASK;
+		} else if (gamepad_shop_active() && !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+				   (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
+					   button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+			code = gamepad_shop_category_code(button);
+			XGamepadUseFocusNavigation();
+		} else if (gamepad_shop_active() && !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
+				   !gamepad_shop_menu_active() &&
+				   (button == SDL_GAMEPAD_BUTTON_DPAD_UP ||
+					   button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
+			code = SDL_SCANCODE_RETURN;
+		} else {
+			code = gamepad_menu_navigation_code(button);
+		}
+	}
+	return code;
+}
+
 int iQuantSecond(void) {
 	SDL_Event *k;
 #ifdef _LEGACY_VS_DEBUG
@@ -802,46 +845,7 @@ int iQuantSecond(void) {
 						}
 					} else if (k->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
 							   k->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
-						const auto button = static_cast<SDL_GamepadButton>(k->gbutton.button);
-						int code = button | SDLK_GAMEPAD_BUTTON_MASK;
-						if (k->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-							XGamepadIsControllingCursor() &&
-							!SDL_TextInputActive(XGR_Obj.get_window())) {
-							if (!XGamepadGeneratedButtonEvent(*k) &&
-								XGamepadButtonMatchesAction("menu_cancel", button)) {
-								if (gamepad_shop_active() &&
-									!(aScrDisp->flags & AS_INV_MOVE_ITEM)) {
-									code = gamepad_shop_back_code();
-								} else if (!actIntLog) {
-									code = SDL_SCANCODE_ESCAPE;
-								}
-							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
-									   button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) {
-								code = gamepad_shop_back_code();
-							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
-									   button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
-								// The shop is the rightmost Escave screen. Item browsing uses
-								// the vertical list, so Right has no second spatial destination.
-								code = button | SDLK_GAMEPAD_BUTTON_MASK;
-							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
-									   (button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
-										   button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
-								code = gamepad_shop_category_code(button);
-								XGamepadUseFocusNavigation();
-							} else if (gamepad_shop_active() &&
-									   !(aScrDisp->flags & AS_INV_MOVE_ITEM) &&
-									   !gamepad_shop_menu_active() &&
-									   (button == SDL_GAMEPAD_BUTTON_DPAD_UP ||
-										   button == SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
-								code = SDL_SCANCODE_RETURN;
-							} else {
-								code = gamepad_menu_navigation_code(button);
-							}
-						}
-						iKeyTrap(code);
+						iKeyTrap(iGamepadButtonEventCode(*k));
 					}
 				}
 			}
