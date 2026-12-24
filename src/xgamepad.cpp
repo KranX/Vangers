@@ -18,6 +18,7 @@ void xtRegisterSysMsgFnc(void (*fPtr)(SDL_Event *), int id);
 bool aciGamepadWorldInventoryActive();
 bool aciGamepadEscaveInventoryActive();
 void aciGamepadCloseWorldInventory();
+bool aciGamepadCycleCompass(bool shared_with_frag_info);
 bool iScreenInputStringActive();
 
 extern int iScreenActive;
@@ -182,6 +183,25 @@ bool action_has_button(std::string_view action, SDL_GamepadButton button) {
 	return false;
 }
 
+bool slot_matches_action(std::string_view action, std::size_t slot) {
+	const auto &bindings = current_settings().input.sdl_gamepad.bindings;
+	const auto action_bindings = bindings.find(std::string(action));
+	if (action_bindings == bindings.end())
+		return false;
+
+	for (const std::string &name : action_bindings->second) {
+		if (const auto button = vangers::settings::gamepad_button_from_name(name)) {
+			if (button_slot(*button) == slot)
+				return true;
+		} else if (const auto axis = vangers::settings::gamepad_axis_from_name(name);
+			axis && vangers::settings::gamepad_axis_is_trigger(*axis)) {
+			if (axis_slot(*axis) == slot)
+				return true;
+		}
+	}
+	return false;
+}
+
 bool binding_bound_to_world_inventory_ui(std::string_view binding_name) {
 	return action_has_binding("menu_confirm", binding_name) ||
 		   action_has_binding("menu_secondary", binding_name) ||
@@ -279,7 +299,8 @@ std::optional<std::size_t> ui_action_slot(
 	bool ignore_gameplay_owned,
 	bool edge_only,
 	std::optional<std::size_t> excluded_a = std::nullopt,
-	std::optional<std::size_t> excluded_b = std::nullopt
+	std::optional<std::size_t> excluded_b = std::nullopt,
+	bool ignore_ui_owned = false
 ) {
 	if (!active_gamepad || !controller_enabled())
 		return std::nullopt;
@@ -298,6 +319,8 @@ std::optional<std::size_t> ui_action_slot(
 			slot = axis_slot(*axis);
 		}
 		if (!slot || slot == excluded_a || slot == excluded_b)
+			continue;
+		if (ignore_ui_owned && physical_input_ownership.suppresses_gameplay(*slot, false, false))
 			continue;
 		const bool matched =
 			edge_only ? physical_input_ownership.is_ui_just_pressed(*slot, ignore_gameplay_owned)
@@ -402,6 +425,13 @@ void update_ui_actions(
 	const bool pause_just_pressed = ui_action_slot("pause", false, true).has_value();
 	if (actions_enabled && pause_just_pressed)
 		push_key_event(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+
+	if (actions_enabled && !context.cursor_context_active) {
+		if (const auto compass_slot =
+				ui_action_slot("compass_next", false, true, std::nullopt, std::nullopt, true)) {
+			aciGamepadCycleCompass(slot_matches_action("frag_info", *compass_slot));
+		}
+	}
 }
 
 void handle_gamepad_event(SDL_Event *event) {

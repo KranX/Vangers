@@ -344,6 +344,28 @@ void test_multi_binding_rollover_and_trigger_axis_suppression() {
 		"releasing trigger restores throttle axis"
 	);
 
+	// Rebound trigger shared between UI and compass_next: partially pulled in inventory
+	// (owner == Ui, below digital threshold) and pushed past threshold after closing UI
+	// must stay suppressed from gameplay edge dispatch until physically released.
+	ownership.update_slot(RIGHT_TRIGGER, true, true, false, true);
+	ownership.finish_frame();
+	ownership.update_slot(RIGHT_TRIGGER, false, true, true, true);
+	ownership.finish_frame();
+	check(
+		ownership.is_ui_just_pressed(RIGHT_TRIGGER, false) &&
+			ownership.suppresses_gameplay(RIGHT_TRIGGER, false, false),
+		"UI-owned trigger crossing digital threshold after close must stay suppressed from gameplay"
+	);
+	ownership.update_slot(RIGHT_TRIGGER, false, false, false, true);
+	ownership.finish_frame();
+	ownership.update_slot(RIGHT_TRIGGER, false, true, true, true);
+	ownership.finish_frame();
+	check(
+		ownership.is_ui_just_pressed(RIGHT_TRIGGER, false) &&
+			!ownership.suppresses_gameplay(RIGHT_TRIGGER, false, false),
+		"fresh trigger pull after release dispatches gameplay compass_next edge"
+	);
+
 	// Verify passthrough vs suppressed gameplay actions.
 	check(is_world_inventory_passthrough_action("inventory"), "inventory toggle passes through");
 	check(is_world_inventory_passthrough_action("pause"), "pause passes through");

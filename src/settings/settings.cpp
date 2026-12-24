@@ -101,6 +101,7 @@ GameSettings default_settings() {
 		{"fire_weapon_4", {"dpad_left"}},
 		{"skip_text", {"south"}},
 		{"frag_info", {"back"}},
+		{"compass_next", {"back"}},
 		{"chat", {"touchpad"}},
 		{"pause", {"start"}},
 		{"menu_confirm", {"south"}},

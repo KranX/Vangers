@@ -9866,3 +9866,16 @@ void aciGamepadCloseWorldInventory() {
 	if (aciGamepadWorldInventoryActive())
 		aScrDisp->send_event(EV_SET_MODE, AS_INFO_MODE);
 }
+
+bool aciCycleCompasTarget(void);
+
+bool aciGamepadCycleCompass(bool shared_with_frag_info) {
+	if (!aScrDisp || aciKeyboardLocked || (shared_with_frag_info && NetworkON) ||
+		(aScrDisp->flags & (AS_ISCREEN | AS_CHAT_MODE | AS_TEXT_MODE | AS_LOCKED)) ||
+		aciGamepadWorldInventoryActive())
+		return false;
+	if (!aciCycleCompasTarget())
+		return false;
+	SOUND_SELECT();
+	return true;
+}
