@@ -4070,6 +4070,25 @@ void iScreenDispatcher::input_string_quant(void) {
 					value += '_';
 					strcpy((char *)ptr, value.c_str());
 				}
+			} else if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(*event)) {
+				const auto button = static_cast<SDL_GamepadButton>(event->gbutton.button);
+				if (XGamepadButtonMatchesAction("menu_cancel", button) ||
+					XGamepadButtonMatchesAction("pause", button)) {
+					strcpy((char *)ptr, BackupStr);
+					flags ^= SD_INPUT_STRING;
+					flags |= SD_FINISH_INPUT;
+					init_flag = 1;
+					redraw_flag = 1;
+				} else if (!vangers::ime::composing() &&
+						   XGamepadButtonMatchesAction("menu_confirm", button)) {
+					sz = strlen((char *)ptr);
+					if (sz > 0)
+						ptr[sz - 1] = 0;
+					flags ^= SD_INPUT_STRING;
+					flags |= SD_FINISH_INPUT;
+					init_flag = 1;
+					redraw_flag = 1;
+				}
 			}
 		} else if (event->type == SDL_EVENT_KEY_DOWN ||
 				   event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {

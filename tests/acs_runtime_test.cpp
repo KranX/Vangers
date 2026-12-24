@@ -3,6 +3,7 @@
 #include "actint/aci_scr.h"
 #include "actint/raster_text.h"
 #include "iscreen/hfont.h"
+#include "iscreen/i_chat.h"
 #include "iscreen/ikeys.h"
 #include "iscreen/ime.h"
 #include "localization/catalog.h"
@@ -12,11 +13,13 @@
 #include "settings/text_encoding.h"
 #include "test_check.h"
 #include "text/utf8.h"
+#include "xgamepad.h"
 
 #include <algorithm>
 #include <array>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 using test::check;
@@ -29,6 +32,15 @@ void acsCompressData(char *);
 void acsDecompressData(char *);
 void acsPrepareSlotName(int, int);
 void acsPrepareSlotNameInput(int, int);
+void acsProcessKeyBuf();
+void iChatKeyQuant(SDL_Event *);
+extern int iChatON;
+extern int iChatExit;
+extern int iScreenChat;
+extern int Pause;
+extern XList *iChatButtons;
+extern iChatHistoryScreen *iChatHistory;
+extern iChatInputField *iChatInput;
 void LoadingMessage(int);
 extern sqFont sysfont;
 void aciPutSpr32(int, int, int, int, void *, int, int);
@@ -595,6 +607,300 @@ void runtime() {
 			std::string(field->string) == (name.empty() ? unnamed : name),
 			"Cancel restored the wrong save title"
 		);
+	}
+	{
+		// Verify gamepad-only exit/confirm with active IME in ACS save editor and chat.
+		SDL_VirtualJoystickDesc desc{};
+		SDL_INIT_INTERFACE(&desc);
+		desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+		desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+		desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+		desc.name = "Vangers Test Virtual Gamepad";
+		const SDL_JoystickID virtual_id = SDL_AttachVirtualJoystick(&desc);
+		check(virtual_id != 0, "Failed to attach SDL virtual gamepad");
+		struct GamepadGuard {
+			SDL_JoystickID id;
+			~GamepadGuard() {
+				XGamepadCleanup();
+				if (id)
+					SDL_DetachVirtualJoystick(id);
+			}
+		} gamepad_guard{virtual_id};
+		vangers::settings::settings_manager().get_mutable().input.controller.enabled = true;
+		check(XGamepadInit(), "XGamepadInit did not open virtual gamepad");
+		const SDL_JoystickID gamepad_id = SDL_GetGamepadID(XGamepadHandle());
+		const SDL_JoystickID synthetic_id = std::numeric_limits<SDL_JoystickID>::max();
+
+		KeyBuffer *prev_keybuf = KeyBuf;
+		KeyBuf = new KeyBuffer;
+		struct KeyBufGuard {
+			KeyBuffer *prev;
+			~KeyBufGuard() {
+				delete KeyBuf;
+				KeyBuf = prev;
+			}
+		} keybuf_guard{prev_keybuf};
+
+		const auto push_pad = [&](SDL_GamepadButton button, SDL_JoystickID which) {
+			SDL_Event ev{};
+			ev.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+			ev.gbutton.which = which;
+			ev.gbutton.button = static_cast<Uint8>(button);
+			ev.gbutton.down = true;
+			KeyBuf->put(&ev, CUR_KEY_PRESSED);
+			acsProcessKeyBuf();
+		};
+		const auto push_edit = [&](const char *preedit) {
+			SDL_Event ev{};
+			ev.type = SDL_EVENT_TEXT_EDITING;
+			ev.edit.text = preedit;
+			KeyBuf->put(&ev, CUR_KEY_PRESSED);
+			acsProcessKeyBuf();
+		};
+
+		field->placeholder = false;
+		field->set_string("Saved");
+		acsScrD->QuantCode = 0;
+		acsScrD->PrepareInput(2);
+		text("Edit");
+		push_edit("にほん");
+		check(vangers::ime::composing(), "ACS IME composition did not start");
+
+		// Events from an inactive controller must be ignored.
+		const SDL_JoystickID inactive_id = gamepad_id + 1;
+		push_pad(SDL_GAMEPAD_BUTTON_EAST, inactive_id);
+		check(
+			acsScrD->activeInput == field && vangers::ime::composing() && !acsScrD->QuantCode,
+			"Inactive controller cancelled ACS input"
+		);
+
+		// Virtual stick button must be ignored during active input.
+		push_pad(SDL_GAMEPAD_BUTTON_EAST, synthetic_id);
+		check(
+			acsScrD->activeInput == field && vangers::ime::composing() && !acsScrD->QuantCode,
+			"Synthetic gamepad button cancelled ACS input"
+		);
+
+		// Confirm must not commit half-composed IME text.
+		push_pad(SDL_GAMEPAD_BUTTON_SOUTH, gamepad_id);
+		check(
+			acsScrD->activeInput == field && vangers::ime::composing() && !acsScrD->QuantCode,
+			"Gamepad confirm committed active IME preedit in ACS"
+		);
+
+		// Cancel (menu_cancel) exits active input even during IME preedit, keeping screen open.
+		push_pad(SDL_GAMEPAD_BUTTON_EAST, gamepad_id);
+		check(
+			!acsScrD->activeInput && !vangers::ime::composing() &&
+				std::string(field->string) == "Saved" && !acsScrD->QuantCode,
+			"First gamepad cancel did not cancel ACS input cleanly"
+		);
+
+		// Inactive controller must not close pause/save screen either.
+		push_pad(SDL_GAMEPAD_BUTTON_EAST, inactive_id);
+		check(!acsScrD->QuantCode, "Inactive controller closed ACS screen");
+
+		// Second cancel (now with no active input) closes pause/save screen.
+		push_pad(SDL_GAMEPAD_BUTTON_EAST, gamepad_id);
+		check(acsScrD->QuantCode == 1, "Second gamepad cancel did not close ACS screen");
+
+		// Rollover check with real SDL virtual button state + xtSysQuant:
+		// holding South across DoneInput must not emit a phantom LMB press on the next frame,
+		// and holding Start across CancelInput must not push a phantom Escape on the next frame.
+		SDL_Joystick *virtual_joy = SDL_GetGamepadJoystick(XGamepadHandle());
+		check(virtual_joy != nullptr, "Failed to get virtual joystick handle");
+		const int prev_pause = Pause;
+		Pause = 1;
+		XGR_MouseShow();
+		xtSysQuant(); // prime ownership idle state
+		static int left_press_count = 0;
+		left_press_count = 0;
+		const auto prev_press_handler = XGR_MouseObj.lBt.Press;
+		XGR_MouseObj.SetPressHandler(XGM_LEFT_BUTTON, [](int, int, int) { ++left_press_count; });
+		struct RolloverGuard {
+			int prev_pause_val;
+			void (*prev_handler)(int, int, int);
+			~RolloverGuard() {
+				XGR_MouseObj.SetPressHandler(XGM_LEFT_BUTTON, prev_handler);
+				Pause = prev_pause_val;
+			}
+		} rollover_guard{prev_pause, prev_press_handler};
+
+		acsScrD->QuantCode = 0;
+		acsScrD->PrepareInput(2);
+		text("Temp");
+		SDL_Event drained{};
+		while (SDL_PollEvent(&drained)) {
+		}
+		// Between-quant Start cancel: button arrives via SDL_PollEvent -> xtDispatchMessage
+		// WITHOUT running xtSysQuant() before CancelInput() stops SDL text input.
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_START, true);
+		SDL_UpdateGamepads();
+		while (SDL_PollEvent(&drained)) {
+			xtDispatchMessage(&drained);
+		}
+		push_pad(SDL_GAMEPAD_BUTTON_START, gamepad_id);
+		check(
+			!acsScrD->activeInput && std::string(field->string) == "Saved" && !acsScrD->QuantCode,
+			"Gamepad pause did not cancel ACS input cleanly"
+		);
+		while (SDL_PollEvent(&drained)) {
+		}
+		xtSysQuant();
+		bool phantom_escape = false;
+		while (SDL_PollEvent(&drained)) {
+			if (drained.type == SDL_EVENT_KEY_DOWN && drained.key.scancode == SDL_SCANCODE_ESCAPE &&
+				XGamepadGeneratedKeyEvent(drained)) {
+				phantom_escape = true;
+			}
+		}
+		check(!phantom_escape, "Holding Start across CancelInput emitted a phantom Escape");
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_START, false);
+		xtSysQuant();
+
+		// Between-quant South confirm: button arrives via SDL_PollEvent -> xtDispatchMessage
+		// WITHOUT running xtSysQuant() before DoneInput() stops SDL text input.
+		acsScrD->PrepareInput(2);
+		text("New");
+		while (SDL_PollEvent(&drained)) {
+		}
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_SOUTH, true);
+		SDL_UpdateGamepads();
+		while (SDL_PollEvent(&drained)) {
+			xtDispatchMessage(&drained);
+		}
+		push_pad(SDL_GAMEPAD_BUTTON_SOUTH, gamepad_id);
+		check(
+			!acsScrD->activeInput && std::string(field->string) == "SavedNew" &&
+				!acsScrD->QuantCode,
+			"Gamepad confirm did not commit ACS input"
+		);
+		xtSysQuant(); // still holding South after DoneInput stopped text input
+		check(left_press_count == 0, "Holding South across DoneInput emitted a phantom LMB press");
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_SOUTH, false);
+		xtSysQuant();
+
+		// In-game chat: gamepad cancel, pause, and chat button must exit even with active IME.
+		XList chat_buttons;
+		iChatHistoryScreen chat_history;
+		iChatInputField chat_input;
+		struct ChatGuard {
+			int prev_on = iChatON;
+			int prev_exit = iChatExit;
+			int prev_screen_chat = iScreenChat;
+			XList *prev_buttons = iChatButtons;
+			iChatHistoryScreen *prev_history = iChatHistory;
+			iChatInputField *prev_input = iChatInput;
+			~ChatGuard() {
+				vangers::ime::stop();
+				iChatON = prev_on;
+				iChatExit = prev_exit;
+				iScreenChat = prev_screen_chat;
+				iChatButtons = prev_buttons;
+				iChatHistory = prev_history;
+				iChatInput = prev_input;
+			}
+		} chat_guard;
+		iChatButtons = &chat_buttons;
+		iChatHistory = &chat_history;
+		iChatInput = &chat_input;
+		iScreenChat = 0;
+		iChatON = 1;
+		iChatExit = 0;
+		vangers::ime::start();
+		SDL_Event ime_ev{};
+		ime_ev.type = SDL_EVENT_TEXT_EDITING;
+		ime_ev.edit.text = "にほん";
+		iChatKeyQuant(&ime_ev);
+		check(vangers::ime::composing(), "Chat IME composition did not start");
+
+		const auto send_chat_pad = [&](SDL_GamepadButton button, SDL_JoystickID which) {
+			SDL_Event ev{};
+			ev.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+			ev.gbutton.which = which;
+			ev.gbutton.button = static_cast<Uint8>(button);
+			ev.gbutton.down = true;
+			iChatKeyQuant(&ev);
+		};
+		send_chat_pad(SDL_GAMEPAD_BUTTON_NORTH, gamepad_id);
+		check(!iChatExit, "Unrelated gamepad button closed chat");
+		send_chat_pad(SDL_GAMEPAD_BUTTON_EAST, inactive_id);
+		check(!iChatExit, "Inactive controller closed chat");
+		send_chat_pad(SDL_GAMEPAD_BUTTON_EAST, synthetic_id);
+		check(!iChatExit, "Synthetic gamepad button closed chat");
+		send_chat_pad(SDL_GAMEPAD_BUTTON_EAST, gamepad_id);
+		check(iChatExit == 1, "Gamepad menu_cancel did not exit chat during IME");
+
+		iChatExit = 0;
+		send_chat_pad(SDL_GAMEPAD_BUTTON_START, gamepad_id);
+		check(iChatExit == 1, "Gamepad pause did not exit chat");
+
+		iChatExit = 0;
+		send_chat_pad(SDL_GAMEPAD_BUTTON_TOUCHPAD, gamepad_id);
+		check(iChatExit == 1, "Gamepad chat button did not exit chat");
+
+		// Exiting in-game chat while holding East (menu_cancel / handbrake), Start (pause), or
+		// partially pulling a trigger must keep those inputs UI-owned and suppressed until
+		// physically released — even if the events arrive between xtSysQuant() calls.
+		// Note: SDL3 virtual joystick axes map [-32768, 32767] onto gamepad triggers [0, 32767].
+		Pause = 0;
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768);
+		xtSysQuant();
+		while (SDL_PollEvent(&drained)) {
+		}
+
+		iChatExit = 0;
+		iChatON = 1;
+		iScreenChat = 0;
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, true);
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_START, true);
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -10000);
+		SDL_UpdateGamepads();
+		// Dispatch SDL gamepad events to XGamepad's message handler WITHOUT running xtSysQuant()
+		// before closing chat.
+		while (SDL_PollEvent(&drained)) {
+			xtDispatchMessage(&drained);
+		}
+		send_chat_pad(SDL_GAMEPAD_BUTTON_START, gamepad_id);
+		check(iChatExit == 1, "Start did not close in-game chat");
+		iChatON = 0;
+		vangers::ime::stop();
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+		xtSysQuant(); // still holding East/Start and pushing trigger past threshold after exit
+		phantom_escape = false;
+		while (SDL_PollEvent(&drained)) {
+			if (drained.type == SDL_EVENT_KEY_DOWN && drained.key.scancode == SDL_SCANCODE_ESCAPE &&
+				XGamepadGeneratedKeyEvent(drained)) {
+				phantom_escape = true;
+			}
+		}
+		check(
+			!phantom_escape,
+			"Holding Start across between-quant in-game chat exit emitted a phantom Escape"
+		);
+		check(
+			!XGamepadActionPressed("handbrake") && !XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_EAST),
+			"Held East leaked into gameplay handbrake after exiting in-game chat"
+		);
+		check(
+			XGamepadAxisValue("throttle_forward") == 0.0f,
+			"Trigger partially pulled during in-game chat leaked into gameplay throttle after exit"
+		);
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, false);
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_START, false);
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768);
+		xtSysQuant();
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, true);
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+		xtSysQuant();
+		check(
+			XGamepadActionPressed("handbrake") && XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_EAST) &&
+				XGamepadAxisValue("throttle_forward") > 0.9f,
+			"Releasing and re-pressing inputs after chat exit did not restore gameplay control"
+		);
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, false);
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768);
+		xtSysQuant();
 	}
 	cleanup();
 	XGR_Finit();

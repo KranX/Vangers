@@ -15,6 +15,7 @@
 #include "../iscreen/text.h"
 #include "../settings/settings.h"
 #include "../text/utf8.h"
+#include "../xgamepad.h"
 #include "a_consts.h"
 #include "acsconst.h"
 #include "raster_text.h"
@@ -1516,6 +1517,21 @@ void aciScreenDispatcher::InputQuant(SDL_Event *event) {
 		return;
 	if (vangers::ime::consume(*event)) {
 		activeInput->flags |= ACS_REDRAW_OBJECT;
+		return;
+	}
+	if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+		if (!XGamepadOwnsEvent(*event) || XGamepadGeneratedButtonEvent(*event))
+			return;
+		const auto button = static_cast<SDL_GamepadButton>(event->gbutton.button);
+		if (XGamepadButtonMatchesAction("menu_cancel", button) ||
+			XGamepadButtonMatchesAction("pause", button)) {
+			CancelInput();
+			return;
+		}
+		if (!vangers::ime::composing() && XGamepadButtonMatchesAction("menu_confirm", button)) {
+			DoneInput();
+			return;
+		}
 		return;
 	}
 	if (event->type == SDL_EVENT_KEY_DOWN) {

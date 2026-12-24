@@ -14,6 +14,7 @@
 #include "localization/description.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
+#include "xgamepad.h"
 
 #include "render_fixture.h"
 #include "test_check.h"
@@ -22,6 +23,7 @@
 #include <array>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 using test::check;
@@ -32,6 +34,10 @@ extern char *BackupStr;
 extern iScreenOption **iScrOpt;
 extern int iFrameFlag;
 extern int iScreenLastInput;
+extern int iChatON;
+extern int iScreenChat;
+extern int actIntLog;
+int iGamepadButtonEventCode(const SDL_Event &event);
 extern int iNumFonts;
 extern HFont **HFntTable;
 extern iScreenFont **iScrFontTable;
@@ -475,6 +481,110 @@ void input() {
 		key(SDLK_RETURN);
 		check(std::string(value) == "Ёж日😀", "Return lost the last scalar/cursor");
 		check(!(iScrDisp->flags & SD_INPUT_STRING), "Return did not finish input");
+		{
+			SDL_VirtualJoystickDesc desc{};
+			SDL_INIT_INTERFACE(&desc);
+			desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+			desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+			desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+			desc.name = "Vangers Test Virtual Gamepad";
+			const SDL_JoystickID virtual_id = SDL_AttachVirtualJoystick(&desc);
+			check(virtual_id != 0, "Failed to attach SDL virtual gamepad");
+			struct GamepadGuard {
+				SDL_JoystickID id;
+				~GamepadGuard() {
+					XGamepadCleanup();
+					if (id)
+						SDL_DetachVirtualJoystick(id);
+				}
+			} gamepad_guard{virtual_id};
+			vangers::settings::settings_manager().get_mutable().input.controller.enabled = true;
+			check(XGamepadInit(), "XGamepadInit did not open virtual gamepad");
+			const SDL_JoystickID gamepad_id = SDL_GetGamepadID(XGamepadHandle());
+			const SDL_JoystickID synthetic_id = std::numeric_limits<SDL_JoystickID>::max();
+			const auto pad = [&](SDL_GamepadButton button, SDL_JoystickID which) {
+				SDL_Event ev{};
+				ev.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+				ev.gbutton.which = which;
+				ev.gbutton.button = static_cast<Uint8>(button);
+				ev.gbutton.down = true;
+				KeyBuf->put(&ev, CUR_KEY_PRESSED);
+				iScrDisp->input_string_quant();
+			};
+			std::strcpy(value, "Ё");
+			iScrDisp->init_input_string(element);
+			edit("にほん");
+			pad(SDL_GAMEPAD_BUTTON_SOUTH, gamepad_id);
+			check(
+				(iScrDisp->flags & SD_INPUT_STRING) && vangers::ime::composing(),
+				"Gamepad confirm committed active IME preedit in iscreen"
+			);
+			pad(SDL_GAMEPAD_BUTTON_EAST, gamepad_id + 1);
+			check(
+				(iScrDisp->flags & SD_INPUT_STRING) && vangers::ime::composing(),
+				"Inactive controller cancelled iscreen text input"
+			);
+			pad(SDL_GAMEPAD_BUTTON_EAST, synthetic_id);
+			check(
+				(iScrDisp->flags & SD_INPUT_STRING) && vangers::ime::composing(),
+				"Synthetic gamepad button cancelled iscreen text input"
+			);
+			pad(SDL_GAMEPAD_BUTTON_EAST, gamepad_id);
+			check(
+				!(iScrDisp->flags & SD_INPUT_STRING) && !vangers::ime::composing() &&
+					std::string(value) == "Ё",
+				"Gamepad cancel did not cancel iscreen text input during IME"
+			);
+			iScrDisp->init_input_string(element);
+			text("ж");
+			pad(SDL_GAMEPAD_BUTTON_SOUTH, gamepad_id);
+			check(
+				!(iScrDisp->flags & SD_INPUT_STRING) && std::string(value) == "Ёж",
+				"Gamepad confirm did not commit iscreen text input"
+			);
+
+			// Lobby chat (iScreenChat) keeps SDL text input active; menu_cancel/pause must
+			// still map to SDL_SCANCODE_ESCAPE so mainmenu.scr exits back to Server Info.
+			struct LobbyChatGuard {
+				int prev_on = iChatON;
+				int prev_screen_chat = iScreenChat;
+				int prev_actint = actIntLog;
+				~LobbyChatGuard() {
+					vangers::ime::stop();
+					iChatON = prev_on;
+					iScreenChat = prev_screen_chat;
+					actIntLog = prev_actint;
+				}
+			} lobby_guard;
+			iChatON = 1;
+			iScreenChat = 1;
+			actIntLog = 0;
+			vangers::ime::start();
+			const auto lobby_code = [&](SDL_GamepadButton button, SDL_JoystickID which) {
+				SDL_Event ev{};
+				ev.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+				ev.gbutton.which = which;
+				ev.gbutton.button = static_cast<Uint8>(button);
+				ev.gbutton.down = true;
+				return iGamepadButtonEventCode(ev);
+			};
+			check(
+				lobby_code(SDL_GAMEPAD_BUTTON_EAST, gamepad_id) == SDL_SCANCODE_ESCAPE,
+				"Gamepad menu_cancel did not map to Escape in lobby chat"
+			);
+			check(
+				lobby_code(SDL_GAMEPAD_BUTTON_START, gamepad_id) == SDL_SCANCODE_ESCAPE,
+				"Gamepad pause did not map to Escape in lobby chat"
+			);
+			check(
+				lobby_code(SDL_GAMEPAD_BUTTON_EAST, gamepad_id + 1) != SDL_SCANCODE_ESCAPE,
+				"Inactive controller mapped to Escape in lobby chat"
+			);
+			check(
+				lobby_code(SDL_GAMEPAD_BUTTON_EAST, synthetic_id) != SDL_SCANCODE_ESCAPE,
+				"Synthetic button mapped to Escape in lobby chat"
+			);
+		}
 		element->flags |= EL_KEY_NAME;
 		std::strcpy(value, "Space");
 		iScrDisp->init_input_string(element);

@@ -24,6 +24,7 @@ bool iScreenInputStringActive();
 extern int iScreenActive;
 extern int iPause;
 extern int Pause;
+extern int iChatON;
 
 namespace {
 
@@ -250,16 +251,17 @@ float axis_value(SDL_GamepadAxis axis, bool inverted) {
 	);
 }
 
-void update_physical_input_ownership(bool ui_context_active) {
+void update_physical_input_ownership(bool ui_context_active, bool chat_active) {
+	const bool ownership_active = ui_context_active || chat_active;
 	for (int index = 0; index < SDL_GAMEPAD_BUTTON_COUNT; ++index) {
 		const auto button = static_cast<SDL_GamepadButton>(index);
 		const bool pressed = raw_button_pressed(button);
 		physical_input_ownership.update_slot(
 			button_slot(button),
-			ui_context_active,
+			ownership_active,
 			pressed,
 			pressed,
-			button_bound_to_world_inventory_ui(button)
+			chat_active || button_bound_to_world_inventory_ui(button)
 		);
 	}
 	for (int index = 0; index < SDL_GAMEPAD_AXIS_COUNT; ++index) {
@@ -269,10 +271,10 @@ void update_physical_input_ownership(bool ui_context_active) {
 			const bool is_trigger = vangers::settings::gamepad_axis_is_trigger(axis);
 			physical_input_ownership.update_slot(
 				*slot,
-				ui_context_active,
+				ownership_active,
 				std::abs(value) > 0.0f,
 				is_trigger && vangers::settings::gamepad_trigger_pressed(value),
-				axis_bound_to_ui(axis)
+				chat_active || axis_bound_to_ui(axis)
 			);
 		}
 	}
@@ -450,6 +452,12 @@ void handle_gamepad_event(SDL_Event *event) {
 		}
 		break;
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+		if (event->gbutton.which == active_gamepad_id && controller_enabled() &&
+			(iChatON != 0 || text_input_or_rebind_active())) {
+			physical_input_ownership.claim_ui_if_idle(
+				button_slot(static_cast<SDL_GamepadButton>(event->gbutton.button)), true
+			);
+		}
 		if ((event->gbutton.which == active_gamepad_id ||
 				event->gbutton.which == XGAMEPAD_VIRTUAL_JOYSTICK_ID) &&
 			current_ui_context().focus_navigation_allowed && XGamepadIsControllingCursor() &&
@@ -463,6 +471,28 @@ void handle_gamepad_event(SDL_Event *event) {
 				break;
 			default:
 				break;
+			}
+		}
+		break;
+	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+		if (event->gaxis.which == active_gamepad_id && controller_enabled() &&
+			(iChatON != 0 || text_input_or_rebind_active())) {
+			const auto axis = static_cast<SDL_GamepadAxis>(event->gaxis.axis);
+			if (const auto slot = axis_slot(axis)) {
+				const auto &settings = current_settings().input.sdl_gamepad;
+				const float value = vangers::settings::normalize_gamepad_axis(
+					event->gaxis.value,
+					axis,
+					settings.stick_deadzone,
+					settings.trigger_deadzone,
+					false
+				);
+				if (std::abs(value) > 0.0f) {
+					const bool is_trigger = vangers::settings::gamepad_axis_is_trigger(axis);
+					physical_input_ownership.claim_ui_if_idle(
+						*slot, is_trigger && vangers::settings::gamepad_trigger_pressed(value)
+					);
+				}
 			}
 		}
 		break;
@@ -532,7 +562,7 @@ void update_gamepad_input() {
 	const bool text_input_active = text_input_or_rebind_active();
 	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
 	const bool focus_nav_allowed = cursor_active && context.focus_navigation_allowed;
-	update_physical_input_ownership(cursor_active);
+	update_physical_input_ownership(cursor_active, iChatON != 0);
 	update_gamepad_cursor(elapsed, cursor_active);
 	if (const auto direction = menu_stick_navigator.update(
 			axis_bound_to_cursor(SDL_GAMEPAD_AXIS_LEFTX)
