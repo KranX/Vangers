@@ -76,11 +76,16 @@ template<std::size_t SlotCount> struct PhysicalInputOwnership {
 		primed = true;
 	}
 
-	void claim_ui_if_idle(std::size_t index) {
+	void claim_ui_if_idle(std::size_t index, bool digital_active) {
 		if (index >= SlotCount)
 			return;
-		if (slots[index].owner == PhysicalInputOwner::Idle)
-			slots[index].owner = PhysicalInputOwner::Ui;
+		PhysicalInputSlot &slot = slots[index];
+		if (slot.owner == PhysicalInputOwner::Idle)
+			slot.owner = PhysicalInputOwner::Ui;
+		if (digital_active) {
+			slot.digital_down = true;
+			slot.digital_just_pressed = false;
+		}
 	}
 
 	void update_slot(
