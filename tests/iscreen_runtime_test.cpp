@@ -31,6 +31,7 @@ extern iListElement **ObjTable;
 extern char *BackupStr;
 extern iScreenOption **iScrOpt;
 extern int iFrameFlag;
+extern int iScreenLastInput;
 extern int iNumFonts;
 extern HFont **HFntTable;
 extern iScreenFont **iScrFontTable;
@@ -474,6 +475,30 @@ void input() {
 		key(SDLK_RETURN);
 		check(std::string(value) == "Ёж日😀", "Return lost the last scalar/cursor");
 		check(!(iScrDisp->flags & SD_INPUT_STRING), "Return did not finish input");
+		element->flags |= EL_KEY_NAME;
+		std::strcpy(value, "Space");
+		iScrDisp->init_input_string(element);
+		const auto rebind_key = [&](SDL_Scancode scancode, SDL_Keycode keycode) {
+			SDL_Event ev{};
+			ev.type = SDL_EVENT_KEY_DOWN;
+			ev.key.scancode = scancode;
+			ev.key.key = keycode;
+			KeyBuf->put(&ev, CUR_KEY_PRESSED);
+			iScrDisp->input_string_quant();
+		};
+		rebind_key(SDL_SCANCODE_X, SDLK_X);
+		check(
+			!(iScrDisp->flags & SD_INPUT_STRING) && iScreenLastInput == SDL_SCANCODE_X &&
+				std::string(value) == iGetKeyNameText(SDL_SCANCODE_X, lang()),
+			"SDL_SCANCODE_X must bind X instead of matching SDLK_ESCAPE"
+		);
+		iScrDisp->init_input_string(element);
+		rebind_key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+		check(
+			!(iScrDisp->flags & SD_INPUT_STRING) && iScreenLastInput == SDL_SCANCODE_ESCAPE &&
+				std::string(value) == iGetKeyNameText(SDL_SCANCODE_X, lang()),
+			"SDL_SCANCODE_ESCAPE must cancel rebinding and restore previous label"
+		);
 		object.flags &= ~OBJ_REDRAW;
 		iScrDisp->drwObjHeap->init_list();
 		iHeapOffs = 0;

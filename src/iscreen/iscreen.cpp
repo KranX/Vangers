@@ -4076,7 +4076,7 @@ void iScreenDispatcher::input_string_quant(void) {
 			int k = sdlEventToCode(event);
 			if (!(k & 0x1000)) {
 				switch (k) {
-				case SDLK_ESCAPE:
+				case SDL_SCANCODE_ESCAPE:
 					strcpy((char *)ptr, BackupStr);
 					flags ^= SD_INPUT_STRING;
 					flags |= SD_FINISH_INPUT;
