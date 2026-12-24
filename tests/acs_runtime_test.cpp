@@ -825,6 +825,42 @@ void runtime() {
 		iChatExit = 0;
 		send_chat_pad(SDL_GAMEPAD_BUTTON_TOUCHPAD, gamepad_id);
 		check(iChatExit == 1, "Gamepad chat button did not exit chat");
+
+		// Exiting in-game chat while holding East (menu_cancel / handbrake) or pulling a trigger
+		// must keep those inputs UI-owned and suppressed from gameplay until physically released.
+		Pause = 0;
+		iChatExit = 0;
+		iChatON = 1;
+		iScreenChat = 0;
+		xtSysQuant();
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, true);
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 10000);
+		xtSysQuant(); // inputs pressed while in-game chat is open -> UI-owned
+		send_chat_pad(SDL_GAMEPAD_BUTTON_EAST, gamepad_id);
+		check(iChatExit == 1, "East did not close in-game chat");
+		iChatON = 0;
+		vangers::ime::stop();
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+		xtSysQuant(); // still holding East and pushing trigger past threshold after chat closed
+		check(
+			!XGamepadActionPressed("handbrake") && !XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_EAST),
+			"Held East leaked into gameplay handbrake after exiting in-game chat"
+		);
+		check(
+			XGamepadAxisValue("throttle_forward") == 0.0f,
+			"Trigger pulled during in-game chat leaked into gameplay throttle after exit"
+		);
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, false);
+		SDL_SetJoystickVirtualAxis(virtual_joy, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0);
+		xtSysQuant();
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, true);
+		xtSysQuant();
+		check(
+			XGamepadActionPressed("handbrake") && XGamepadButtonPressed(SDL_GAMEPAD_BUTTON_EAST),
+			"Releasing and re-pressing East after chat exit did not restore gameplay handbrake"
+		);
+		SDL_SetJoystickVirtualButton(virtual_joy, SDL_GAMEPAD_BUTTON_EAST, false);
+		xtSysQuant();
 	}
 	cleanup();
 	XGR_Finit();
