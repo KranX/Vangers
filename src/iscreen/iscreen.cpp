@@ -3,6 +3,7 @@
 #include "../common.h"
 #include "../global.h"
 #include "../settings/text_encoding.h"
+#include "../xgamepad.h"
 
 #include "ikeys.h"
 
@@ -211,6 +212,10 @@ int getCurIScreenId() {
 
 int getCurIScreenX() {
 	return iScrDisp == nullptr || iScrDisp->curScr == nullptr ? 0 : iScrDisp->curScr->ScreenOffs;
+}
+
+bool iScreenInputStringActive() {
+	return iScrDisp != nullptr && (iScrDisp->flags & SD_INPUT_STRING) != 0;
 }
 
 iListElement::iListElement(void) {
@@ -3909,6 +3914,8 @@ void iScreenDispatcher::input_string_quant(void) {
 		SDL_Event *event = KeyBuf->get();
 		if (event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
 			event->type != SDL_EVENT_TEXT_INPUT)
+			continue;
+		if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadGeneratedButtonEvent(*event))
 			continue;
 
 		if (!(ActiveEl->flags & EL_KEY_NAME)) {

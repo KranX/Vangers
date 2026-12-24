@@ -872,7 +872,8 @@ int iQuantSecond(void) {
 						if (k->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
 							XGamepadIsControllingCursor() &&
 							!SDL_TextInputActive(XGR_Obj.get_window())) {
-							if (XGamepadButtonMatchesAction("menu_cancel", button)) {
+							if (!XGamepadGeneratedButtonEvent(*k) &&
+								XGamepadButtonMatchesAction("menu_cancel", button)) {
 								if (gamepad_shop_active() &&
 									!(aScrDisp->flags & AS_INV_MOVE_ITEM)) {
 									code = gamepad_shop_back_code();

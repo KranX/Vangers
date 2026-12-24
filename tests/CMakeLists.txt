@@ -246,3 +246,18 @@ TARGET_LINK_LIBRARIES(diagen_clear_test PRIVATE
 
 ADD_TEST(NAME diagen_clear COMMAND diagen_clear_test)
 SET_TESTS_PROPERTIES(diagen_clear PROPERTIES TIMEOUT 15)
+
+ADD_EXECUTABLE(gamepad_menu_stick_test
+	gamepad_menu_stick_test.cpp
+)
+
+TARGET_INCLUDE_DIRECTORIES(gamepad_menu_stick_test PRIVATE
+	${PROJECT_SOURCE_DIR}/src
+)
+
+TARGET_LINK_LIBRARIES(gamepad_menu_stick_test PRIVATE
+	SDL3::SDL3
+)
+
+ADD_TEST(NAME gamepad_menu_stick COMMAND gamepad_menu_stick_test)
+SET_TESTS_PROPERTIES(gamepad_menu_stick PROPERTIES TIMEOUT 15)
