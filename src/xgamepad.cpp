@@ -251,11 +251,13 @@ float axis_value(SDL_GamepadAxis axis, bool inverted) {
 	);
 }
 
-void update_physical_input_ownership(bool ui_context_active, bool chat_active) {
+void update_physical_input_ownership(bool ui_context_active, bool chat_active, bool defer_buttons) {
 	const bool ownership_active = ui_context_active || chat_active;
 	for (int index = 0; index < SDL_GAMEPAD_BUTTON_COUNT; ++index) {
 		const auto button = static_cast<SDL_GamepadButton>(index);
-		const bool pressed = raw_button_pressed(button);
+		const bool pressed =
+			defer_buttons ? physical_input_ownership.is_ui_pressed(button_slot(button), false)
+						  : raw_button_pressed(button);
 		physical_input_ownership.update_slot(
 			button_slot(button),
 			ownership_active,
@@ -333,7 +335,7 @@ std::optional<std::size_t> ui_action_slot(
 	return std::nullopt;
 }
 
-void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode) {
+void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode, XGamepadKeySink emit) {
 	SDL_Event event;
 	SDL_zero(event);
 	event.type = SDL_EVENT_KEY_DOWN;
@@ -342,7 +344,10 @@ void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode) {
 	event.key.scancode = scancode;
 	event.key.key = keycode;
 	event.key.down = true;
-	SDL_PushEvent(&event);
+	if (emit)
+		emit(&event);
+	else
+		SDL_PushEvent(&event);
 }
 
 void push_virtual_gamepad_button(SDL_GamepadButton button) {
@@ -357,16 +362,21 @@ void push_virtual_gamepad_button(SDL_GamepadButton button) {
 }
 
 bool gamepad_navigation_pressed() {
-	return raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_UP) ||
-		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_DOWN) ||
-		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_LEFT) ||
-		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+	for (const auto button : {SDL_GAMEPAD_BUTTON_DPAD_UP,
+			 SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+			 SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+			 SDL_GAMEPAD_BUTTON_DPAD_RIGHT}) {
+		if (physical_input_ownership.is_ui_pressed(button_slot(button), false))
+			return true;
+	}
+	return false;
 }
 
 void update_ui_actions(
 	bool cursor_visible,
 	const vangers::gamepad::UiContextState &context,
-	bool actions_enabled
+	bool actions_enabled,
+	XGamepadKeySink emit = nullptr
 ) {
 	if (!cursor_visible || !context.focus_navigation_allowed)
 		focus_navigation_active = false;
@@ -380,7 +390,7 @@ void update_ui_actions(
 								  : std::nullopt;
 	bool confirm_consumed = false;
 	if (confirm_edge && focus_navigation_active) {
-		push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN);
+		push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN, emit);
 		confirm_consumed = true;
 	}
 	const auto confirm_transition = confirm_mouse_hold.update(
@@ -426,7 +436,7 @@ void update_ui_actions(
 
 	const bool pause_just_pressed = ui_action_slot("pause", false, true).has_value();
 	if (actions_enabled && pause_just_pressed)
-		push_key_event(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+		push_key_event(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, emit);
 
 	if (actions_enabled && !context.cursor_context_active) {
 		if (const auto compass_slot =
@@ -505,7 +515,9 @@ void handle_gamepad_event(SDL_Event *event) {
 	}
 }
 
-void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
+void update_gamepad_cursor(Uint64 now, bool cursor_visible) {
+	const Uint64 elapsed = previous_cursor_time ? now - previous_cursor_time : 0;
+	previous_cursor_time = now;
 	if (!cursor_visible) {
 		cursor_remainder_x = 0.0f;
 		cursor_remainder_y = 0.0f;
@@ -545,12 +557,19 @@ void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
 	XGR_MouseMove(0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 }
 
+// Sample menu motion after both SDL and the pending message buffer have
+// delivered their button edges. A release ends a drag before this step,
+// without delaying the cursor until the next presentation.
+void update_menu_cursor() {
+	if (iScreenActive)
+		update_gamepad_cursor(SDL_GetTicks(), XGamepadIsControllingCursor());
+}
+
 void update_gamepad_input() {
 	const Uint64 now = SDL_GetTicks();
-	const Uint64 elapsed = previous_cursor_time ? now - previous_cursor_time : 0;
-	previous_cursor_time = now;
 
 	if (!gamepad_initialized || !active_gamepad || !controller_enabled()) {
+		previous_cursor_time = now;
 		reset_ui_actions();
 		cursor_remainder_x = 0.0f;
 		cursor_remainder_y = 0.0f;
@@ -562,8 +581,17 @@ void update_gamepad_input() {
 	const bool text_input_active = text_input_or_rebind_active();
 	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
 	const bool focus_nav_allowed = cursor_active && context.focus_navigation_allowed;
-	update_physical_input_ownership(cursor_active, iChatON != 0);
-	update_gamepad_cursor(elapsed, cursor_active);
+	// A snapshot sees the end of the pump, not the order of its presses.
+	// With queued menu input, leave button transitions to XGamepadMenuButton.
+	// Still prime reconnects and reconcile held state on quiet frames.
+	const bool defer_buttons =
+		iScreenActive && cursor_active && physical_input_ownership.primed && !iChatON &&
+		!text_input_active &&
+		((XMsgBuf && XMsgBuf->Size) ||
+			SDL_HasEvents(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_UP));
+	update_physical_input_ownership(cursor_active, iChatON != 0, defer_buttons);
+	if (!iScreenActive)
+		update_gamepad_cursor(now, cursor_active);
 	if (const auto direction = menu_stick_navigator.update(
 			axis_bound_to_cursor(SDL_GAMEPAD_AXIS_LEFTX)
 				? 0.0f
@@ -581,6 +609,27 @@ void update_gamepad_input() {
 }
 
 } // namespace
+
+void XGamepadMenuButton(const SDL_GamepadButtonEvent &event, XGamepadKeySink emit) {
+	if (!iScreenActive || event.which != active_gamepad_id ||
+		event.button >= SDL_GAMEPAD_BUTTON_COUNT || !physical_input_ownership.primed ||
+		!XGamepadIsControllingCursor() || iChatON || text_input_or_rebind_active())
+		return;
+	const auto button = static_cast<SDL_GamepadButton>(event.button);
+	const auto slot = button_slot(button);
+	const bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+	if (physical_input_ownership.is_ui_pressed(slot, false) == down)
+		return;
+
+	// Only this physical edge can generate a new action. Earlier edges and
+	// the sampled trigger axes have already been consumed.
+	for (auto &input : physical_input_ownership.slots)
+		input.digital_just_pressed = false;
+	physical_input_ownership.update_slot(
+		slot, true, down, down, button_bound_to_world_inventory_ui(button)
+	);
+	update_ui_actions(true, current_ui_context(), true, emit);
+}
 
 bool XGamepadInit() {
 	if (gamepad_initialized)
@@ -600,7 +649,7 @@ bool XGamepadInit() {
 		message_handler_registered = true;
 	}
 	if (!quant_registered) {
-		xtRegisterSysQuant(update_gamepad_input, XGAMEPAD_SYSOBJ_ID);
+		xtRegisterSysQuant(update_gamepad_input, XGAMEPAD_SYSOBJ_ID, update_menu_cursor);
 		quant_registered = true;
 	}
 	open_first_gamepad();

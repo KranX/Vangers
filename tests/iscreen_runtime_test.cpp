@@ -1,6 +1,11 @@
 #include "global.h"
 
+#include "actint/a_consts.h"
+#include "actint/aci_evnt.h"
+#include "actint/aci_scr.h"
+#include "actint/acsconst.h"
 #include "actint/actint.h"
+#include "frame_cadence.h"
 #include "iscreen/controls.h"
 #include "iscreen/hfont.h"
 #include "iscreen/i_mem.h"
@@ -12,6 +17,7 @@
 #include "iscreen/relief_font.h"
 #include "iscreen/settings_adapter.h"
 #include "localization/description.h"
+#include "runtime.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
 #include "xgamepad.h"
@@ -29,10 +35,17 @@
 using test::check;
 
 extern iScreenDispatcher *iScrDisp;
+extern actIntDispatcher *aScrDisp;
+extern iListElement *iShopItem;
+extern int iEvLineID;
+extern int aCellSize;
 extern iListElement **ObjTable;
 extern char *BackupStr;
 extern iScreenOption **iScrOpt;
 extern int iFrameFlag;
+extern int iScreenActive;
+extern int iPause;
+void MS_init();
 extern int iScreenLastInput;
 extern int iChatON;
 extern int iScreenChat;
@@ -658,6 +671,695 @@ void input() {
 	XGR_Finit();
 }
 
+void cadence() {
+	MainMenuRTO menu;
+	FirstEscaveRTO first;
+	EscaveRTO escave;
+	for (const XRuntimeObject *object :
+		std::array<const XRuntimeObject *, 3>{&menu, &first, &escave}) {
+		check(object->Timer == 50 && object->PresentationsPerQuant == 3, "Wrong UI rates");
+		xt::FrameCadence clock(0, object->Timer, object->PresentationsPerQuant);
+		Uint64 now = 0;
+		int ticks = 0;
+		for (int frame = 1; frame <= 3600; ++frame) {
+			now += frame % 7; // variable render + logic cost
+			const auto sleep = clock.delay(now);
+			check(sleep > 0, "UI failed to sleep");
+			now += sleep;
+			check(now == frame * 1000 / 60, "Presentation drifted");
+			if (clock.advance(now)) {
+				++ticks;
+				check(now == ticks * 50, "Logic advanced off the 50 ms boundary");
+			}
+		}
+		check(ticks == 1200 && now == 60000, "Wrong number of ticks per minute");
+		check(!clock.advance(now + 35) && clock.delay(now + 35) == 15, "Replayed a missed frame");
+		check(clock.advance(now + 51) && clock.delay(now + 51) == 15, "Oversleep caused drift");
+		check(clock.advance(now + 120) && clock.delay(now + 120) == 13, "Slow frame shifted logic");
+		check(clock.advance(now + 800) && clock.delay(now + 800) == 16, "Replayed stalled ticks");
+		check(!clock.advance(now + 816) && clock.advance(now + 850), "Bad post-stall cadence");
+	}
+	check(
+		GameQuantRTO(16).PresentationsPerQuant == 1 && LoadingRTO1().PresentationsPerQuant == 1 &&
+			LoadingRTO2().PresentationsPerQuant == 1 && LoadingRTO3().PresentationsPerQuant == 1 &&
+			PaletteTransformRTO().PresentationsPerQuant == 1 &&
+			FirstEscaveOutRTO().PresentationsPerQuant == 1 &&
+			EscaveOutRTO().PresentationsPerQuant == 1,
+		"Game or transition opted into UI subframes"
+	);
+}
+
+void check_escave_drag() {
+	// The button was released before the logic tick. Apply just the held
+	// portion of the drag to the escave's scrolling question menu.
+	iBitmapElement background;
+	background.SizeX = 400;
+	actIntDispatcher escave;
+	escave.flags = AS_ISCREEN;
+	escave.qMenu = new fncMenuSet;
+	auto &menu = *escave.qMenu;
+	menu.flags = FMC_DATA_INIT;
+	menu.ScreenX = menu.ScreenY = 0;
+	menu.ScreenSizeX = menu.ScreenSizeY = 400;
+	menu.data = &background;
+	menu.redraw_data = new iBitmapElement;
+	menu.redraw_data->SizeX = 1000;
+	menu.PosX = -500;
+	escave.iKeyQuant();
+	check(menu.PosX == -100, "Escave drag lost the held movement or applied the released one");
+}
+
+void check_cursor_overlay(iScreen &screen) {
+	// Repeated presentations, including tooltip changes, leave the UI intact.
+	auto *overlay = XGR_Obj.get_2d_render_buffer();
+	const auto size = XGR_MAXX * XGR_MAXY;
+	std::fill_n(overlay, size, 42);
+	auto *prompt = new XGR_MousePromptData(0, 0, 800, 600, XGR_FONT0_8x8);
+	screen.promptData->AddElement(prompt);
+	XGR_MouseSetPromptData(screen.promptData);
+	for (const auto text : {"test", "a longer prompt", "short"}) {
+		prompt->init_text(text);
+		XGR_MouseObj.InitPrompt();
+		XGR_Flip();
+		check(XGR_MouseObj.flags & XGM_PROMPT_ACTIVE, "Missing tooltip");
+		check(
+			std::all_of(overlay, overlay + size, [](auto p) { return p == 42; }),
+			"Presentation left cursor or tooltip pixels on the UI"
+		);
+	}
+}
+
+SDL_JoystickID attach_cursor_gamepad() {
+	SDL_VirtualJoystickDesc desc{};
+	SDL_INIT_INTERFACE(&desc);
+	desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+	desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+	desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+	desc.name = "Vangers Cursor Test";
+	// XGamepadInit opens the first controller, even on hosts with real hardware.
+	desc.vendor_id = 0xF00D;
+	desc.product_id = 0x0060;
+	SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0xF00D/0x0060");
+	const auto id = SDL_AttachVirtualJoystick(&desc);
+	auto &settings = vangers::settings::settings_manager();
+	settings.load();
+	settings.get_mutable().input = vangers::settings::default_settings().input;
+	check(
+		id && XGamepadInit() && SDL_GetGamepadID(XGamepadHandle()) == id,
+		"Cannot open virtual gamepad"
+	);
+	xtEventQuant(); // prime physical ownership
+	return id;
+}
+
+void check_gamepad_cursor(const iScreenEvent *click) {
+	const auto &events = iScrDisp->mouseEvents;
+	const auto id = attach_cursor_gamepad();
+	auto *stick = SDL_GetGamepadJoystick(XGamepadHandle());
+	check(SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, true), "Cannot press");
+	xtEventQuant();
+	xtEventQuant();
+	check(SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, false), "Cannot release");
+	xtEventQuant();
+	check(
+		events.size() == 1 && events[0].code == iMOUSE_LEFT_PRESS_CODE &&
+			!XGR_MouseObj.lBt.Pressed && KeyBuf->size == 1,
+		"Gamepad edge was lost or doubled across subframes"
+	);
+	check(
+		!iQuantSecond() && events.empty() && !KeyBuf->size && iScrDisp->ActiveEv == click,
+		"Gamepad edge not consumed"
+	);
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Gamepad click fired twice");
+
+	// Record the physical order explicitly, independently of the final snapshot.
+	auto edge = [&](SDL_GamepadButton button, bool down) {
+		check(SDL_SetJoystickVirtualButton(stick, button, down), "Cannot change gamepad button");
+		SDL_UpdateGamepads();
+	};
+	auto tap = [&](SDL_GamepadButton button) {
+		edge(button, true);
+		edge(button, false);
+	};
+	tap(SDL_GAMEPAD_BUTTON_SOUTH);
+	xtEventQuant();
+	check(
+		events.size() == 1 && events.front().code == iMOUSE_LEFT_PRESS_CODE &&
+			!XGR_MouseObj.lBt.Pressed,
+		"Lost a complete gamepad tap between two polls"
+	);
+	check(!iQuantSecond() && events.empty() && !KeyBuf->size, "Tap was not consumed");
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Tap fired twice");
+
+	// In cursor mode South produces a mouse press, not Return. A later
+	// navigation key must not start its script ahead of that press.
+	auto *down = new iScreenEvent;
+	down->add_scancode(SDL_SCANCODE_DOWN);
+	down->time = 2;
+	iScrDisp->curScr->add_event(down);
+	tap(SDL_GAMEPAD_BUTTON_SOUTH);
+	xtEventQuant();
+	edge(SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
+	xtEventQuant();
+	check(
+		events.size() == 1 && events.front().code == iMOUSE_LEFT_PRESS_CODE && KeyBuf->size == 2,
+		"Cursor confirmation was not queued before navigation"
+	);
+	check(!iQuantSecond() && iScrDisp->ActiveEv == click, "Navigation overtook the cursor click");
+	edge(SDL_GAMEPAD_BUTTON_DPAD_DOWN, false);
+	xtEventQuant();
+	check(
+		!iQuantSecond() && !iScrDisp->ActiveEv && events.empty() && !KeyBuf->size,
+		"Cursor confirmation or navigation replayed"
+	);
+
+	XGamepadUseFocusNavigation();
+	auto expect_button = [](SDL_GamepadButton button) {
+		const auto *event = KeyBuf->get();
+		check(
+			event && event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+				event->gbutton.button == button,
+			"Gamepad buttons out of order"
+		);
+	};
+	auto expect_key = [](SDL_Scancode code) {
+		const auto *event = KeyBuf->get();
+		check(
+			event && XGamepadGeneratedKeyEvent(*event) && event->key.scancode == code,
+			"Generated key did not immediately follow its physical press"
+		);
+	};
+	tap(SDL_GAMEPAD_BUTTON_SOUTH);
+	tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+	xtEventQuant();
+	expect_button(SDL_GAMEPAD_BUTTON_SOUTH);
+	expect_key(SDL_SCANCODE_RETURN);
+	expect_button(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+
+	// The polled Start is still held, but the later South tap is already up.
+	edge(SDL_GAMEPAD_BUTTON_START, true);
+	tap(SDL_GAMEPAD_BUTTON_SOUTH);
+	xtEventQuant();
+	expect_button(SDL_GAMEPAD_BUTTON_START);
+	expect_key(SDL_SCANCODE_ESCAPE);
+	expect_button(SDL_GAMEPAD_BUTTON_SOUTH);
+	expect_key(SDL_SCANCODE_RETURN);
+	xtEventQuant();
+	check(!KeyBuf->size && events.empty(), "Held Start replayed or confirm clicked");
+	edge(SDL_GAMEPAD_BUTTON_START, false);
+
+	edge(SDL_GAMEPAD_BUTTON_SOUTH, true);
+	tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+	xtEventQuant();
+	expect_button(SDL_GAMEPAD_BUTTON_SOUTH);
+	expect_key(SDL_SCANCODE_RETURN);
+	expect_button(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+	xtEventQuant();
+	check(!KeyBuf->size && events.empty(), "Held confirm replayed after navigation");
+	edge(SDL_GAMEPAD_BUTTON_SOUTH, false);
+	auto previous = SDL_GetTicks();
+	xtEventQuant();
+	auto previousEnd = SDL_GetTicks();
+	check(!KeyBuf->size && events.empty(), "Gamepad tap was replayed on the next poll");
+	check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, 32767), "Cannot set stick");
+	const int x = XGR_MouseObj.PosX;
+	Uint64 minElapsed = 0, maxElapsed = 0;
+	for (const auto delay : {16, 17, 17}) {
+		const auto before = XGR_MouseObj.PosX;
+		SDL_Delay(delay);
+		const auto now = SDL_GetTicks();
+		xtEventQuant();
+		const auto end = SDL_GetTicks();
+		// Bound the real sample time, including scheduler jitter and the 100 ms stall cap.
+		minElapsed += std::min<Uint64>(now - previousEnd, 100);
+		maxElapsed += std::min<Uint64>(end - previous, 100);
+		previous = now;
+		previousEnd = end;
+		check(XGR_MouseObj.PosX > before, "Right stick did not move on an input-only frame");
+	}
+	const auto distance = XGR_MouseObj.PosX - x;
+	check(
+		distance >= int(minElapsed * 0.6) - 1 && distance <= int(maxElapsed * 0.6) + 1 &&
+			events.size() == 3,
+		"Stick motion did not integrate 600 pixels/s across subframes"
+	);
+	XGamepadCleanup();
+	SDL_DetachVirtualJoystick(id);
+}
+
+void with_cursor(void (*run)(iScreen &)) {
+	XMsgBuf = new XMessageBuffer;
+	test::init_video();
+	XGR_Obj.set_resolution(800, 600);
+	XGR_Obj.set_is_scaled_renderer(true);
+	iScreen screen;
+	screen.curObj = nullptr;
+	iScrDisp = new iScreenDispatcher;
+	iScrDisp->curScr = &screen;
+	iScreenActive = 1;
+	KBD_init();
+	MS_init();
+	xtEventQuant();
+	iKeyClear();
+
+	run(screen);
+
+	XGR_MouseSetPromptData(nullptr);
+	iScreenActive = 0;
+	delete KeyBuf;
+	KeyBuf = nullptr;
+	free_dispatcher(false);
+	XGR_Finit();
+	SDL_Quit();
+	delete XMsgBuf;
+	XMsgBuf = nullptr;
+}
+
+void motion(int x, int y = 100) {
+	SDL_Event event{};
+	event.type = SDL_EVENT_MOUSE_MOTION;
+	event.motion.x = x;
+	event.motion.y = y;
+	check(SDL_PushEvent(&event), "Cannot queue motion");
+}
+
+void button(bool down, Uint8 which = SDL_BUTTON_LEFT) {
+	SDL_Event event{};
+	event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+	event.button.button = which;
+	check(SDL_PushEvent(&event), "Cannot queue button");
+}
+
+void cursor(iScreen &screen) {
+	check_cursor_overlay(screen);
+
+	auto *target = new iScreenObject;
+	target->PosX = target->PosY = 90;
+	target->SizeX = target->SizeY = 20;
+	screen.objList->connect(target);
+	auto *click = new iScreenEvent;
+	click->add_scancode(iMOUSE_LEFT_PRESS_CODE);
+	click->time = 2;
+	target->add_event(click);
+	motion(100);
+	button(true);
+	xtEventQuant();
+	check(!(XGR_MouseObj.flags & XGM_PROMPT_ACTIVE), "Moving left a stale tooltip");
+	motion(200);
+	button(false);
+	SDL_Event keyEvent{};
+	keyEvent.type = SDL_EVENT_KEY_DOWN;
+	keyEvent.key.scancode = SDL_SCANCODE_A;
+	check(SDL_PushEvent(&keyEvent), "Cannot queue key");
+	xtEventQuant();
+	button(true);
+	button(false);
+	motion(300);
+	keyEvent.type = SDL_EVENT_KEY_UP;
+	check(SDL_PushEvent(&keyEvent), "Cannot queue key release");
+	xtEventQuant();
+	const auto &events = iScrDisp->mouseEvents;
+	check(
+		events.size() == 5 && events[1].x == 100 && events[2].left && events[3].x == 200 &&
+			!events[4].left && events[4].x == 300,
+		"Lost clicks, hover or drag state between ticks"
+	);
+	check(!iScrDisp->ActiveEv && KeyBuf->size == 1, "Input consumed before logic");
+	check_escave_drag();
+	check(
+		!iQuantSecond() && iScrDisp->ActiveEv == click && click->cur_time == 1 &&
+			click->mouseX == 100,
+		"Motion retargeted a pending click"
+	);
+	check(
+		events.empty() && !KeyBuf->size && !iQuantSecond() && !iScrDisp->ActiveEv,
+		"Input replayed or script timer advanced twice"
+	);
+
+	auto *hover = new iScreenEvent;
+	hover->add_scancode(iMOUSE_MOVE_CODE);
+	hover->time = 2;
+	target->add_event(hover);
+	motion(100);
+	xtEventQuant();
+	xtEventQuant();
+	check(!iQuantSecond() && iScrDisp->ActiveEv == hover, "The next poll lost a hover");
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Hover advanced more than once");
+
+	auto *shortcut = new iScreenEvent;
+	shortcut->add_scancode(SDL_SCANCODE_A);
+	shortcut->time = 2;
+	screen.add_event(shortcut);
+	for (auto type : {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP}) {
+		keyEvent.type = type;
+		check(SDL_PushEvent(&keyEvent), "Cannot queue key tap");
+		xtEventQuant();
+	}
+	check(!iQuantSecond() && iScrDisp->ActiveEv == shortcut, "The next poll lost a key press");
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Key fired twice");
+
+	check_gamepad_cursor(click);
+
+	// Neither input queue has unconditional priority, even in the same poll.
+	motion(100);
+	for (bool keyFirst : {true, false}) {
+		keyEvent.type = SDL_EVENT_KEY_DOWN;
+		if (keyFirst)
+			check(SDL_PushEvent(&keyEvent), "Cannot queue earlier shortcut");
+		button(true);
+		button(false);
+		if (!keyFirst)
+			check(SDL_PushEvent(&keyEvent), "Cannot queue later shortcut");
+		keyEvent.type = SDL_EVENT_KEY_UP;
+		check(SDL_PushEvent(&keyEvent), "Cannot queue shortcut release");
+		xtEventQuant();
+		check(
+			!iQuantSecond() && iScrDisp->ActiveEv == (keyFirst ? shortcut : click),
+			"Keyboard and mouse scripts started in the wrong order"
+		);
+		check(!iQuantSecond() && !iScrDisp->ActiveEv, "Ordered input was replayed");
+	}
+}
+
+void hover(iScreen &screen) {
+	auto row = [&](int y) {
+		auto *target = new iScreenObject;
+		target->PosX = 90;
+		target->PosY = y;
+		target->SizeX = target->SizeY = 20;
+		screen.objList->connect(target);
+		auto *event = new iScreenEvent;
+		event->add_scancode(iMOUSE_MOVE_CODE);
+		event->time = 2;
+		target->add_event(event);
+		return event;
+	};
+	row(90);
+	auto *last = row(130);
+	motion(100, 100);
+	xtEventQuant();
+	motion(100, 140);
+	xtEventQuant();
+	check(
+		!iQuantSecond() && iScrDisp->ActiveEv == last, "Intermediate hover locked out the final row"
+	);
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Hover replayed on the next tick");
+	motion(100, 100);
+	xtEventQuant();
+	motion(100, 170);
+	xtEventQuant();
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Hover fired after leaving the row");
+}
+
+void shop_click(iScreen &screen) {
+	actIntDispatcher escave;
+	aScrDisp = &escave;
+	escave.flags = AS_ISCREEN | AS_ISCREEN_INV_MODE;
+	escave.secondMatrix = nullptr;
+	aciLocationInfo location;
+	location.objList[ACI_MECHOS_AVI_ID] = nullptr;
+	escave.curLocData = &location;
+	XGR_MouseSetPromptData(screen.promptData);
+	iEvLineID = ITEMS_LIST_MODE;
+	auto *menu = new fncMenu;
+	escave.add_imenu(menu);
+	menu->type = SHOP_ITEMS_MENU_ID;
+	menu->PosX = menu->PosY = 100;
+	menu->SizeX = menu->SizeY = 40;
+	menu->VItems = 2;
+	auto add_row = [&](int id) {
+		auto *item = new invItem;
+		item->ID = id;
+		escave.add_iitem(item);
+		auto *row = new fncMenuItem;
+		row->fnc_code = id;
+		row->SizeY = 20;
+		row->space = 0;
+		menu->add_item(row);
+	};
+	add_row(1);
+	add_row(2);
+	menu->firstItem = static_cast<fncMenuItem *>(menu->items->first);
+	auto *choose = new iScreenEvent;
+	choose->add_scancode(iMOUSE_LEFT_PRESS_CODE);
+	iScreenEventCommand command;
+	command.EvType = EV_SEND2ACTINT;
+	command.value = EV_CHOOSE_SHOP_ITEM - ACI_MAX_EVENT;
+	choose->add_command(&command);
+	screen.add_event(choose);
+
+	auto queue_choice = [&] {
+		iScrDisp->dispatch_input(false);
+		escave.iKeyQuant();
+		iScrDisp->mouseEvents.clear();
+		iScrDisp->EventQuant();
+		check(escave.events->size == 1, "Shop click was not deferred");
+	};
+
+	// The shop handles the command one tick after the iScreen script queued it.
+	for (const int finalX : {110, 200}) {
+		menu->flags |= FM_ACTIVE;
+		menu->curItem = static_cast<fncMenuItem *>(menu->items->last);
+		menu->curFunction = 2;
+		iShopItem = escave.get_iitem(2);
+		motion(110, 110);
+		button(true);
+		button(false);
+		xtEventQuant();
+		motion(finalX, 130);
+		xtEventQuant();
+		queue_choice();
+		escave.EventQuant();
+		check(
+			iShopItem == escave.get_iitem(1) && !(menu->flags & FM_ACTIVE),
+			"Moving to another item or outside the list retargeted a shop click"
+		);
+	}
+
+	// Arrow actions are relative to the selected row at press time. Cross row 9
+	// and return to Down, either before or after the script queues the command.
+	for (int id = 3; id <= 12; ++id)
+		add_row(id);
+	menu->VItems = 10;
+	menu->SizeY = 240;
+	menu->down_obj->SizeY = 10;
+	for (const bool queued : {false, true}) {
+		menu->flags |= FM_ACTIVE;
+		menu->firstItem = menu->get_fnc_item(1);
+		menu->curItem = menu->get_fnc_item(10);
+		menu->curFunction = 10;
+		iShopItem = escave.get_iitem(10);
+		menu->init_redraw();
+		const int down = menu->PosY + menu->down_obj->PosY + 5;
+		const int ninth = menu->PosY + menu->get_fnc_item(9)->PosY + 5;
+		motion(110, down);
+		button(true);
+		button(false);
+		xtEventQuant();
+		if (queued)
+			queue_choice();
+		motion(110, ninth);
+		xtEventQuant();
+		motion(110, down);
+		xtEventQuant();
+		if (!queued)
+			queue_choice();
+		escave.iKeyQuant();
+		iScrDisp->mouseEvents.clear();
+		escave.EventQuant();
+		check(
+			menu->curFunction == 11 && iShopItem == escave.get_iitem(11) &&
+				(menu->flags & FM_ACTIVE),
+			"Post-click hover changed the shop Down arrow's starting row"
+		);
+	}
+	choose->CommSeq->dconnect(&command);
+	CurEvComm = nullptr;
+	iShopItem = nullptr;
+	aScrDisp = nullptr;
+}
+
+void sustained_music_drag(
+	aciScreenDispatcher &pause,
+	aciScreenEvent &drag,
+	aciScreenScroller &slider
+) {
+	// Mirror pause.inc: the music setter is one script step after the scroller.
+	drag.Stop();
+	auto *set = new aciScreenEventCommand;
+	set->code = ACS_EXT_EVENT;
+	set->data[0] = ACS_SET_MUSIC_VOLUME;
+	set->StartTimer = 1;
+	drag.AddCommand(set);
+	iScrollerElement volume;
+	volume.maxValue = 100;
+	iScreenOption current(iSCROLLER, 0, nullptr, "volume");
+	iScreenOption maximum(iSCROLLER, 1, nullptr, "volume");
+	current.objPtr = maximum.objPtr = &volume;
+	std::array<iScreenOption *, iMAX_OPTION_ID> options{};
+	options[iMUSIC_VOLUME_CUR] = &current;
+	options[iMUSIC_VOLUME_MAX] = &maximum;
+	iScrOpt = options.data();
+	for (int tick = 1; tick <= 8; ++tick) {
+		motion(slider.PosX + tick * 10);
+		if (tick == 1)
+			button(true);
+		if (tick == 8)
+			button(false);
+		xtEventQuant();
+		iScrDisp->dispatch_input(true);
+		iScrDisp->mouseEvents.clear();
+		pause.EventQuant();
+		pause.FlushEvents();
+		check(slider.CurValue == tick * 10, "Music slider stopped following the drag");
+		if (tick == 1)
+			check(volume.Value == 0, "Music setter ran ahead of the script");
+		if (tick == 2)
+			check(drag.CurTimer == 1, "Held drag restarted the pause script");
+		if (tick >= 3)
+			check(volume.Value == tick * 10, "Music setter starved during a sustained drag");
+	}
+	pause.EventQuant();
+	check(
+		!(drag.flags & ACS_EVENT_ACTIVE) && !pause.eventLine->size,
+		"Released music slider kept its script running"
+	);
+	iScrOpt = nullptr;
+	delete current.pLinks;
+	delete maximum.pLinks;
+}
+
+void gamepad_pause_drag(aciScreenDispatcher &pause, aciScreenScroller &slider) {
+	iPause = 1;
+	const auto id = attach_cursor_gamepad();
+	auto *stick = SDL_GetGamepadJoystick(XGamepadHandle());
+	for (bool buffered : {false, true}) {
+		check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, 0), "Cannot center stick");
+		motion(slider.PosX + 50);
+		xtEventQuant();
+		check(SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, true), "Cannot press");
+		xtEventQuant();
+		check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, 20000), "Cannot drag");
+		SDL_Delay(17);
+		xtEventQuant();
+		const int heldX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+		check(XGR_MouseObj.lBt.Pressed && heldX > slider.PosX + 50, "Drag did not start");
+
+		// The release may still be in SDL or already buffered by a blocking fade.
+		check(
+			SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, false), "Cannot release"
+		);
+		SDL_UpdateGamepads();
+		if (buffered)
+			xtClearMessageQueue();
+		check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, -20000), "Cannot move");
+		SDL_Delay(17);
+		xtEventQuant();
+		check(
+			!XGR_MouseObj.lBt.Pressed && XGR_MouseObj.PosX + XGR_MouseObj.SpotX < heldX,
+			"Cursor did not move on the release frame"
+		);
+		iScrDisp->dispatch_input(true);
+		pause.EventQuant();
+		pause.FlushEvents();
+		check(
+			slider.CurValue == heldX - slider.PosX, "Stick motion after release dragged the slider"
+		);
+		iKeyClear();
+	}
+	XGamepadCleanup();
+	SDL_DetachVirtualJoystick(id);
+	iPause = 0;
+}
+
+void pause_drag(iScreen &) {
+	actIntDispatcher escave;
+	aScrDisp = &escave;
+	escave.flags = AS_ISCREEN;
+	aciScreenDispatcher pause;
+	acsScrD = &pause;
+	aciScreen screen;
+	pause.curScr = &screen;
+	auto *slider = new aciScreenScroller;
+	slider->ID = ACS_MUSIC_VOLUME;
+	slider->PosX = 100;
+	slider->PosY = 90;
+	slider->SizeY = 20;
+	slider->SizeX = slider->MaxValue = 100;
+	screen.AddObject(slider);
+	auto *drag = new aciScreenEvent;
+	drag->MaxTimer = 2;
+	drag->AddKey(iMOUSE_LEFT_PRESS_CODE);
+	drag->AddKey(iMOUSE_LEFT_MOVE);
+	drag->AddKey(iMOUSE_RIGHT_PRESS_CODE);
+	drag->AddKey(iMOUSE_RIGHT_MOVE);
+	slider->AddEvent(drag);
+	auto *change = new aciScreenEventCommand;
+	change->code = ACS_CHANGE_SCROLLER;
+	change->data[0] = slider->ID;
+	drag->AddCommand(change);
+
+	for (const auto which : {SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT}) {
+		motion(110);
+		button(true, which);
+		xtEventQuant();
+		motion(140);
+		motion(180);
+		button(false, which);
+		xtEventQuant();
+		motion(120);
+		xtEventQuant();
+		iScrDisp->dispatch_input(true);
+		iScrDisp->mouseEvents.clear();
+		pause.EventQuant();
+		check(pause.eventLine->size == 1, "A quick drag should queue one slider change");
+		pause.FlushEvents();
+		check(slider->CurValue == 80, "Pause slider lost the last held position");
+	}
+	gamepad_pause_drag(pause, *slider);
+	sustained_music_drag(pause, *drag, *slider);
+	acsScrD = nullptr;
+	aScrDisp = nullptr;
+}
+
+void pickup_preview(iScreen &screen) {
+	actIntDispatcher escave;
+	aScrDisp = &escave;
+	escave.flags = AS_ISCREEN | AS_ISCREEN_INV_MODE;
+	escave.secondMatrix = nullptr;
+	XGR_MouseSetPromptData(screen.promptData);
+	iScreenOffs = 800;
+	invMatrix matrix(2, 1);
+	escave.curMatrix = &matrix;
+	matrix.ScreenX = matrix.ScreenY = 100;
+	matrix.ScreenSizeX = 2 * aCellSize;
+	matrix.ScreenSizeY = aCellSize;
+	matrix.matrix[0]->type = matrix.matrix[1]->type = AS_ITEM_CELL;
+	auto *item = new invItem;
+	item->ShapeLen = 1;
+	item->ShapeX = new int[1]{};
+	item->ShapeY = new int[1]{};
+	item->ScreenSizeX = item->ScreenSizeY = 1;
+	item->frame = new char[1]{};
+	item->flags |= AS_ITEM_DATA_LOADED;
+	check(matrix.put_item(0, 0, item), "Cannot populate the inventory");
+	motion(105, 105);
+	button(true);
+	button(false);
+	xtEventQuant();
+	motion(105 + aCellSize, 105);
+	xtEventQuant();
+	escave.iKeyQuant();
+	check(escave.curItem == item && (escave.flags & AS_INV_MOVE_ITEM), "Missed inventory pickup");
+	check(
+		!(matrix.matrix[0]->flags & AS_IN_SHADOW) && (matrix.matrix[1]->flags & AS_IN_SHADOW),
+		"Placement preview remained on the pickup cell"
+	);
+	MS_init();
+	delete item;
+	aScrDisp = nullptr;
+}
+
 void shadow_damage() {
 	test::init_video();
 	XGR_Obj.set_resolution(I_RES_X, I_RES_Y);
@@ -1061,6 +1763,18 @@ int main(int argc, char **argv) {
 			shadow_damage();
 		else if (argc == 2 && std::string(argv[1]) == "--input")
 			input();
+		else if (argc == 2 && std::string(argv[1]) == "--cadence")
+			cadence();
+		else if (argc == 2 && std::string(argv[1]) == "--cursor")
+			with_cursor(cursor);
+		else if (argc == 2 && std::string(argv[1]) == "--hover")
+			with_cursor(hover);
+		else if (argc == 2 && std::string(argv[1]) == "--shop-click")
+			with_cursor(shop_click);
+		else if (argc == 2 && std::string(argv[1]) == "--pause-drag")
+			with_cursor(pause_drag);
+		else if (argc == 2 && std::string(argv[1]) == "--pickup-preview")
+			with_cursor(pickup_preview);
 		else
 			throw std::runtime_error("Unknown invocation");
 		return 0;

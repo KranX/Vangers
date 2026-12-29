@@ -18,11 +18,19 @@ void ShowMTargets(void);
 int KeyType = 0; // 1 - BIOSKEY...
 KeyBuffer *KeyBuf = NULL;
 
+// Keep a physical button and the key it generates adjacent in the UI FIFO.
+// Releases update controller ownership but aren't keyboard presses.
+static void menu_input(SDL_Event *event) {
+	key(event);
+	if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event->type == SDL_EVENT_GAMEPAD_BUTTON_UP)
+		XGamepadMenuButton(event->gbutton, key);
+}
+
 void KBD_init(void) {
 	if (!KeyBuf)
 		KeyBuf = new KeyBuffer;
 
-	set_key_handlers(&key, NULL);
+	set_key_handlers(menu_input, menu_input);
 }
 
 void key(SDL_Event *key) {
@@ -61,6 +69,7 @@ void KeyBuffer::put(SDL_Event *key, int state) {
 		if (last_index >= MAX_SIZE)
 			last_index = 0;
 		size++;
+		++enqueued;
 	}
 	//	  else
 	//		  ErrH.Abort("Keyboard buffer overflow");

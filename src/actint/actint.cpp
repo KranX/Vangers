@@ -88,12 +88,6 @@ extern int NetworkON;
 extern int iMouseX;
 extern int iMouseY;
 
-extern int iMouseLPressFlag;
-extern int iMouseRPressFlag;
-
-extern int iMousePrevX;
-extern int iMousePrevY;
-
 extern aciFont **aScrFonts32;
 
 #ifdef _ACI_BML_FONTS_
@@ -217,7 +211,7 @@ void aciGetRubox(void);
 void aciInitMechosInfo(invMatrix *p, InfoPanel *ip);
 
 void aciInitShopList(void);
-void aciChooseShopItem(void);
+void aciChooseShopItem(int x, int y);
 
 void aciNextPhrase(void);
 void aciStartSpeech(void);
@@ -5102,71 +5096,67 @@ void actIntDispatcher::KeyQuant(void) {
 }
 
 void actIntDispatcher::iKeyQuant(void) {
-	fncMenu *m;
-	if (flags & AS_ISCREEN_INV_MODE) {
-		inv_mouse_imove_quant();
-		if (flags & aMS_MOVED) {
-			flags &= ~aMS_MOVED;
-			m = (fncMenu *)i_menuList->last;
+	const bool inventory = flags & AS_ISCREEN_INV_MODE;
+	const int currentX = iMouseX, currentY = iMouseY;
+	auto &mouseEvents = iScrDisp->mouseEvents;
+	// Item swaps can invalidate the hover even with a stationary cursor.
+	if ((flags & aMS_MOVED) && mouseEvents.empty())
+		mouseEvents.push_back({iMOUSE_MOVE_CODE, currentX, currentY});
+
+	// Shop arrows step relative to the selected row. Hold that selection
+	// from the click through the next tick, when EventQuant handles it.
+	bool shopClick = inventory && events->contains(EV_CHOOSE_SHOP_ITEM);
+	for (const auto &event : mouseEvents) {
+		iMouseX = event.x;
+		iMouseY = event.y;
+		if (event.code == iMOUSE_MOVE_CODE) {
+			auto *menus = inventory ? i_menuList : menuList;
+			auto *m = (fncMenu *)menus->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
-					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
-						if (m->type == SHOP_ITEMS_MENU_ID)
-							aciSetShopItem(m->curFunction);
-					}
+				if (!(shopClick && m->type == SHOP_ITEMS_MENU_ID) && !(m->flags & FM_HIDDEN) &&
+					(m->flags & FM_ACTIVE) && m->check_xy(iMouseX, iMouseY)) {
+					m->change(iMouseX, iMouseY, 1);
+					if (inventory && m->type == SHOP_ITEMS_MENU_ID)
+						aciSetShopItem(m->curFunction);
 				}
 				m = (fncMenu *)m->prev;
 			}
-		}
-		if (flags & aMS_PRESS) {
-			if (flags & aMS_LEFT_PRESS) {
-				flags &= ~aMS_LEFT_PRESS;
+			if (!inventory && event.left && qMenu && (qMenu->flags & FMC_DATA_INIT) &&
+				qMenu->check_xy(iMouseX, iMouseY) && qMenu->check_xy(event.prevX, event.prevY)) {
+				qMenu->shift((iMouseX - event.prevX) * 4);
+			}
+		} else if (inventory) {
+			if (event.code == iMOUSE_LEFT_PRESS_CODE) {
+				if (auto *shop = get_imenu(SHOP_ITEMS_MENU_ID); shop && (shop->flags & FM_ACTIVE) &&
+																!(shop->flags & FM_HIDDEN) &&
+																shop->check_xy(iMouseX, iMouseY))
+					shopClick = true;
 				inv_mouse_quant_l();
-			}
-			if (flags & aMS_RIGHT_PRESS) {
-				flags &= ~aMS_RIGHT_PRESS;
+			} else if (event.code == iMOUSE_RIGHT_PRESS_CODE)
 				inv_mouse_quant_r();
-			}
-		}
-	} else {
-		if (flags & aMS_MOVED) {
-			flags &= ~aMS_MOVED;
-			m = (fncMenu *)menuList->last;
+		} else if (event.code == iMOUSE_LEFT_PRESS_CODE) {
+			if (qMenu && qMenu->flags & FMC_DATA_INIT)
+				qMenu->key_trap(iMouseX, iMouseY);
+			auto *m = (fncMenu *)i_menuList->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
-					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
-					}
+				if (m->check_xy(iMouseX, iMouseY) && m->flags & FM_ACTIVE) {
+					m->change(iMouseX, iMouseY);
+					SOUND_SELECT();
 				}
 				m = (fncMenu *)m->prev;
-			}
-			if (iMouseLPressFlag) {
-				if (qMenu && qMenu->flags & FMC_DATA_INIT && qMenu->check_xy(iMouseX, iMouseY) &&
-					qMenu->check_xy(iMousePrevX, iMousePrevY)) {
-					qMenu->shift((iMouseX - iMousePrevX) * 4);
-				}
-			}
-		}
-		if (flags & aMS_PRESS) {
-			if (flags & aMS_LEFT_PRESS) {
-				if (qMenu && qMenu->flags & FMC_DATA_INIT) {
-					qMenu->key_trap(iMouseX, iMouseY);
-				}
-				m = (fncMenu *)i_menuList->last;
-				while (m) {
-					if (m->check_xy(iMouseX, iMouseY)) {
-						if (m->flags & FM_ACTIVE) {
-							m->change(iMouseX, iMouseY);
-							SOUND_SELECT();
-						}
-					}
-					m = (fncMenu *)m->prev;
-				}
-				flags &= ~aMS_LEFT_PRESS;
 			}
 		}
 	}
+	iMouseX = currentX;
+	iMouseY = currentY;
+	// Pickup paints a shadow at the source. Rebuild the preview once, with
+	// the resulting item and the cursor's final position for this tick.
+	if (inventory) {
+		if (!mouseEvents.empty())
+			flags |= aMS_MOVED;
+		inv_mouse_imove_quant();
+	}
+	flags &= ~aMS_MOVED;
 }
 
 void actIntDispatcher::iKeyTrap(int cd) {
@@ -5204,14 +5194,13 @@ void actIntDispatcher::iKeyTrap(int cd) {
 	}
 }
 
-void actIntDispatcher::send_event(int cd, int dt, actintItemData *p) {
+void actIntDispatcher::send_event(int cd, int dt, actintItemData *p, SDL_Point mouse) {
 	if (cd == EV_CHANGE_MODE || cd == EV_SET_MODE) {
-		if (!(flags & AS_CHANGE_MODE)) {
-			flags |= AS_CHANGE_MODE;
-			events->put(cd, dt, p);
-		}
-	} else
-		events->put(cd, dt, p);
+		if (flags & AS_CHANGE_MODE)
+			return;
+		flags |= AS_CHANGE_MODE;
+	}
+	events->put({cd, dt, p, mouse});
 }
 
 static void aciResetMatrixVisualState(invMatrix *m) {
@@ -5390,7 +5379,7 @@ void actIntDispatcher::EventQuant(void) {
 			aciInitShopList();
 			break;
 		case EV_CHOOSE_SHOP_ITEM:
-			aciChooseShopItem();
+			aciChooseShopItem(p->mouse.x, p->mouse.y);
 			break;
 		case EV_SHOW_QUESTS:
 			aciBuildQuestList();
@@ -5649,11 +5638,9 @@ actEventHeap::~actEventHeap(void) {
 	delete[] mem_heap;
 }
 
-void actEventHeap::put(int cd, int dt, actintItemData *p) {
+void actEventHeap::put(const actEvent &event) {
 	if (size < AS_MAX_EVENT) {
-		table[last_index]->code = cd;
-		table[last_index]->data = dt;
-		table[last_index]->ptr = p;
+		*table[last_index] = event;
 
 		last_index++;
 		if (last_index >= AS_MAX_EVENT)
@@ -5676,6 +5663,14 @@ actEvent *actEventHeap::get(void) {
 		return p;
 	}
 	return NULL;
+}
+
+bool actEventHeap::contains(int code) const {
+	for (int i = 0; i < size; ++i) {
+		if (table[(first_index + i) % AS_MAX_EVENT]->code == code)
+			return true;
+	}
+	return false;
 }
 
 void actEventHeap::clear(void) {

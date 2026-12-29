@@ -48,6 +48,7 @@ struct XList {
 struct XRuntimeObject {
 	int ID;
 	int Timer;
+	unsigned PresentationsPerQuant = 1;
 
 	XRuntimeObject *next;
 
@@ -91,6 +92,7 @@ struct XSysObject: XListElement {
 	int flags;
 
 	void *QuantPtr;
+	void (*afterInput)() = nullptr;
 
 	XSysObject(void) {
 		ID = 0;
@@ -103,13 +105,14 @@ void xtCreateRuntimeObjectTable(int len = 0);
 void xtRegisterRuntimeObject(XRuntimeObject *p);
 XRuntimeObject *xtGetRuntimeObject(unsigned int id);
 
-void xtRegisterSysQuant(void (*qPtr)(void), int id);
+void xtRegisterSysQuant(void (*qPtr)(void), int id, void (*afterInput)() = nullptr);
 void xtUnRegisterSysQuant(int id);
 
 // int xtIsActive(void);
 // int xtNeedExit(void);
 
 void xtClearMessageQueue(void);
+void xtEventQuant(void);
 int xtGetFrameCount(void);
 void xtSetAudioPauseHandler(void (*handler)(bool));
 

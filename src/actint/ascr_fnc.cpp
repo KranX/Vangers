@@ -396,7 +396,7 @@ void aciShopMenuUp(void);
 void aciShopMenuDown(void);
 void aciBuildShopList(void);
 void aciInitShopList(void);
-void aciChooseShopItem(void);
+void aciChooseShopItem(int x, int y);
 void aciSetShopItem(int id);
 
 void aciNextPhrase(void);
@@ -2032,9 +2032,7 @@ static void aciFinishPauseScreen(void) {
 	} else
 		aScrDisp->flags &= ~AS_FULL_REDRAW;
 
-	iScrDisp->flags &= ~MS_LEFT_PRESS;
-	iScrDisp->flags &= ~MS_RIGHT_PRESS;
-	iScrDisp->flags &= ~MS_MOVED;
+	iScrDisp->mouseEvents.clear();
 	iHandleExtEvent(iEXT_UPDATE_TUTORIAL_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_VOLUME);
@@ -3714,8 +3712,8 @@ void aciBuildShopList(void) {
 		mn->firstItem = (fncMenuItem *)mn->items->first;
 }
 
-void aciChooseShopItem(void) {
-	int x, y, id;
+void aciChooseShopItem(int x, int y) {
+	int id;
 
 	invItem *p;
 	invMatrix *m;
@@ -3728,9 +3726,6 @@ void aciChooseShopItem(void) {
 		return;
 
 	itm = mn->curItem;
-
-	x = iMouseX;
-	y = iMouseY;
 
 	if (!mn->check_xy(x, y))
 		return;
@@ -5214,26 +5209,28 @@ void aciDeactivateItemFunction(int itemID, int fncID) {
 		m->set_redraw();
 }
 
-void acsProcessKeyBuf(void) {
-	while (KeyBuf->size) {
-		SDL_Event *e = KeyBuf->get();
-		if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT ||
-			e->type == SDL_EVENT_TEXT_EDITING || e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-			const bool had_active_input = acsScrD->activeInput != nullptr;
-			acsScrD->KeyTrap(0, e);
-			if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_ESCAPE &&
-				!acsScrD->activeInput && !acsScrD->QuantCode) {
+void acsProcessKey(SDL_Event *e) {
+	if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT ||
+		e->type == SDL_EVENT_TEXT_EDITING || e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+		const bool had_active_input = acsScrD->activeInput != nullptr;
+		acsScrD->KeyTrap(0, e);
+		if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_ESCAPE &&
+			!acsScrD->activeInput && !acsScrD->QuantCode) {
+			acsScrD->QuantCode = 1;
+		} else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(*e) &&
+				   !XGamepadGeneratedButtonEvent(*e) && !had_active_input &&
+				   !acsScrD->activeInput && !acsScrD->QuantCode) {
+			const auto button = static_cast<SDL_GamepadButton>(e->gbutton.button);
+			if (XGamepadButtonMatchesAction("menu_cancel", button)) {
 				acsScrD->QuantCode = 1;
-			} else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(*e) &&
-					   !XGamepadGeneratedButtonEvent(*e) && !had_active_input &&
-					   !acsScrD->activeInput && !acsScrD->QuantCode) {
-				const auto button = static_cast<SDL_GamepadButton>(e->gbutton.button);
-				if (XGamepadButtonMatchesAction("menu_cancel", button)) {
-					acsScrD->QuantCode = 1;
-				}
 			}
 		}
 	}
+}
+
+void acsProcessKeyBuf(void) {
+	while (KeyBuf->size)
+		acsProcessKey(KeyBuf->get());
 }
 
 int acsQuant(void) {
@@ -5259,26 +5256,34 @@ int acsQuant(void) {
 			acsScrD->Quant(0);
 			aciOpenGate();
 		}
-		KeyBuf->clear();
+		// iScreen already consumed the opening key. Its next three
+		// presentation frames can contain fresh input for this pause screen.
+		if (!iScreenActive)
+			KeyBuf->clear();
 	}
-	acsProcessKeyBuf();
-	if (aScrDisp->flags & aMS_MOVED) {
-		acsScrD->KeyTrap(iMOUSE_MOVE_CODE, nullptr);
-		aScrDisp->flags ^= aMS_MOVED;
-		if (aciMouseFlagL) {
-			acsScrD->KeyTrap(iMOUSE_LEFT_MOVE, nullptr);
+	if (iScreenActive) {
+		iScrDisp->dispatch_input(true);
+		iScrDisp->mouseEvents.clear();
+	} else {
+		acsProcessKeyBuf();
+		if (aScrDisp->flags & aMS_MOVED) {
+			acsScrD->KeyTrap(iMOUSE_MOVE_CODE, nullptr);
+			aScrDisp->flags ^= aMS_MOVED;
+			if (aciMouseFlagL) {
+				acsScrD->KeyTrap(iMOUSE_LEFT_MOVE, nullptr);
+			}
+			if (aciMouseFlagR) {
+				acsScrD->KeyTrap(iMOUSE_RIGHT_MOVE, nullptr);
+			}
 		}
-		if (aciMouseFlagR) {
-			acsScrD->KeyTrap(iMOUSE_RIGHT_MOVE, nullptr);
+		if (aScrDisp->flags & aMS_LEFT_PRESS) {
+			acsScrD->KeyTrap(iMOUSE_LEFT_PRESS_CODE, nullptr);
+			aScrDisp->flags ^= aMS_LEFT_PRESS;
 		}
-	}
-	if (aScrDisp->flags & aMS_LEFT_PRESS) {
-		acsScrD->KeyTrap(iMOUSE_LEFT_PRESS_CODE, nullptr);
-		aScrDisp->flags ^= aMS_LEFT_PRESS;
-	}
-	if (aScrDisp->flags & aMS_RIGHT_PRESS) {
-		acsScrD->KeyTrap(iMOUSE_RIGHT_PRESS_CODE, nullptr);
-		aScrDisp->flags ^= aMS_RIGHT_PRESS;
+		if (aScrDisp->flags & aMS_RIGHT_PRESS) {
+			acsScrD->KeyTrap(iMOUSE_RIGHT_PRESS_CODE, nullptr);
+			aScrDisp->flags ^= aMS_RIGHT_PRESS;
+		}
 	}
 
 	// The HUD is composited over the world, so draw the pause menu on top of it.

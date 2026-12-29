@@ -38,6 +38,8 @@
 #include "../actint/aci_scr.h"
 #include "../actint/acsconst.h"
 
+#include <optional>
+
 #include "../sound/hmusic.h"
 #include "../sound/hsound.h"
 
@@ -172,6 +174,7 @@ void EffectsOff(void);
 void iSetFPS(int state);
 
 int acsQuant(void);
+void acsProcessKey(SDL_Event *event);
 void acsHandleExtEvent(int code, int data0 = 0, int data1 = 0, int data2 = 0);
 
 void ipal_init(unsigned char *p);
@@ -305,12 +308,6 @@ void iMS_RightPress(int, int, int);
 void iMS_RightUnpress(int, int, int);
 void iMS_Movement(int, int, int);
 
-void aMS_LeftPress(int, int, int);
-void aMS_LeftUnpress(int, int, int);
-void aMS_RightPress(int, int, int);
-void aMS_RightUnpress(int, int, int);
-void aMS_Movement(int, int, int);
-
 #ifdef _LEGACY_VS_DEBUG
 void aciResizeItem(double delta);
 #endif
@@ -330,8 +327,6 @@ const char *CurServerName = "Server";
 
 int iMouseX = 0;
 int iMouseY = 0;
-int iMousePrevX = 0;
-int iMousePrevY = 0;
 
 int iForcedExitFlag = 0;
 int iTheEND = 0;
@@ -383,9 +378,6 @@ int iMainMenuShotCount = 0;
 
 int iAbortGameFlag = 0;
 int iAbortGameMode = 1;
-
-int iMouseLPressFlag = 0;
-int iMouseRPressFlag = 0;
 
 int iSlotNumber = 0;
 int iCDTrackLog = 0;
@@ -498,8 +490,7 @@ static void set_mouse_impl(bool preserve_state) {
 
 	iMouseX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
 	iMouseY = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
-	iMouseLPressFlag = 0;
-	iMouseRPressFlag = 0;
+	XGR_MouseObj.lBt.Pressed = XGR_MouseObj.rBt.Pressed = 0;
 }
 
 void set_mouse(void) {
@@ -755,8 +746,114 @@ int iGamepadButtonEventCode(const SDL_Event &event) {
 	return code;
 }
 
+static void dispatch_menu_key(SDL_Event *k) {
+	if (iChatON) {
+		iChatKeyQuant(k);
+		if (k->type == SDL_EVENT_KEY_DOWN && vangers::ime::composing())
+			return;
+	}
+	if ((k->type == SDL_EVENT_KEY_DOWN && k->key.scancode == SDL_SCANCODE_ESCAPE) && actIntLog) {
+		if (!iPause)
+			ipal_iter(iScreenOffs);
+		iPause ^= 1;
+		acsScreenID = ACS_PAUSE_SCREEN2;
+		if (iPause) {
+			XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
+			XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
+		}
+	}
+
+	if (k->type == SDL_EVENT_KEY_DOWN || k->type == SDL_EVENT_KEY_UP) {
+		if (k->type == SDL_EVENT_KEY_DOWN && XGamepadGeneratedKeyEvent(*k) &&
+			k->key.scancode == SDL_SCANCODE_RETURN && gamepad_shop_active() &&
+			!(aScrDisp->flags & AS_INV_MOVE_ITEM) && !gamepad_shop_menu_active() &&
+			!iScrDisp->ActiveEv) {
+			iScreenObject *preview = (iScreenObject *)iScrDisp->curScr->get_object("Avi00");
+			if (!iScrDisp->curScr->HandlePrimaryAction(preview))
+				iKeyTrap(k->key.scancode);
+		} else {
+			iKeyTrap(k->key.scancode);
+		}
+	} else if (k->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || k->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+		iKeyTrap(iGamepadButtonEventCode(*k));
+	}
+}
+
+void iScreenDispatcher::dispatch_input(bool paused) {
+	const auto trap = [paused](const iMouseEvent &event, int code) {
+		const int currentX = iMouseX, currentY = iMouseY;
+		iMouseX = event.x;
+		iMouseY = event.y;
+		if (paused)
+			acsScrD->KeyTrap(code, nullptr);
+		else
+			iKeyTrap(code);
+		iMouseX = currentX;
+		iMouseY = currentY;
+	};
+
+	// The text editor consumes its own keys. Otherwise merge the FIFOs at
+	// each pointer event's key boundary, including gamepad-generated clicks.
+	const bool dispatchKeys = paused || !(flags & SD_INPUT_STRING);
+	std::optional<iMouseEvent> hover;
+	std::size_t next = 0;
+	while (next < mouseEvents.size() || (dispatchKeys && KeyBuf->size)) {
+		if (dispatchKeys && KeyBuf->size &&
+			(next >= mouseEvents.size() || KeyBuf->consumed() < mouseEvents[next].keysBefore)) {
+			if (paused)
+				acsProcessKey(KeyBuf->get());
+			else
+				dispatch_menu_key(KeyBuf->get());
+			continue;
+		}
+
+		// Keyboard focus navigation can append a move during dispatch.
+		const auto event = mouseEvents[next++];
+		if (!paused && iPause)
+			continue;
+		if (event.code != iMOUSE_MOVE_CODE) {
+			trap(event, event.code);
+			if (!paused && iChatON)
+				iChatMouseQuant(event.x, event.y, 1);
+			continue;
+		}
+		hover = event;
+		if (event.left)
+			trap(event, iMOUSE_LEFT_MOVE);
+		if (event.right)
+			trap(event, iMOUSE_RIGHT_MOVE);
+	}
+	// A hover script locks out further input. Hit-test only the final
+	// position after all explicit actions and held drags.
+	if (hover && (paused || !iPause))
+		trap(*hover, iMOUSE_MOVE_CODE);
+}
+
+// Unlike script bindings, these two shortcuts historically polled held state.
+// A key may already be up by the time the buffered presses are consumed.
+static bool iScreenShortcutPressed(int id) {
+	if (iKeyPressed(id))
+		return true;
+	if (iChatON || (iScrDisp->flags & SD_INPUT_STRING))
+		return false;
+	for (int i = 0; i < KeyBuf->size; ++i) {
+		const auto &event = KeyBuf->table[(KeyBuf->first_index + i) % MAX_SIZE].event;
+		if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode != SDL_SCANCODE_UNKNOWN &&
+			!XGamepadGeneratedKeyEvent(event) && iCheckKeyID(id, event.key.scancode))
+			return true;
+		// Screenshot is a passthrough action. Leave exit subject to the
+		// gamepad's UI ownership filter in iKeyPressed().
+		if (id == iKEY_SCREENSHOT && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+			!XGamepadGeneratedButtonEvent(event) && XGamepadOwnsEvent(event) &&
+			XGamepadButtonMatchesAction(
+				"screenshot", static_cast<SDL_GamepadButton>(event.gbutton.button)
+			))
+			return true;
+	}
+	return false;
+}
+
 int iQuantSecond(void) {
-	SDL_Event *k;
 #ifdef _LEGACY_VS_DEBUG
 	int cr;
 	int count = 0;
@@ -792,7 +889,7 @@ int iQuantSecond(void) {
 			}
 		}
 		if (!(iScrDisp->flags & SD_EXIT)) {
-			if (!vangers::ime::composing() && iKeyPressed(iKEY_EXIT)) {
+			if (!vangers::ime::composing() && iScreenShortcutPressed(iKEY_EXIT)) {
 				i_slake_pal(iscrPal, 32);
 				if (!actIntLog) {
 					iSaveControls();
@@ -805,70 +902,12 @@ int iQuantSecond(void) {
 				XGR_MouseHide();
 				return 1;
 			}
-			if (!(iScrDisp->flags & SD_INPUT_STRING)) {
-				while (KeyBuf->size) {
-					k = KeyBuf->get();
-					if (iChatON) {
-						iChatKeyQuant(k);
-						if (k->type == SDL_EVENT_KEY_DOWN && vangers::ime::composing())
-							continue;
-					}
-					if ((k->type == SDL_EVENT_KEY_DOWN && k->key.scancode == SDL_SCANCODE_ESCAPE) &&
-						actIntLog) {
-						if (!iPause)
-							ipal_iter(iScreenOffs);
-						iPause ^= 1;
-						acsScreenID = ACS_PAUSE_SCREEN2;
-						if (iPause) {
-							XGR_Obj.fill(0, XGR_Obj.get_2d_render_buffer());
-							XGR_Obj.fill(0, XGR_Obj.get_2d_rgba_render_buffer());
-						}
-					}
-
-					//					if(k->type == SDL_EVENT_KEY_DOWN && k->key.scancode ==
-					// SDL_SCANCODE_F11) {
-					if (iKeyPressed(iKEY_SCREENSHOT)) {
-						shotFlush();
-					}
-
-					if (k->type == SDL_EVENT_KEY_DOWN || k->type == SDL_EVENT_KEY_UP) {
-						if (k->type == SDL_EVENT_KEY_DOWN && XGamepadGeneratedKeyEvent(*k) &&
-							k->key.scancode == SDL_SCANCODE_RETURN && gamepad_shop_active() &&
-							!(aScrDisp->flags & AS_INV_MOVE_ITEM) && !gamepad_shop_menu_active() &&
-							!iScrDisp->ActiveEv) {
-							iScreenObject *preview =
-								(iScreenObject *)iScrDisp->curScr->get_object("Avi00");
-							if (!iScrDisp->curScr->HandlePrimaryAction(preview))
-								iKeyTrap(k->key.scancode);
-						} else {
-							iKeyTrap(k->key.scancode);
-						}
-					} else if (k->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
-							   k->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
-						iKeyTrap(iGamepadButtonEventCode(*k));
-					}
-				}
-			}
-			if (iScrDisp->flags & MS_LEFT_PRESS) {
-				iScrDisp->flags &= ~MS_LEFT_PRESS;
-				iKeyTrap(iMOUSE_LEFT_PRESS_CODE);
-				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
-			}
-			if (iScrDisp->flags & MS_RIGHT_PRESS) {
-				iScrDisp->flags &= ~MS_RIGHT_PRESS;
-				iKeyTrap(iMOUSE_RIGHT_PRESS_CODE);
-				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
-			}
-			if (iScrDisp->flags & MS_MOVED) {
-				iScrDisp->flags &= ~MS_MOVED;
-				iKeyTrap(iMOUSE_MOVE_CODE);
-				if (iMouseLPressFlag)
-					iKeyTrap(iMOUSE_LEFT_MOVE);
-				if (iMouseRPressFlag)
-					iKeyTrap(iMOUSE_RIGHT_MOVE);
-			}
+			if (!(iScrDisp->flags & SD_INPUT_STRING) && KeyBuf->size &&
+				!vangers::ime::composing() && iScreenShortcutPressed(iKEY_SCREENSHOT))
+				shotFlush();
+			iScrDisp->dispatch_input(false);
+			if (iPause)
+				iScrDisp->mouseEvents.clear();
 
 #ifdef iMOVE_MOUSE_OBJECTS
 			iMovedObj = iGetScreenObj(iMouseX + iScreenOffs, iMouseY);
@@ -889,6 +928,7 @@ int iQuantSecond(void) {
 
 				if (actIntLog)
 					aci_iScreenQuant();
+				iScrDisp->mouseEvents.clear();
 				iScrDisp->EventQuant();
 				if (actIntLog && !iScreenOffs)
 					aciML_D->flush();
@@ -960,6 +1000,7 @@ void iFinitQuant(void) {
 
 	XGR_MouseHide();
 	iScreenActive = 0;
+	iScrDisp->mouseEvents.clear();
 
 	//	iHandleExtEvent(iEXT_UPDATE_MUSIC_MODE);
 	iHandleExtEvent(iEXT_UPDATE_MUSIC_VOLUME);
@@ -1008,6 +1049,7 @@ void set_mouse_cursor(char *p, int sx, int sy) {
 
 void MS_init(void) {
 	set_mouse();
+	iScrDisp->mouseEvents.clear();
 
 	XGR_MouseSetPressHandler(XGM_LEFT_BUTTON, iMS_LeftPress);
 	XGR_MouseSetUnPressHandler(XGM_LEFT_BUTTON, iMS_LeftUnpress);
@@ -1018,16 +1060,17 @@ void MS_init(void) {
 	XGR_MouseSetMoveHandler(iMS_Movement);
 }
 
+static void queue_mouse_event(iMouseEvent event) {
+	event.keysBefore = KeyBuf->enqueued;
+	iScrDisp->mouseEvents.push_back(event);
+}
+
 void iMS_LeftPress(int fl, int x, int y) {
-	iScrDisp->flags |= MS_LEFT_PRESS;
+	queue_mouse_event({iMOUSE_LEFT_PRESS_CODE, x, y});
 	iMouseX = x;
 	iMouseY = y;
 
-	iMouseLPressFlag = 1;
 	aciML_ToolzerON = 1;
-
-	if (actIntLog)
-		aMS_LeftPress(0, x, y);
 
 	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
 }
@@ -1037,23 +1080,14 @@ void iMS_LeftUnpress(int fl, int x, int y) {
 	iMouseY = y;
 
 	aciML_ToolzerON = 0;
-	iMouseLPressFlag = 0;
-
-	if (actIntLog)
-		aMS_LeftUnpress(0, x, y);
 
 	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
 }
 
 void iMS_RightPress(int fl, int x, int y) {
-	iScrDisp->flags |= MS_RIGHT_PRESS;
+	queue_mouse_event({iMOUSE_RIGHT_PRESS_CODE, x, y});
 	iMouseX = x;
 	iMouseY = y;
-
-	iMouseRPressFlag = 1;
-
-	if (actIntLog)
-		aMS_RightPress(0, x, y);
 
 	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
 }
@@ -1061,11 +1095,6 @@ void iMS_RightPress(int fl, int x, int y) {
 void iMS_RightUnpress(int fl, int x, int y) {
 	iMouseX = x;
 	iMouseY = y;
-
-	iMouseRPressFlag = 0;
-
-	if (actIntLog)
-		aMS_RightUnpress(0, x, y);
 
 	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
 }
@@ -2052,16 +2081,20 @@ void iLoadData(void) {
 }
 
 void iMS_Movement(int v, int x, int y) {
-	iScrDisp->flags |= MS_MOVED;
-
-	iMousePrevX = iMouseX;
-	iMousePrevY = iMouseY;
-
+	// Image/AVI transitions can retain the previous move handler.
+	if (!iScreenActive)
+		return;
+	queue_mouse_event(
+		{iMOUSE_MOVE_CODE,
+			x,
+			y,
+			iMouseX,
+			iMouseY,
+			XGR_MouseObj.lBt.Pressed != 0,
+			XGR_MouseObj.rBt.Pressed != 0}
+	);
 	iMouseX = x;
 	iMouseY = y;
-
-	if (actIntLog)
-		aMS_Movement(v, x, y);
 }
 
 void iKeyTrap(int k) {
@@ -2184,6 +2217,8 @@ void i_mem_putspr(int x, int y, int sx, int sy, unsigned char *ptr) {
 
 void iKeyClear(void) {
 	KeyBuf->clear();
+	if (iScrDisp)
+		iScrDisp->mouseEvents.clear();
 }
 
 // Polls SDL input while the game is blocked in a synchronous network wait.

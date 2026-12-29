@@ -13,6 +13,7 @@ EXTERN double GAME_TIME_COEFF; // speed correction coefficient, use for static p
 // const int  RTO_GAME_QUANT_TIMER	= 1000/20;
 
 const int RTO_ISCREEN_TIMER = 1000 / 20;
+const unsigned RTO_ISCREEN_PRESENTATIONS = 3; // 60 Hz input and cursor, 20 Hz scripts
 const int RTO_PALETTE_TIMER = 1000 / 20;
 const int RTO_ESCAVE_GATE_TIMER = 1000 / 20;
 const int RTO_IMAGE_TIMER = 1000 / 20;
@@ -116,6 +117,7 @@ struct MainMenuRTO: BaseRTO {
 	MainMenuRTO(void) {
 		ID = RTO_MAIN_MENU_ID;
 		Timer = RTO_ISCREEN_TIMER;
+		PresentationsPerQuant = RTO_ISCREEN_PRESENTATIONS;
 	}
 };
 
@@ -127,6 +129,7 @@ struct FirstEscaveRTO: BaseRTO {
 	FirstEscaveRTO(void) {
 		ID = RTO_FIRST_ESCAVE_ID;
 		Timer = RTO_ISCREEN_TIMER;
+		PresentationsPerQuant = RTO_ISCREEN_PRESENTATIONS;
 	}
 };
 
@@ -138,6 +141,7 @@ struct EscaveRTO: BaseRTO {
 	EscaveRTO(void) {
 		ID = RTO_ESCAVE_ID;
 		Timer = RTO_ISCREEN_TIMER;
+		PresentationsPerQuant = RTO_ISCREEN_PRESENTATIONS;
 	}
 };
 

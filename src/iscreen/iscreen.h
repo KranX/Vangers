@@ -6,6 +6,7 @@
 #include "hfont.h"
 #include "iscreen_options.h"
 #include "lang.h"
+#include <cstdint>
 #include <filesystem>
 #include <vector>
 namespace vangers::localization {
@@ -293,6 +294,7 @@ struct iScreenEvent: public iListElement {
 	short flags;
 	short time;
 	int cur_time;
+	int mouseX = 0, mouseY = 0;
 
 	iList *CommSeq;
 
@@ -763,9 +765,6 @@ const int SD_PAL_DELTA = 10;
 
 // Screen dispatcher flags...
 const int SD_EXIT = 0x01;
-const int MS_LEFT_PRESS = 0x02;
-const int MS_RIGHT_PRESS = 0x04;
-const int MS_MOVED = 0x08;
 const int SD_INPUT_STRING = 0x10;
 const int SD_FINISH_INPUT = 0x20;
 const int SD_PAL_CHANGE = 0x40;
@@ -773,8 +772,21 @@ const int SD_GETFON = 0x80;
 const int SD_END_GETFON = 0x100;
 const int SD_LOCK_EVENTS = 0x200;
 
+// The visible cursor can move several times before the next script tick.
+// Keep hit tests and drags tied to the position and buttons at event time.
+struct iMouseEvent {
+	int code;
+	int x, y;
+	int prevX = 0, prevY = 0;
+	bool left = false, right = false;
+	std::uint64_t keysBefore = 0;
+};
+
 struct iScreenDispatcher: public iList {
 	int flags;
+	std::vector<iMouseEvent> mouseEvents;
+	void dispatch_input(bool paused);
+
 	iScreen *curScr;
 	char *t_scrID;
 

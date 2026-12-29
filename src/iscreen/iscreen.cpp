@@ -180,8 +180,6 @@ void render_border(iScreenObject *p);
 
 void i_pal_quant(unsigned char *pal_buf, int lev, int n_lev);
 
-void aci_SendEvent(int cd, int dt = 0);
-
 #ifdef _LEGACY_VS_DEBUG
 void map_rectangle(int x, int y, int sx, int sy, int col);
 #endif
@@ -2572,6 +2570,8 @@ void iScreen::HandleEvent(iScreenEvent *ev) {
 	if (!(ev->flags & EV_ACTIVE)) {
 		ev->flags |= EV_ACTIVE;
 		ev->cur_time = 0;
+		ev->mouseX = iMouseX;
+		ev->mouseY = iMouseY;
 		iScrDisp->ActiveEv = ev;
 		SOUND_SELECT();
 	}
@@ -2873,6 +2873,8 @@ void iScreenDispatcher::HandleEvent(iScreenEvent *ev) {
 	if (!(ev->flags & EV_ACTIVE)) {
 		ev->flags |= EV_ACTIVE;
 		ev->cur_time = 0;
+		ev->mouseX = iMouseX;
+		ev->mouseY = iMouseY;
 		ActiveEv = ev;
 		SOUND_SELECT();
 	}
@@ -3190,8 +3192,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 							scl->scale_delta = -512 / cm->time;
 						else
 							scl->scale_delta = 0;
-					} else if (scl->check_xy(iMouseX + iScreenOffs, iMouseY)) {
-						scl->change_val(iMouseX + iScreenOffs, iMouseY);
+					} else if (scl->check_xy(p->mouseX + iScreenOffs, p->mouseY)) {
+						scl->change_val(p->mouseX + iScreenOffs, p->mouseY);
 						scl->scale_delta =
 							(scl->Value > scl->prevValue) ? 512 / cm->time : -512 / cm->time;
 					} else {
@@ -3262,7 +3264,10 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					p->cur_time = cm->time + cm->start_time - 1;
 					break;
 				case EV_SEND2ACTINT:
-					aci_SendEvent(cm->value + ACI_MAX_EVENT);
+					// The shop consumes this command on its next logic tick.
+					aScrDisp->send_event(
+						cm->value + ACI_MAX_EVENT, 0, nullptr, {p->mouseX, p->mouseY}
+					);
 					break;
 				case EV_SEND2ML_DISP:
 					aciML_SendEvent(cm->value);
@@ -3271,7 +3276,12 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					aciML_SendEvent(cm->value, cm->data0, cm->data1);
 					break;
 				case EV_SEND_DATA2ACTINT:
-					aci_SendEvent((cm->value & 0xFFFF) + ACI_MAX_EVENT, (cm->value >> 16) & 0xFFFF);
+					aScrDisp->send_event(
+						(cm->value & 0xFFFF) + ACI_MAX_EVENT,
+						(cm->value >> 16) & 0xFFFF,
+						nullptr,
+						{p->mouseX, p->mouseY}
+					);
 					break;
 				case EV_SET_LINE_ID:
 					iEvLineID = cm->value;
