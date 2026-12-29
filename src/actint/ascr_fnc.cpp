@@ -396,7 +396,7 @@ void aciShopMenuUp(void);
 void aciShopMenuDown(void);
 void aciBuildShopList(void);
 void aciInitShopList(void);
-void aciChooseShopItem(void);
+void aciChooseShopItem(int x, int y);
 void aciSetShopItem(int id);
 
 void aciNextPhrase(void);
@@ -521,9 +521,6 @@ int aciCurCredits02 = 0;
 int aciRacingFlag = 0;
 char *aciCurRaceType = NULL;
 char *aciCurRaceInfo = NULL;
-
-int aciMouseFlagL = 0;
-int aciMouseFlagR = 0;
 
 int aInitFlag = 0;
 int actintLowResFlag = 0;
@@ -1215,8 +1212,7 @@ void aMS_init(void) {
 	XGR_MouseSetUnPressHandler(XGM_RIGHT_BUTTON, aMS_RightUnpress);
 
 	XGR_MouseSetMoveHandler(aMS_Movement);
-
-	aciMouseFlagL = aciMouseFlagR = 0;
+	iClearMouseEvents();
 }
 
 void aMS_LeftPress(int fl, int x, int y) {
@@ -1224,12 +1220,7 @@ void aMS_LeftPress(int fl, int x, int y) {
 		return;
 	}
 	aScrDisp->flags |= aMS_LEFT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
-
-	aciMouseFlagL = 1;
-
-	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
+	iLeftMouse.down(x, y);
 }
 
 void aMS_Movement(int fl, int x, int y) {
@@ -1237,17 +1228,11 @@ void aMS_Movement(int fl, int x, int y) {
 		return;
 	}
 	aScrDisp->flags |= aMS_MOVED;
-	iMouseX = x;
-	iMouseY = y;
+	iRecordMouseMovement(fl, x, y);
 }
 
 void aMS_LeftUnpress(int fl, int x, int y) {
-	iMouseX = x;
-	iMouseY = y;
-
-	aciMouseFlagL = 0;
-
-	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
+	iLeftMouse.up(x, y);
 }
 
 void aMS_RightPress(int fl, int x, int y) {
@@ -1255,21 +1240,11 @@ void aMS_RightPress(int fl, int x, int y) {
 		return;
 	}
 	aScrDisp->flags |= aMS_RIGHT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
-
-	aciMouseFlagR = 1;
-
-	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
+	iRightMouse.down(x, y);
 }
 
 void aMS_RightUnpress(int fl, int x, int y) {
-	iMouseX = x;
-	iMouseY = y;
-
-	aciMouseFlagR = 0;
-
-	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
+	iRightMouse.up(x, y);
 }
 
 #define MAP_COLOR 200
@@ -2032,9 +2007,7 @@ static void aciFinishPauseScreen(void) {
 	} else
 		aScrDisp->flags &= ~AS_FULL_REDRAW;
 
-	iScrDisp->flags &= ~MS_LEFT_PRESS;
-	iScrDisp->flags &= ~MS_RIGHT_PRESS;
-	iScrDisp->flags &= ~MS_MOVED;
+	iClearMouseEvents();
 	iHandleExtEvent(iEXT_UPDATE_TUTORIAL_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_VOLUME);
@@ -3714,8 +3687,8 @@ void aciBuildShopList(void) {
 		mn->firstItem = (fncMenuItem *)mn->items->first;
 }
 
-void aciChooseShopItem(void) {
-	int x, y, id;
+void aciChooseShopItem(int x, int y) {
+	int id;
 
 	invItem *p;
 	invMatrix *m;
@@ -3728,9 +3701,6 @@ void aciChooseShopItem(void) {
 		return;
 
 	itm = mn->curItem;
-
-	x = iMouseX;
-	y = iMouseY;
 
 	if (!mn->check_xy(x, y))
 		return;
@@ -5239,6 +5209,8 @@ void acsProcessKeyBuf(void) {
 int acsQuant(void) {
 	int ret, firstQuant = 0;
 	if (!acsAllocFlag) {
+		// Discard input collected before the pause controls were visible.
+		iClearMouseEvents();
 		acsAllocFlag = 1;
 		if (NetworkON)
 			aciKeyboardLocked = 1;
@@ -5265,10 +5237,12 @@ int acsQuant(void) {
 	if (aScrDisp->flags & aMS_MOVED) {
 		acsScrD->KeyTrap(iMOUSE_MOVE_CODE, nullptr);
 		aScrDisp->flags ^= aMS_MOVED;
-		if (aciMouseFlagL) {
+		if (iLeftMouse.dragPending) {
+			iLeftMouse.dragPending = false;
 			acsScrD->KeyTrap(iMOUSE_LEFT_MOVE, nullptr);
 		}
-		if (aciMouseFlagR) {
+		if (iRightMouse.dragPending) {
+			iRightMouse.dragPending = false;
 			acsScrD->KeyTrap(iMOUSE_RIGHT_MOVE, nullptr);
 		}
 	}

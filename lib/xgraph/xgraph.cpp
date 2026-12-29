@@ -86,8 +86,31 @@ int XGR_SysMsgFlag = 0;
 
 bool XGR_FULL_SCREEN = false;
 
-const int XGR_SCALED_RENDER_SOURCE_X = 800;
-const int XGR_SCALED_RENDER_SOURCE_Y = 600;
+XGR_RenderLayout::XGR_RenderLayout(int width, int height, bool scaled) {
+	src = scaled ? SDL_Rect{0, 0, XGR_SCALED_RENDER_SOURCE_X, XGR_SCALED_RENDER_SOURCE_Y}
+				 : SDL_Rect{0, 0, width, height};
+	// Keep the integer width used by the decorative sides, including half-pixel insets.
+	const int render_width = scaled ? height * src.w / src.h : width;
+	dst = {(width - render_width) / 2.0f, 0, float(render_width), float(height)};
+}
+
+SDL_FPoint XGR_RenderLayout::to_render(float x, float y) const {
+	return {dst.x + x * dst.w / src.w, dst.y + y * dst.h / src.h};
+}
+
+SDL_Point XGR_RenderLayout::to_buffer(float x, float y) const {
+	// Undo the actual destination rectangle before rounding. Its two scales
+	// can differ slightly (e.g. 1066 x 800 on the Steam Deck).
+	return clamp(
+		std::lround((x - dst.x) * src.w / dst.w), std::lround((y - dst.y) * src.h / dst.h)
+	);
+}
+
+SDL_Point XGR_RenderLayout::clamp(int x, int y) const {
+	if (src.w <= 0 || src.h <= 0)
+		return {};
+	return {std::clamp(x, 0, src.w - 1), std::clamp(y, 0, src.h - 1)};
+}
 
 void XGR_FinitFnc(void) {
 	XGR_Finit();
@@ -231,7 +254,6 @@ int XGR_Screen::init(int flags_in) {
 	if (XGR_MouseObj.flags & XGM_INIT) {
 		if (XGR_MouseObj.flags & XGM_AUTOCLIP) {
 			XGR_MouseObj.SetClipAuto();
-			// XGR_MouseObj.AdjustPos();
 		}
 		XGR_MouseObj.flags &= ~XGM_PROMPT_ACTIVE;
 	}
@@ -281,6 +303,8 @@ void XGR_Screen::create_surfaces(int width, int height) {
 	// Other initializations
 	ScreenX = xgrScreenSizeX = width;
 	ScreenY = xgrScreenSizeY = height;
+	if (XGR_MouseObj.flags & XGM_INIT)
+		XGR_MouseObj.AdjustPos();
 
 	if (yOffsTable)
 		delete[] yOffsTable;
@@ -361,6 +385,12 @@ void XGR_Screen::set_fullscreen(bool fullscreen) {
 
 void XGR_Screen::set_is_scaled_renderer(bool is_scaled_renderer) {
 	this->is_scaled_renderer = is_scaled_renderer;
+	if (XGR_MouseObj.flags & XGM_INIT)
+		XGR_MouseObj.AdjustPos();
+}
+
+XGR_RenderLayout XGR_Screen::get_render_layout() const {
+	return {XGR_MAXX, XGR_MAXY, is_scaled_renderer};
 }
 
 SDL_Window *XGR_Screen::get_window() const {
@@ -949,19 +979,20 @@ SDL_Surface *XGR_Screen::get_screenshot() {
 	return SDL_RenderReadPixels(sdlRenderer, NULL);
 }
 
-void XGR_Screen::present_text_cursor(float offset, float scale_x, float scale_y) {
+void XGR_Screen::present_text_cursor(const XGR_RenderLayout &layout) {
 	const auto &span = textCursor.span;
 	if (!span.h || !SDL_TextInputActive(sdlWindow))
 		return;
 
 	// The menu can be inset inside the scene, which is itself letterboxed by
 	// SDL. Reproject on presentation so even a stationary cursor follows resizes.
-	const float x = offset + span.x * scale_x;
-	const float caret = x + textCursor.caret * scale_x;
-	const float top = span.y * scale_y, bottom = (span.y + span.h) * scale_y;
+	const auto start = layout.to_render(span.x, span.y);
+	const auto finish = layout.to_render(span.x + span.w, span.y + span.h);
+	const float scale_x = layout.dst.w / layout.src.w;
+	const float caret = start.x + textCursor.caret * scale_x;
 	float wx, wy, end;
-	if (SDL_RenderCoordinatesToWindow(sdlRenderer, caret, top, &wx, &wy) &&
-		SDL_RenderCoordinatesToWindow(sdlRenderer, caret, bottom, &wx, &end)) {
+	if (SDL_RenderCoordinatesToWindow(sdlRenderer, caret, start.y, &wx, &wy) &&
+		SDL_RenderCoordinatesToWindow(sdlRenderer, caret, finish.y, &wx, &end)) {
 		const SDL_Rect area{
 			int(std::lround(wx)), int(std::lround(wy)), 1, std::max(1, int(std::lround(end - wy)))};
 		SDL_Rect old{};
@@ -971,9 +1002,9 @@ void XGR_Screen::present_text_cursor(float offset, float scale_x, float scale_y)
 	if (span.w > 0) {
 		// Decorations are transient: never bake them into a saved background
 		// or into the menu's terrain. Thicken the segment under conversion.
-		const SDL_FRect underline{x, bottom - 1, span.w * scale_x, 1};
+		const SDL_FRect underline{start.x, finish.y - 1, finish.x - start.x, 1};
 		const SDL_FRect segment{
-			caret, bottom - 3, std::max(1.f, textCursor.selection * scale_x), 2};
+			caret, finish.y - 3, std::max(1.f, textCursor.selection * scale_x), 2};
 		SDL_SetRenderDrawColor(sdlRenderer, 255, 235, 165, 255);
 		SDL_RenderFillRect(sdlRenderer, &underline);
 		SDL_RenderFillRect(sdlRenderer, &segment);
@@ -1031,6 +1062,7 @@ void XGR_Screen::flip() {
 			))
 			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
 
+		const auto layout = get_render_layout();
 		if (is_scaled_renderer) {
 			if (!SDL_SetTextureColorMod(
 					HDBackgroundTexture,
@@ -1038,26 +1070,15 @@ void XGR_Screen::flip() {
 					averageColorPalette.g,
 					averageColorPalette.b
 				) ||
-				!SDL_RenderTexture(sdlRenderer, HDBackgroundTexture, NULL, NULL))
+				!SDL_RenderTexture(sdlRenderer, HDBackgroundTexture, NULL, NULL) ||
+				!XGR_RenderSides(sdlRenderer, int(layout.dst.w)))
 				ErrH.Abort(SDL_GetError(), XERR_USER, 0);
-
-			SDL_FRect src_rect{0, 0, XGR_SCALED_RENDER_SOURCE_X, XGR_SCALED_RENDER_SOURCE_Y};
-			int new_width = screen_scale_y * XGR_SCALED_RENDER_SOURCE_X;
-			SDL_FRect dst_rect{
-				static_cast<float>(xgrScreenSizeX - new_width) / 2.0f,
-				0,
-				static_cast<float>(new_width),
-				static_cast<float>(xgrScreenSizeY),
-			};
-			if (!XGR_RenderSides(sdlRenderer, new_width) ||
-				!SDL_RenderTexture(sdlRenderer, sdlTexture, &src_rect, &dst_rect))
-				ErrH.Abort(SDL_GetError(), XERR_USER, 0);
-			present_text_cursor(dst_rect.x, dst_rect.w / src_rect.w, dst_rect.h / src_rect.h);
-		} else {
-			if (!SDL_RenderTexture(sdlRenderer, sdlTexture, NULL, NULL))
-				ErrH.Abort(SDL_GetError(), XERR_USER, 0);
-			present_text_cursor(0, 1, 1);
 		}
+		SDL_FRect src;
+		SDL_RectToFRect(&layout.src, &src);
+		if (!SDL_RenderTexture(sdlRenderer, sdlTexture, &src, &layout.dst))
+			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
+		present_text_cursor(layout);
 
 		if (!SDL_RenderPresent(sdlRenderer))
 			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
@@ -1599,8 +1620,10 @@ XGR_Mouse::XGR_Mouse(void) {
 	AlphaSeqMode = XGM_NONE;
 
 	MovementX = MovementY = 0;
+	MoveH = nullptr;
 
 	SizeX = SizeY = 0;
+	SpotX = SpotY = 0;
 	PosX = PosY = 0;
 	PosZ = LastPosZ = MovementZ = 0;
 
@@ -2117,8 +2140,6 @@ static unsigned short XGR_MouseDefFrameHC[240] = {0x000,
 	0x000};
 
 void XGR_Mouse::Init(int x, int y, int sx, int sy, int num, void *p) {
-	PosX = x - SpotX;
-	PosY = y - SpotX;
 	SizeX = sx;
 	SizeY = sy;
 	PosZ = LastPosZ = MovementZ = 0;
@@ -2165,8 +2186,6 @@ void XGR_Mouse::SetClipAuto(void) {
 }
 
 void XGR_Mouse::SetCursor(int sx, int sy, int num, void *p) {
-	// std::cout<<"XGR_Mouse::SetCursor sx:"<<sx<<" sy:"<<sy<<std::endl;
-	int dx, dy;
 	if (BackBuf) {
 		delete[] BackBuf;
 	}
@@ -2184,15 +2203,9 @@ void XGR_Mouse::SetCursor(int sx, int sy, int num, void *p) {
 	LastSizeX = SizeX;
 	LastSizeY = SizeY;
 
-	dx = (SizeX - sx) / 2;
-	dy = (SizeY - sy) / 2;
-
 	SizeX = sx;
 	SizeY = sy;
 	NumFrames = num;
-
-	// PosX += dx;
-	// PosY += dy;
 
 	if (flags & XGM_AUTOCLIP) {
 		SetClipAuto();
@@ -2201,14 +2214,12 @@ void XGR_Mouse::SetCursor(int sx, int sy, int num, void *p) {
 	CurFrame = 0;
 	SeqMode = XGM_NONE;
 	SetSpot(sx / 2, sy / 2);
-	// AdjustPos();
-	//	SetCursorPos(PosX + OffsX,PosY + OffsY);
 }
 
 void XGR_Mouse::PutFrame(void) {
 	// std::cout<<"PutFrame:"<<CurFrame<<std::endl;
 	int cl, ct, cr, cb;
-	if (PosX + SizeX < XGR_MAXX && PosY + SizeY < XGR_MAXY) {
+	if (PosX >= 0 && PosY >= 0 && PosX + SizeX < XGR_MAXX && PosY + SizeY < XGR_MAXY) {
 		if (flags & XGM_HICOLOR) {
 			if (AlphaData) {
 				XGR_PutSpr16ap(
@@ -2301,127 +2312,59 @@ void XGR_Mouse::PutFrame(void) {
 	}
 }
 
+// The hotspot can reach every pixel, so the sprite can cross any of the
+// four edges. Save and restore only the part PutFrame draws into the buffer.
+static SDL_Rect cursor_background(const XGR_Mouse &mouse) {
+	const SDL_Rect cursor{mouse.PosX, mouse.PosY, mouse.SizeX, mouse.SizeY};
+	const SDL_Rect screen{0, 0, XGR_MAXX, XGR_MAXY};
+	SDL_Rect visible{};
+	if (!SDL_GetRectIntersection(&cursor, &screen, &visible))
+		return {};
+	return visible;
+}
+
 void XGR_Mouse::PutFon(void) {
-	// std::cout<<"XGR_Mouse::PutFon"<<std::endl;
-	int sx, sy;
-	if (PosX + SizeX < XGR_MAXX && PosY + SizeY < XGR_MAXY) {
-		if (flags & XGM_HICOLOR)
-			XGR_PutSpr16(PosX, PosY, SizeX, SizeY, BackBuf, XGR_BLACK_FON | XGR_NOCLIP);
-		else
-			XGR_PutSpr(PosX, PosY, SizeX, SizeY, BackBuf, XGR_BLACK_FON | XGR_NOCLIP);
-	} else {
-		sx = XGR_MAXX - PosX;
-		sy = XGR_MAXY - PosY;
-
-		// std::cout<<"XGR_Mouse::PutFon sx:"<<sx<<" sy:"<<sy<<" SizeX:"<<SizeX<<" SizeY:"<<SizeY<<"
-		// PosY:"<<PosY<<std::endl;
-		if (sx > SizeX)
-			sx = SizeX;
-		if (sy > SizeY)
-			sy = SizeY;
-
-		if (flags & XGM_HICOLOR)
-			XGR_PutSpr16(PosX, PosY, sx, sy, BackBuf, XGR_BLACK_FON | XGR_NOCLIP);
-		else
-			XGR_PutSpr(PosX, PosY, sx, sy, BackBuf, XGR_BLACK_FON | XGR_NOCLIP);
-	}
+	const auto r = cursor_background(*this);
+	if (flags & XGM_HICOLOR)
+		XGR_PutSpr16(r.x, r.y, r.w, r.h, BackBuf, XGR_BLACK_FON | XGR_NOCLIP);
+	else
+		XGR_PutSpr(r.x, r.y, r.w, r.h, BackBuf, XGR_BLACK_FON | XGR_NOCLIP);
 }
 
 void XGR_Mouse::GetFon(void) {
-	// std::cout<<"XGR_Mouse::GetFon"<<std::endl;
-	int sx, sy;
-	if (PosX + SizeX < XGR_MAXX && PosY + SizeY < XGR_MAXY) {
-		if (flags & XGM_HICOLOR)
-			XGR_GetSpr16(PosX, PosY, SizeX, SizeY, BackBuf);
-		else
-			XGR_GetSpr(PosX, PosY, SizeX, SizeY, BackBuf);
-	} else {
-		sx = XGR_MAXX - PosX;
-		sy = XGR_MAXY - PosY;
-
-		if (sx > SizeX)
-			sx = SizeX;
-		if (sy > SizeY)
-			sy = SizeY;
-
-		if (flags & XGM_HICOLOR)
-			XGR_GetSpr16(PosX, PosY, sx, sy, BackBuf);
-		else
-			XGR_GetSpr(PosX, PosY, sx, sy, BackBuf);
-	}
+	const auto r = cursor_background(*this);
+	if (flags & XGM_HICOLOR)
+		XGR_GetSpr16(r.x, r.y, r.w, r.h, BackBuf);
+	else
+		XGR_GetSpr(r.x, r.y, r.w, r.h, BackBuf);
 }
 
 void XGR_Mouse::InitPos(int x, int y) {
-	// std::cout<<"XGR_Mouse::InitPos x:"<<x<<" y:"<<y<<std::endl;
 	LastPosX = PosX;
 	LastPosY = PosY;
 
 	LastSizeX = SizeX;
 	LastSizeY = SizeY;
 
-	PosX = x - SpotX;
-	PosY = y - SpotY;
-
-	AdjustPos();
+	const auto spot = XGR_Obj.get_render_layout().clamp(x, y);
+	PosX = spot.x - SpotX;
+	PosY = spot.y - SpotY;
 }
 
 void XGR_Mouse::AdjustPos(void) {
-	/*if(PosX < ClipCoords[XGR_LEFT]) PosX = ClipCoords[XGR_LEFT];
-	if(PosX >= ClipCoords[XGR_RIGHT]) PosX = ClipCoords[XGR_RIGHT] - 1;
-
-	if(PosY < ClipCoords[XGR_TOP]) PosY = ClipCoords[XGR_TOP];
-	if(PosY >= ClipCoords[XGR_BOTTOM]) PosY = ClipCoords[XGR_BOTTOM] - 1;*/
-
-	if (PosX < 0)
-		PosX = 0;
-	if (PosX >= XGR_MAXX + SizeX)
-		PosX = XGR_MAXX + SizeX - 1;
-
-	if (PosY < 0)
-		PosY = 0;
-	if (PosY >= XGR_MAXY + SizeY)
-		PosY = XGR_MAXY + SizeY - 1;
+	InitPos(PosX + SpotX, PosY + SpotY);
 }
 
 void XGR_Mouse::SetPos(int x, int y) {
-	// std::cout<<"XGR_Mouse::SetPos sx:"<<x<<" sy:"<<y<<std::endl;
-	//	static POINT pt;
+	InitPos(x, y);
+}
 
-	LastPosX = PosX;
-	LastPosY = PosY;
-
-	LastSizeX = SizeX;
-	LastSizeY = SizeY;
-
-	PosX = x - SpotX;
-	PosY = y - SpotY;
-
-	AdjustPos();
-
-	//	pt.x = PosX;
-	//	pt.y = PosY;
-
-	//	ClientToScreen((HWND)XGR_hWnd,&pt);
-	/*
-		int ret = ClientToScreen((HWND)XGR_hWnd,&pt);
-		int id;
-		if(!ret){
-			id = GetLastError();
-
-			char msg[256];
-			memset(msg,0,256);
-			ret = FormatMessage(
-				FORMAT_MESSAGE_FROM_SYSTEM,
-				NULL,
-				id,
-				MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
-				msg,
-				256,
-				NULL
-			);
-		}
-	*/
-	//	SetCursorPos(pt.x,pt.y);
+void XGR_Mouse::MoveTo(int x, int y, int moveFlags) {
+	InitPos(x, y);
+	MovementX = PosX - LastPosX;
+	MovementY = PosY - LastPosY;
+	if (MovementX || MovementY)
+		Move(moveFlags, PosX, PosY);
 }
 
 void XGR_Mouse::Redraw(void) {
@@ -2695,8 +2638,6 @@ XGR_MousePromptData *XGR_MousePromptScreen::check_xy(int x, int y) {
 
 void XGR_Mouse::InitPrompt(void) {
 	int x, y, x0, y0, sx, sy;
-	int prompt_sx = XGR_MAXX;
-	int prompt_sy = XGR_MAXY;
 	XGR_MousePromptData *p;
 
 	flags &= ~XGM_PROMPT_ACTIVE;
@@ -2704,13 +2645,6 @@ void XGR_Mouse::InitPrompt(void) {
 		return;
 	promptData->curText.clear();
 	promptData->curTextCallbacks = nullptr;
-
-	if (XGR_Obj.get_is_scaled_renderer()) {
-		if (prompt_sx > XGR_SCALED_RENDER_SOURCE_X)
-			prompt_sx = XGR_SCALED_RENDER_SOURCE_X;
-		if (prompt_sy > XGR_SCALED_RENDER_SOURCE_Y)
-			prompt_sy = XGR_SCALED_RENDER_SOURCE_Y;
-	}
 
 	x = PosX + SpotX + PromptDeltaX;
 	y = PosY + SpotY + PromptDeltaY;
@@ -2725,7 +2659,8 @@ void XGR_Mouse::InitPrompt(void) {
 	x0 = PosX + sx;
 	y0 = PosY + sy;
 
-	if ((x0 + sx + p->textSizeX) < prompt_sx) {
+	const auto bounds = XGR_Obj.get_render_layout().src;
+	if ((x0 + sx + p->textSizeX) < std::min(bounds.w, XGR_MAXX)) {
 		PromptX = x0 + sx;
 	} else {
 		if ((x0 - sx - p->textSizeX) >= 0) {
@@ -2733,7 +2668,7 @@ void XGR_Mouse::InitPrompt(void) {
 		} else
 			return;
 	}
-	if ((y0 + sy + p->textSizeY) < prompt_sy) {
+	if ((y0 + sy + p->textSizeY) < std::min(bounds.h, XGR_MAXY)) {
 		PromptY = y0 + sy;
 	} else {
 		if ((y0 - sy - p->textSizeY) >= 0) {
@@ -2850,57 +2785,48 @@ void XGR_SetTextYFnc(XGR_TextHeightHandler p) {
 }*/
 
 void XGR_MouseFnc(SDL_Event *p) {
-	int x, y, x1, y1;
-	// ErrH.Log("Mouse Event\n");
-
-	// Mouse motion
-	if (p->type == SDL_EVENT_MOUSE_MOTION) {
-		if (p->motion.which == SDL_TOUCH_MOUSEID) {
-			return;
-		}
-		if (!SDL_ConvertEventToRenderCoordinates(XGR_Obj.get_renderer(), p))
-			return;
-		// std::cout<<"x:"<<p->motion.x<<" y:"<<p->motion.y<<std::endl;
-		x = std::lround(p->motion.x);
-		y = std::lround(p->motion.y);
-
-		x1 = XGR_MouseObj.PosX;
-		y1 = XGR_MouseObj.PosY;
-
-		XGR_MouseObj.InitPos(x, y);
-
-		XGR_MouseObj.MovementX = x - x1;
-		XGR_MouseObj.MovementY = y - y1;
-
-		// TODO(amdmi3): first arg is button state, not used actually
-		XGR_MouseObj.Move(0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
-		// if(XGR_MouseVisible())
-		//	XGR_MouseRedraw();
-		return;
-	} else if (p->type == SDL_EVENT_MOUSE_WHEEL) {
+	if (p->type == SDL_EVENT_MOUSE_WHEEL) {
 		XGR_MouseObj.LastPosZ = XGR_MouseObj.PosZ;
 		// TODO (amdmi3): mouse wheel may be reversed; change 1 <-> -1 if so
 		XGR_MouseObj.PosZ += XGR_MouseObj.MovementZ = (p->wheel.y > 0) ? 1 : -1;
-	} else if (p->type == SDL_EVENT_MOUSE_BUTTON_DOWN || p->type == SDL_EVENT_MOUSE_BUTTON_UP) {
-		int flag = 0;
-		switch (p->button.button) {
-		case SDL_BUTTON_LEFT:
-			flag = XGM_LEFT_BUTTON;
-			break;
-		case SDL_BUTTON_MIDDLE:
-			flag = XGM_MIDDLE_BUTTON;
-			break;
-		case SDL_BUTTON_RIGHT:
-			flag = XGM_RIGHT_BUTTON;
-			break;
-		}
-
-		// TODO(amdmi3): secound arg is button state; needed?
-		if (p->type == SDL_EVENT_MOUSE_BUTTON_UP)
-			XGR_MouseUnPress(flag, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
-		else
-			XGR_MousePress(flag, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+		return;
 	}
+
+	const bool motion = p->type == SDL_EVENT_MOUSE_MOTION;
+	if (!motion && p->type != SDL_EVENT_MOUSE_BUTTON_DOWN && p->type != SDL_EVENT_MOUSE_BUTTON_UP)
+		return;
+
+	// SDL synthesizes mouse events for touch. A tap need not be preceded by
+	// motion, so update the hotspot from the button event itself before dispatch.
+	SDL_Event event = *p;
+	if (!SDL_ConvertEventToRenderCoordinates(XGR_Obj.get_renderer(), &event))
+		return;
+	const auto layout = XGR_Obj.get_render_layout();
+	const auto point = motion ? layout.to_buffer(event.motion.x, event.motion.y)
+							  : layout.to_buffer(event.button.x, event.button.y);
+	XGR_MouseObj.MoveTo(point.x, point.y, motion ? 0 : XGM_BUTTON_POSITION);
+	if (motion)
+		return;
+
+	int flag;
+	switch (p->button.button) {
+	case SDL_BUTTON_LEFT:
+		flag = XGM_LEFT_BUTTON;
+		break;
+	case SDL_BUTTON_MIDDLE:
+		flag = XGM_MIDDLE_BUTTON;
+		break;
+	case SDL_BUTTON_RIGHT:
+		flag = XGM_RIGHT_BUTTON;
+		break;
+	default:
+		return;
+	}
+
+	if (p->type == SDL_EVENT_MOUSE_BUTTON_UP)
+		XGR_MouseUnPress(flag, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	else
+		XGR_MousePress(flag, 0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 }
 
 void XGR_Flip() {

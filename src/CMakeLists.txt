@@ -276,6 +276,7 @@ if (NOT ANDROID)
 			ADD_VANGERS_RUNTIME_TEST(acs_${mode}_test ${mode} ../tests/acs_runtime_test.cpp)
 		ENDFOREACH()
 		ADD_VANGERS_RUNTIME_TEST(compass_runtime_test binary ../tests/compass_runtime_test.cpp)
+		ADD_VANGERS_RUNTIME_TEST(renderer_pointer_test binary ../tests/renderer_pointer_test.cpp)
 
 		# Both Diagen tests use binary UI scripts. DIAGEN_TEST selects the dialogue parser.
 		ADD_VANGERS_RUNTIME_TEST(diagen_runtime_test binary ../tests/diagen_runtime_test.cpp)

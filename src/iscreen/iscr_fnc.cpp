@@ -330,8 +330,8 @@ const char *CurServerName = "Server";
 
 int iMouseX = 0;
 int iMouseY = 0;
-int iMousePrevX = 0;
-int iMousePrevY = 0;
+
+iMouseButtonState iLeftMouse, iRightMouse;
 
 int iForcedExitFlag = 0;
 int iTheEND = 0;
@@ -383,9 +383,6 @@ int iMainMenuShotCount = 0;
 
 int iAbortGameFlag = 0;
 int iAbortGameMode = 1;
-
-int iMouseLPressFlag = 0;
-int iMouseRPressFlag = 0;
 
 int iSlotNumber = 0;
 int iCDTrackLog = 0;
@@ -480,8 +477,9 @@ void iInit(void) {
 static void set_mouse_impl(bool preserve_state) {
 	const bool was_init = preserve_state && (XGR_MouseObj.flags & XGM_INIT) != 0;
 	const bool was_visible = (XGR_MouseObj.flags & XGM_VISIBLE) != 0;
-	int x = XGR_MAXX / 2;
-	int y = XGR_MAXY / 2;
+	const auto bounds = XGR_Obj.get_render_layout().src;
+	int x = bounds.w / 2;
+	int y = bounds.h / 2;
 	if (was_init) {
 		x = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
 		y = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
@@ -498,8 +496,7 @@ static void set_mouse_impl(bool preserve_state) {
 
 	iMouseX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
 	iMouseY = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
-	iMouseLPressFlag = 0;
-	iMouseRPressFlag = 0;
+	iClearMouseEvents();
 }
 
 void set_mouse(void) {
@@ -853,20 +850,20 @@ int iQuantSecond(void) {
 				iScrDisp->flags &= ~MS_LEFT_PRESS;
 				iKeyTrap(iMOUSE_LEFT_PRESS_CODE);
 				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
+					iChatMouseQuant(iLeftMouse.press.x, iLeftMouse.press.y, 1);
 			}
 			if (iScrDisp->flags & MS_RIGHT_PRESS) {
 				iScrDisp->flags &= ~MS_RIGHT_PRESS;
 				iKeyTrap(iMOUSE_RIGHT_PRESS_CODE);
 				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
+					iChatMouseQuant(iRightMouse.press.x, iRightMouse.press.y, 1);
 			}
 			if (iScrDisp->flags & MS_MOVED) {
 				iScrDisp->flags &= ~MS_MOVED;
 				iKeyTrap(iMOUSE_MOVE_CODE);
-				if (iMouseLPressFlag)
+				if (iLeftMouse.dragPending)
 					iKeyTrap(iMOUSE_LEFT_MOVE);
-				if (iMouseRPressFlag)
+				if (iRightMouse.dragPending)
 					iKeyTrap(iMOUSE_RIGHT_MOVE);
 			}
 
@@ -935,6 +932,7 @@ int iQuantSecond(void) {
 }
 
 void iFinitQuant(void) {
+	iClearMouseEvents();
 	if (actIntLog) {
 		aciHideLocation();
 	} else {
@@ -1018,56 +1016,97 @@ void MS_init(void) {
 	XGR_MouseSetMoveHandler(iMS_Movement);
 }
 
-void iMS_LeftPress(int fl, int x, int y) {
-	iScrDisp->flags |= MS_LEFT_PRESS;
+void iClearMouseEvents() {
+	if (iScrDisp)
+		iScrDisp->flags &= ~(MS_LEFT_PRESS | MS_RIGHT_PRESS | MS_MOVED);
+	if (aScrDisp)
+		aScrDisp->flags &= ~aMS_PRESS;
+	iLeftMouse = iRightMouse = {};
+	aciML_ToolzerON = 0;
+}
+
+void iMouseButtonState::down(int x, int y) {
 	iMouseX = x;
 	iMouseY = y;
-
-	iMouseLPressFlag = 1;
-	aciML_ToolzerON = 1;
-
-	if (actIntLog)
-		aMS_LeftPress(0, x, y);
-
+	press = drag = {x, y};
+	held = true;
+	dragPending = false;
+	sliderEvent = nullptr;
 	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
 }
 
-void iMS_LeftUnpress(int fl, int x, int y) {
+void iMouseButtonState::up(int x, int y) {
 	iMouseX = x;
 	iMouseY = y;
-
-	aciML_ToolzerON = 0;
-	iMouseLPressFlag = 0;
-
-	if (actIntLog)
-		aMS_LeftUnpress(0, x, y);
-
+	held = false;
 	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
+}
+
+void iRecordMouseMovement(int flags, int x, int y) {
+	iMouseX = x;
+	iMouseY = y;
+	if (flags & XGM_BUTTON_POSITION)
+		return;
+	for (auto *button : {&iLeftMouse, &iRightMouse}) {
+		if (button->held) {
+			if (!button->dragPending)
+				button->dragFrom = button->drag;
+			button->drag = {x, y};
+			button->dragPending = true;
+		}
+	}
+}
+
+SDL_Point iMousePositionFor(int code) {
+	if (code == iMOUSE_LEFT_PRESS_CODE)
+		return iLeftMouse.press;
+	if (code == iMOUSE_RIGHT_PRESS_CODE)
+		return iRightMouse.press;
+	if (code == iMOUSE_LEFT_MOVE)
+		return iLeftMouse.drag;
+	if (code == iMOUSE_RIGHT_MOVE)
+		return iRightMouse.drag;
+	return {iMouseX, iMouseY};
+}
+
+SDL_Point iSliderPositionFor(int code) {
+	if (code == iMOUSE_LEFT_PRESS_CODE)
+		return iLeftMouse.drag;
+	if (code == iMOUSE_RIGHT_PRESS_CODE)
+		return iRightMouse.drag;
+	return iMousePositionFor(code);
+}
+
+void iMS_LeftPress(int fl, int x, int y) {
+	iScrDisp->flags |= MS_LEFT_PRESS;
+	aciML_ToolzerON = 1;
+	if (actIntLog)
+		aMS_LeftPress(fl, x, y);
+	else
+		iLeftMouse.down(x, y);
+}
+
+void iMS_LeftUnpress(int fl, int x, int y) {
+	aciML_ToolzerON = 0;
+	if (actIntLog)
+		aMS_LeftUnpress(fl, x, y);
+	else
+		iLeftMouse.up(x, y);
 }
 
 void iMS_RightPress(int fl, int x, int y) {
 	iScrDisp->flags |= MS_RIGHT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
-
-	iMouseRPressFlag = 1;
-
 	if (actIntLog)
-		aMS_RightPress(0, x, y);
-
-	XGR_MouseSetSeq(0, 1, XGM_PLAY_ONCE, 1);
+		aMS_RightPress(fl, x, y);
+	else
+		iRightMouse.down(x, y);
 }
 
 void iMS_RightUnpress(int fl, int x, int y) {
-	iMouseX = x;
-	iMouseY = y;
-
-	iMouseRPressFlag = 0;
-
 	if (actIntLog)
-		aMS_RightUnpress(0, x, y);
-
-	XGR_MouseSetSeq(XGR_MouseCurFrame, XGR_MouseNumFrames - 1, XGM_PLAY_ONCE, 1);
+		aMS_RightUnpress(fl, x, y);
+	else
+		iRightMouse.up(x, y);
 }
 
 void InitScreenFonts(void) {
@@ -2054,14 +2093,10 @@ void iLoadData(void) {
 void iMS_Movement(int v, int x, int y) {
 	iScrDisp->flags |= MS_MOVED;
 
-	iMousePrevX = iMouseX;
-	iMousePrevY = iMouseY;
-
-	iMouseX = x;
-	iMouseY = y;
-
 	if (actIntLog)
 		aMS_Movement(v, x, y);
+	else
+		iRecordMouseMovement(v, x, y);
 }
 
 void iKeyTrap(int k) {
@@ -2183,6 +2218,7 @@ void i_mem_putspr(int x, int y, int sx, int sy, unsigned char *ptr) {
 }
 
 void iKeyClear(void) {
+	iClearMouseEvents();
 	KeyBuf->clear();
 }
 

@@ -1,7 +1,12 @@
 #include "global.h"
 
+#include "actint/a_consts.h"
+#include "actint/aci_evnt.h"
+#include "actint/aci_scr.h"
+#include "actint/acsconst.h"
 #include "actint/actint.h"
 #include "iscreen/controls.h"
+#include "iscreen/ext_evnt.h"
 #include "iscreen/hfont.h"
 #include "iscreen/i_mem.h"
 #include "iscreen/ikeys.h"
@@ -14,6 +19,7 @@
 #include "localization/description.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
+#include "sound/hmusic.h"
 #include "xgamepad.h"
 
 #include "render_fixture.h"
@@ -29,6 +35,12 @@
 using test::check;
 
 extern iScreenDispatcher *iScrDisp;
+extern actIntDispatcher *aScrDisp;
+extern iListElement *iShopItem;
+extern int iEvLineID, iAbortGameFlag, acsScreenID;
+int acsQuant();
+int xtDispatchMessage(SDL_Event *);
+void MS_init();
 extern iListElement **ObjTable;
 extern char *BackupStr;
 extern iScreenOption **iScrOpt;
@@ -37,6 +49,11 @@ extern int iScreenLastInput;
 extern int iChatON;
 extern int iScreenChat;
 extern int actIntLog;
+void xtSysFinit();
+void iMS_LeftPress(int, int, int);
+void iMS_LeftUnpress(int, int, int);
+void iMS_RightPress(int, int, int);
+void iMS_RightUnpress(int, int, int);
 int iGamepadButtonEventCode(const SDL_Event &event);
 extern int iNumFonts;
 extern HFont **HFntTable;
@@ -395,6 +412,432 @@ void flow(bool ttf) {
 	aScrFonts32 = nullptr;
 }
 
+void pending_menu_clicks() {
+	iScreen screen;
+	screen.curObj = nullptr;
+	iScrDisp->curScr = &screen;
+	auto *local = new iScreenObject;
+	local->PosX = 590;
+	local->PosY = 440;
+	local->SizeX = local->SizeY = 20;
+	auto *left = new iScreenEvent;
+	left->add_scancode(LEFT_MOUSE);
+	local->add_event(left);
+	screen.objList->connect(local);
+
+	iScreenObject global;
+	global.PosX = 390;
+	global.PosY = 290;
+	global.SizeX = global.SizeY = 20;
+	auto *right = new iScreenEvent;
+	right->add_scancode(RIGHT_MOUSE);
+	global.add_event(right);
+	iScrDisp->ObjHeap->connect(&global);
+
+	// Both buttons can have a pending press by the time the menu runs.
+	iMS_LeftPress(0, 600, 450);
+	iMS_LeftUnpress(0, 200, 150);
+	iMS_RightPress(0, 400, 300);
+	iMS_RightUnpress(0, 200, 150);
+	check(
+		(iScrDisp->flags & MS_LEFT_PRESS) && (iScrDisp->flags & MS_RIGHT_PRESS),
+		"Release cleared a pending menu press"
+	);
+	iScrDisp->key_trap(LEFT_MOUSE);
+	check(iScrDisp->ActiveEv == left, "Menu lost the pending left press");
+	iScrDisp->ActiveEv = nullptr;
+	iScrDisp->key_trap(RIGHT_MOUSE);
+	check(iScrDisp->ActiveEv == right, "Global menu object lost the pending right press");
+	iScrDisp->ActiveEv = nullptr;
+	iScrDisp->ObjHeap->dconnect(&global);
+	iScrDisp->curScr = nullptr;
+}
+
+void pointer(SDL_EventType type, int x, int y, Uint8 button = SDL_BUTTON_LEFT) {
+	SDL_Event event{};
+	event.type = type;
+	const auto window = SDL_GetWindowID(XGR_Obj.get_window());
+	if (type == SDL_EVENT_MOUSE_MOTION) {
+		event.motion.windowID = window;
+		event.motion.x = x;
+		event.motion.y = y;
+	} else {
+		event.button.windowID = window;
+		event.button.button = button;
+		event.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+		event.button.x = x;
+		event.button.y = y;
+	}
+	xtDispatchMessage(&event);
+	check(
+		XGR_MouseObj.PosX + XGR_MouseObj.SpotX == x && XGR_MouseObj.PosY + XGR_MouseObj.SpotY == y,
+		"Mouse event missed fixture coordinates"
+	);
+}
+
+void shop_click() {
+	aScrDisp->flags |= AS_ISCREEN_INV_MODE;
+	aciLocationInfo location;
+	location.objList[ACI_MECHOS_AVI_ID] = nullptr;
+	aScrDisp->curLocData = &location;
+	XGR_MouseSetPromptData(iScrDisp->curScr->promptData);
+	iEvLineID = ITEMS_LIST_MODE;
+	auto *menu = new fncMenu;
+	aScrDisp->add_imenu(menu);
+	menu->type = SHOP_ITEMS_MENU_ID;
+	menu->PosX = menu->PosY = 100;
+	menu->SizeX = menu->SizeY = 40;
+	menu->VItems = 2;
+	const auto add_row = [&](int id) {
+		auto *item = new invItem;
+		item->ID = id;
+		aScrDisp->add_iitem(item);
+		auto *row = new fncMenuItem;
+		row->fnc_code = id;
+		row->SizeY = 20;
+		row->space = 0;
+		menu->add_item(row);
+	};
+	add_row(1);
+	add_row(2);
+	menu->firstItem = static_cast<fncMenuItem *>(menu->items->first);
+	menu->flags |= FM_ACTIVE;
+	menu->curItem = static_cast<fncMenuItem *>(menu->items->last);
+	menu->curFunction = 2;
+	iShopItem = aScrDisp->get_iitem(2);
+	auto *choose = new iScreenEvent;
+	choose->add_scancode(LEFT_MOUSE);
+	iScreenEventCommand command;
+	command.EvType = EV_SEND2ACTINT;
+	command.value = EV_CHOOSE_SHOP_ITEM - ACI_MAX_EVENT;
+	choose->add_command(&command);
+	iScrDisp->curScr->add_event(choose);
+
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 110, 110);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, 130);
+	iScrDisp->key_trap(LEFT_MOUSE);
+	aScrDisp->iKeyQuant();
+	iScrDisp->EventQuant();
+	check(aScrDisp->events->size == 1, "Shop click was not queued");
+	// The following input pump must not change the already queued command.
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 110, 130);
+	aScrDisp->EventQuant();
+	check(
+		iShopItem == aScrDisp->get_iitem(1) && !(menu->flags & FM_ACTIVE),
+		"Shop selected the release row instead of the pressed row"
+	);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, 130);
+	for (int id = 3; id <= 7; ++id)
+		add_row(id);
+	menu->VItems = 5;
+	menu->SizeY = 140;
+	menu->down_obj->SizeY = 10;
+	// Hover can run both before the script queues the arrow and on the
+	// following tick, before the shop consumes the queued command.
+	for (bool queued : {false, true}) {
+		menu->flags |= FM_ACTIVE;
+		menu->curItem = menu->firstItem = menu->get_fnc_item(1);
+		menu->curFunction = 1;
+		iShopItem = aScrDisp->get_iitem(1);
+		menu->init_redraw();
+		const int down = menu->PosY + menu->down_obj->PosY + 5;
+		const int fifth = menu->PosY + menu->get_fnc_item(5)->PosY + 5;
+		pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 110, down);
+		if (!queued)
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, fifth);
+		iScrDisp->key_trap(LEFT_MOUSE);
+		aScrDisp->iKeyQuant();
+		iScrDisp->EventQuant();
+		check(aScrDisp->events->size == 1, "Shop arrow was not queued");
+		if (queued)
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, fifth);
+		aScrDisp->iKeyQuant();
+		aScrDisp->EventQuant();
+		check(
+			menu->curFunction == 2 && iShopItem == aScrDisp->get_iitem(2) &&
+				(menu->flags & FM_ACTIVE),
+			"Shop Down stepped from the release row instead of the selected row"
+		);
+	}
+	pointer(SDL_EVENT_MOUSE_MOTION, 110, menu->PosY + menu->get_fnc_item(3)->PosY + 5);
+	aScrDisp->iKeyQuant();
+	check(menu->curFunction == 3, "Shop hover did not resume after the arrow");
+	choose->CommSeq->dconnect(&command);
+	CurEvComm = nullptr;
+	iShopItem = nullptr;
+}
+
+void quest_drag() {
+	iBitmapElement panel;
+	panel.SizeX = 200;
+	auto *quest = aScrDisp->qMenu = new fncMenuSet;
+	quest->data = &panel;
+	quest->redraw_data = new iBitmapElement;
+	quest->redraw_data->SizeX = 500;
+	quest->ScreenX = 200;
+	quest->ScreenY = 90;
+	quest->ScreenSizeX = panel.SizeX;
+	quest->ScreenSizeY = 20;
+	quest->PosX = -100;
+	quest->flags |= FMC_DATA_INIT;
+	pointer(SDL_EVENT_MOUSE_MOTION, 300, 100);
+	aScrDisp->iKeyQuant();
+	quest->flags &= ~FMC_REDRAW;
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 320, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -100, "Button-only repositioning scrolled the quest panel");
+	check((quest->flags & FMC_REDRAW) == 0, "Button-only repositioning invalidated quest redraw");
+	pointer(SDL_EVENT_MOUSE_MOTION, 322, 100);
+	pointer(SDL_EVENT_MOUSE_MOTION, 325, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -80, "Quest drag lost held movement");
+	check((quest->flags & FMC_REDRAW) != 0, "Quest drag did not invalidate redraw");
+	quest->flags &= ~FMC_REDRAW;
+	pointer(SDL_EVENT_MOUSE_MOTION, 330, 100);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 370, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -60, "Quest drag included the release position or missed held motion");
+	check((quest->flags & FMC_REDRAW) != 0, "Final quest drag before release did not repaint");
+	quest->flags &= ~FMC_REDRAW;
+	pointer(SDL_EVENT_MOUSE_MOTION, 300, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -60, "Quest drag replayed after release");
+	check((quest->flags & FMC_REDRAW) == 0, "Post-release motion invalidated quest redraw");
+}
+
+// Both scripts start the music setter at time 1. Check the real music
+// volume, not just the scroller value, throughout a drag longer than either script.
+template<typename Quant>
+void sustained_music_drag(iScrollerElement &volume, int setterTick, Quant quant) {
+	iScreenOption current(iSCROLLER, iOPTION_VALUE_CUR, nullptr, "volume");
+	iScreenOption maximum(iSCROLLER, iOPTION_VALUE_MAX, nullptr, "volume");
+	current.objPtr = maximum.objPtr = &volume;
+	std::array<iScreenOption *, iMAX_OPTION_ID> options{};
+	options[iMUSIC_VOLUME_CUR] = &current;
+	options[iMUSIC_VOLUME_MAX] = &maximum;
+	iScrOpt = options.data();
+	xsSetVolumeMusic(0);
+	for (int tick = 1; tick <= 8; ++tick) {
+		const int x = 100 + tick * 10;
+		pointer(tick == 1 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_MOTION, x, 100);
+		if (tick == 8)
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100);
+		quant(tick);
+		if (tick < setterTick)
+			check(xsGetVolumeMusic() == 0, "Volume setter ran before its scripted start");
+		else
+			check(
+				xsGetVolumeMusic() == tick * 10 * 256 / 100, "Delayed setter starved during drag"
+			);
+	}
+	iScrOpt = nullptr;
+	delete current.pLinks;
+	delete maximum.pLinks;
+}
+
+void menu_slider() {
+	actIntLog = 0;
+	auto *object = new iScreenObject;
+	object->PosX = 100;
+	object->PosY = 90;
+	object->SizeX = 100;
+	object->SizeY = 20;
+	object->flags |= OBJ_REDRAW;
+	iScrDisp->curScr->objList->connect(object);
+	iScrollerElement slider;
+	slider.dir = I_RIGHT;
+	slider.bSizeX = 1;
+	slider.space = 0;
+	slider.SizeX = slider.maxValue = 100;
+	slider.SizeY = 20;
+	slider.owner = object;
+	auto *event = new iScreenEvent;
+	event->add_scancode(LEFT_MOUSE);
+	event->add_scancode(RIGHT_MOUSE);
+	object->add_event(event);
+	iScreenEventCommand change;
+	change.EvType = EV_CHANGE_SCROLLER;
+	change.obj = &slider;
+	event->add_command(&change);
+	auto run = [&](int code, int expected) {
+		iScrDisp->key_trap(code);
+		check(iScrDisp->ActiveEv == event, "Menu slider missed activation");
+		iScrDisp->ProcessEvent(event);
+		check(slider.Value == expected, "Menu slider used the wrong position");
+	};
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 120, 100);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100);
+	run(LEFT_MOUSE, 20);
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 130, 100, SDL_BUTTON_RIGHT);
+	pointer(SDL_EVENT_MOUSE_MOTION, 180, 100);
+	run(RIGHT_MOUSE, 80);
+	pointer(SDL_EVENT_MOUSE_MOTION, 145, 100);
+	iScrDisp->EventQuant();
+	check(slider.Value == 45, "Menu slider stopped following the held button");
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100, SDL_BUTTON_RIGHT);
+	iScrDisp->EventQuant();
+	check(slider.Value == 45, "Menu slider jumped on release");
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 120, 100);
+	pointer(SDL_EVENT_MOUSE_MOTION, 160, 100);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 190, 100);
+	run(LEFT_MOUSE, 60);
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 120, 100);
+	run(LEFT_MOUSE, 20);
+	iScrDisp->curScr->prepare();
+	pointer(SDL_EVENT_MOUSE_MOTION, 140, 100);
+	iScrDisp->EventQuant();
+	check(slider.Value == 20, "Menu transition retained a slider drag");
+	event->time = 6;
+	change.time = 5;
+	iScreenEventCommand set;
+	set.EvType = EV_EXT_EVENT;
+	set.value = iEXT_UPDATE_MUSIC_VOLUME;
+	set.start_time = 1;
+	event->add_command(&set);
+	sustained_music_drag(slider, 2, [&](int tick) {
+		if (tick == 1)
+			iScrDisp->key_trap(LEFT_MOUSE);
+		iScrDisp->EventQuant();
+		check(slider.Value == tick * 10, "Menu slider stopped following a sustained drag");
+	});
+	iScrDisp->EventQuant();
+	check(!iScrDisp->ActiveEv, "Menu slider kept the script running after release");
+	event->CommSeq->dconnect(&set);
+	event->CommSeq->dconnect(&change);
+	CurEvComm = nullptr;
+}
+
+void pause_clicks(bool volume) {
+	for (int i = 0; i < 2; ++i) {
+		test::write_height_font(
+			"resource/actint/640x480/hfonts/font0" + std::to_string(i) + ".fnc",
+			8,
+			8,
+			[](int, int) { return 1; }
+		);
+	}
+	aciScreenDispatcher pause;
+	acsScrD = &pause;
+	aciScreen screen;
+	screen.ID = acsScreenID = ACS_PAUSE_SCREEN2;
+	pause.AddScreen(&screen);
+	auto *abort = new aciScreenObject;
+	abort->ID = ACS_ABORT_GAME;
+	abort->PosX = 350;
+	abort->PosY = 395;
+	abort->SizeX = 100;
+	abort->SizeY = 20;
+	screen.AddObject(abort);
+	auto *click = new aciScreenEvent;
+	click->AddKey(RIGHT_MOUSE);
+	abort->AddEvent(click);
+	auto *quit = new aciScreenEventCommand;
+	quit->code = ACS_EXT_EVENT;
+	quit->data[0] = ACS_GLOBAL_EXIT;
+	click->AddCommand(quit);
+	auto *slider = new aciScreenScroller;
+	slider->ID = ACS_MUSIC_VOLUME;
+	slider->PosX = 100;
+	slider->PosY = 90;
+	slider->SizeX = slider->MaxValue = 100;
+	slider->SizeY = 20;
+	screen.AddObject(slider);
+	auto *drag = new aciScreenEvent;
+	drag->MaxTimer = 2;
+	for (int code : {LEFT_MOUSE, RIGHT_MOUSE, iMOUSE_LEFT_MOVE, iMOUSE_RIGHT_MOVE})
+		drag->AddKey(code);
+	slider->AddEvent(drag);
+	auto *change = new aciScreenEventCommand;
+	change->code = ACS_CHANGE_SCROLLER;
+	change->data[0] = slider->ID;
+	drag->AddCommand(change);
+
+	check(!acsQuant(), "Pause did not open");
+	if (volume) {
+		pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 120, 100);
+		pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100);
+		check(!acsQuant() && slider->CurValue == 20, "Pause slider followed the release");
+		pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 130, 100, SDL_BUTTON_RIGHT);
+		pointer(SDL_EVENT_MOUSE_MOTION, 180, 100);
+		check(!acsQuant() && slider->CurValue == 80, "Pause slider ignored held movement");
+		pointer(SDL_EVENT_MOUSE_MOTION, 145, 100);
+		check(!acsQuant() && slider->CurValue == 45, "Pause slider stopped following drag");
+		pointer(SDL_EVENT_MOUSE_MOTION, 165, 100);
+		pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100, SDL_BUTTON_RIGHT);
+		check(!acsQuant() && slider->CurValue == 65, "Pause slider lost the final held motion");
+		drag->Stop();
+		auto *set = new aciScreenEventCommand;
+		set->code = ACS_EXT_EVENT;
+		set->data[0] = ACS_SET_MUSIC_VOLUME;
+		set->StartTimer = 1;
+		drag->AddCommand(set);
+		iScrollerElement music;
+		music.maxValue = 100;
+		// ACS waits a tick for the first command to complete before time 1.
+		sustained_music_drag(music, 3, [&](int tick) {
+			check(!acsQuant() && slider->CurValue == tick * 10, "Pause slider stopped moving");
+		});
+		check(!acsQuant() && !(drag->flags & ACS_EVENT_ACTIVE), "Pause drag did not end");
+	}
+	pause.QuantCode = 1;
+	check(acsQuant() && !iAbortGameFlag, "Could not resume escave");
+	if (!volume) {
+		const auto click_abort = [] {
+			pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 400, 405, SDL_BUTTON_RIGHT);
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 200, 150, SDL_BUTTON_RIGHT);
+		};
+		click_abort();
+		aScrDisp->iKeyQuant();
+		check(!(aScrDisp->flags & aMS_PRESS), "Escave retained an unhandled right press");
+		// A second press can also arrive between the last escave tick and pause allocation.
+		click_abort();
+		acsScreenID = ACS_PAUSE_SCREEN2;
+		check(!acsQuant() && !iAbortGameFlag, "Reopening pause replayed Abort Game");
+		click_abort();
+		check(acsQuant() && iAbortGameFlag, "A fresh Abort Game did not execute");
+		check(
+			!(iScrDisp->flags & (MS_LEFT_PRESS | MS_RIGHT_PRESS | MS_MOVED)) &&
+				!(aScrDisp->flags & aMS_PRESS),
+			"Closing pause left pending clicks"
+		);
+	}
+	acsScrD = nullptr;
+}
+
+void pointer_commands(const std::string &action) {
+	test::init_video();
+	XGR_Obj.set_resolution(800, 600);
+	XGR_Obj.set_is_scaled_renderer(true);
+	check(SDL_SetWindowSize(XGR_Obj.get_window(), 800, 600), "Could not size test window");
+	SDL_PumpEvents();
+	XGR_Flip();
+	actIntDispatcher escave;
+	aScrDisp = &escave;
+	escave.flags = AS_ISCREEN;
+	escave.secondMatrix = nullptr;
+	actIntLog = 1;
+	KeyBuffer keys;
+	KeyBuf = &keys;
+	iScrDisp = new iScreenDispatcher;
+	iScreen screen;
+	screen.curObj = nullptr;
+	iScrDisp->curScr = &screen;
+	MS_init();
+	if (action == "shop")
+		shop_click();
+	else if (action == "quest")
+		quest_drag();
+	else if (action == "menu_slider")
+		menu_slider();
+	else
+		pause_clicks(action == "pause_slider");
+	free_dispatcher(false);
+	KeyBuf = nullptr;
+	aScrDisp = nullptr;
+	XGR_Finit();
+	xtSysFinit();
+}
+
 void input() {
 	test::init_video();
 	// Catalog labels are already UTF-8, including the control-removal fallback.
@@ -650,12 +1093,14 @@ void input() {
 		else
 			delete static_cast<iStringElement *>(element);
 	}
+	pending_menu_clicks();
 	delete KeyBuf;
 	KeyBuf = nullptr;
 	iMemHeap = nullptr;
 	iHeapSize = 0;
 	free_dispatcher(false);
 	XGR_Finit();
+	xtSysFinit();
 }
 
 void shadow_damage() {
@@ -1061,6 +1506,8 @@ int main(int argc, char **argv) {
 			shadow_damage();
 		else if (argc == 2 && std::string(argv[1]) == "--input")
 			input();
+		else if (argc == 3 && std::string(argv[1]) == "--pointer")
+			pointer_commands(argv[2]);
 		else
 			throw std::runtime_error("Unknown invocation");
 		return 0;
