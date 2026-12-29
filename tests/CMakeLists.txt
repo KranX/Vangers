@@ -390,6 +390,7 @@ FUNCTION(add_isolated_test name directory timeout)
 ENDFUNCTION()
 
 add_isolated_test(iscreen_input iscreen-input 15 iscreen_binary_test --input)
+add_isolated_test(iscreen_cursor_visibility iscreen-cursor-visibility 15 iscreen_binary_test --cursor)
 FOREACH(renderer bitmap ttf procedural)
  add_isolated_test(iscreen_relief_${renderer} iscreen-relief-${renderer} 15 iscreen_binary_test --relief ${renderer})
 ENDFOREACH()
