@@ -88,12 +88,6 @@ extern int NetworkON;
 extern int iMouseX;
 extern int iMouseY;
 
-extern int iMouseLPressFlag;
-extern int iMouseRPressFlag;
-
-extern int iMousePrevX;
-extern int iMousePrevY;
-
 extern aciFont **aScrFonts32;
 
 #ifdef _ACI_BML_FONTS_
@@ -5102,71 +5096,62 @@ void actIntDispatcher::KeyQuant(void) {
 }
 
 void actIntDispatcher::iKeyQuant(void) {
-	fncMenu *m;
-	if (flags & AS_ISCREEN_INV_MODE) {
+	const bool inventory = flags & AS_ISCREEN_INV_MODE;
+	const int currentX = iMouseX, currentY = iMouseY;
+	auto &mouseEvents = iScrDisp->mouseEvents;
+	// Item swaps can invalidate the hover even with a stationary cursor.
+	if ((flags & aMS_MOVED) && mouseEvents.empty())
+		mouseEvents.push_back({iMOUSE_MOVE_CODE, currentX, currentY});
+	if (inventory) {
+		for (const auto &event : mouseEvents) {
+			if (event.code == iMOUSE_MOVE_CODE) {
+				flags |= aMS_MOVED;
+				break;
+			}
+		}
 		inv_mouse_imove_quant();
-		if (flags & aMS_MOVED) {
-			flags &= ~aMS_MOVED;
-			m = (fncMenu *)i_menuList->last;
+	}
+	flags &= ~aMS_MOVED;
+
+	for (const auto &event : mouseEvents) {
+		iMouseX = event.x;
+		iMouseY = event.y;
+		if (event.code == iMOUSE_MOVE_CODE) {
+			auto *menus = inventory ? i_menuList : menuList;
+			auto *m = (fncMenu *)menus->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
-					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
-						if (m->type == SHOP_ITEMS_MENU_ID)
-							aciSetShopItem(m->curFunction);
-					}
+				if (!(m->flags & FM_HIDDEN) && (m->flags & FM_ACTIVE) &&
+					m->check_xy(iMouseX, iMouseY)) {
+					m->change(iMouseX, iMouseY, 1);
+					if (inventory && m->type == SHOP_ITEMS_MENU_ID)
+						aciSetShopItem(m->curFunction);
 				}
 				m = (fncMenu *)m->prev;
 			}
-		}
-		if (flags & aMS_PRESS) {
-			if (flags & aMS_LEFT_PRESS) {
-				flags &= ~aMS_LEFT_PRESS;
+			if (!inventory && event.left && qMenu && (qMenu->flags & FMC_DATA_INIT) &&
+				qMenu->check_xy(iMouseX, iMouseY) && qMenu->check_xy(event.prevX, event.prevY)) {
+				qMenu->shift((iMouseX - event.prevX) * 4);
+			}
+		} else if (inventory) {
+			if (event.code == iMOUSE_LEFT_PRESS_CODE)
 				inv_mouse_quant_l();
-			}
-			if (flags & aMS_RIGHT_PRESS) {
-				flags &= ~aMS_RIGHT_PRESS;
+			else if (event.code == iMOUSE_RIGHT_PRESS_CODE)
 				inv_mouse_quant_r();
-			}
-		}
-	} else {
-		if (flags & aMS_MOVED) {
-			flags &= ~aMS_MOVED;
-			m = (fncMenu *)menuList->last;
+		} else if (event.code == iMOUSE_LEFT_PRESS_CODE) {
+			if (qMenu && qMenu->flags & FMC_DATA_INIT)
+				qMenu->key_trap(iMouseX, iMouseY);
+			auto *m = (fncMenu *)i_menuList->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
-					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
-					}
+				if (m->check_xy(iMouseX, iMouseY) && m->flags & FM_ACTIVE) {
+					m->change(iMouseX, iMouseY);
+					SOUND_SELECT();
 				}
 				m = (fncMenu *)m->prev;
-			}
-			if (iMouseLPressFlag) {
-				if (qMenu && qMenu->flags & FMC_DATA_INIT && qMenu->check_xy(iMouseX, iMouseY) &&
-					qMenu->check_xy(iMousePrevX, iMousePrevY)) {
-					qMenu->shift((iMouseX - iMousePrevX) * 4);
-				}
-			}
-		}
-		if (flags & aMS_PRESS) {
-			if (flags & aMS_LEFT_PRESS) {
-				if (qMenu && qMenu->flags & FMC_DATA_INIT) {
-					qMenu->key_trap(iMouseX, iMouseY);
-				}
-				m = (fncMenu *)i_menuList->last;
-				while (m) {
-					if (m->check_xy(iMouseX, iMouseY)) {
-						if (m->flags & FM_ACTIVE) {
-							m->change(iMouseX, iMouseY);
-							SOUND_SELECT();
-						}
-					}
-					m = (fncMenu *)m->prev;
-				}
-				flags &= ~aMS_LEFT_PRESS;
 			}
 		}
 	}
+	iMouseX = currentX;
+	iMouseY = currentY;
 }
 
 void actIntDispatcher::iKeyTrap(int cd) {

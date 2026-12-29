@@ -51,7 +51,6 @@ void ibsout(int x, int y, void *ptr);
 
 int acsEventActive(aciScreenEventCommand *p);
 
-void acsSendEvent(aciScreenEventCommand *p);
 void acsSetFlush(int x, int y, int sx, int sy);
 
 aciScreenResource *acsGetResource(int id);
@@ -192,10 +191,6 @@ int acsEventActive(aciScreenEventCommand *p) {
 
 aciScreenResource *acsGetResource(int id) {
 	return acsScrD->GetResource(id);
-}
-
-void acsSendEvent(aciScreenEventCommand *p) {
-	acsScrD->eventLine->put(p->code, p->data[0], p->data[1], p->data[2], p->data[3]);
 }
 
 void acsSetFlush(int x, int y, int sx, int sy) {
@@ -944,6 +939,7 @@ void aciScreen::prepare(void) {
 
 void aciScreenEvent::Start(void) {
 	Stop();
+	mouseX = iMouseX;
 	CurTimer = 0;
 	flags |= ACS_EVENT_ACTIVE;
 }
@@ -968,7 +964,9 @@ void aciScreenEvent::Quant(void) {
 					nextQuant = 0;
 			} else {
 				p->flags |= ACS_COMMAND_STARTED;
-				acsSendEvent(p);
+				// The scroller command runs later, after the cursor may have moved.
+				const int argument = p->code == ACS_CHANGE_SCROLLER ? mouseX : p->data[1];
+				acsScrD->eventLine->put(p->code, p->data[0], argument, p->data[2], p->data[3]);
 				nextQuant = 0;
 			}
 		}
@@ -1025,7 +1023,10 @@ void aciScreenDispatcher::FlushEvents(void) {
 			SetSequence(ev->data[0], ev->data[1]);
 			break;
 		case ACS_CHANGE_SCROLLER:
-			ChangeScroller(ev->data[0], XGR_MouseObj.PosX + XGR_MouseObj.SpotX);
+			ChangeScroller(
+				ev->data[0],
+				acs_legacy_caller() ? ev->data[1] : XGR_MouseObj.PosX + XGR_MouseObj.SpotX
+			);
 			break;
 		case ACS_INPUT_STRING:
 			PrepareInput(ev->data[0]);

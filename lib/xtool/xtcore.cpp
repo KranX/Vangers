@@ -1,6 +1,7 @@
 /* ---------------------------- INCLUDE SECTION ----------------------------- */
 
 #include "../xgraph/xgraph.h"
+#include "frame_cadence.h"
 #include "lang.h"
 #include "localization/catalog.h"
 #include "xglobal.h"
@@ -50,7 +51,6 @@ void xtSysFinit(void);
 
 // void xtPostMessage(HANDLE hWnd,int msg,int wp,int lp);
 int xtDispatchMessage(SDL_Event *msg);
-static void xtEventQuant(void);
 static void xtProcessMessageBuffer(void);
 
 /* --------------------------- DEFINITION SECTION --------------------------- */
@@ -118,6 +118,12 @@ int xtGetFrameCount(void) {
 
 void xtSetAudioPauseHandler(void (*handler)(bool)) {
 	xtAudioPauseHandler = handler;
+}
+
+static void xtPresentFrame() {
+	if (!xtSysQuantDisabled)
+		xtEventQuant();
+	XGR_Flip();
 }
 
 int xtRunApplication(int argc, char *argv[]) {
@@ -223,6 +229,7 @@ int xtRunApplication(int argc, char *argv[]) {
 
 		clockCnt = clocki();
 		clockCntGlobal = clockCnt;
+		xt::FrameCadence cadence(clockCnt, XObj->Timer, XObj->PresentationsPerQuant);
 		while (!id) {
 			if (XObj->Timer) {
 				const Uint64 frameTime = static_cast<Uint64>(XObj->Timer);
@@ -235,6 +242,22 @@ int xtRunApplication(int argc, char *argv[]) {
 				// std::cout<<"XTCORE_FRAME_DELTA:"<<XTCORE_FRAME_DELTA
 				// 		 <<" XTCORE_FRAME_NORMAL:"<<XTCORE_FRAME_NORMAL
 				// 		 <<" clockDelta:"<<clockDelta<<std::endl;
+
+				// Subdivide the wait, not Quant(). Keep the original single
+				// presentation on a transition, including the initial menu fade.
+				if (!id && XObj->PresentationsPerQuant > 1) {
+					bool lastFrame;
+					do {
+						if (const auto delay = cadence.delay(clocki()))
+							SDL_Delay(delay);
+						clockCnt = clocki();
+						lastFrame = cadence.advance(clockCnt);
+						xtPresentFrame();
+						if (xtExitRequested)
+							id = XT_TERMINATE_ID;
+					} while (!lastFrame && !id);
+					continue;
+				}
 
 				if (clockDelta < frameTime) {
 					// std::cout<<"clockDelta:"<<clockDelta<<" Timer:"<<XObj->Timer<<std::endl;
@@ -252,9 +275,7 @@ int xtRunApplication(int argc, char *argv[]) {
 				id = XObj->Quant();
 			}
 
-			if (!xtSysQuantDisabled)
-				xtEventQuant();
-			XGR_Flip();
+			xtPresentFrame();
 			if (xtExitRequested)
 				id = XT_TERMINATE_ID;
 		}
@@ -555,7 +576,7 @@ static void xtProcessMessageBuffer(void) {
 		xtDispatchMessage(&event);
 }
 
-static void xtEventQuant(void) {
+void xtEventQuant(void) {
 	xtFrameCount++;
 	xtSysQuant();
 	xtClearMessageQueue();

@@ -160,6 +160,7 @@ struct aciScreenEventCommand: XListElement {
 
 struct aciScreenEvent: XListElement {
 	int flags;
+	int mouseX = 0;
 
 	int CurTimer;
 	int MaxTimer;

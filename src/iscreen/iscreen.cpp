@@ -2572,6 +2572,8 @@ void iScreen::HandleEvent(iScreenEvent *ev) {
 	if (!(ev->flags & EV_ACTIVE)) {
 		ev->flags |= EV_ACTIVE;
 		ev->cur_time = 0;
+		ev->mouseX = iMouseX;
+		ev->mouseY = iMouseY;
 		iScrDisp->ActiveEv = ev;
 		SOUND_SELECT();
 	}
@@ -2873,6 +2875,8 @@ void iScreenDispatcher::HandleEvent(iScreenEvent *ev) {
 	if (!(ev->flags & EV_ACTIVE)) {
 		ev->flags |= EV_ACTIVE;
 		ev->cur_time = 0;
+		ev->mouseX = iMouseX;
+		ev->mouseY = iMouseY;
 		ActiveEv = ev;
 		SOUND_SELECT();
 	}
@@ -3190,8 +3194,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 							scl->scale_delta = -512 / cm->time;
 						else
 							scl->scale_delta = 0;
-					} else if (scl->check_xy(iMouseX + iScreenOffs, iMouseY)) {
-						scl->change_val(iMouseX + iScreenOffs, iMouseY);
+					} else if (scl->check_xy(p->mouseX + iScreenOffs, p->mouseY)) {
+						scl->change_val(p->mouseX + iScreenOffs, p->mouseY);
 						scl->scale_delta =
 							(scl->Value > scl->prevValue) ? 512 / cm->time : -512 / cm->time;
 					} else {

@@ -2032,9 +2032,7 @@ static void aciFinishPauseScreen(void) {
 	} else
 		aScrDisp->flags &= ~AS_FULL_REDRAW;
 
-	iScrDisp->flags &= ~MS_LEFT_PRESS;
-	iScrDisp->flags &= ~MS_RIGHT_PRESS;
-	iScrDisp->flags &= ~MS_MOVED;
+	iScrDisp->mouseEvents.clear();
 	iHandleExtEvent(iEXT_UPDATE_TUTORIAL_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_MODE);
 	iHandleExtEvent(iEXT_UPDATE_SOUND_VOLUME);
@@ -5259,26 +5257,34 @@ int acsQuant(void) {
 			acsScrD->Quant(0);
 			aciOpenGate();
 		}
-		KeyBuf->clear();
+		// iScreen already consumed the opening key. Its next three
+		// presentation frames can contain fresh input for this pause screen.
+		if (!iScreenActive)
+			KeyBuf->clear();
 	}
 	acsProcessKeyBuf();
-	if (aScrDisp->flags & aMS_MOVED) {
-		acsScrD->KeyTrap(iMOUSE_MOVE_CODE, nullptr);
-		aScrDisp->flags ^= aMS_MOVED;
-		if (aciMouseFlagL) {
-			acsScrD->KeyTrap(iMOUSE_LEFT_MOVE, nullptr);
+	if (iScreenActive) {
+		iScrDisp->dispatch_mouse_events(true);
+		iScrDisp->mouseEvents.clear();
+	} else {
+		if (aScrDisp->flags & aMS_MOVED) {
+			acsScrD->KeyTrap(iMOUSE_MOVE_CODE, nullptr);
+			aScrDisp->flags ^= aMS_MOVED;
+			if (aciMouseFlagL) {
+				acsScrD->KeyTrap(iMOUSE_LEFT_MOVE, nullptr);
+			}
+			if (aciMouseFlagR) {
+				acsScrD->KeyTrap(iMOUSE_RIGHT_MOVE, nullptr);
+			}
 		}
-		if (aciMouseFlagR) {
-			acsScrD->KeyTrap(iMOUSE_RIGHT_MOVE, nullptr);
+		if (aScrDisp->flags & aMS_LEFT_PRESS) {
+			acsScrD->KeyTrap(iMOUSE_LEFT_PRESS_CODE, nullptr);
+			aScrDisp->flags ^= aMS_LEFT_PRESS;
 		}
-	}
-	if (aScrDisp->flags & aMS_LEFT_PRESS) {
-		acsScrD->KeyTrap(iMOUSE_LEFT_PRESS_CODE, nullptr);
-		aScrDisp->flags ^= aMS_LEFT_PRESS;
-	}
-	if (aScrDisp->flags & aMS_RIGHT_PRESS) {
-		acsScrD->KeyTrap(iMOUSE_RIGHT_PRESS_CODE, nullptr);
-		aScrDisp->flags ^= aMS_RIGHT_PRESS;
+		if (aScrDisp->flags & aMS_RIGHT_PRESS) {
+			acsScrD->KeyTrap(iMOUSE_RIGHT_PRESS_CODE, nullptr);
+			aScrDisp->flags ^= aMS_RIGHT_PRESS;
+		}
 	}
 
 	// The HUD is composited over the world, so draw the pause menu on top of it.
