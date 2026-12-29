@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -110,6 +112,9 @@ void resetState() {
 	uvsCurrentWorldUnableBefore = 0;
 	aciUpdateCurCredits(50000);
 	g_dgdata[DG_EXTERNS::HERE_BOORAWCHICK] = 1;
+	// No container. Two zeroes instead mean a container full of useless soil.
+	g_dgdata[DG_EXTERNS::INV_GOOD_CIRT] = -1;
+	g_dgdata[DG_EXTERNS::INV_BAD_CIRT] = -1;
 }
 
 void initFreshDiagen() {
@@ -119,14 +124,18 @@ void initFreshDiagen() {
 	resetState();
 }
 
-void runFullSession(const char *roomName) {
+std::vector<std::string> runFullSession(const char *roomName) {
 	dgD->checkSession(roomName);
 	dgD->startSession(roomName);
+	std::vector<std::string> phrases;
 	int guard = 0;
-	while (!dgD->isEnd() && guard++ < 200)
-		dgD->getNextPhrase();
+	while (!dgD->isEnd() && guard++ < 200) {
+		if (dgD->getNextPhrase() && dgD->currentR->currentM)
+			phrases.emplace_back(dgD->currentR->currentM->name);
+	}
 	check(guard < 200, "Dialogue session did not terminate");
 	dgD->endSession();
+	return phrases;
 }
 
 void testVigBooRuBeecationPreservesStoryCells() {
@@ -286,6 +295,116 @@ void testThreallNoMessiahPreservesAddMessiahKill() {
 	check(g_messiah_kill_added == 1, "addSpectorsKill2Messiah must run on return with Messiah");
 }
 
+void preparePodishReturn(bool glorxKey) {
+	initFreshDiagen();
+	runFullSession("Podish");
+	runFullSession("Incubator");
+	if (glorxKey)
+		g_opened_links.emplace_back(0, 1);
+}
+
+void testPodishFirstReturn() {
+	for (bool key : {false, true}) {
+		for (bool phlegma : {false, true}) {
+			preparePodishReturn(key);
+			g_dgdata[DG_EXTERNS::INV_PHLEGMA] = phlegma;
+			const auto phrases = runFullSession("Podish");
+			if (phlegma)
+				check(
+					phrases == std::vector<std::string>{"Phlegma in Inventory"},
+					"First return should greet the Phlegma delivery, not continue an unheard story"
+				);
+			else
+				check(phrases.empty(), "First empty-handed return must not start a monologue");
+			auto *podish = dgD->seekR("Podish");
+			check(
+				findCellStatus(podish, "Cirt Story") == DG_CELLSTATUS::WAITING &&
+					findCellStatus(podish, "Cirt Story Add") == DG_CELLSTATUS::WAITING,
+				"First return must not consume either part of the Cirt story"
+			);
+		}
+	}
+}
+
+void testPodishCirtStoryAccess() {
+	struct Case {
+		int podishVisits, incubatorVisits, rating, mechosChanges;
+		bool eligible;
+	};
+	const Case cases[] = {
+		{9, 10, 150, 4, false},
+		{10, 9, 150, 4, false},
+		{10, 10, 0, 0, true},
+		{2, 1, 151, 0, true},
+		{2, 1, 0, 5, true},
+	};
+	for (const auto &c : cases) {
+		for (bool key : {false, true}) {
+			preparePodishReturn(key);
+			auto *podish = dgD->seekR("Podish");
+			podish->visitCounter = c.podishVisits - 1; // startSession counts the return.
+			dgD->seekR("Incubator")->visitCounter = c.incubatorVisits;
+			g_dgdata[DG_EXTERNS::ELR_RATING] = c.rating;
+			g_dgdata[DG_EXTERNS::MECHOS_CHANGED] = c.mechosChanges;
+			const auto phrases = runFullSession("Podish");
+			// The prize and Eleepods story can precede these lines.
+			const auto story = std::find(phrases.begin(), phrases.end(), "Cirt Story");
+			std::vector<std::string> expected;
+			if (c.eligible) {
+				expected.assign(10, "Cirt Story");
+				if (!key)
+					expected.insert(expected.end(), 2, "Cirt Story Add");
+			}
+			check(
+				std::equal(story, phrases.end(), expected.begin(), expected.end()),
+				"Only a player without the Glorx key should hear the two lines after Cirt Story"
+			);
+			check(
+				findCellStatus(podish, "Cirt Story Add") ==
+					(c.eligible && !key ? DG_CELLSTATUS::USED : DG_CELLSTATUS::WAITING),
+				"Cirt Story Add must only be consumed together with the story and without the key"
+			);
+		}
+	}
+}
+
+void testPodishSavedCirtStory() {
+	initFreshDiagen();
+	runFullSession("Podish");
+	dgD->startSession("Incubator");
+	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+	const auto path =
+		std::filesystem::temp_directory_path() / ("vangers-cirt-" + std::to_string(stamp) + ".sav");
+	{
+		XStream out(path, XS_OUT);
+		dgD->save(out);
+	}
+	initFreshDiagen();
+	auto *podish = dgD->seekR("Podish");
+	// The saved WAITING state overrides the initial grid, even if the cell starts dormant.
+	setCellStatus(podish, "Cirt Story Add", DG_CELLSTATUS::DORMANT);
+	{
+		XStream in(path, XS_IN);
+		dgD->load(in);
+	}
+	std::filesystem::remove(path);
+	dgD->startSession("Incubator");
+	dgD->endSession();
+	check(
+		findCellStatus(podish, "Cirt Story Add") == DG_CELLSTATUS::WAITING,
+		"Save must restore the pending continuation by name"
+	);
+	check(runFullSession("Podish").empty(), "Saved WAITING must not bypass Cirt Story access");
+	g_dgdata[DG_EXTERNS::MECHOS_CHANGED] = 5;
+	const auto phrases = runFullSession("Podish");
+	check(
+		phrases.size() == 12 && phrases.front() == "Cirt Story" &&
+			phrases.back() == "Cirt Story Add",
+		"The restored story must still play in full when unlocked"
+	);
+	check(runFullSession("Podish").empty(), "Neither half of the story should repeat");
+}
+
 void testPodishSpummyDeathPreservesWeexowKey() {
 	initFreshDiagen();
 	// Complete Leepky Introduction first.
@@ -373,6 +492,9 @@ void runSuiteForLanguage(int language, const char *locale) {
 	testVigBooEarlyExitRespectsClear();
 	testSpobsNoProtractorPreservesKey2Threall();
 	testThreallNoMessiahPreservesAddMessiahKill();
+	testPodishFirstReturn();
+	testPodishCirtStoryAccess();
+	testPodishSavedCirtStory();
 	testPodishSpummyDeathPreservesWeexowKey();
 	testRecoverDamagedSaves();
 }

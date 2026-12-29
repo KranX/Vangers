@@ -78,7 +78,8 @@ ctest --test-dir /absolute/build --output-on-failure -R 'diagen|localization_jap
 `diagen_shipped_roundtrip` recompiles both locales and requires byte-identical
 archives, so an edit cannot silently leave a stale packaged resource. The
 shipped-runtime tests compare Russian with the immutable historical corpus plus
-the two choice-markup fixes, the P19 typo (#720) and the VigBoo correction (#725).
+the two choice-markup fixes, the P19 typo (#720), the VigBoo correction (#725)
+and the Podish `Cirt Story Add` access fix.
 English structure must match Russian; wording is checked separately, including
 T1–T34, O3 and the terminology update. See [the audit](../../docs/diagen-english-audit.md).
 New translations need an explicit update to the wording expectation, never a

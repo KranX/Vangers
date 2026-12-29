@@ -56,7 +56,7 @@
 8 8 "hMok visit" "5" "0" "0" "visitW h > 0" " " " " 
 9 8 "Threall visit" "5" "0" "0" "visitW T > 0" " " " " 
 2 6 "Key to Weexow Gift" "1" "1" "0" "data CIRT_DELIVERY >= 80 OR data WTABUTASKS >= 10 OR data INV_GOOD_LARVA > 0" " " "key2weexow_gift" 
-10 2 "Cirt Story Add" "5" "0" "0" "key2glorx_exist == 0" " " " " 
+10 2 "Cirt Story Add" "5" "0" "0" "( visitE P >= 10 AND visitE I >= 10 OR data ELR_RATING > 150 OR data MECHOS_CHANGED >= 5 ) AND key2glorx_exist == 0" " " " "
 3 6 "Larvae Vision note" "5" "0" "0" "data DOMINANCE > 50" " " " " 
 0 1 "Eleerection Win I" "1" "1" "0" "data ELR_TOTAL > 1 data ELR_RESULT == 1 data INV_ELEECH > 0" " " "ePromotion elr_waiting_decrease" 
 3 2 "ruBeecation warning" "5" "0" "0" "( visitW G > 0 data LUCK > 30 ) OR data LUCK > 50" " " " " 
