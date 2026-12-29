@@ -211,7 +211,7 @@ void aciGetRubox(void);
 void aciInitMechosInfo(invMatrix *p, InfoPanel *ip);
 
 void aciInitShopList(void);
-void aciChooseShopItem(void);
+void aciChooseShopItem(int x, int y);
 
 void aciNextPhrase(void);
 void aciStartSpeech(void);
@@ -5102,16 +5102,6 @@ void actIntDispatcher::iKeyQuant(void) {
 	// Item swaps can invalidate the hover even with a stationary cursor.
 	if ((flags & aMS_MOVED) && mouseEvents.empty())
 		mouseEvents.push_back({iMOUSE_MOVE_CODE, currentX, currentY});
-	if (inventory) {
-		for (const auto &event : mouseEvents) {
-			if (event.code == iMOUSE_MOVE_CODE) {
-				flags |= aMS_MOVED;
-				break;
-			}
-		}
-		inv_mouse_imove_quant();
-	}
-	flags &= ~aMS_MOVED;
 
 	for (const auto &event : mouseEvents) {
 		iMouseX = event.x;
@@ -5152,6 +5142,14 @@ void actIntDispatcher::iKeyQuant(void) {
 	}
 	iMouseX = currentX;
 	iMouseY = currentY;
+	// Pickup paints a shadow at the source. Rebuild the preview once, with
+	// the resulting item and the cursor's final position for this tick.
+	if (inventory) {
+		if (!mouseEvents.empty())
+			flags |= aMS_MOVED;
+		inv_mouse_imove_quant();
+	}
+	flags &= ~aMS_MOVED;
 }
 
 void actIntDispatcher::iKeyTrap(int cd) {
@@ -5189,14 +5187,13 @@ void actIntDispatcher::iKeyTrap(int cd) {
 	}
 }
 
-void actIntDispatcher::send_event(int cd, int dt, actintItemData *p) {
+void actIntDispatcher::send_event(int cd, int dt, actintItemData *p, SDL_Point mouse) {
 	if (cd == EV_CHANGE_MODE || cd == EV_SET_MODE) {
-		if (!(flags & AS_CHANGE_MODE)) {
-			flags |= AS_CHANGE_MODE;
-			events->put(cd, dt, p);
-		}
-	} else
-		events->put(cd, dt, p);
+		if (flags & AS_CHANGE_MODE)
+			return;
+		flags |= AS_CHANGE_MODE;
+	}
+	events->put({cd, dt, p, mouse});
 }
 
 static void aciResetMatrixVisualState(invMatrix *m) {
@@ -5375,7 +5372,7 @@ void actIntDispatcher::EventQuant(void) {
 			aciInitShopList();
 			break;
 		case EV_CHOOSE_SHOP_ITEM:
-			aciChooseShopItem();
+			aciChooseShopItem(p->mouse.x, p->mouse.y);
 			break;
 		case EV_SHOW_QUESTS:
 			aciBuildQuestList();
@@ -5634,11 +5631,9 @@ actEventHeap::~actEventHeap(void) {
 	delete[] mem_heap;
 }
 
-void actEventHeap::put(int cd, int dt, actintItemData *p) {
+void actEventHeap::put(const actEvent &event) {
 	if (size < AS_MAX_EVENT) {
-		table[last_index]->code = cd;
-		table[last_index]->data = dt;
-		table[last_index]->ptr = p;
+		*table[last_index] = event;
 
 		last_index++;
 		if (last_index >= AS_MAX_EVENT)

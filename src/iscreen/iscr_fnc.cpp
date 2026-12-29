@@ -745,35 +745,33 @@ int iGamepadButtonEventCode(const SDL_Event &event) {
 
 void iScreenDispatcher::dispatch_mouse_events(bool paused) {
 	const int currentX = iMouseX, currentY = iMouseY;
-	const auto trap = [paused](int code) {
+	const auto trap = [paused](const iMouseEvent &event, int code) {
+		iMouseX = event.x;
+		iMouseY = event.y;
 		if (paused)
 			acsScrD->KeyTrap(code, nullptr);
 		else
 			iKeyTrap(code);
 	};
 
-	// As before, presses take priority over hover in iScreen: a hover
-	// script can lock out other actions until its animation finishes.
+	// A hover script locks out further input. Replay clicks and held drags
+	// in order, then hit-test only the last position reached in this tick.
+	const iMouseEvent *hover = nullptr;
 	for (const auto &event : mouseEvents) {
-		if (event.code == iMOUSE_MOVE_CODE)
+		if (event.code != iMOUSE_MOVE_CODE) {
+			trap(event, event.code);
+			if (!paused && iChatON)
+				iChatMouseQuant(event.x, event.y, 1);
 			continue;
-		iMouseX = event.x;
-		iMouseY = event.y;
-		trap(event.code);
-		if (!paused && iChatON)
-			iChatMouseQuant(event.x, event.y, 1);
-	}
-	for (const auto &event : mouseEvents) {
-		if (event.code != iMOUSE_MOVE_CODE)
-			continue;
-		iMouseX = event.x;
-		iMouseY = event.y;
-		trap(event.code);
+		}
+		hover = &event;
 		if (event.left)
-			trap(iMOUSE_LEFT_MOVE);
+			trap(event, iMOUSE_LEFT_MOVE);
 		if (event.right)
-			trap(iMOUSE_RIGHT_MOVE);
+			trap(event, iMOUSE_RIGHT_MOVE);
 	}
+	if (hover)
+		trap(*hover, iMOUSE_MOVE_CODE);
 	iMouseX = currentX;
 	iMouseY = currentY;
 }

@@ -396,7 +396,7 @@ void aciShopMenuUp(void);
 void aciShopMenuDown(void);
 void aciBuildShopList(void);
 void aciInitShopList(void);
-void aciChooseShopItem(void);
+void aciChooseShopItem(int x, int y);
 void aciSetShopItem(int id);
 
 void aciNextPhrase(void);
@@ -3712,8 +3712,8 @@ void aciBuildShopList(void) {
 		mn->firstItem = (fncMenuItem *)mn->items->first;
 }
 
-void aciChooseShopItem(void) {
-	int x, y, id;
+void aciChooseShopItem(int x, int y) {
+	int id;
 
 	invItem *p;
 	invMatrix *m;
@@ -3726,9 +3726,6 @@ void aciChooseShopItem(void) {
 		return;
 
 	itm = mn->curItem;
-
-	x = iMouseX;
-	y = iMouseY;
 
 	if (!mn->check_xy(x, y))
 		return;

@@ -32,6 +32,7 @@ struct XMessageBuffer {
 
 	void clear(void);
 	void put(SDL_Event *p);
+	void put_front(const SDL_Event &event);
 	int get(SDL_Event *p);
 };
 

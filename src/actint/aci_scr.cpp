@@ -879,12 +879,14 @@ void aciScreen::KeyTrap(int code) {
 	p = (aciScreenObject *)objList->fPtr;
 	while (p) {
 		if (!mouse || p->CheckXY(x, y)) {
+			// A slider may receive a press and several held positions before
+			// EventQuant. Re-arm only its bound drag so the last sample wins.
+			const bool drag = p->type == ACS_SCROLLER_OBJ && acs_legacy_caller() &&
+							  (code == iMOUSE_LEFT_MOVE || code == iMOUSE_RIGHT_MOVE);
 			ev = (aciScreenEvent *)p->events->fPtr;
 			while (ev) {
-				if (!(ev->flags & ACS_EVENT_ACTIVE) && ev->KeyTrap(code)) {
-					// std::cout<<"Start"<<std::endl;
+				if ((!(ev->flags & ACS_EVENT_ACTIVE) || drag) && ev->KeyTrap(code))
 					ev->Start();
-				}
 				ev = (aciScreenEvent *)ev->next;
 			}
 		}

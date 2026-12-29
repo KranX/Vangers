@@ -343,7 +343,7 @@ void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode, XMessageBuffer *
 	event.key.key = keycode;
 	event.key.down = true;
 	if (pending)
-		pending->put(&event);
+		pending->put_front(event);
 	else
 		SDL_PushEvent(&event);
 }
@@ -456,8 +456,8 @@ void handle_menu_button(const SDL_GamepadButtonEvent &event) {
 	if (!bound_to_ui && !action_has_button("pause", button))
 		return;
 
-	// Other edges already emitted their actions in xtSysQuant. Queue any
-	// generated key in the current dispatch, not the next SDL pump.
+	// Other edges already emitted their actions in xtSysQuant. Insert the
+	// generated key right after this button, before any later navigation.
 	for (auto &input : physical_input_ownership.slots)
 		input.digital_just_pressed = false;
 	physical_input_ownership.update_slot(slot, true, down, down, bound_to_ui);

@@ -1159,6 +1159,7 @@ struct actEvent {
 	int data;
 
 	actintItemData *ptr;
+	SDL_Point mouse;
 };
 
 const int AS_MAX_EVENT = 50;
@@ -1173,7 +1174,7 @@ struct actEventHeap {
 	char *mem_heap;
 
 	void clear(void);
-	void put(int cd, int dt = 0, actintItemData *p = NULL);
+	void put(const actEvent &event);
 	actEvent *get(void);
 
 	actEventHeap(void);
@@ -1363,7 +1364,7 @@ struct actIntDispatcher {
 	void add_locdata(aciLocationInfo *p);
 	void add_bmenu(aciBitmapMenu *p);
 
-	void send_event(int cd, int dt = 0, actintItemData *p = NULL);
+	void send_event(int cd, int dt = 0, actintItemData *p = nullptr, SDL_Point mouse = {});
 
 	invMatrix *get_matrix(int tp);
 	invMatrix *get_imatrix(int tp);
