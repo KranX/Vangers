@@ -1224,8 +1224,7 @@ void aMS_LeftPress(int fl, int x, int y) {
 		return;
 	}
 	aScrDisp->flags |= aMS_LEFT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
+	iRecordMousePress(iMOUSE_LEFT_PRESS_CODE, x, y);
 
 	aciMouseFlagL = 1;
 
@@ -1255,8 +1254,7 @@ void aMS_RightPress(int fl, int x, int y) {
 		return;
 	}
 	aScrDisp->flags |= aMS_RIGHT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
+	iRecordMousePress(iMOUSE_RIGHT_PRESS_CODE, x, y);
 
 	aciMouseFlagR = 1;
 

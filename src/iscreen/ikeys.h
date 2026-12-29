@@ -41,6 +41,9 @@ void unpress_key(SDL_Event *);
 
 void KBD_init(void);
 
+void iRecordMousePress(int code, int x, int y);
+SDL_Point iMousePositionFor(int code);
+
 extern KeyBuffer *KeyBuf;
 extern int KeyType;
 

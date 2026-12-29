@@ -37,6 +37,11 @@ extern int iScreenLastInput;
 extern int iChatON;
 extern int iScreenChat;
 extern int actIntLog;
+void xtSysFinit();
+void iMS_LeftPress(int, int, int);
+void iMS_LeftUnpress(int, int, int);
+void iMS_RightPress(int, int, int);
+void iMS_RightUnpress(int, int, int);
 int iGamepadButtonEventCode(const SDL_Event &event);
 extern int iNumFonts;
 extern HFont **HFntTable;
@@ -395,6 +400,47 @@ void flow(bool ttf) {
 	aScrFonts32 = nullptr;
 }
 
+void pending_menu_clicks() {
+	iScreen screen;
+	screen.curObj = nullptr;
+	iScrDisp->curScr = &screen;
+	auto *local = new iScreenObject;
+	local->PosX = 590;
+	local->PosY = 440;
+	local->SizeX = local->SizeY = 20;
+	auto *left = new iScreenEvent;
+	left->add_scancode(LEFT_MOUSE);
+	local->add_event(left);
+	screen.objList->connect(local);
+
+	iScreenObject global;
+	global.PosX = 390;
+	global.PosY = 290;
+	global.SizeX = global.SizeY = 20;
+	auto *right = new iScreenEvent;
+	right->add_scancode(RIGHT_MOUSE);
+	global.add_event(right);
+	iScrDisp->ObjHeap->connect(&global);
+
+	// Both buttons can have a pending press by the time the menu runs.
+	iMS_LeftPress(0, 600, 450);
+	iMS_LeftUnpress(0, 200, 150);
+	iMS_RightPress(0, 400, 300);
+	iMS_RightUnpress(0, 200, 150);
+	check(
+		(iScrDisp->flags & MS_LEFT_PRESS) && (iScrDisp->flags & MS_RIGHT_PRESS),
+		"Release cleared a pending menu press"
+	);
+	iScrDisp->key_trap(LEFT_MOUSE);
+	check(iScrDisp->ActiveEv == left, "Menu lost the pending left press");
+	iScrDisp->ActiveEv = nullptr;
+	iScrDisp->key_trap(RIGHT_MOUSE);
+	check(iScrDisp->ActiveEv == right, "Global menu object lost the pending right press");
+	iScrDisp->ActiveEv = nullptr;
+	iScrDisp->ObjHeap->dconnect(&global);
+	iScrDisp->curScr = nullptr;
+}
+
 void input() {
 	test::init_video();
 	// Catalog labels are already UTF-8, including the control-removal fallback.
@@ -650,12 +696,14 @@ void input() {
 		else
 			delete static_cast<iStringElement *>(element);
 	}
+	pending_menu_clicks();
 	delete KeyBuf;
 	KeyBuf = nullptr;
 	iMemHeap = nullptr;
 	iHeapSize = 0;
 	free_dispatcher(false);
 	XGR_Finit();
+	xtSysFinit();
 }
 
 void shadow_damage() {

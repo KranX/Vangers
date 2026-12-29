@@ -333,6 +333,10 @@ int iMouseY = 0;
 int iMousePrevX = 0;
 int iMousePrevY = 0;
 
+// The menu and inventory dispatch one pending press per button on the next
+// UI tick. Motion and release can already have moved the live cursor by then.
+static SDL_Point leftPress, rightPress;
+
 int iForcedExitFlag = 0;
 int iTheEND = 0;
 
@@ -854,13 +858,13 @@ int iQuantSecond(void) {
 				iScrDisp->flags &= ~MS_LEFT_PRESS;
 				iKeyTrap(iMOUSE_LEFT_PRESS_CODE);
 				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
+					iChatMouseQuant(leftPress.x, leftPress.y, 1);
 			}
 			if (iScrDisp->flags & MS_RIGHT_PRESS) {
 				iScrDisp->flags &= ~MS_RIGHT_PRESS;
 				iKeyTrap(iMOUSE_RIGHT_PRESS_CODE);
 				if (iChatON)
-					iChatMouseQuant(iMouseX, iMouseY, 1);
+					iChatMouseQuant(rightPress.x, rightPress.y, 1);
 			}
 			if (iScrDisp->flags & MS_MOVED) {
 				iScrDisp->flags &= ~MS_MOVED;
@@ -1019,10 +1023,26 @@ void MS_init(void) {
 	XGR_MouseSetMoveHandler(iMS_Movement);
 }
 
-void iMS_LeftPress(int fl, int x, int y) {
-	iScrDisp->flags |= MS_LEFT_PRESS;
+void iRecordMousePress(int code, int x, int y) {
 	iMouseX = x;
 	iMouseY = y;
+	if (code == iMOUSE_LEFT_PRESS_CODE)
+		leftPress = {x, y};
+	else if (code == iMOUSE_RIGHT_PRESS_CODE)
+		rightPress = {x, y};
+}
+
+SDL_Point iMousePositionFor(int code) {
+	if (code == iMOUSE_LEFT_PRESS_CODE)
+		return leftPress;
+	if (code == iMOUSE_RIGHT_PRESS_CODE)
+		return rightPress;
+	return {iMouseX, iMouseY};
+}
+
+void iMS_LeftPress(int fl, int x, int y) {
+	iScrDisp->flags |= MS_LEFT_PRESS;
+	iRecordMousePress(iMOUSE_LEFT_PRESS_CODE, x, y);
 
 	iMouseLPressFlag = 1;
 	aciML_ToolzerON = 1;
@@ -1048,8 +1068,7 @@ void iMS_LeftUnpress(int fl, int x, int y) {
 
 void iMS_RightPress(int fl, int x, int y) {
 	iScrDisp->flags |= MS_RIGHT_PRESS;
-	iMouseX = x;
-	iMouseY = y;
+	iRecordMousePress(iMOUSE_RIGHT_PRESS_CODE, x, y);
 
 	iMouseRPressFlag = 1;
 

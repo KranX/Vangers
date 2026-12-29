@@ -592,15 +592,17 @@ void aciML_Dispatcher::key_trap(int k, int mode) {
 	}
 	if (!iScreenOffs && mode == AML_KEY &&
 		(k == iMOUSE_LEFT_PRESS_CODE || k == iMOUSE_RIGHT_PRESS_CODE)) {
-		curDataSet->items_keytrap(iMouseX, iMouseY);
+		const auto pos = iMousePositionFor(k);
+		curDataSet->items_keytrap(pos.x, pos.y);
 	}
 }
 
 int aciML_Data::key_trap(int key, int mode) {
 	int ch_id = 0, locked = isLockedIML(ID), ev_flag = 1;
 	aciML_Event *ev;
-	if (mode == AML_KEY && (key == -1 || key == -2)) {
-		if (!check_xy(iMouseX + iScreenOffs, iMouseY))
+	if (mode == AML_KEY && (key == iMOUSE_LEFT_PRESS_CODE || key == iMOUSE_RIGHT_PRESS_CODE)) {
+		const auto pos = iMousePositionFor(key);
+		if (!check_xy(pos.x + iScreenOffs, pos.y))
 			return ch_id;
 	}
 	switch (mode) {

@@ -4859,11 +4859,10 @@ void actIntDispatcher::KeyQuant(void) {
 			while (KeyBuf->size)
 				iChatKeyQuant(KeyBuf->get());
 			if (flags & (aMS_LEFT_PRESS | aMS_RIGHT_PRESS)) {
-				iChatMouseQuant(
-					XGR_MouseObj.PosX + XGR_MouseObj.SpotX,
-					XGR_MouseObj.PosY + XGR_MouseObj.SpotY,
-					1
+				const auto pos = iMousePositionFor(
+					(flags & aMS_LEFT_PRESS) ? iMOUSE_LEFT_PRESS_CODE : iMOUSE_RIGHT_PRESS_CODE
 				);
+				iChatMouseQuant(pos.x, pos.y, 1);
 			}
 		}
 		flags &= ~aMS_PRESS;
@@ -4898,13 +4897,14 @@ void actIntDispatcher::KeyQuant(void) {
 
 	if (flags & aMS_PRESS) {
 		if (flags & aMS_LEFT_PRESS) {
+			const auto pos = iMousePositionFor(iMOUSE_LEFT_PRESS_CODE);
 			flags &= ~aMS_LEFT_PRESS;
 
 			if (!(flags & AS_INV_MOVE_ITEM)) {
 				bt = (aButton *)intButtons->last;
 				while (bt) {
 					if (!(bt->flags & B_ACTIVE)) {
-						if (bt->check_xy(iMouseX, iMouseY)) {
+						if (bt->check_xy(pos.x, pos.y)) {
 							bt->press();
 							SOUND_SELECT();
 							send_event(bt->eventCode, bt->eventData);
@@ -4919,7 +4919,7 @@ void actIntDispatcher::KeyQuant(void) {
 					bt = (aButton *)invButtons->last;
 					while (bt) {
 						if (!(bt->flags & B_ACTIVE)) {
-							if (bt->check_xy(iMouseX, iMouseY)) {
+							if (bt->check_xy(pos.x, pos.y)) {
 								bt->press();
 								SOUND_SELECT();
 								send_event(bt->eventCode, bt->eventData);
@@ -4934,7 +4934,7 @@ void actIntDispatcher::KeyQuant(void) {
 				bt = (aButton *)infButtons->last;
 				while (bt) {
 					if (!(bt->flags & B_ACTIVE)) {
-						if (bt->check_xy(iMouseX, iMouseY)) {
+						if (bt->check_xy(pos.x, pos.y)) {
 							bt->press();
 							SOUND_SELECT();
 							send_event(bt->eventCode, bt->eventData);
@@ -4945,9 +4945,9 @@ void actIntDispatcher::KeyQuant(void) {
 				m = (fncMenu *)menuList->last;
 				while (m) {
 					if (!(m->flags & FM_HIDDEN) && !(m->flags & FM_LOCK) &&
-						m->check_xy(iMouseX, iMouseY)) {
+						m->check_xy(pos.x, pos.y)) {
 						if (m->flags & FM_ACTIVE) {
-							if (m->change(iMouseX, iMouseY)) {
+							if (m->change(pos.x, pos.y)) {
 								init_menus();
 								if (!(m->flags & FM_SUBMENU)) {
 									init_submenu(m);
@@ -4960,7 +4960,7 @@ void actIntDispatcher::KeyQuant(void) {
 								bm = get_bmenu(BMENU_CAMERAS_MENU);
 								if (!bm)
 									return;
-								bm->change(iMouseX - m->PosX, iMouseY - m->PosY);
+								bm->change(pos.x - m->PosX, pos.y - m->PosY);
 							} else {
 								if (!m->trigger && !(m->flags & FM_SUBMENU)) {
 									if (!(m->flags & FM_LOCK)) {
@@ -5150,14 +5150,15 @@ void actIntDispatcher::iKeyQuant(void) {
 		}
 		if (flags & aMS_PRESS) {
 			if (flags & aMS_LEFT_PRESS) {
+				const auto pos = iMousePositionFor(iMOUSE_LEFT_PRESS_CODE);
 				if (qMenu && qMenu->flags & FMC_DATA_INIT) {
-					qMenu->key_trap(iMouseX, iMouseY);
+					qMenu->key_trap(pos.x, pos.y);
 				}
 				m = (fncMenu *)i_menuList->last;
 				while (m) {
-					if (m->check_xy(iMouseX, iMouseY)) {
+					if (m->check_xy(pos.x, pos.y)) {
 						if (m->flags & FM_ACTIVE) {
-							m->change(iMouseX, iMouseY);
+							m->change(pos.x, pos.y);
 							SOUND_SELECT();
 						}
 					}
@@ -6202,19 +6203,15 @@ void actIntDispatcher::remove_item(actintItemData *d) {
 void actIntDispatcher::inv_mouse_quant_l(void) {
 	int x, y, index;
 
-	int mx = iMouseX;
-	int my = iMouseY;
+	auto [mx, my] = iMousePositionFor(iMOUSE_LEFT_PRESS_CODE);
 
 	if (flags & AS_ISCREEN)
 		mx += iScreenOffs - 800;
 
 	if (curMatrix && curMatrix->check_xy(mx, my)) {
 		if (flags & AS_INV_MOVE_ITEM) {
-			x = iMouseX - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
-			y = iMouseY - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
-
-			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+			x = mx - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
+			y = my - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
 
 			y /= aCellSize - (aCellSize >> 2);
 
@@ -6222,11 +6219,8 @@ void actIntDispatcher::inv_mouse_quant_l(void) {
 				x -= (aCellSize >> 1);
 			x /= aCellSize;
 		} else {
-			x = iMouseX - curMatrix->ScreenX;
-			y = iMouseY - curMatrix->ScreenY;
-
-			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+			x = mx - curMatrix->ScreenX;
+			y = my - curMatrix->ScreenY;
 
 			y /= aCellSize - (aCellSize >> 2);
 
@@ -6260,7 +6254,7 @@ void actIntDispatcher::inv_mouse_quant_l(void) {
 	} else {
 		if (!(flags & AS_ISCREEN)) {
 			if (flags & AS_INV_MOVE_ITEM) {
-				aciUpdateScreenMousePoint(iMouseX, iMouseY);
+				aciUpdateScreenMousePoint(mx, my);
 				aciSendEvent2itmdsp(ACI_DROP_ITEM, curItem->item_ptr);
 				restore_mouse_cursor();
 				if (curItem->menu) {
@@ -6272,12 +6266,10 @@ void actIntDispatcher::inv_mouse_quant_l(void) {
 		} else {
 			if (secondMatrix && secondMatrix->check_xy(mx, my)) {
 				if (flags & AS_INV_MOVE_ITEM) {
-					x = iMouseX - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
+					x = mx - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
 						curItem->ShapeCenterX;
-					y = iMouseY - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
+					y = my - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
 						curItem->ShapeCenterY;
-
-					x += iScreenOffs - 800;
 
 					y /= aCellSize - (aCellSize >> 2);
 
@@ -6285,10 +6277,8 @@ void actIntDispatcher::inv_mouse_quant_l(void) {
 						x -= (aCellSize >> 1);
 					x /= aCellSize;
 				} else {
-					x = iMouseX - secondMatrix->ScreenX;
-					y = iMouseY - secondMatrix->ScreenY;
-
-					x += iScreenOffs - 800;
+					x = mx - secondMatrix->ScreenX;
+					y = my - secondMatrix->ScreenY;
 
 					y /= aCellSize - (aCellSize >> 2);
 
@@ -6323,19 +6313,15 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 	int x, y, index;
 	invItem *p = NULL;
 
-	int mx = iMouseX;
-	int my = iMouseY;
+	auto [mx, my] = iMousePositionFor(iMOUSE_RIGHT_PRESS_CODE);
 
 	if (flags & AS_ISCREEN)
 		mx += iScreenOffs - 800;
 
 	if (curMatrix && curMatrix->check_xy(mx, my)) {
 		if (flags & AS_INV_MOVE_ITEM) {
-			x = iMouseX - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
-			y = iMouseY - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
-
-			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+			x = mx - curMatrix->ScreenX - (curItem->ShapeSizeX >> 1) + curItem->ShapeCenterX;
+			y = my - curMatrix->ScreenY - (curItem->ShapeSizeY >> 1) + curItem->ShapeCenterY;
 
 			y /= aCellSize - (aCellSize >> 2);
 
@@ -6343,11 +6329,8 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 				x -= (aCellSize >> 1);
 			x /= aCellSize;
 		} else {
-			x = iMouseX - curMatrix->ScreenX;
-			y = iMouseY - curMatrix->ScreenY;
-
-			if (flags & AS_ISCREEN)
-				x += iScreenOffs - 800;
+			x = mx - curMatrix->ScreenX;
+			y = my - curMatrix->ScreenY;
 
 			y /= aCellSize - (aCellSize >> 2);
 
@@ -6383,7 +6366,7 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 	} else {
 		if (!(flags & AS_ISCREEN)) {
 			if (flags & AS_INV_MOVE_ITEM) {
-				aciUpdateScreenMousePoint(iMouseX, iMouseY);
+				aciUpdateScreenMousePoint(mx, my);
 				aciSendEvent2itmdsp(ACI_DROP_ITEM, curItem->item_ptr);
 				restore_mouse_cursor();
 				if (curItem->menu) {
@@ -6395,12 +6378,10 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 		} else {
 			if (secondMatrix) {
 				if (flags & AS_INV_MOVE_ITEM) {
-					x = iMouseX - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
+					x = mx - secondMatrix->ScreenX - (curItem->ShapeSizeX >> 1) +
 						curItem->ShapeCenterX;
-					y = iMouseY - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
+					y = my - secondMatrix->ScreenY - (curItem->ShapeSizeY >> 1) +
 						curItem->ShapeCenterY;
-
-					x += iScreenOffs - 800;
 
 					y /= aCellSize - (aCellSize >> 2);
 
@@ -6408,10 +6389,8 @@ void actIntDispatcher::inv_mouse_quant_r(void) {
 						x -= (aCellSize >> 1);
 					x /= aCellSize;
 				} else {
-					x = iMouseX - secondMatrix->ScreenX;
-					y = iMouseY - secondMatrix->ScreenY;
-
-					x += iScreenOffs - 800;
+					x = mx - secondMatrix->ScreenX;
+					y = my - secondMatrix->ScreenY;
 
 					y /= aCellSize - (aCellSize >> 2);
 

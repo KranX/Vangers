@@ -2633,8 +2633,9 @@ void iScreen::CheckScanCode(int sc) {
 
 	if (sc < 0) {
 		mouse_sc = 1;
-		x = iMouseX + iScreenOffs;
-		y = iMouseY;
+		const auto pos = iMousePositionFor(sc);
+		x = pos.x + iScreenOffs;
+		y = pos.y;
 	}
 
 	const bool focused_confirmation = !actIntLog && !mouse_sc &&
@@ -2874,8 +2875,9 @@ void iScreenDispatcher::CheckScanCode(int sc) {
 
 	if (sc < 0) {
 		mouse_sc = 1;
-		x = iMouseX + iScreenOffs;
-		y = iMouseY;
+		const auto pos = iMousePositionFor(sc);
+		x = pos.x + iScreenOffs;
+		y = pos.y;
 	}
 
 	if (!(curScr->flags & iSCR_BLOCK_GLOBAL_OBJ)) {

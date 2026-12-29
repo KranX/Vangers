@@ -11,6 +11,7 @@
 #include "aci_evnt.h"
 #include "aci_scr.h"
 
+#include "../iscreen/ikeys.h"
 #include "../iscreen/ime.h"
 #include "../iscreen/text.h"
 #include "../settings/settings.h"
@@ -35,9 +36,6 @@
 
 /* ----------------------------- STRUCT SECTION ----------------------------- */
 /* ----------------------------- EXTERN SECTION ----------------------------- */
-
-extern int iMouseX;
-extern int iMouseY;
 
 extern int NetworkON;
 
@@ -870,8 +868,9 @@ void aciScreen::KeyTrap(int code) {
 
 	if (code < 0) {
 		mouse = 1;
-		x = iMouseX;
-		y = iMouseY;
+		const auto pos = iMousePositionFor(code);
+		x = pos.x;
+		y = pos.y;
 	}
 
 	ev = (aciScreenEvent *)events->fPtr;

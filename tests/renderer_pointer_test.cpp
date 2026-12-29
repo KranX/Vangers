@@ -1,3 +1,7 @@
+#include "global.h"
+
+#include "actint/a_consts.h"
+#include "actint/actint.h"
 #include "render_fixture.h"
 #include "settings/settings.h"
 #include "xgamepad.h"
@@ -13,6 +17,8 @@ using test::check;
 int xtDispatchMessage(SDL_Event *);
 void xtSysFinit();
 void set_mouse();
+void aMS_init();
+extern actIntDispatcher *aScrDisp;
 extern int iMouseX, iMouseY, iScreenActive;
 
 namespace {
@@ -54,9 +60,13 @@ void check_layout(int w, int h, float inset, float rendered_width) {
 	);
 }
 
+SDL_Point hotspot() {
+	return {XGR_MouseObj.PosX + XGR_MouseObj.SpotX, XGR_MouseObj.PosY + XGR_MouseObj.SpotY};
+}
+
 bool at(int x, int y) {
-	return XGR_MouseObj.PosX + XGR_MouseObj.SpotX == x &&
-		   XGR_MouseObj.PosY + XGR_MouseObj.SpotY == y;
+	const auto p = hotspot();
+	return p.x == x && p.y == y;
 }
 
 std::string calls;
@@ -75,7 +85,8 @@ void send(
 	float x,
 	float y,
 	SDL_Point expected,
-	const char *order
+	const char *order,
+	Uint8 button = SDL_BUTTON_LEFT
 ) {
 	SDL_Event event{};
 	event.type = type;
@@ -88,7 +99,7 @@ void send(
 	} else {
 		event.button.windowID = id;
 		event.button.which = which;
-		event.button.button = SDL_BUTTON_LEFT;
+		event.button.button = button;
 		event.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
 		event.button.x = x;
 		event.button.y = y;
@@ -141,6 +152,59 @@ void check_events() {
 	XGR_MouseSetUnPressHandler(XGM_LEFT_BUTTON, nullptr);
 	XGR_Obj.set_is_scaled_renderer(true);
 	check(at(799, 599), "Stationary cursor escaped the menu after switching modes");
+}
+
+void check_inventory() {
+	XGR_Obj.set_is_scaled_renderer(true);
+	XGR_Flip();
+	actIntDispatcher dispatcher;
+	aScrDisp = &dispatcher;
+	aMS_init();
+	dispatcher.flags = AS_ISCREEN | AS_ISCREEN_INV_MODE;
+	dispatcher.secondMatrix = nullptr;
+	auto *prompt = new XGR_MousePromptData;
+	prompt->ID = ACI_NO_CASH_PROMPT2;
+	dispatcher.invPrompt->AddElement(prompt);
+	XGR_MouseSetPromptData(dispatcher.invPrompt);
+
+	// Two 20-pixel cells at menu x=600 and x=620, with the escave scrolled.
+	iScreenOffs = 820;
+	invMatrix matrix(2, 1);
+	dispatcher.curMatrix = &matrix;
+	matrix.ScreenX = 610;
+	matrix.ScreenY = 440;
+	matrix.ScreenSizeX = 40;
+	matrix.ScreenSizeY = 15;
+	matrix.matrix[0]->type = matrix.matrix[1]->type = AS_ITEM_CELL;
+	auto *item = new invItem;
+	item->ShapeLen = 1;
+	item->ShapeX = new int[1]{};
+	item->ShapeY = new int[1]{};
+	item->ScreenSizeX = item->ScreenSizeY = 1;
+	char sprite = 1;
+	item->frame = &sprite;
+	check(matrix.put_item(0, 0, item), "Could not populate inventory");
+
+	// Both events reach the real inventory callbacks before a single UI tick.
+	send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_TOUCH_MOUSEID, 679.875f, 630, {600, 450}, "");
+	send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_TOUCH_MOUSEID, 280.125f, 330, {200, 150}, "");
+	dispatcher.iKeyQuant();
+	check(
+		(dispatcher.flags & AS_INV_MOVE_ITEM) && dispatcher.curItem == item,
+		"Inventory picked at the release instead of the press"
+	);
+	check(at(200, 150) && iMouseX == 200 && iMouseY == 150, "Press displaced the live cursor");
+
+	send(SDL_EVENT_MOUSE_BUTTON_DOWN, 1, 700, 630, {620, 450}, "", SDL_BUTTON_RIGHT);
+	send(SDL_EVENT_MOUSE_BUTTON_UP, 1, 280.125f, 330, {200, 150}, "", SDL_BUTTON_RIGHT);
+	dispatcher.iKeyQuant();
+	check(
+		!(dispatcher.flags & AS_INV_MOVE_ITEM) && matrix.get_item(1, 0) == item,
+		"Inventory placed at the release instead of the right press"
+	);
+	iScreenOffs = 0;
+	aScrDisp = nullptr;
+	set_mouse();
 }
 
 void check_cursor_edges() {
@@ -203,17 +267,25 @@ void check_gamepad() {
 		XGR_Obj.set_is_scaled_renderer(scaled);
 		const int right = scaled ? 799 : 1279;
 		const int bottom = scaled ? 599 : 799;
-		// Cursor integration caps elapsed time at 100 ms. Saturate it so
-		// each step is deterministic even on a slow machine.
+		// Saturate the 100 ms cap. A fractional pixel can carry into the next
+		// tick under fast-math, but the clamped axis must hit the exact edge.
 		const int step = scaled ? 60 : 96;
 		XGR_MouseSetPos(right - 5, 100);
 		SDL_Delay(105);
 		xtSysQuant();
-		check(at(right, 100 + step), "Gamepad missed right edge or used wrong vertical speed");
+		const auto vertical = hotspot();
+		check(
+			vertical.x == right && std::abs(vertical.y - (100 + step)) <= 1,
+			"Gamepad missed right edge or used wrong vertical speed"
+		);
 		XGR_MouseSetPos(100, bottom - 5);
 		SDL_Delay(105);
 		xtSysQuant();
-		check(at(100 + step, bottom), "Gamepad missed bottom edge or used wrong horizontal speed");
+		const auto horizontal = hotspot();
+		check(
+			horizontal.y == bottom && std::abs(horizontal.x - (100 + step)) <= 1,
+			"Gamepad missed bottom edge or used wrong horizontal speed"
+		);
 	}
 	XGamepadCleanup();
 	SDL_DetachVirtualJoystick(id);
@@ -231,6 +303,7 @@ int main() {
 		test::init_video();
 		check_events();
 		check_gamepad();
+		check_inventory();
 		check_cursor_edges();
 		XGR_Finit();
 		xtSysFinit();
