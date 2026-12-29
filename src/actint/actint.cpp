@@ -5162,8 +5162,12 @@ void actIntDispatcher::iKeyQuant(void) {
 			iLeftMouse.dragPending = false;
 			const auto from = iLeftMouse.dragFrom;
 			const auto to = iLeftMouse.drag;
-			if (qMenu->check_xy(from.x, from.y) && qMenu->check_xy(to.x, to.y))
+			if (qMenu->check_xy(from.x, from.y) && qMenu->check_xy(to.x, to.y)) {
+				const int prev_pos = qMenu->PosX;
 				qMenu->shift((to.x - from.x) * 4);
+				if (qMenu->PosX != prev_pos)
+					qMenu->flags |= FMC_REDRAW;
+			}
 		}
 		// Non-inventory escaves have no right-click action.
 		flags &= ~(aMS_LEFT_PRESS | aMS_RIGHT_PRESS);

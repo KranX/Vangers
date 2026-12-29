@@ -582,20 +582,27 @@ void quest_drag() {
 	quest->flags |= FMC_DATA_INIT;
 	pointer(SDL_EVENT_MOUSE_MOTION, 300, 100);
 	aScrDisp->iKeyQuant();
+	quest->flags &= ~FMC_REDRAW;
 	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 320, 100);
 	aScrDisp->iKeyQuant();
 	check(quest->PosX == -100, "Button-only repositioning scrolled the quest panel");
+	check((quest->flags & FMC_REDRAW) == 0, "Button-only repositioning invalidated quest redraw");
 	pointer(SDL_EVENT_MOUSE_MOTION, 322, 100);
 	pointer(SDL_EVENT_MOUSE_MOTION, 325, 100);
 	aScrDisp->iKeyQuant();
 	check(quest->PosX == -80, "Quest drag lost held movement");
+	check((quest->flags & FMC_REDRAW) != 0, "Quest drag did not invalidate redraw");
+	quest->flags &= ~FMC_REDRAW;
 	pointer(SDL_EVENT_MOUSE_MOTION, 330, 100);
 	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 370, 100);
 	aScrDisp->iKeyQuant();
 	check(quest->PosX == -60, "Quest drag included the release position or missed held motion");
+	check((quest->flags & FMC_REDRAW) != 0, "Final quest drag before release did not repaint");
+	quest->flags &= ~FMC_REDRAW;
 	pointer(SDL_EVENT_MOUSE_MOTION, 300, 100);
 	aScrDisp->iKeyQuant();
 	check(quest->PosX == -60, "Quest drag replayed after release");
+	check((quest->flags & FMC_REDRAW) == 0, "Post-release motion invalidated quest redraw");
 }
 
 // Both scripts start the music setter at time 1. Check the real music
