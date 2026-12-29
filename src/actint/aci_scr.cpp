@@ -879,14 +879,20 @@ void aciScreen::KeyTrap(int code) {
 	p = (aciScreenObject *)objList->fPtr;
 	while (p) {
 		if (!mouse || p->CheckXY(x, y)) {
-			// A slider may receive a press and several held positions before
-			// EventQuant. Re-arm only its bound drag so the last sample wins.
-			const bool drag = p->type == ACS_SCROLLER_OBJ && acs_legacy_caller() &&
-							  (code == iMOUSE_LEFT_MOVE || code == iMOUSE_RIGHT_MOVE);
+			const bool sliderInput = mouse && p->type == ACS_SCROLLER_OBJ &&
+									 code != iMOUSE_MOVE_CODE && acs_legacy_caller();
 			ev = (aciScreenEvent *)p->events->fPtr;
 			while (ev) {
-				if ((!(ev->flags & ACS_EVENT_ACTIVE) || drag) && ev->KeyTrap(code))
-					ev->Start();
+				if (ev->KeyTrap(code)) {
+					if (!(ev->flags & ACS_EVENT_ACTIVE))
+						ev->Start();
+					else if (sliderInput) {
+						// Keep the latest held position without restarting the
+						// script: the music setter runs a step after the slider.
+						ev->mouseX = x;
+						ev->sliderMoved = true;
+					}
+				}
 				ev = (aciScreenEvent *)ev->next;
 			}
 		}
@@ -948,6 +954,7 @@ void aciScreenEvent::Start(void) {
 
 void aciScreenEvent::Stop(void) {
 	flags &= ~ACS_EVENT_ACTIVE;
+	sliderMoved = false;
 	aciScreenEventCommand *p = (aciScreenEventCommand *)commSeq->fPtr;
 	while (p) {
 		p->flags &= ~ACS_COMMAND_STARTED;
@@ -955,30 +962,47 @@ void aciScreenEvent::Stop(void) {
 	}
 }
 
+static bool is_slider_command(const aciScreenEventCommand &command) {
+	return command.code == ACS_CHANGE_SCROLLER ||
+		   (command.code == ACS_EXT_EVENT && (command.data[0] == ACS_SET_SOUND_VOLUME ||
+												 command.data[0] == ACS_SET_MUSIC_VOLUME));
+}
+
 void aciScreenEvent::Quant(void) {
 	aciScreenEventCommand *p = (aciScreenEventCommand *)commSeq->fPtr;
 	int nextQuant = 1;
 
 	while (p) {
+		// Refresh only slider commands that have already reached their start
+		// time. A refresh must not hold back the rest of the event.
+		bool send = sliderMoved && (p->flags & ACS_COMMAND_STARTED) && is_slider_command(*p);
 		if (acs_timer_ticks(p->StartTimer) == CurTimer) {
 			if (p->flags & ACS_COMMAND_STARTED) {
 				if (!acsEventActive(p))
 					nextQuant = 0;
 			} else {
 				p->flags |= ACS_COMMAND_STARTED;
-				// The scroller command runs later, after the cursor may have moved.
-				const int argument = p->code == ACS_CHANGE_SCROLLER ? mouseX : p->data[1];
-				acsScrD->eventLine->put(p->code, p->data[0], argument, p->data[2], p->data[3]);
+				send = true;
 				nextQuant = 0;
 			}
+		}
+		if (send) {
+			const int argument = p->code == ACS_CHANGE_SCROLLER ? mouseX : p->data[1];
+			acsScrD->eventLine->put(p->code, p->data[0], argument, p->data[2], p->data[3]);
 		}
 		p = (aciScreenEventCommand *)p->next;
 	}
 	if (nextQuant) {
-		CurTimer++;
-		if (CurTimer > acs_timer_limit_ticks(MaxTimer))
+		// A continuous drag is still the same gesture. Keep its completed
+		// commands available until motion stops, rather than delaying the
+		// setter again for the first two ticks of every new script cycle.
+		const int limit = acs_timer_limit_ticks(MaxTimer);
+		if (CurTimer < limit || !sliderMoved)
+			++CurTimer;
+		if (CurTimer > limit)
 			Stop();
 	}
+	sliderMoved = false;
 }
 
 void aciScreenObject::EventQuant(void) {

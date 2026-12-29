@@ -20,6 +20,8 @@ bool XGamepadGeneratedButtonEvent(const SDL_Event &event);
 float XGamepadAxisValue(std::string_view logical_axis);
 bool XGamepadIsControllingCursor();
 void XGamepadUseFocusNavigation();
+using XGamepadKeySink = void (*)(SDL_Event *);
+void XGamepadMenuButton(const SDL_GamepadButtonEvent &event, XGamepadKeySink emit);
 bool XGamepadHasManualDrivingInput();
 void XGamepadRumble(float low_frequency, float high_frequency, Uint32 duration_ms);
 

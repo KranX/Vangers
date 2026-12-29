@@ -251,11 +251,13 @@ float axis_value(SDL_GamepadAxis axis, bool inverted) {
 	);
 }
 
-void update_physical_input_ownership(bool ui_context_active, bool chat_active) {
+void update_physical_input_ownership(bool ui_context_active, bool chat_active, bool defer_buttons) {
 	const bool ownership_active = ui_context_active || chat_active;
 	for (int index = 0; index < SDL_GAMEPAD_BUTTON_COUNT; ++index) {
 		const auto button = static_cast<SDL_GamepadButton>(index);
-		const bool pressed = raw_button_pressed(button);
+		const bool pressed =
+			defer_buttons ? physical_input_ownership.is_ui_pressed(button_slot(button), false)
+						  : raw_button_pressed(button);
 		physical_input_ownership.update_slot(
 			button_slot(button),
 			ownership_active,
@@ -333,7 +335,7 @@ std::optional<std::size_t> ui_action_slot(
 	return std::nullopt;
 }
 
-void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode, XMessageBuffer *pending) {
+void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode, XGamepadKeySink emit) {
 	SDL_Event event;
 	SDL_zero(event);
 	event.type = SDL_EVENT_KEY_DOWN;
@@ -342,8 +344,8 @@ void push_key_event(SDL_Scancode scancode, SDL_Keycode keycode, XMessageBuffer *
 	event.key.scancode = scancode;
 	event.key.key = keycode;
 	event.key.down = true;
-	if (pending)
-		pending->put_front(event);
+	if (emit)
+		emit(&event);
 	else
 		SDL_PushEvent(&event);
 }
@@ -360,17 +362,21 @@ void push_virtual_gamepad_button(SDL_GamepadButton button) {
 }
 
 bool gamepad_navigation_pressed() {
-	return raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_UP) ||
-		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_DOWN) ||
-		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_LEFT) ||
-		   raw_button_pressed(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+	for (const auto button : {SDL_GAMEPAD_BUTTON_DPAD_UP,
+			 SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+			 SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+			 SDL_GAMEPAD_BUTTON_DPAD_RIGHT}) {
+		if (physical_input_ownership.is_ui_pressed(button_slot(button), false))
+			return true;
+	}
+	return false;
 }
 
 void update_ui_actions(
 	bool cursor_visible,
 	const vangers::gamepad::UiContextState &context,
 	bool actions_enabled,
-	XMessageBuffer *pending = nullptr
+	XGamepadKeySink emit = nullptr
 ) {
 	if (!cursor_visible || !context.focus_navigation_allowed)
 		focus_navigation_active = false;
@@ -384,7 +390,7 @@ void update_ui_actions(
 								  : std::nullopt;
 	bool confirm_consumed = false;
 	if (confirm_edge && focus_navigation_active) {
-		push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN, pending);
+		push_key_event(SDL_SCANCODE_RETURN, SDLK_RETURN, emit);
 		confirm_consumed = true;
 	}
 	const auto confirm_transition = confirm_mouse_hold.update(
@@ -430,7 +436,7 @@ void update_ui_actions(
 
 	const bool pause_just_pressed = ui_action_slot("pause", false, true).has_value();
 	if (actions_enabled && pause_just_pressed)
-		push_key_event(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, pending);
+		push_key_event(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, emit);
 
 	if (actions_enabled && !context.cursor_context_active) {
 		if (const auto compass_slot =
@@ -438,30 +444,6 @@ void update_ui_actions(
 			aciGamepadCycleCompass(slot_matches_action("frag_info", *compass_slot));
 		}
 	}
-}
-
-// A short tap can arrive as DOWN + UP in one SDL pump, with the polled
-// snapshot already back at idle. Reconcile only changes the snapshot missed.
-void handle_menu_button(const SDL_GamepadButtonEvent &event) {
-	if (!iScreenActive || event.which != active_gamepad_id ||
-		event.button >= SDL_GAMEPAD_BUTTON_COUNT || !physical_input_ownership.primed ||
-		!XGamepadIsControllingCursor() || iChatON || text_input_or_rebind_active())
-		return;
-	const auto button = static_cast<SDL_GamepadButton>(event.button);
-	const auto slot = button_slot(button);
-	const bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
-	if (physical_input_ownership.is_ui_pressed(slot, false) == down)
-		return;
-	const bool bound_to_ui = button_bound_to_world_inventory_ui(button);
-	if (!bound_to_ui && !action_has_button("pause", button))
-		return;
-
-	// Other edges already emitted their actions in xtSysQuant. Insert the
-	// generated key right after this button, before any later navigation.
-	for (auto &input : physical_input_ownership.slots)
-		input.digital_just_pressed = false;
-	physical_input_ownership.update_slot(slot, true, down, down, bound_to_ui);
-	update_ui_actions(true, current_ui_context(), true, XMsgBuf);
 }
 
 void handle_gamepad_event(SDL_Event *event) {
@@ -501,9 +483,6 @@ void handle_gamepad_event(SDL_Event *event) {
 				break;
 			}
 		}
-		[[fallthrough]];
-	case SDL_EVENT_GAMEPAD_BUTTON_UP:
-		handle_menu_button(event->gbutton);
 		break;
 	case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 		if (event->gaxis.which == active_gamepad_id && controller_enabled() &&
@@ -593,7 +572,15 @@ void update_gamepad_input() {
 	const bool text_input_active = text_input_or_rebind_active();
 	const bool cursor_active = context.cursor_context_active && XGR_MouseVisible();
 	const bool focus_nav_allowed = cursor_active && context.focus_navigation_allowed;
-	update_physical_input_ownership(cursor_active, iChatON != 0);
+	// A snapshot sees the end of the pump, not the order of its presses.
+	// With queued menu input, leave button transitions to XGamepadMenuButton.
+	// Still prime reconnects and reconcile held state on quiet frames.
+	const bool defer_buttons =
+		iScreenActive && cursor_active && physical_input_ownership.primed && !iChatON &&
+		!text_input_active &&
+		((XMsgBuf && XMsgBuf->Size) ||
+			SDL_HasEvents(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_UP));
+	update_physical_input_ownership(cursor_active, iChatON != 0, defer_buttons);
 	update_gamepad_cursor(elapsed, cursor_active);
 	if (const auto direction = menu_stick_navigator.update(
 			axis_bound_to_cursor(SDL_GAMEPAD_AXIS_LEFTX)
@@ -612,6 +599,27 @@ void update_gamepad_input() {
 }
 
 } // namespace
+
+void XGamepadMenuButton(const SDL_GamepadButtonEvent &event, XGamepadKeySink emit) {
+	if (!iScreenActive || event.which != active_gamepad_id ||
+		event.button >= SDL_GAMEPAD_BUTTON_COUNT || !physical_input_ownership.primed ||
+		!XGamepadIsControllingCursor() || iChatON || text_input_or_rebind_active())
+		return;
+	const auto button = static_cast<SDL_GamepadButton>(event.button);
+	const auto slot = button_slot(button);
+	const bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+	if (physical_input_ownership.is_ui_pressed(slot, false) == down)
+		return;
+
+	// Only this physical edge can generate a new action. Earlier edges and
+	// the sampled trigger axes have already been consumed.
+	for (auto &input : physical_input_ownership.slots)
+		input.digital_just_pressed = false;
+	physical_input_ownership.update_slot(
+		slot, true, down, down, button_bound_to_world_inventory_ui(button)
+	);
+	update_ui_actions(true, current_ui_context(), true, emit);
+}
 
 bool XGamepadInit() {
 	if (gamepad_initialized)

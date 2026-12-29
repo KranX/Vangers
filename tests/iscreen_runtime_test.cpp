@@ -3,6 +3,7 @@
 #include "actint/a_consts.h"
 #include "actint/aci_evnt.h"
 #include "actint/aci_scr.h"
+#include "actint/acsconst.h"
 #include "actint/actint.h"
 #include "frame_cadence.h"
 #include "iscreen/controls.h"
@@ -785,12 +786,14 @@ void check_gamepad_cursor(const iScreenEvent *click) {
 	);
 	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Gamepad click fired twice");
 
-	// SDL can deliver both edges in one pump even when the sampled button is up.
+	// Record the physical order explicitly, independently of the final snapshot.
+	auto edge = [&](SDL_GamepadButton button, bool down) {
+		check(SDL_SetJoystickVirtualButton(stick, button, down), "Cannot change gamepad button");
+		SDL_UpdateGamepads();
+	};
 	auto tap = [&](SDL_GamepadButton button) {
-		for (bool down : {true, false}) {
-			check(SDL_SetJoystickVirtualButton(stick, button, down), "Cannot tap");
-			SDL_UpdateGamepads();
-		}
+		edge(button, true);
+		edge(button, false);
 	};
 	tap(SDL_GAMEPAD_BUTTON_SOUTH);
 	xtEventQuant();
@@ -802,24 +805,49 @@ void check_gamepad_cursor(const iScreenEvent *click) {
 	check(!iQuantSecond() && events.empty() && !KeyBuf->size, "Tap was not consumed");
 
 	XGamepadUseFocusNavigation();
+	auto expect_button = [](SDL_GamepadButton button) {
+		const auto *event = KeyBuf->get();
+		check(
+			event && event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+				event->gbutton.button == button,
+			"Gamepad buttons out of order"
+		);
+	};
+	auto expect_key = [](SDL_Scancode code) {
+		const auto *event = KeyBuf->get();
+		check(
+			event && XGamepadGeneratedKeyEvent(*event) && event->key.scancode == code,
+			"Generated key did not immediately follow its physical press"
+		);
+	};
 	tap(SDL_GAMEPAD_BUTTON_SOUTH);
 	tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
 	xtEventQuant();
-	check(
-		events.empty() && KeyBuf->size == 3,
-		"Focused confirm produced a mouse click or lost a button"
-	);
-	auto *south = KeyBuf->get();
-	auto *confirm = KeyBuf->get();
-	auto *navigation = KeyBuf->get();
-	check(
-		south->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-			south->gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH &&
-			XGamepadGeneratedKeyEvent(*confirm) && confirm->key.scancode == SDL_SCANCODE_RETURN &&
-			navigation->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
-			navigation->gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN,
-		"Recovered Return was reordered behind later navigation in the same pump"
-	);
+	expect_button(SDL_GAMEPAD_BUTTON_SOUTH);
+	expect_key(SDL_SCANCODE_RETURN);
+	expect_button(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+
+	// The polled Start is still held, but the later South tap is already up.
+	edge(SDL_GAMEPAD_BUTTON_START, true);
+	tap(SDL_GAMEPAD_BUTTON_SOUTH);
+	xtEventQuant();
+	expect_button(SDL_GAMEPAD_BUTTON_START);
+	expect_key(SDL_SCANCODE_ESCAPE);
+	expect_button(SDL_GAMEPAD_BUTTON_SOUTH);
+	expect_key(SDL_SCANCODE_RETURN);
+	xtEventQuant();
+	check(!KeyBuf->size && events.empty(), "Held Start replayed or confirm clicked");
+	edge(SDL_GAMEPAD_BUTTON_START, false);
+
+	edge(SDL_GAMEPAD_BUTTON_SOUTH, true);
+	tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+	xtEventQuant();
+	expect_button(SDL_GAMEPAD_BUTTON_SOUTH);
+	expect_key(SDL_SCANCODE_RETURN);
+	expect_button(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+	xtEventQuant();
+	check(!KeyBuf->size && events.empty(), "Held confirm replayed after navigation");
+	edge(SDL_GAMEPAD_BUTTON_SOUTH, false);
 	auto previous = SDL_GetTicks();
 	xtEventQuant();
 	auto previousEnd = SDL_GetTicks();
@@ -1010,7 +1038,7 @@ void shop_click(iScreen &screen) {
 	menu->PosX = menu->PosY = 100;
 	menu->SizeX = menu->SizeY = 40;
 	menu->VItems = 2;
-	for (int id : {1, 2}) {
+	auto add_row = [&](int id) {
 		auto *item = new invItem;
 		item->ID = id;
 		escave.add_iitem(item);
@@ -1019,7 +1047,9 @@ void shop_click(iScreen &screen) {
 		row->SizeY = 20;
 		row->space = 0;
 		menu->add_item(row);
-	}
+	};
+	add_row(1);
+	add_row(2);
 	menu->firstItem = static_cast<fncMenuItem *>(menu->items->first);
 	auto *choose = new iScreenEvent;
 	choose->add_scancode(iMOUSE_LEFT_PRESS_CODE);
@@ -1028,6 +1058,14 @@ void shop_click(iScreen &screen) {
 	command.value = EV_CHOOSE_SHOP_ITEM - ACI_MAX_EVENT;
 	choose->add_command(&command);
 	screen.add_event(choose);
+
+	auto queue_choice = [&] {
+		iScrDisp->dispatch_mouse_events(false);
+		escave.iKeyQuant();
+		iScrDisp->mouseEvents.clear();
+		iScrDisp->EventQuant();
+		check(escave.events->size == 1, "Shop click was not deferred");
+	};
 
 	// The shop handles the command one tick after the iScreen script queued it.
 	for (const int finalX : {110, 200}) {
@@ -1041,21 +1079,105 @@ void shop_click(iScreen &screen) {
 		xtEventQuant();
 		motion(finalX, 130);
 		xtEventQuant();
-		iScrDisp->dispatch_mouse_events(false);
-		escave.iKeyQuant();
-		iScrDisp->mouseEvents.clear();
-		iScrDisp->EventQuant();
-		check(escave.events->size == 1, "Shop click was not deferred");
+		queue_choice();
 		escave.EventQuant();
 		check(
 			iShopItem == escave.get_iitem(1) && !(menu->flags & FM_ACTIVE),
 			"Moving to another item or outside the list retargeted a shop click"
 		);
 	}
+
+	// Arrow actions are relative to the selected row at press time. Cross row 9
+	// and return to Down, either before or after the script queues the command.
+	for (int id = 3; id <= 12; ++id)
+		add_row(id);
+	menu->VItems = 10;
+	menu->SizeY = 240;
+	menu->down_obj->SizeY = 10;
+	for (const bool queued : {false, true}) {
+		menu->flags |= FM_ACTIVE;
+		menu->firstItem = menu->get_fnc_item(1);
+		menu->curItem = menu->get_fnc_item(10);
+		menu->curFunction = 10;
+		iShopItem = escave.get_iitem(10);
+		menu->init_redraw();
+		const int down = menu->PosY + menu->down_obj->PosY + 5;
+		const int ninth = menu->PosY + menu->get_fnc_item(9)->PosY + 5;
+		motion(110, down);
+		button(true);
+		button(false);
+		xtEventQuant();
+		if (queued)
+			queue_choice();
+		motion(110, ninth);
+		xtEventQuant();
+		motion(110, down);
+		xtEventQuant();
+		if (!queued)
+			queue_choice();
+		escave.iKeyQuant();
+		iScrDisp->mouseEvents.clear();
+		escave.EventQuant();
+		check(
+			menu->curFunction == 11 && iShopItem == escave.get_iitem(11) &&
+				(menu->flags & FM_ACTIVE),
+			"Post-click hover changed the shop Down arrow's starting row"
+		);
+	}
 	choose->CommSeq->dconnect(&command);
 	CurEvComm = nullptr;
 	iShopItem = nullptr;
 	aScrDisp = nullptr;
+}
+
+void sustained_music_drag(
+	aciScreenDispatcher &pause,
+	aciScreenEvent &drag,
+	aciScreenScroller &slider
+) {
+	// Mirror pause.inc: the music setter is one script step after the scroller.
+	drag.Stop();
+	auto *set = new aciScreenEventCommand;
+	set->code = ACS_EXT_EVENT;
+	set->data[0] = ACS_SET_MUSIC_VOLUME;
+	set->StartTimer = 1;
+	drag.AddCommand(set);
+	iScrollerElement volume;
+	volume.maxValue = 100;
+	iScreenOption current(iSCROLLER, 0, nullptr, "volume");
+	iScreenOption maximum(iSCROLLER, 1, nullptr, "volume");
+	current.objPtr = maximum.objPtr = &volume;
+	std::array<iScreenOption *, iMAX_OPTION_ID> options{};
+	options[iMUSIC_VOLUME_CUR] = &current;
+	options[iMUSIC_VOLUME_MAX] = &maximum;
+	iScrOpt = options.data();
+	for (int tick = 1; tick <= 8; ++tick) {
+		motion(slider.PosX + tick * 10);
+		if (tick == 1)
+			button(true);
+		if (tick == 8)
+			button(false);
+		xtEventQuant();
+		iScrDisp->dispatch_mouse_events(true);
+		iScrDisp->mouseEvents.clear();
+		pause.EventQuant();
+		pause.FlushEvents();
+		check(slider.CurValue == tick * 10, "Music slider stopped following the drag");
+		if (tick == 1)
+			check(volume.Value == 0, "Music setter ran ahead of the script");
+		if (tick == 2)
+			check(drag.CurTimer == 1, "Held drag restarted the pause script");
+		if (tick >= 3)
+			check(volume.Value == tick * 10, "Music setter starved during a sustained drag");
+	}
+	pause.EventQuant();
+	check(
+		!(drag.flags & ACS_EVENT_ACTIVE) && !pause.eventLine->size,
+		"Released music slider kept its script running"
+	);
+	iScrOpt = nullptr;
+	delete current.pLinks;
+	delete maximum.pLinks;
 }
 
 void pause_drag(iScreen &) {
@@ -1067,7 +1189,7 @@ void pause_drag(iScreen &) {
 	aciScreen screen;
 	pause.curScr = &screen;
 	auto *slider = new aciScreenScroller;
-	slider->ID = 1;
+	slider->ID = ACS_MUSIC_VOLUME;
 	slider->PosX = 100;
 	slider->PosY = 90;
 	slider->SizeY = 20;
@@ -1102,6 +1224,7 @@ void pause_drag(iScreen &) {
 		pause.FlushEvents();
 		check(slider->CurValue == 80, "Pause slider lost the last held position");
 	}
+	sustained_music_drag(pause, *drag, *slider);
 	acsScrD = nullptr;
 	aScrDisp = nullptr;
 }

@@ -5103,6 +5103,9 @@ void actIntDispatcher::iKeyQuant(void) {
 	if ((flags & aMS_MOVED) && mouseEvents.empty())
 		mouseEvents.push_back({iMOUSE_MOVE_CODE, currentX, currentY});
 
+	// Shop arrows step relative to the selected row. Hold that selection
+	// from the click through the next tick, when EventQuant handles it.
+	bool shopClick = inventory && events->contains(EV_CHOOSE_SHOP_ITEM);
 	for (const auto &event : mouseEvents) {
 		iMouseX = event.x;
 		iMouseY = event.y;
@@ -5110,8 +5113,8 @@ void actIntDispatcher::iKeyQuant(void) {
 			auto *menus = inventory ? i_menuList : menuList;
 			auto *m = (fncMenu *)menus->last;
 			while (m) {
-				if (!(m->flags & FM_HIDDEN) && (m->flags & FM_ACTIVE) &&
-					m->check_xy(iMouseX, iMouseY)) {
+				if (!(shopClick && m->type == SHOP_ITEMS_MENU_ID) && !(m->flags & FM_HIDDEN) &&
+					(m->flags & FM_ACTIVE) && m->check_xy(iMouseX, iMouseY)) {
 					m->change(iMouseX, iMouseY, 1);
 					if (inventory && m->type == SHOP_ITEMS_MENU_ID)
 						aciSetShopItem(m->curFunction);
@@ -5123,9 +5126,13 @@ void actIntDispatcher::iKeyQuant(void) {
 				qMenu->shift((iMouseX - event.prevX) * 4);
 			}
 		} else if (inventory) {
-			if (event.code == iMOUSE_LEFT_PRESS_CODE)
+			if (event.code == iMOUSE_LEFT_PRESS_CODE) {
+				if (auto *shop = get_imenu(SHOP_ITEMS_MENU_ID); shop && (shop->flags & FM_ACTIVE) &&
+																!(shop->flags & FM_HIDDEN) &&
+																shop->check_xy(iMouseX, iMouseY))
+					shopClick = true;
 				inv_mouse_quant_l();
-			else if (event.code == iMOUSE_RIGHT_PRESS_CODE)
+			} else if (event.code == iMOUSE_RIGHT_PRESS_CODE)
 				inv_mouse_quant_r();
 		} else if (event.code == iMOUSE_LEFT_PRESS_CODE) {
 			if (qMenu && qMenu->flags & FMC_DATA_INIT)
@@ -5656,6 +5663,14 @@ actEvent *actEventHeap::get(void) {
 		return p;
 	}
 	return NULL;
+}
+
+bool actEventHeap::contains(int code) const {
+	for (int i = 0; i < size; ++i) {
+		if (table[(first_index + i) % AS_MAX_EVENT]->code == code)
+			return true;
+	}
+	return false;
 }
 
 void actEventHeap::clear(void) {

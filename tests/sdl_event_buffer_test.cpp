@@ -1,10 +1,12 @@
 #include "ikeys.h"
+#include "xgamepad.h"
 
 #include <cstdio>
 #include <cstring>
 #include <iostream>
 
 void set_key_handlers(void (*)(SDL_Event *), void (*)(SDL_Event *)) {}
+void XGamepadMenuButton(const SDL_GamepadButtonEvent &, XGamepadKeySink) {}
 bool XGamepadOwnsEvent(const SDL_Event &event) {
 	return event.gbutton.which == 42;
 }

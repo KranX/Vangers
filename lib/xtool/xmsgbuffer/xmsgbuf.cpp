@@ -21,14 +21,6 @@ void XMessageBuffer::put(SDL_Event *p) {
 		ErrH.Abort("XMessageBuffer overflow...");
 }
 
-void XMessageBuffer::put_front(const SDL_Event &event) {
-	if (Size >= XMSG_BUFFER_SIZE)
-		ErrH.Abort("XMessageBuffer overflow...");
-	FirstIndex = FirstIndex ? FirstIndex - 1 : XMSG_BUFFER_SIZE - 1;
-	table[FirstIndex].store(event);
-	++Size;
-}
-
 int XMessageBuffer::get(SDL_Event *p) {
 	if (Size) {
 		*p = table[FirstIndex].event;

@@ -1176,6 +1176,7 @@ struct actEventHeap {
 	void clear(void);
 	void put(const actEvent &event);
 	actEvent *get(void);
+	bool contains(int code) const;
 
 	actEventHeap(void);
 	~actEventHeap(void);
