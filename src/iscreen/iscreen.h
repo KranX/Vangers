@@ -6,6 +6,7 @@
 #include "hfont.h"
 #include "iscreen_options.h"
 #include "lang.h"
+#include <cstdint>
 #include <filesystem>
 #include <vector>
 namespace vangers::localization {
@@ -778,12 +779,13 @@ struct iMouseEvent {
 	int x, y;
 	int prevX = 0, prevY = 0;
 	bool left = false, right = false;
+	std::uint64_t keysBefore = 0;
 };
 
 struct iScreenDispatcher: public iList {
 	int flags;
 	std::vector<iMouseEvent> mouseEvents;
-	void dispatch_mouse_events(bool paused);
+	void dispatch_input(bool paused);
 
 	iScreen *curScr;
 	char *t_scrID;

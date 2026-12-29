@@ -44,6 +44,7 @@ extern char *BackupStr;
 extern iScreenOption **iScrOpt;
 extern int iFrameFlag;
 extern int iScreenActive;
+extern int iPause;
 void MS_init();
 extern int iScreenLastInput;
 extern int iChatON;
@@ -748,8 +749,7 @@ void check_cursor_overlay(iScreen &screen) {
 	}
 }
 
-void check_gamepad_cursor(const iScreenEvent *click) {
-	const auto &events = iScrDisp->mouseEvents;
+SDL_JoystickID attach_cursor_gamepad() {
 	SDL_VirtualJoystickDesc desc{};
 	SDL_INIT_INTERFACE(&desc);
 	desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -768,8 +768,14 @@ void check_gamepad_cursor(const iScreenEvent *click) {
 		id && XGamepadInit() && SDL_GetGamepadID(XGamepadHandle()) == id,
 		"Cannot open virtual gamepad"
 	);
-	auto *stick = SDL_GetGamepadJoystick(XGamepadHandle());
 	xtEventQuant(); // prime physical ownership
+	return id;
+}
+
+void check_gamepad_cursor(const iScreenEvent *click) {
+	const auto &events = iScrDisp->mouseEvents;
+	const auto id = attach_cursor_gamepad();
+	auto *stick = SDL_GetGamepadJoystick(XGamepadHandle());
 	check(SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, true), "Cannot press");
 	xtEventQuant();
 	xtEventQuant();
@@ -803,6 +809,29 @@ void check_gamepad_cursor(const iScreenEvent *click) {
 		"Lost a complete gamepad tap between two polls"
 	);
 	check(!iQuantSecond() && events.empty() && !KeyBuf->size, "Tap was not consumed");
+	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Tap fired twice");
+
+	// In cursor mode South produces a mouse press, not Return. A later
+	// navigation key must not start its script ahead of that press.
+	auto *down = new iScreenEvent;
+	down->add_scancode(SDL_SCANCODE_DOWN);
+	down->time = 2;
+	iScrDisp->curScr->add_event(down);
+	tap(SDL_GAMEPAD_BUTTON_SOUTH);
+	xtEventQuant();
+	edge(SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
+	xtEventQuant();
+	check(
+		events.size() == 1 && events.front().code == iMOUSE_LEFT_PRESS_CODE && KeyBuf->size == 2,
+		"Cursor confirmation was not queued before navigation"
+	);
+	check(!iQuantSecond() && iScrDisp->ActiveEv == click, "Navigation overtook the cursor click");
+	edge(SDL_GAMEPAD_BUTTON_DPAD_DOWN, false);
+	xtEventQuant();
+	check(
+		!iQuantSecond() && !iScrDisp->ActiveEv && events.empty() && !KeyBuf->size,
+		"Cursor confirmation or navigation replayed"
+	);
 
 	XGamepadUseFocusNavigation();
 	auto expect_button = [](SDL_GamepadButton button) {
@@ -990,6 +1019,26 @@ void cursor(iScreen &screen) {
 	check(!iQuantSecond() && !iScrDisp->ActiveEv, "Key fired twice");
 
 	check_gamepad_cursor(click);
+
+	// Neither input queue has unconditional priority, even in the same poll.
+	motion(100);
+	for (bool keyFirst : {true, false}) {
+		keyEvent.type = SDL_EVENT_KEY_DOWN;
+		if (keyFirst)
+			check(SDL_PushEvent(&keyEvent), "Cannot queue earlier shortcut");
+		button(true);
+		button(false);
+		if (!keyFirst)
+			check(SDL_PushEvent(&keyEvent), "Cannot queue later shortcut");
+		keyEvent.type = SDL_EVENT_KEY_UP;
+		check(SDL_PushEvent(&keyEvent), "Cannot queue shortcut release");
+		xtEventQuant();
+		check(
+			!iQuantSecond() && iScrDisp->ActiveEv == (keyFirst ? shortcut : click),
+			"Keyboard and mouse scripts started in the wrong order"
+		);
+		check(!iQuantSecond() && !iScrDisp->ActiveEv, "Ordered input was replayed");
+	}
 }
 
 void hover(iScreen &screen) {
@@ -1060,7 +1109,7 @@ void shop_click(iScreen &screen) {
 	screen.add_event(choose);
 
 	auto queue_choice = [&] {
-		iScrDisp->dispatch_mouse_events(false);
+		iScrDisp->dispatch_input(false);
 		escave.iKeyQuant();
 		iScrDisp->mouseEvents.clear();
 		iScrDisp->EventQuant();
@@ -1158,7 +1207,7 @@ void sustained_music_drag(
 		if (tick == 8)
 			button(false);
 		xtEventQuant();
-		iScrDisp->dispatch_mouse_events(true);
+		iScrDisp->dispatch_input(true);
 		iScrDisp->mouseEvents.clear();
 		pause.EventQuant();
 		pause.FlushEvents();
@@ -1178,6 +1227,49 @@ void sustained_music_drag(
 	iScrOpt = nullptr;
 	delete current.pLinks;
 	delete maximum.pLinks;
+}
+
+void gamepad_pause_drag(aciScreenDispatcher &pause, aciScreenScroller &slider) {
+	iPause = 1;
+	const auto id = attach_cursor_gamepad();
+	auto *stick = SDL_GetGamepadJoystick(XGamepadHandle());
+	for (bool buffered : {false, true}) {
+		check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, 0), "Cannot center stick");
+		motion(slider.PosX + 50);
+		xtEventQuant();
+		check(SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, true), "Cannot press");
+		xtEventQuant();
+		check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, 20000), "Cannot drag");
+		SDL_Delay(17);
+		xtEventQuant();
+		const int heldX = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
+		check(XGR_MouseObj.lBt.Pressed && heldX > slider.PosX + 50, "Drag did not start");
+
+		// The release may still be in SDL or already buffered by a blocking fade.
+		check(
+			SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, false), "Cannot release"
+		);
+		SDL_UpdateGamepads();
+		if (buffered)
+			xtClearMessageQueue();
+		check(SDL_SetJoystickVirtualAxis(stick, SDL_GAMEPAD_AXIS_RIGHTX, -20000), "Cannot move");
+		SDL_Delay(17);
+		xtEventQuant();
+		check(
+			!XGR_MouseObj.lBt.Pressed && XGR_MouseObj.PosX + XGR_MouseObj.SpotX < heldX,
+			"Cursor did not move on the release frame"
+		);
+		iScrDisp->dispatch_input(true);
+		pause.EventQuant();
+		pause.FlushEvents();
+		check(
+			slider.CurValue == heldX - slider.PosX, "Stick motion after release dragged the slider"
+		);
+		iKeyClear();
+	}
+	XGamepadCleanup();
+	SDL_DetachVirtualJoystick(id);
+	iPause = 0;
 }
 
 void pause_drag(iScreen &) {
@@ -1217,13 +1309,14 @@ void pause_drag(iScreen &) {
 		xtEventQuant();
 		motion(120);
 		xtEventQuant();
-		iScrDisp->dispatch_mouse_events(true);
+		iScrDisp->dispatch_input(true);
 		iScrDisp->mouseEvents.clear();
 		pause.EventQuant();
 		check(pause.eventLine->size == 1, "A quick drag should queue one slider change");
 		pause.FlushEvents();
 		check(slider->CurValue == 80, "Pause slider lost the last held position");
 	}
+	gamepad_pause_drag(pause, *slider);
 	sustained_music_drag(pause, *drag, *slider);
 	acsScrD = nullptr;
 	aScrDisp = nullptr;

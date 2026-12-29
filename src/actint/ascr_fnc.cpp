@@ -5209,26 +5209,28 @@ void aciDeactivateItemFunction(int itemID, int fncID) {
 		m->set_redraw();
 }
 
-void acsProcessKeyBuf(void) {
-	while (KeyBuf->size) {
-		SDL_Event *e = KeyBuf->get();
-		if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT ||
-			e->type == SDL_EVENT_TEXT_EDITING || e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-			const bool had_active_input = acsScrD->activeInput != nullptr;
-			acsScrD->KeyTrap(0, e);
-			if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_ESCAPE &&
-				!acsScrD->activeInput && !acsScrD->QuantCode) {
+void acsProcessKey(SDL_Event *e) {
+	if (e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_TEXT_INPUT ||
+		e->type == SDL_EVENT_TEXT_EDITING || e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+		const bool had_active_input = acsScrD->activeInput != nullptr;
+		acsScrD->KeyTrap(0, e);
+		if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_ESCAPE &&
+			!acsScrD->activeInput && !acsScrD->QuantCode) {
+			acsScrD->QuantCode = 1;
+		} else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(*e) &&
+				   !XGamepadGeneratedButtonEvent(*e) && !had_active_input &&
+				   !acsScrD->activeInput && !acsScrD->QuantCode) {
+			const auto button = static_cast<SDL_GamepadButton>(e->gbutton.button);
+			if (XGamepadButtonMatchesAction("menu_cancel", button)) {
 				acsScrD->QuantCode = 1;
-			} else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && XGamepadOwnsEvent(*e) &&
-					   !XGamepadGeneratedButtonEvent(*e) && !had_active_input &&
-					   !acsScrD->activeInput && !acsScrD->QuantCode) {
-				const auto button = static_cast<SDL_GamepadButton>(e->gbutton.button);
-				if (XGamepadButtonMatchesAction("menu_cancel", button)) {
-					acsScrD->QuantCode = 1;
-				}
 			}
 		}
 	}
+}
+
+void acsProcessKeyBuf(void) {
+	while (KeyBuf->size)
+		acsProcessKey(KeyBuf->get());
 }
 
 int acsQuant(void) {
@@ -5259,11 +5261,11 @@ int acsQuant(void) {
 		if (!iScreenActive)
 			KeyBuf->clear();
 	}
-	acsProcessKeyBuf();
 	if (iScreenActive) {
-		iScrDisp->dispatch_mouse_events(true);
+		iScrDisp->dispatch_input(true);
 		iScrDisp->mouseEvents.clear();
 	} else {
+		acsProcessKeyBuf();
 		if (aScrDisp->flags & aMS_MOVED) {
 			acsScrD->KeyTrap(iMOUSE_MOVE_CODE, nullptr);
 			aScrDisp->flags ^= aMS_MOVED;

@@ -26,6 +26,12 @@ struct KeyBuffer {
 
 	int cur_state;
 
+	// Absolute FIFO positions survive ring wrap and clearing unread keys.
+	Uint64 enqueued = 0;
+	Uint64 consumed() const {
+		return enqueued - size;
+	}
+
 	void clear(void);
 	void put(SDL_Event *key, int state);
 	SDL_Event *get(void);

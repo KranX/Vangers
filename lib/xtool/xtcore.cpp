@@ -37,7 +37,7 @@ void xtSetExit(void);
 int xtCallXKey(SDL_Event *m);
 void xtSysQuant(void);
 
-void xtAddSysObj(XList *lstPtr, void (*fPtr)(void), int id);
+void xtAddSysObj(XList *lstPtr, void (*fPtr)(void), int id, void (*afterInput)() = nullptr);
 void xtDeleteSysObj(XList *lstPtr, int id);
 void xtDeactivateSysObj(XList *lstPtr, int id);
 
@@ -406,8 +406,8 @@ void XList::RemoveElement(XListElement *p) {
 		ClearList();
 }
 
-void xtRegisterSysQuant(void (*qPtr)(void), int id) {
-	xtAddSysObj(&XSysQuantLst, qPtr, id);
+void xtRegisterSysQuant(void (*qPtr)(void), int id, void (*afterInput)()) {
+	xtAddSysObj(&XSysQuantLst, qPtr, id, afterInput);
 }
 
 void xtUnRegisterSysQuant(int id) {
@@ -448,7 +448,7 @@ void xtDeactivateSysObj(XList *lstPtr, int id) {
 	}
 }
 
-void xtAddSysObj(XList *lstPtr, void (*fPtr)(void), int id) {
+void xtAddSysObj(XList *lstPtr, void (*fPtr)(void), int id, void (*afterInput)()) {
 	XSysObject *p = (XSysObject *)lstPtr->fPtr;
 
 	while (p) {
@@ -460,6 +460,7 @@ void xtAddSysObj(XList *lstPtr, void (*fPtr)(void), int id) {
 	p = new XSysObject;
 	p->ID = id;
 	p->QuantPtr = (void *)fPtr;
+	p->afterInput = afterInput;
 
 	lstPtr->AddElement((XListElement *)p);
 }
@@ -581,6 +582,10 @@ void xtEventQuant(void) {
 	xtSysQuant();
 	xtClearMessageQueue();
 	xtProcessMessageBuffer();
+	for (auto *obj = XSysQuantLst.fPtr; obj; obj = obj->next) {
+		if (auto afterInput = static_cast<XSysObject *>(obj)->afterInput)
+			afterInput();
+	}
 }
 
 xtMsgHandlerObject::xtMsgHandlerObject(void (*p)(SDL_Event *), int id) {

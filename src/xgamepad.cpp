@@ -515,7 +515,9 @@ void handle_gamepad_event(SDL_Event *event) {
 	}
 }
 
-void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
+void update_gamepad_cursor(Uint64 now, bool cursor_visible) {
+	const Uint64 elapsed = previous_cursor_time ? now - previous_cursor_time : 0;
+	previous_cursor_time = now;
 	if (!cursor_visible) {
 		cursor_remainder_x = 0.0f;
 		cursor_remainder_y = 0.0f;
@@ -555,12 +557,19 @@ void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
 	XGR_MouseMove(0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
 }
 
+// Sample menu motion after both SDL and the pending message buffer have
+// delivered their button edges. A release ends a drag before this step,
+// without delaying the cursor until the next presentation.
+void update_menu_cursor() {
+	if (iScreenActive)
+		update_gamepad_cursor(SDL_GetTicks(), XGamepadIsControllingCursor());
+}
+
 void update_gamepad_input() {
 	const Uint64 now = SDL_GetTicks();
-	const Uint64 elapsed = previous_cursor_time ? now - previous_cursor_time : 0;
-	previous_cursor_time = now;
 
 	if (!gamepad_initialized || !active_gamepad || !controller_enabled()) {
+		previous_cursor_time = now;
 		reset_ui_actions();
 		cursor_remainder_x = 0.0f;
 		cursor_remainder_y = 0.0f;
@@ -581,7 +590,8 @@ void update_gamepad_input() {
 		((XMsgBuf && XMsgBuf->Size) ||
 			SDL_HasEvents(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_UP));
 	update_physical_input_ownership(cursor_active, iChatON != 0, defer_buttons);
-	update_gamepad_cursor(elapsed, cursor_active);
+	if (!iScreenActive)
+		update_gamepad_cursor(now, cursor_active);
 	if (const auto direction = menu_stick_navigator.update(
 			axis_bound_to_cursor(SDL_GAMEPAD_AXIS_LEFTX)
 				? 0.0f
@@ -639,7 +649,7 @@ bool XGamepadInit() {
 		message_handler_registered = true;
 	}
 	if (!quant_registered) {
-		xtRegisterSysQuant(update_gamepad_input, XGAMEPAD_SYSOBJ_ID);
+		xtRegisterSysQuant(update_gamepad_input, XGAMEPAD_SYSOBJ_ID, update_menu_cursor);
 		quant_registered = true;
 	}
 	open_first_gamepad();

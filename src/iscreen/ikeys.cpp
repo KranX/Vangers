@@ -69,6 +69,7 @@ void KeyBuffer::put(SDL_Event *key, int state) {
 		if (last_index >= MAX_SIZE)
 			last_index = 0;
 		size++;
+		++enqueued;
 	}
 	//	  else
 	//		  ErrH.Abort("Keyboard buffer overflow");
