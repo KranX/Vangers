@@ -2276,7 +2276,8 @@ void ShowImageRTO::Init(int id) {
 	unsigned char *buf;
 	char *pname;
 
-	// NEED SEE
+	// The image has its own palette. Leave showing the cursor to the next screen.
+	XGR_MouseHide();
 	set_key_handlers(&ShowImageKeyPress, NULL);
 	XGR_MouseSetPressHandler(XGM_LEFT_BUTTON, ShowImageMousePress);
 	XGR_MouseSetPressHandler(XGM_RIGHT_BUTTON, ShowImageMousePress);

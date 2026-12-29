@@ -12,6 +12,7 @@
 #include "iscreen/relief_font.h"
 #include "iscreen/settings_adapter.h"
 #include "localization/description.h"
+#include "runtime.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
 #include "xgamepad.h"
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -37,6 +39,8 @@ extern int iScreenLastInput;
 extern int iChatON;
 extern int iScreenChat;
 extern int actIntLog;
+extern int MusicON;
+void XGR_MouseFnc(SDL_Event *);
 int iGamepadButtonEventCode(const SDL_Event &event);
 extern int iNumFonts;
 extern HFont **HFntTable;
@@ -658,6 +662,97 @@ void input() {
 	XGR_Finit();
 }
 
+void cursor_visibility() {
+	MusicON = 0;
+	XMsgBuf = new XMessageBuffer;
+	test::init_video();
+	XGR_Obj.set_resolution(I_RES_X, I_RES_Y);
+	auto &mouse = XGR_MouseObj;
+	unsigned char frame = 2;
+	mouse.SetCursor(1, 1, 1, &frame);
+	mouse.SetPos(0, 0);
+	mouse.Show();
+
+	// A hidden flip must neither capture the overlay nor restore stale pixels into it.
+	auto *overlay = XGR_Obj.get_2d_render_buffer();
+	const auto check_skipped = [&] {
+		mouse.BackBuf[0] = 7;
+		XGR_Flip();
+		check(mouse.BackBuf[0] == 7, "Skipped cursor captured the overlay");
+		check(overlay[0] == 0, "Skipped cursor modified the overlay");
+	};
+	check_skipped(); // Show() before mouse initialization.
+	mouse.flags |= XGM_INIT;
+	mouse.NumFrames = 0;
+	check_skipped();
+	mouse.NumFrames = 1;
+
+	// A one-pixel cursor overlaps its prompt, so it must capture the prompt's ink
+	// and both backgrounds must be restored in reverse order.
+	XGR_MousePromptScreen prompts;
+	auto *label = new XGR_MousePromptData(0, 0, 1, 1, 0);
+	label->set_text("tip");
+	prompts.AddElement(label);
+	mouse.SetPromptData(&prompts);
+	XGR_SetTextOutFnc([](int x, int y, int, void *, int, int, int) { XGR_SetPixel(x, y, 3); });
+	mouse.Hide();
+	mouse.flags |= XGM_PROMPT_ACTIVE; // Even a stale prompt must not be refreshed while hidden.
+	check_skipped();
+	check(prompts.curText.empty(), "Hidden cursor refreshed its prompt");
+	mouse.Show();
+	mouse.InitPrompt();
+	XGR_Flip();
+	check(mouse.BackBuf[0] == 3 && overlay[0] == 0, "Cursor and prompt failed to draw or restore");
+
+	// ShowImageRTO reads a size-prefixed indexed bitmap and a separate VGA palette.
+	std::ofstream bitmap("splash.bmp", std::ios::binary);
+	test::word(bitmap, 1);
+	test::word(bitmap, 1);
+	bitmap.put(1);
+	bitmap.close();
+	std::array<char, 768> palette{};
+	palette[3] = 4; // Red image pixel, green cursor index.
+	palette[7] = 4;
+	std::ofstream("splash.pal", std::ios::binary).write(palette.data(), palette.size());
+	ShowImageRTO image;
+	for (int button : {SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT}) {
+		const int next = button == SDL_BUTTON_LEFT ? RTO_MAIN_MENU_ID : int(XT_TERMINATE_ID);
+		image.SetNumFiles(1);
+		image.SetName("splash.bmp");
+		image.SetNext(next);
+		image.Init(RTO_ESCAVE_ID);
+		check(!mouse.Visible() && !(mouse.flags & XGM_PROMPT_ACTIVE), "Splash left cursor visible");
+		check_skipped();
+		check(XGR_GetPixel(0, 0) == 1, "Splash bitmap was not preserved");
+		check(image.Quant() == 0, "Splash skipped without input");
+		SDL_Event click{};
+		click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		click.button.windowID = SDL_GetWindowID(XGR_Obj.get_window());
+		click.button.button = button;
+		click.button.down = true;
+		XGR_MouseFnc(&click);
+		check(image.Quant() == next, "Hidden cursor blocked splash click");
+		image.Finit();
+		check(!mouse.Visible(), "Splash restored the cursor before the next screen");
+		if (next == RTO_MAIN_MENU_ID) {
+			mouse.Show();
+			XGR_Flip();
+			check(mouse.BackBuf[0] == 0, "Cursor did not resume drawing after splash");
+		}
+	}
+	for (int i = 0; i < RTO_SHOW_IMAGE_MAX; ++i)
+		delete[] image.fileNames[i];
+	delete[] image.fileNames;
+	delete[] image.Flags;
+	mouse.SetPromptData(nullptr);
+	mouse.FrameBuf = nullptr;
+	XGR_SetTextOutFnc(nullptr);
+	XGR_Finit();
+	SDL_Quit();
+	delete XMsgBuf;
+	XMsgBuf = nullptr;
+}
+
 void shadow_damage() {
 	test::init_video();
 	XGR_Obj.set_resolution(I_RES_X, I_RES_Y);
@@ -1059,6 +1154,8 @@ int main(int argc, char **argv) {
 			relief(std::string(argv[2]) != "bitmap", std::string(argv[2]) == "procedural");
 		else if (argc == 2 && std::string(argv[1]) == "--shadow")
 			shadow_damage();
+		else if (argc == 2 && std::string(argv[1]) == "--cursor")
+			cursor_visibility();
 		else if (argc == 2 && std::string(argv[1]) == "--input")
 			input();
 		else

@@ -983,16 +983,23 @@ void XGR_Screen::present_text_cursor(float offset, float scale_x, float scale_y)
 
 void XGR_Screen::flip() {
 	if (flags & XGR_INIT) {
+		auto &mouse = XGR_MouseObj;
+		const bool draw_cursor = (mouse.flags & XGM_INIT) && mouse.Visible() && mouse.FrameBuf &&
+								 mouse.BackBuf && mouse.SizeX > 0 && mouse.SizeY > 0 &&
+								 mouse.CurFrame >= 0 && mouse.CurFrame < mouse.NumFrames;
 		set_2d_render_buffer();
-		// Refresh before capturing the background: text changes can resize the prompt.
-		if (XGR_MouseObj.flags & XGM_PROMPT_ACTIVE)
-			XGR_MouseObj.InitPrompt();
-		if (XGR_MouseObj.flags & XGM_PROMPT_ACTIVE) {
-			XGR_MouseObj.GetPromptFon();
-			XGR_MouseObj.PutPrompt();
+		// Refresh before capture: text changes can resize or deactivate the prompt.
+		if (draw_cursor && (mouse.flags & XGM_PROMPT_ACTIVE))
+			mouse.InitPrompt();
+		const bool draw_prompt = draw_cursor && (mouse.flags & XGM_PROMPT_ACTIVE);
+		if (draw_prompt) {
+			mouse.GetPromptFon();
+			mouse.PutPrompt();
 		}
-		XGR_MouseObj.GetFon();
-		XGR_MouseObj.PutFrame();
+		if (draw_cursor) {
+			mouse.GetFon();
+			mouse.PutFrame();
+		}
 		set_default_render_buffer();
 
 		// std::cout<<"Flip"<<std::endl;
@@ -1063,10 +1070,10 @@ void XGR_Screen::flip() {
 			ErrH.Abort(SDL_GetError(), XERR_USER, 0);
 
 		set_2d_render_buffer();
-		XGR_MouseObj.PutFon();
-		if (XGR_MouseObj.flags & XGM_PROMPT_ACTIVE) {
-			XGR_MouseObj.PutPromptFon();
-		}
+		if (draw_cursor)
+			mouse.PutFon();
+		if (draw_prompt)
+			mouse.PutPromptFon();
 		set_default_render_buffer();
 	}
 }
