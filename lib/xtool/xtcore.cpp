@@ -459,6 +459,8 @@ void xtSysFinit(void) {
 			(*(XFNC)(p->QuantPtr))();
 		p = (XSysObject *)p->prev;
 	}
+	// xtRegisterSysMsgFnc owns the mouse and gamepad registrations until shutdown.
+	XSysHandlerLst.delete_all();
 }
 
 /*int xtIsActive(void)

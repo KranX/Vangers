@@ -522,7 +522,9 @@ void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
 	focus_navigation_active = false;
 
 	const float seconds = static_cast<float>(std::min<Uint64>(elapsed, 100)) / 1000.0f;
-	const float resolution_scale = std::max(1.0f, static_cast<float>(XGR_MAXX) / 800.0f);
+	const auto bounds = XGR_Obj.get_render_layout().src;
+	const float resolution_scale =
+		std::max(1.0f, static_cast<float>(bounds.w) / XGR_SCALED_RENDER_SOURCE_X);
 	const float speed = CURSOR_PIXELS_PER_SECOND *
 						current_settings().input.controller.cursor_speed * resolution_scale;
 	cursor_remainder_x += x_axis * speed * seconds;
@@ -537,12 +539,7 @@ void update_gamepad_cursor(Uint64 elapsed, bool cursor_visible) {
 
 	const int current_x = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
 	const int current_y = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;
-	const int next_x = std::clamp(current_x + step_x, 0, XGR_MAXX - 1);
-	const int next_y = std::clamp(current_y + step_y, 0, XGR_MAXY - 1);
-	XGR_MouseSetPos(next_x, next_y);
-	XGR_MouseObj.MovementX = next_x - current_x;
-	XGR_MouseObj.MovementY = next_y - current_y;
-	XGR_MouseMove(0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	XGR_MouseObj.MoveTo(current_x + step_x, current_y + step_y);
 }
 
 void update_gamepad_input() {

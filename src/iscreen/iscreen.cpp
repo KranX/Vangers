@@ -2622,19 +2622,7 @@ static bool is_focused_object(iScreenObject *obj) {
 }
 
 static void move_cursor_to_focus(iScreenObject *obj) {
-	int x = obj->PosX + obj->SizeX / 2 - iScreenOffs;
-	int y = obj->PosY + obj->SizeY / 2;
-	if (x < 0)
-		x = 0;
-	else if (x >= XGR_MAXX)
-		x = XGR_MAXX - 1;
-	if (y < 0)
-		y = 0;
-	else if (y >= XGR_MAXY)
-		y = XGR_MAXY - 1;
-
-	XGR_MouseSetPos(x, y);
-	XGR_MouseMove(0, XGR_MouseObj.PosX, XGR_MouseObj.PosY);
+	XGR_MouseObj.MoveTo(obj->PosX + obj->SizeX / 2 - iScreenOffs, obj->PosY + obj->SizeY / 2);
 }
 
 void iScreen::CheckScanCode(int sc) {

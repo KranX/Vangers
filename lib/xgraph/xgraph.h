@@ -117,6 +117,21 @@ struct XGR_TextCursor {
 	int selection = 0;
 };
 
+constexpr int XGR_SCALED_RENDER_SOURCE_X = 800;
+constexpr int XGR_SCALED_RENDER_SOURCE_Y = 600;
+
+// SDL's logical presentation maps the window to the scene. Inside that scene
+// the menu and escaves present only the top-left part of the game buffer.
+struct XGR_RenderLayout {
+	SDL_Rect src;
+	SDL_FRect dst;
+
+	XGR_RenderLayout(int width, int height, bool scaled);
+	SDL_FPoint to_render(float x, float y) const;
+	SDL_Point to_buffer(float x, float y) const;
+	SDL_Point clamp(int x, int y) const;
+};
+
 struct XGR_Screen {
 	// Preserve SDL2 logical-size behavior; the fullscreen backdrop is separate.
 	static constexpr SDL_RendererLogicalPresentation ScenePresentation =
@@ -154,6 +169,7 @@ struct XGR_Screen {
 	void set_is_scaled_renderer(bool is_scaled_renderer);
 	SDL_Window *get_window() const;
 	SDL_Renderer *get_renderer() const;
+	XGR_RenderLayout get_render_layout() const;
 	bool get_is_scaled_renderer() const;
 	float get_screen_scale_x() const;
 	float get_screen_scale_y() const;
@@ -223,7 +239,7 @@ struct XGR_Screen {
 	XGR_Screen(void);
 
   private:
-	void present_text_cursor(float offset, float scale_x, float scale_y);
+	void present_text_cursor(const XGR_RenderLayout &layout);
 	void create_surfaces(int width, int height);
 	void destroy_surfaces();
 	bool is_scaled_renderer;
@@ -497,6 +513,9 @@ struct XGR_Mouse {
 	}
 	void SetCursor(int sx, int sy, int num, void *p);
 	void SetSpot(int x, int y) {
+		// Picking up an inventory item changes the sprite, not the pointer.
+		PosX += SpotX - x;
+		PosY += SpotY - y;
 		SpotX = x;
 		SpotY = y;
 	}
@@ -505,6 +524,7 @@ struct XGR_Mouse {
 
 	void InitPos(int x, int y);
 	void SetPos(int x, int y);
+	void MoveTo(int x, int y);
 
 	void Hide(void);
 	void Show(void);

@@ -480,8 +480,9 @@ void iInit(void) {
 static void set_mouse_impl(bool preserve_state) {
 	const bool was_init = preserve_state && (XGR_MouseObj.flags & XGM_INIT) != 0;
 	const bool was_visible = (XGR_MouseObj.flags & XGM_VISIBLE) != 0;
-	int x = XGR_MAXX / 2;
-	int y = XGR_MAXY / 2;
+	const auto bounds = XGR_Obj.get_render_layout().src;
+	int x = bounds.w / 2;
+	int y = bounds.h / 2;
 	if (was_init) {
 		x = XGR_MouseObj.PosX + XGR_MouseObj.SpotX;
 		y = XGR_MouseObj.PosY + XGR_MouseObj.SpotY;

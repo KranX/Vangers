@@ -389,6 +389,7 @@ FUNCTION(add_isolated_test name directory timeout)
  SET_TESTS_PROPERTIES(${name} PROPERTIES TIMEOUT ${timeout})
 ENDFUNCTION()
 
+add_isolated_test(renderer_pointer renderer-pointer 15 renderer_pointer_test)
 add_isolated_test(iscreen_input iscreen-input 15 iscreen_binary_test --input)
 FOREACH(renderer bitmap ttf procedural)
  add_isolated_test(iscreen_relief_${renderer} iscreen-relief-${renderer} 15 iscreen_binary_test --relief ${renderer})
