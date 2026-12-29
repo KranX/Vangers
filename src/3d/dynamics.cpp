@@ -2461,29 +2461,37 @@ void Object::update_coord(int camera_correction) {
 	xx = getDistX(xx, (double)ViewX);
 	yy = getDistY(yy, (double)ViewY);
 
+	// Only the driver is reprojected after CameraQuant follows its integer R_curr.
+	// Use the same grid before rotation and zoom, retaining any camera lag or shake.
+	const bool tracked = camera_correction && !interpolation_on;
+	const double dx = tracked ? getDistX(R_curr.x, ViewX) : xx;
+	const double dy = tracked ? getDistY(R_curr.y, ViewY) : yy;
+
+	const auto scale_at_depth = [this](double depth) {
+		const double distance = focus_flt + depth - (R_curr.z >> 1);
+		const double factor = distance > 0 ? focus_flt / distance : 1;
+		return std::min(factor * scale_general * scale_size, 1.0);
+	};
+	const double depth = DepthShow ? A_g2s.a[6] * dx + A_g2s.a[7] * dy : 0;
+	const double draw_scale = scale_at_depth(depth);
 	if (DepthShow) {
-		double offset = zmin * scale_real;
-		double x1 = A_g2s.a[0] * xx + A_g2s.a[1] * yy - A_g2s.a[2] * offset;
-		double y1 = A_g2s.a[3] * xx + A_g2s.a[4] * yy - A_g2s.a[5] * offset;
-		double z0 = A_g2s.a[6] * xx + A_g2s.a[7] * yy;
-		double z1 = focus_flt + z0 - (R_curr.z >> 1);
-		scale_real = z1 > 0 ? focus_flt / z1 : 1;
-		z1 = z0 + ViewZ;
-		z1 = z1 > 0 ? focus_flt / z1 : 1;
-		R_scr.x = round(x1 * z1) + ScreenCX;
-		R_scr.y = round(y1 * z1) + ScreenCY;
+		// The driver's pre-camera scale would reintroduce fractional motion through height.
+		const double offset = zmin * (tracked ? draw_scale : scale_real);
+		const double x1 = A_g2s.a[0] * dx + A_g2s.a[1] * dy - A_g2s.a[2] * offset;
+		const double y1 = A_g2s.a[3] * dx + A_g2s.a[4] * dy - A_g2s.a[5] * offset;
+		const double distance = depth + ViewZ;
+		const double zoom = distance > 0 ? focus_flt / distance : 1;
+		R_scr.x = round(x1 * zoom) + ScreenCX;
+		R_scr.y = round(y1 * zoom) + ScreenCY;
 	} else {
-		R_scr.x = round((xx * cosTurnFlt - yy * sinTurnFlt)) + ScreenCX;
-		R_scr.y = round((xx * sinTurnFlt + yy * cosTurnFlt)) + ScreenCY;
-		double z1 = focus_flt - (R_curr.z >> 1);
-		scale_real = z1 > 0 ? focus_flt / z1 : 1;
+		R_scr.x = round(dx * cosTurnFlt - dy * sinTurnFlt) + ScreenCX;
+		R_scr.y = round(dx * sinTurnFlt + dy * cosTurnFlt) + ScreenCY;
 	}
 
-	scale_real *= scale_general;
-	scale_real *= scale_size;
-	if (scale_real > 1)
-		scale_real = 1;
-	scale = scale_real * ScaleMapInvFlt;
+	// Collision bounds and wheel forces still depend on the fractional world position.
+	scale_real =
+		tracked && DepthShow ? scale_at_depth(A_g2s.a[6] * xx + A_g2s.a[7] * yy) : draw_scale;
+	scale = draw_scale * ScaleMapInvFlt;
 	if (scale > scale_max)
 		scale = scale_max;
 	// A_scl = A_g2sZ*A_l2g*scale;

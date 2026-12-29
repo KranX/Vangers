@@ -120,6 +120,8 @@ TARGET_INCLUDE_DIRECTORIES(traction_control_cadence_test PRIVATE
 
 ADD_TEST(NAME traction_control_cadence COMMAND traction_control_cadence_test)
 
+ADD_TEST(NAME mechos_projection COMMAND mechos_projection_test)
+
 ADD_EXECUTABLE(settings_test
 	settings_test.cpp
 )
