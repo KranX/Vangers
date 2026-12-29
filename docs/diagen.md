@@ -84,8 +84,14 @@ ctest --test-dir "$build" --output-on-failure -R 'diagen|localization_japanese_p
 ```
 
 Rebuild and compare shipped archives byte for byte. Keep historical fixtures
-immutable. The RU reference allows four corrections: two choice-markup fixes
-(Lampasso and Ogorod) and two wording fixes (P19 in #720 and VigBoo in #725).
+immutable. The RU reference allows two choice-markup fixes (Lampasso and
+Ogorod), two wording fixes (P19 in #720 and VigBoo in #725), and one ACCESS
+correction: Podish's `Cirt Story Add` requires the same progress as `Cirt Story`
+as well as a missing Glorx key. Keep the two progress checks in sync.
+The continuation can already be `WAITING` in a save, so check progress in
+ACCESS, not just in the grid layout. Diagen evaluates AND/OR left to right
+and does not support nested parentheses.
+
 EN structure must match RU; reviewed EN wording changes are checked separately.
 Load old saves in both languages, save again as v5 and switch back. For
 [visual checks](fonts.md#visual-checks) open the question menu, ask a question

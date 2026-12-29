@@ -753,6 +753,20 @@ void replaceWording(
 	line.replace(pos, original.size(), replacement);
 }
 Model correctRussianCorpus(Model result) {
+	// Podish (10, 2): prepend the Cirt Story prerequisites to the legacy Glorx-key check.
+	// The model stores the ACCESS token count after the seven cell metadata fields.
+	auto &add = result.at("Podish/cell/32");
+	check(add.at(1) == "Cirt Story Add" && add.at(7) == "3", "Unexpected legacy Cirt Story Add");
+	std::istringstream condition(
+		"( visitE P >= 10 AND visitE I >= 10 OR data ELR_RATING > 150 "
+		"OR data MECHOS_CHANGED >= 5 ) AND"
+	);
+	std::vector<std::string> gate;
+	for (std::string token; condition >> token;)
+		gate.push_back(token);
+	add[7] = std::to_string(gate.size() + 3);
+	add.insert(add.begin() + 8, gate.begin(), gate.end());
+
 	replaceWording(
 		result, "Inventory/molecule/Tabutask P19/0", "завершить наш циклов,", "завершить наш цикл,"
 	);
