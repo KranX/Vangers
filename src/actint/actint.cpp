@@ -88,9 +88,6 @@ extern int NetworkON;
 extern int iMouseX;
 extern int iMouseY;
 
-extern int iMouseLPressFlag;
-extern int iMouseRPressFlag;
-
 extern int iMousePrevX;
 extern int iMousePrevY;
 
@@ -217,7 +214,7 @@ void aciGetRubox(void);
 void aciInitMechosInfo(invMatrix *p, InfoPanel *ip);
 
 void aciInitShopList(void);
-void aciChooseShopItem(void);
+void aciChooseShopItem(int x, int y);
 
 void aciNextPhrase(void);
 void aciStartSpeech(void);
@@ -5141,32 +5138,31 @@ void actIntDispatcher::iKeyQuant(void) {
 				}
 				m = (fncMenu *)m->prev;
 			}
-			if (iMouseLPressFlag) {
+			if (iLeftMouse.held) {
 				if (qMenu && qMenu->flags & FMC_DATA_INIT && qMenu->check_xy(iMouseX, iMouseY) &&
 					qMenu->check_xy(iMousePrevX, iMousePrevY)) {
 					qMenu->shift((iMouseX - iMousePrevX) * 4);
 				}
 			}
 		}
-		if (flags & aMS_PRESS) {
-			if (flags & aMS_LEFT_PRESS) {
-				const auto pos = iMousePositionFor(iMOUSE_LEFT_PRESS_CODE);
-				if (qMenu && qMenu->flags & FMC_DATA_INIT) {
-					qMenu->key_trap(pos.x, pos.y);
-				}
-				m = (fncMenu *)i_menuList->last;
-				while (m) {
-					if (m->check_xy(pos.x, pos.y)) {
-						if (m->flags & FM_ACTIVE) {
-							m->change(pos.x, pos.y);
-							SOUND_SELECT();
-						}
+		if (flags & aMS_LEFT_PRESS) {
+			const auto pos = iMousePositionFor(iMOUSE_LEFT_PRESS_CODE);
+			if (qMenu && qMenu->flags & FMC_DATA_INIT) {
+				qMenu->key_trap(pos.x, pos.y);
+			}
+			m = (fncMenu *)i_menuList->last;
+			while (m) {
+				if (m->check_xy(pos.x, pos.y)) {
+					if (m->flags & FM_ACTIVE) {
+						m->change(pos.x, pos.y);
+						SOUND_SELECT();
 					}
-					m = (fncMenu *)m->prev;
 				}
-				flags &= ~aMS_LEFT_PRESS;
+				m = (fncMenu *)m->prev;
 			}
 		}
+		// Non-inventory escaves have no right-click action.
+		flags &= ~(aMS_LEFT_PRESS | aMS_RIGHT_PRESS);
 	}
 }
 
@@ -5205,14 +5201,13 @@ void actIntDispatcher::iKeyTrap(int cd) {
 	}
 }
 
-void actIntDispatcher::send_event(int cd, int dt, actintItemData *p) {
+void actIntDispatcher::send_event(int cd, int dt, actintItemData *p, SDL_Point mouse) {
 	if (cd == EV_CHANGE_MODE || cd == EV_SET_MODE) {
-		if (!(flags & AS_CHANGE_MODE)) {
-			flags |= AS_CHANGE_MODE;
-			events->put(cd, dt, p);
-		}
-	} else
-		events->put(cd, dt, p);
+		if (flags & AS_CHANGE_MODE)
+			return;
+		flags |= AS_CHANGE_MODE;
+	}
+	events->put({cd, dt, p, mouse});
 }
 
 static void aciResetMatrixVisualState(invMatrix *m) {
@@ -5391,7 +5386,7 @@ void actIntDispatcher::EventQuant(void) {
 			aciInitShopList();
 			break;
 		case EV_CHOOSE_SHOP_ITEM:
-			aciChooseShopItem();
+			aciChooseShopItem(p->mouse.x, p->mouse.y);
 			break;
 		case EV_SHOW_QUESTS:
 			aciBuildQuestList();
@@ -5650,11 +5645,9 @@ actEventHeap::~actEventHeap(void) {
 	delete[] mem_heap;
 }
 
-void actEventHeap::put(int cd, int dt, actintItemData *p) {
+void actEventHeap::put(const actEvent &event) {
 	if (size < AS_MAX_EVENT) {
-		table[last_index]->code = cd;
-		table[last_index]->data = dt;
-		table[last_index]->ptr = p;
+		*table[last_index] = event;
 
 		last_index++;
 		if (last_index >= AS_MAX_EVENT)

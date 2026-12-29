@@ -26,6 +26,7 @@ using test::check;
 
 void acsParseScript(const char *, const char *);
 int xtDispatchMessage(SDL_Event *);
+void xtSysFinit();
 void acsLoadFonts();
 void acsFreeFonts();
 void acsCompressData(char *);
@@ -904,6 +905,7 @@ void runtime() {
 	}
 	cleanup();
 	XGR_Finit();
+	xtSysFinit();
 	SDL_Quit();
 }
 } // namespace

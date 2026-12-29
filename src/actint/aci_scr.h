@@ -160,6 +160,7 @@ struct aciScreenEventCommand: XListElement {
 
 struct aciScreenEvent: XListElement {
 	int flags;
+	int mouseX = 0;
 
 	int CurTimer;
 	int MaxTimer;
@@ -176,7 +177,7 @@ struct aciScreenEvent: XListElement {
 		return keyObj->KeyTrap(code);
 	}
 
-	void Start(void);
+	void Start(int x);
 	void Stop(void);
 
 	void Quant(void);

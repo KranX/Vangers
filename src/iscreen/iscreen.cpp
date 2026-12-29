@@ -38,9 +38,6 @@
 extern int iBoundsLog;
 #endif
 
-extern int iMouseX;
-extern int iMouseY;
-
 extern int actIntLog;
 extern actIntDispatcher *aScrDisp;
 extern unsigned char *aciCurColorScheme;
@@ -179,8 +176,6 @@ void i_getpal(unsigned char *p);
 void render_border(iScreenObject *p);
 
 void i_pal_quant(unsigned char *pal_buf, int lev, int n_lev);
-
-void aci_SendEvent(int cd, int dt = 0);
 
 #ifdef _LEGACY_VS_DEBUG
 void map_rectangle(int x, int y, int sx, int sy, int col);
@@ -2560,18 +2555,28 @@ void iScreenDispatcher::redraw(int mode) {
 	curScr->redraw(mode);
 }
 
-void iScreen::HandleEvent(iScreenEvent *ev) {
+void iScreen::HandleEvent(iScreenEvent *ev, int code) {
+	bool slider = false;
 	iScreenEventCommand *p = (iScreenEventCommand *)ev->CommSeq->last;
 	while (p) {
 		if (p->EvType == EV_OBJECT_JUMP) {
 			if (p->objID == curObj->ID)
 				return;
 		}
+		if (p->EvType == EV_CHANGE_SCROLLER)
+			slider = true;
 		p = (iScreenEventCommand *)p->prev;
 	}
 	if (!(ev->flags & EV_ACTIVE)) {
 		ev->flags |= EV_ACTIVE;
 		ev->cur_time = 0;
+		ev->mouse = iMousePositionFor(code);
+		ev->slider = iSliderPositionFor(code);
+		if (slider && (code == LEFT_MOUSE || code == RIGHT_MOUSE)) {
+			auto &button = code == LEFT_MOUSE ? iLeftMouse : iRightMouse;
+			button.sliderEvent = button.held ? ev : nullptr;
+			button.dragPending = false;
+		}
 		iScrDisp->ActiveEv = ev;
 		SOUND_SELECT();
 	}
@@ -2653,7 +2658,7 @@ void iScreen::CheckScanCode(int sc) {
 						while (cd) {
 							if (((iScanCode *)cd)->code == sc &&
 								(!(p->flags & EV_IF_SELECTED) || obj->flags & OBJ_SELECTED))
-								HandleEvent(p);
+								HandleEvent(p, sc);
 							cd = cd->prev;
 						}
 					}
@@ -2670,7 +2675,7 @@ void iScreen::CheckScanCode(int sc) {
 			cd = p->codes->last;
 			while (cd) {
 				if (((iScanCode *)cd)->code == sc)
-					HandleEvent(p);
+					HandleEvent(p, sc);
 				cd = cd->prev;
 			}
 			p = (iScreenEvent *)p->prev;
@@ -2820,6 +2825,7 @@ void iScreen::CheckScanCode(int sc) {
 }
 
 void iScreen::prepare(void) {
+	iClearMouseEvents();
 	iScreenObject *p = (iScreenObject *)objList->last;
 	while (p) {
 		p->flags &= ~OBJ_HIDE;
@@ -2850,23 +2856,6 @@ void iScreen::prepare(void) {
 			aciCurColorScheme[FM_SELECT_START] | (aciCurColorScheme[FM_SELECT_SIZE] << 16);
 }
 
-void iScreenDispatcher::HandleEvent(iScreenEvent *ev) {
-	iScreenEventCommand *p = (iScreenEventCommand *)ev->CommSeq->last;
-	while (p) {
-		if (p->EvType == EV_OBJECT_JUMP) {
-			if (p->objID == curScr->curObj->ID)
-				return;
-		}
-		p = (iScreenEventCommand *)p->prev;
-	}
-	if (!(ev->flags & EV_ACTIVE)) {
-		ev->flags |= EV_ACTIVE;
-		ev->cur_time = 0;
-		ActiveEv = ev;
-		SOUND_SELECT();
-	}
-}
-
 void iScreenDispatcher::CheckScanCode(int sc) {
 	int x = 0, y = 0, mouse_sc = 0;
 	iScreenObject *obj;
@@ -2892,7 +2881,7 @@ void iScreenDispatcher::CheckScanCode(int sc) {
 							if (((iScanCode *)cd)->code == sc &&
 								(!(p->flags & EV_IF_SELECTED) || obj->flags & OBJ_SELECTED) &&
 								(!(p->flags & EV_IF_NOT_SELECTED) || !(obj->flags & OBJ_SELECTED)))
-								HandleEvent(p);
+								curScr->HandleEvent(p, sc);
 							cd = cd->prev;
 						}
 						p = (iScreenEvent *)p->prev;
@@ -2931,6 +2920,28 @@ void iScreenDispatcher::prepare(void) {
 	}
 }
 
+// The menu scripts bind volume changes to presses only. While dragging,
+// replay the captured slider's command sequence, not another hit test at
+// the live cursor (which could activate an unrelated button).
+static void follow_slider(iMouseButtonState &button, iScreenEvent *&active) {
+	auto *event = button.sliderEvent;
+	if (!event)
+		return;
+	if (active && active != event) {
+		button.sliderEvent = nullptr;
+		return;
+	}
+	if (!button.held)
+		button.sliderEvent = nullptr;
+	if (!button.dragPending)
+		return;
+	button.dragPending = false;
+	event->slider = button.drag;
+	event->cur_time = 0;
+	event->flags |= EV_ACTIVE;
+	active = event;
+}
+
 void iScreenDispatcher::EventQuant(void) {
 	int hp_offs = iHeapOffs;
 	iListElementPtr *tmp;
@@ -2938,6 +2949,8 @@ void iScreenDispatcher::EventQuant(void) {
 	if (flags & SD_INPUT_STRING) {
 		input_string_quant();
 	} else {
+		follow_slider(iLeftMouse, ActiveEv);
+		follow_slider(iRightMouse, ActiveEv);
 		if (ActiveEv) {
 			ProcessEvent(ActiveEv);
 		}
@@ -3180,8 +3193,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 							scl->scale_delta = -512 / cm->time;
 						else
 							scl->scale_delta = 0;
-					} else if (scl->check_xy(iMouseX + iScreenOffs, iMouseY)) {
-						scl->change_val(iMouseX + iScreenOffs, iMouseY);
+					} else if (scl->check_xy(p->slider.x + iScreenOffs, p->slider.y)) {
+						scl->change_val(p->slider.x + iScreenOffs, p->slider.y);
 						scl->scale_delta =
 							(scl->Value > scl->prevValue) ? 512 / cm->time : -512 / cm->time;
 					} else {
@@ -3252,7 +3265,8 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					p->cur_time = cm->time + cm->start_time - 1;
 					break;
 				case EV_SEND2ACTINT:
-					aci_SendEvent(cm->value + ACI_MAX_EVENT);
+					// The shop processes the click on the next logic tick.
+					aScrDisp->send_event(cm->value + ACI_MAX_EVENT, 0, nullptr, p->mouse);
 					break;
 				case EV_SEND2ML_DISP:
 					aciML_SendEvent(cm->value);
@@ -3261,7 +3275,12 @@ void iScreenDispatcher::ProcessEvent(iScreenEvent *p) {
 					aciML_SendEvent(cm->value, cm->data0, cm->data1);
 					break;
 				case EV_SEND_DATA2ACTINT:
-					aci_SendEvent((cm->value & 0xFFFF) + ACI_MAX_EVENT, (cm->value >> 16) & 0xFFFF);
+					aScrDisp->send_event(
+						(cm->value & 0xFFFF) + ACI_MAX_EVENT,
+						(cm->value >> 16) & 0xFFFF,
+						nullptr,
+						p->mouse
+					);
 					break;
 				case EV_SET_LINE_ID:
 					iEvLineID = cm->value;

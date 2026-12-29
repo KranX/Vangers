@@ -6,6 +6,7 @@
 #include "hfont.h"
 #include "iscreen_options.h"
 #include "lang.h"
+#include <SDL3/SDL_rect.h>
 #include <filesystem>
 #include <vector>
 namespace vangers::localization {
@@ -293,6 +294,7 @@ struct iScreenEvent: public iListElement {
 	short flags;
 	short time;
 	int cur_time;
+	SDL_Point mouse{}, slider{};
 
 	iList *CommSeq;
 
@@ -694,7 +696,7 @@ struct iScreen: public iListElement {
 	XGR_MousePromptScreen *promptData;
 
 	void CheckScanCode(int sc);
-	void HandleEvent(iScreenEvent *ev);
+	void HandleEvent(iScreenEvent *ev, int code = 0);
 	bool HandlePrimaryAction(iScreenObject *target);
 	void redraw(int mode = 0);
 	void prepare(void);
@@ -804,7 +806,6 @@ struct iScreenDispatcher: public iList {
 
 	void key_trap(int sc);
 	void CheckScanCode(int sc);
-	void HandleEvent(iScreenEvent *ev);
 	void EventQuant(void);
 	void ProcessEvent(iScreenEvent *p);
 	void end_event(void);

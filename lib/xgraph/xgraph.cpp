@@ -2359,12 +2359,12 @@ void XGR_Mouse::SetPos(int x, int y) {
 	InitPos(x, y);
 }
 
-void XGR_Mouse::MoveTo(int x, int y) {
+void XGR_Mouse::MoveTo(int x, int y, int moveFlags) {
 	InitPos(x, y);
 	MovementX = PosX - LastPosX;
 	MovementY = PosY - LastPosY;
 	if (MovementX || MovementY)
-		Move(0, PosX, PosY);
+		Move(moveFlags, PosX, PosY);
 }
 
 void XGR_Mouse::Redraw(void) {
@@ -2804,7 +2804,7 @@ void XGR_MouseFnc(SDL_Event *p) {
 	const auto layout = XGR_Obj.get_render_layout();
 	const auto point = motion ? layout.to_buffer(event.motion.x, event.motion.y)
 							  : layout.to_buffer(event.button.x, event.button.y);
-	XGR_MouseObj.MoveTo(point.x, point.y);
+	XGR_MouseObj.MoveTo(point.x, point.y, motion ? 0 : XGM_BUTTON_POSITION);
 	if (motion)
 		return;
 

@@ -41,8 +41,24 @@ void unpress_key(SDL_Event *);
 
 void KBD_init(void);
 
-void iRecordMousePress(int code, int x, int y);
+// The UI consumes clicks on the next logic tick, possibly after release.
+// A drag keeps the last held motion, not the position carried by button-up.
+struct iScreenEvent;
+struct iMouseButtonState {
+	SDL_Point press{}, drag{};
+	bool held = false;
+	bool dragPending = false;
+	iScreenEvent *sliderEvent = nullptr;
+
+	void down(int x, int y);
+	void up(int x, int y);
+};
+
+extern iMouseButtonState iLeftMouse, iRightMouse;
+void iClearMouseEvents();
+void iRecordMouseMovement(int flags, int x, int y);
 SDL_Point iMousePositionFor(int code);
+SDL_Point iSliderPositionFor(int code);
 
 extern KeyBuffer *KeyBuf;
 extern int KeyType;

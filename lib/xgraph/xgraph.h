@@ -419,6 +419,9 @@ struct XGR_MouseButton {
 #define XGM_RIGHT_BUTTON 0x02
 #define XGM_MIDDLE_BUTTON 0x03
 
+// Move callback: the pointer was repositioned by a button event, not a drag.
+constexpr int XGM_BUTTON_POSITION = 1;
+
 // XGR_Mouse::flags...
 #define XGM_INIT 0x01
 #define XGM_VISIBLE 0x02
@@ -524,7 +527,7 @@ struct XGR_Mouse {
 
 	void InitPos(int x, int y);
 	void SetPos(int x, int y);
-	void MoveTo(int x, int y);
+	void MoveTo(int x, int y, int moveFlags = 0);
 
 	void Hide(void);
 	void Show(void);
