@@ -42,10 +42,10 @@ void unpress_key(SDL_Event *);
 void KBD_init(void);
 
 // The UI consumes clicks on the next logic tick, possibly after release.
-// A drag keeps the last held motion, not the position carried by button-up.
+// A drag spans the held motion since the last tick, excluding button positions.
 struct iScreenEvent;
 struct iMouseButtonState {
-	SDL_Point press{}, drag{};
+	SDL_Point press{}, dragFrom{}, drag{};
 	bool held = false;
 	bool dragPending = false;
 	iScreenEvent *sliderEvent = nullptr;

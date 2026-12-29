@@ -88,9 +88,6 @@ extern int NetworkON;
 extern int iMouseX;
 extern int iMouseY;
 
-extern int iMousePrevX;
-extern int iMousePrevY;
-
 extern aciFont **aScrFonts32;
 
 #ifdef _ACI_BML_FONTS_
@@ -5101,29 +5098,35 @@ void actIntDispatcher::KeyQuant(void) {
 void actIntDispatcher::iKeyQuant(void) {
 	fncMenu *m;
 	if (flags & AS_ISCREEN_INV_MODE) {
+		const bool leftPress = flags & aMS_LEFT_PRESS;
+		if (leftPress) {
+			flags &= ~aMS_LEFT_PRESS;
+			inv_mouse_quant_l();
+		}
+		if (flags & aMS_RIGHT_PRESS) {
+			flags &= ~aMS_RIGHT_PRESS;
+			inv_mouse_quant_r();
+		}
+		// Hit-test at the press, then preview the resulting item at the
+		// live cursor, including movement that arrived in the same tick.
 		inv_mouse_imove_quant();
 		if (flags & aMS_MOVED) {
 			flags &= ~aMS_MOVED;
-			m = (fncMenu *)i_menuList->last;
-			while (m) {
-				if (!(m->flags & FM_HIDDEN) && m->check_xy(iMouseX, iMouseY)) {
-					if (m->flags & FM_ACTIVE) {
-						m->change(iMouseX, iMouseY, 1);
-						if (m->type == SHOP_ITEMS_MENU_ID)
-							aciSetShopItem(m->curFunction);
-					}
+			for (m = (fncMenu *)i_menuList->last; m; m = (fncMenu *)m->prev) {
+				if ((m->flags & FM_HIDDEN) || !(m->flags & FM_ACTIVE) ||
+					!m->check_xy(iMouseX, iMouseY))
+					continue;
+				// Shop arrows step from the selected row. Don't let hover
+				// replace it before the click or its deferred command runs.
+				if (m->type == SHOP_ITEMS_MENU_ID) {
+					const auto press = iLeftMouse.press;
+					if ((leftPress && m->check_xy(press.x, press.y)) ||
+						events->contains(EV_CHOOSE_SHOP_ITEM))
+						continue;
 				}
-				m = (fncMenu *)m->prev;
-			}
-		}
-		if (flags & aMS_PRESS) {
-			if (flags & aMS_LEFT_PRESS) {
-				flags &= ~aMS_LEFT_PRESS;
-				inv_mouse_quant_l();
-			}
-			if (flags & aMS_RIGHT_PRESS) {
-				flags &= ~aMS_RIGHT_PRESS;
-				inv_mouse_quant_r();
+				m->change(iMouseX, iMouseY, 1);
+				if (m->type == SHOP_ITEMS_MENU_ID)
+					aciSetShopItem(m->curFunction);
 			}
 		}
 	} else {
@@ -5137,12 +5140,6 @@ void actIntDispatcher::iKeyQuant(void) {
 					}
 				}
 				m = (fncMenu *)m->prev;
-			}
-			if (iLeftMouse.held) {
-				if (qMenu && qMenu->flags & FMC_DATA_INIT && qMenu->check_xy(iMouseX, iMouseY) &&
-					qMenu->check_xy(iMousePrevX, iMousePrevY)) {
-					qMenu->shift((iMouseX - iMousePrevX) * 4);
-				}
 			}
 		}
 		if (flags & aMS_LEFT_PRESS) {
@@ -5160,6 +5157,13 @@ void actIntDispatcher::iKeyQuant(void) {
 				}
 				m = (fncMenu *)m->prev;
 			}
+		}
+		if (iLeftMouse.dragPending && qMenu && (qMenu->flags & FMC_DATA_INIT)) {
+			iLeftMouse.dragPending = false;
+			const auto from = iLeftMouse.dragFrom;
+			const auto to = iLeftMouse.drag;
+			if (qMenu->check_xy(from.x, from.y) && qMenu->check_xy(to.x, to.y))
+				qMenu->shift((to.x - from.x) * 4);
 		}
 		// Non-inventory escaves have no right-click action.
 		flags &= ~(aMS_LEFT_PRESS | aMS_RIGHT_PRESS);
@@ -5670,6 +5674,14 @@ actEvent *actEventHeap::get(void) {
 		return p;
 	}
 	return NULL;
+}
+
+bool actEventHeap::contains(int code) const {
+	for (int i = 0; i < size; ++i) {
+		if (table[(first_index + i) % AS_MAX_EVENT]->code == code)
+			return true;
+	}
+	return false;
 }
 
 void actEventHeap::clear(void) {

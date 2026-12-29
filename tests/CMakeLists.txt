@@ -391,7 +391,7 @@ ENDFUNCTION()
 
 add_isolated_test(renderer_pointer renderer-pointer 15 renderer_pointer_test)
 add_isolated_test(iscreen_input iscreen-input 15 iscreen_binary_test --input)
-FOREACH(action pause shop menu_slider pause_slider)
+FOREACH(action pause shop quest menu_slider pause_slider)
  add_isolated_test(pointer_${action} pointer-${action} 15 iscreen_binary_test --pointer ${action})
 ENDFOREACH()
 FOREACH(renderer bitmap ttf procedural)

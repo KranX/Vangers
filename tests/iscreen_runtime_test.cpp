@@ -6,6 +6,7 @@
 #include "actint/acsconst.h"
 #include "actint/actint.h"
 #include "iscreen/controls.h"
+#include "iscreen/ext_evnt.h"
 #include "iscreen/hfont.h"
 #include "iscreen/i_mem.h"
 #include "iscreen/ikeys.h"
@@ -18,6 +19,7 @@
 #include "localization/description.h"
 #include "settings/settings.h"
 #include "settings/text_encoding.h"
+#include "sound/hmusic.h"
 #include "xgamepad.h"
 
 #include "render_fixture.h"
@@ -486,7 +488,7 @@ void shop_click() {
 	menu->PosX = menu->PosY = 100;
 	menu->SizeX = menu->SizeY = 40;
 	menu->VItems = 2;
-	for (int id : {1, 2}) {
+	const auto add_row = [&](int id) {
 		auto *item = new invItem;
 		item->ID = id;
 		aScrDisp->add_iitem(item);
@@ -495,7 +497,9 @@ void shop_click() {
 		row->SizeY = 20;
 		row->space = 0;
 		menu->add_item(row);
-	}
+	};
+	add_row(1);
+	add_row(2);
 	menu->firstItem = static_cast<fncMenuItem *>(menu->items->first);
 	menu->flags |= FM_ACTIVE;
 	menu->curItem = static_cast<fncMenuItem *>(menu->items->last);
@@ -522,9 +526,106 @@ void shop_click() {
 		iShopItem == aScrDisp->get_iitem(1) && !(menu->flags & FM_ACTIVE),
 		"Shop selected the release row instead of the pressed row"
 	);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, 130);
+	for (int id = 3; id <= 7; ++id)
+		add_row(id);
+	menu->VItems = 5;
+	menu->SizeY = 140;
+	menu->down_obj->SizeY = 10;
+	// Hover can run both before the script queues the arrow and on the
+	// following tick, before the shop consumes the queued command.
+	for (bool queued : {false, true}) {
+		menu->flags |= FM_ACTIVE;
+		menu->curItem = menu->firstItem = menu->get_fnc_item(1);
+		menu->curFunction = 1;
+		iShopItem = aScrDisp->get_iitem(1);
+		menu->init_redraw();
+		const int down = menu->PosY + menu->down_obj->PosY + 5;
+		const int fifth = menu->PosY + menu->get_fnc_item(5)->PosY + 5;
+		pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 110, down);
+		if (!queued)
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, fifth);
+		iScrDisp->key_trap(LEFT_MOUSE);
+		aScrDisp->iKeyQuant();
+		iScrDisp->EventQuant();
+		check(aScrDisp->events->size == 1, "Shop arrow was not queued");
+		if (queued)
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 110, fifth);
+		aScrDisp->iKeyQuant();
+		aScrDisp->EventQuant();
+		check(
+			menu->curFunction == 2 && iShopItem == aScrDisp->get_iitem(2) &&
+				(menu->flags & FM_ACTIVE),
+			"Shop Down stepped from the release row instead of the selected row"
+		);
+	}
+	pointer(SDL_EVENT_MOUSE_MOTION, 110, menu->PosY + menu->get_fnc_item(3)->PosY + 5);
+	aScrDisp->iKeyQuant();
+	check(menu->curFunction == 3, "Shop hover did not resume after the arrow");
 	choose->CommSeq->dconnect(&command);
 	CurEvComm = nullptr;
 	iShopItem = nullptr;
+}
+
+void quest_drag() {
+	iBitmapElement panel;
+	panel.SizeX = 200;
+	auto *quest = aScrDisp->qMenu = new fncMenuSet;
+	quest->data = &panel;
+	quest->redraw_data = new iBitmapElement;
+	quest->redraw_data->SizeX = 500;
+	quest->ScreenX = 200;
+	quest->ScreenY = 90;
+	quest->ScreenSizeX = panel.SizeX;
+	quest->ScreenSizeY = 20;
+	quest->PosX = -100;
+	quest->flags |= FMC_DATA_INIT;
+	pointer(SDL_EVENT_MOUSE_MOTION, 300, 100);
+	aScrDisp->iKeyQuant();
+	pointer(SDL_EVENT_MOUSE_BUTTON_DOWN, 320, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -100, "Button-only repositioning scrolled the quest panel");
+	pointer(SDL_EVENT_MOUSE_MOTION, 322, 100);
+	pointer(SDL_EVENT_MOUSE_MOTION, 325, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -80, "Quest drag lost held movement");
+	pointer(SDL_EVENT_MOUSE_MOTION, 330, 100);
+	pointer(SDL_EVENT_MOUSE_BUTTON_UP, 370, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -60, "Quest drag included the release position or missed held motion");
+	pointer(SDL_EVENT_MOUSE_MOTION, 300, 100);
+	aScrDisp->iKeyQuant();
+	check(quest->PosX == -60, "Quest drag replayed after release");
+}
+
+// Both scripts start the music setter at time 1. Check the real music
+// volume, not just the scroller value, throughout a drag longer than either script.
+template<typename Quant>
+void sustained_music_drag(iScrollerElement &volume, int setterTick, Quant quant) {
+	iScreenOption current(iSCROLLER, iOPTION_VALUE_CUR, nullptr, "volume");
+	iScreenOption maximum(iSCROLLER, iOPTION_VALUE_MAX, nullptr, "volume");
+	current.objPtr = maximum.objPtr = &volume;
+	std::array<iScreenOption *, iMAX_OPTION_ID> options{};
+	options[iMUSIC_VOLUME_CUR] = &current;
+	options[iMUSIC_VOLUME_MAX] = &maximum;
+	iScrOpt = options.data();
+	xsSetVolumeMusic(0);
+	for (int tick = 1; tick <= 8; ++tick) {
+		const int x = 100 + tick * 10;
+		pointer(tick == 1 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_MOTION, x, 100);
+		if (tick == 8)
+			pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100);
+		quant(tick);
+		if (tick < setterTick)
+			check(xsGetVolumeMusic() == 0, "Volume setter ran before its scripted start");
+		else
+			check(
+				xsGetVolumeMusic() == tick * 10 * 256 / 100, "Delayed setter starved during drag"
+			);
+	}
+	iScrOpt = nullptr;
+	delete current.pLinks;
+	delete maximum.pLinks;
 }
 
 void menu_slider() {
@@ -579,6 +680,22 @@ void menu_slider() {
 	pointer(SDL_EVENT_MOUSE_MOTION, 140, 100);
 	iScrDisp->EventQuant();
 	check(slider.Value == 20, "Menu transition retained a slider drag");
+	event->time = 6;
+	change.time = 5;
+	iScreenEventCommand set;
+	set.EvType = EV_EXT_EVENT;
+	set.value = iEXT_UPDATE_MUSIC_VOLUME;
+	set.start_time = 1;
+	event->add_command(&set);
+	sustained_music_drag(slider, 2, [&](int tick) {
+		if (tick == 1)
+			iScrDisp->key_trap(LEFT_MOUSE);
+		iScrDisp->EventQuant();
+		check(slider.Value == tick * 10, "Menu slider stopped following a sustained drag");
+	});
+	iScrDisp->EventQuant();
+	check(!iScrDisp->ActiveEv, "Menu slider kept the script running after release");
+	event->CommSeq->dconnect(&set);
 	event->CommSeq->dconnect(&change);
 	CurEvComm = nullptr;
 }
@@ -612,7 +729,7 @@ void pause_clicks(bool volume) {
 	quit->data[0] = ACS_GLOBAL_EXIT;
 	click->AddCommand(quit);
 	auto *slider = new aciScreenScroller;
-	slider->ID = ACS_SOUND_VOLUME;
+	slider->ID = ACS_MUSIC_VOLUME;
 	slider->PosX = 100;
 	slider->PosY = 90;
 	slider->SizeX = slider->MaxValue = 100;
@@ -641,6 +758,19 @@ void pause_clicks(bool volume) {
 		pointer(SDL_EVENT_MOUSE_MOTION, 165, 100);
 		pointer(SDL_EVENT_MOUSE_BUTTON_UP, 250, 100, SDL_BUTTON_RIGHT);
 		check(!acsQuant() && slider->CurValue == 65, "Pause slider lost the final held motion");
+		drag->Stop();
+		auto *set = new aciScreenEventCommand;
+		set->code = ACS_EXT_EVENT;
+		set->data[0] = ACS_SET_MUSIC_VOLUME;
+		set->StartTimer = 1;
+		drag->AddCommand(set);
+		iScrollerElement music;
+		music.maxValue = 100;
+		// ACS waits a tick for the first command to complete before time 1.
+		sustained_music_drag(music, 3, [&](int tick) {
+			check(!acsQuant() && slider->CurValue == tick * 10, "Pause slider stopped moving");
+		});
+		check(!acsQuant() && !(drag->flags & ACS_EVENT_ACTIVE), "Pause drag did not end");
 	}
 	pause.QuantCode = 1;
 	check(acsQuant() && !iAbortGameFlag, "Could not resume escave");
@@ -688,6 +818,8 @@ void pointer_commands(const std::string &action) {
 	MS_init();
 	if (action == "shop")
 		shop_click();
+	else if (action == "quest")
+		quest_drag();
 	else if (action == "menu_slider")
 		menu_slider();
 	else

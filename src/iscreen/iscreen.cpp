@@ -8,6 +8,7 @@
 #include "../settings/text_encoding.h"
 #include "../xgamepad.h"
 
+#include "ext_evnt.h"
 #include "ikeys.h"
 
 #include "../actint/mouse_prompt.h"
@@ -2920,14 +2921,13 @@ void iScreenDispatcher::prepare(void) {
 	}
 }
 
-// The menu scripts bind volume changes to presses only. While dragging,
-// replay the captured slider's command sequence, not another hit test at
-// the live cursor (which could activate an unrelated button).
-static void follow_slider(iMouseButtonState &button, iScreenEvent *&active) {
+// Menu scripts bind the slider to a press. A drag updates that control without
+// restarting its script or hitting another button under the live cursor.
+static void follow_slider(iMouseButtonState &button, iScreenDispatcher &dispatcher) {
 	auto *event = button.sliderEvent;
 	if (!event)
 		return;
-	if (active && active != event) {
+	if (dispatcher.ActiveEv && dispatcher.ActiveEv != event) {
 		button.sliderEvent = nullptr;
 		return;
 	}
@@ -2935,11 +2935,31 @@ static void follow_slider(iMouseButtonState &button, iScreenEvent *&active) {
 		button.sliderEvent = nullptr;
 	if (!button.dragPending)
 		return;
-	button.dragPending = false;
 	event->slider = button.drag;
-	event->cur_time = 0;
-	event->flags |= EV_ACTIVE;
-	active = event;
+
+	// ProcessEvent handles commands due this tick (including the delayed
+	// volume setter). Refresh only commands that have already run, even
+	// when the gesture outlasts the script.
+	const iScreenEventCommand *volume = nullptr;
+	for (auto *cmd = static_cast<iScreenEventCommand *>(event->CommSeq->last); cmd;
+		cmd = static_cast<iScreenEventCommand *>(cmd->prev)) {
+		if (cmd->start_time >= event->cur_time ||
+			((event->flags & EV_MULTI_LINE) && cmd->LineID && cmd->LineID != iEvLineID))
+			continue;
+		if (cmd->EvType == EV_CHANGE_SCROLLER) {
+			auto *slider = static_cast<iScrollerElement *>(cmd->obj);
+			const int x = event->slider.x + iScreenOffs;
+			if (slider->check_xy(x, event->slider.y)) {
+				slider->change_val(x, event->slider.y);
+				slider->scroller_init();
+				dispatcher.set_obj_redraw(static_cast<iScreenObject *>(slider->owner));
+			}
+		} else if (cmd->EvType == EV_EXT_EVENT && (cmd->value == iEXT_UPDATE_SOUND_VOLUME ||
+													  cmd->value == iEXT_UPDATE_MUSIC_VOLUME))
+			volume = cmd;
+	}
+	if (volume)
+		iHandleExtEvent(volume->value, volume->data0);
 }
 
 void iScreenDispatcher::EventQuant(void) {
@@ -2949,8 +2969,9 @@ void iScreenDispatcher::EventQuant(void) {
 	if (flags & SD_INPUT_STRING) {
 		input_string_quant();
 	} else {
-		follow_slider(iLeftMouse, ActiveEv);
-		follow_slider(iRightMouse, ActiveEv);
+		follow_slider(iLeftMouse, *this);
+		follow_slider(iRightMouse, *this);
+		iLeftMouse.dragPending = iRightMouse.dragPending = false;
 		if (ActiveEv) {
 			ProcessEvent(ActiveEv);
 		}

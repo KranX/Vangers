@@ -330,8 +330,6 @@ const char *CurServerName = "Server";
 
 int iMouseX = 0;
 int iMouseY = 0;
-int iMousePrevX = 0;
-int iMousePrevY = 0;
 
 iMouseButtonState iLeftMouse, iRightMouse;
 
@@ -863,9 +861,9 @@ int iQuantSecond(void) {
 			if (iScrDisp->flags & MS_MOVED) {
 				iScrDisp->flags &= ~MS_MOVED;
 				iKeyTrap(iMOUSE_MOVE_CODE);
-				if (iLeftMouse.held)
+				if (iLeftMouse.dragPending)
 					iKeyTrap(iMOUSE_LEFT_MOVE);
-				if (iRightMouse.held)
+				if (iRightMouse.dragPending)
 					iKeyTrap(iMOUSE_RIGHT_MOVE);
 			}
 
@@ -1051,6 +1049,8 @@ void iRecordMouseMovement(int flags, int x, int y) {
 		return;
 	for (auto *button : {&iLeftMouse, &iRightMouse}) {
 		if (button->held) {
+			if (!button->dragPending)
+				button->dragFrom = button->drag;
 			button->drag = {x, y};
 			button->dragPending = true;
 		}
@@ -2092,9 +2092,6 @@ void iLoadData(void) {
 
 void iMS_Movement(int v, int x, int y) {
 	iScrDisp->flags |= MS_MOVED;
-
-	iMousePrevX = iMouseX;
-	iMousePrevY = iMouseY;
 
 	if (actIntLog)
 		aMS_Movement(v, x, y);

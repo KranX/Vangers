@@ -185,7 +185,22 @@ void check_inventory() {
 	item->frame = &sprite;
 	check(matrix.put_item(0, 0, item), "Could not populate inventory");
 
-	// Both events reach the real inventory callbacks before a single UI tick.
+	// A pickup, held motion and release all reach the inventory in one UI tick.
+	send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_TOUCH_MOUSEID, 679.875f, 630, {600, 450}, "");
+	send(SDL_EVENT_MOUSE_MOTION, SDL_TOUCH_MOUSEID, 700, 630, {620, 450}, "");
+	send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_TOUCH_MOUSEID, 700, 630, {620, 450}, "");
+	dispatcher.iKeyQuant();
+	check(
+		dispatcher.curItem == item && !(matrix.matrix[0]->flags & AS_IN_SHADOW) &&
+			(matrix.matrix[1]->flags & AS_IN_SHADOW),
+		"Placement preview did not follow the live cursor after pickup"
+	);
+	send(SDL_EVENT_MOUSE_BUTTON_DOWN, 1, 679.875f, 630, {600, 450}, "", SDL_BUTTON_RIGHT);
+	send(SDL_EVENT_MOUSE_BUTTON_UP, 1, 679.875f, 630, {600, 450}, "", SDL_BUTTON_RIGHT);
+	dispatcher.iKeyQuant();
+	check(matrix.get_item(0, 0) == item, "Could not return item to the first cell");
+
+	// Button coordinates alone can also move the cursor outside the matrix.
 	send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_TOUCH_MOUSEID, 679.875f, 630, {600, 450}, "");
 	send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_TOUCH_MOUSEID, 280.125f, 330, {200, 150}, "");
 	dispatcher.iKeyQuant();
@@ -194,6 +209,9 @@ void check_inventory() {
 		"Inventory picked at the release instead of the press"
 	);
 	check(at(200, 150) && iMouseX == 200 && iMouseY == 150, "Press displaced the live cursor");
+	check(
+		!(matrix.matrix[0]->flags & AS_IN_SHADOW), "Placement preview remained outside inventory"
+	);
 
 	send(SDL_EVENT_MOUSE_BUTTON_DOWN, 1, 700, 630, {620, 450}, "", SDL_BUTTON_RIGHT);
 	send(SDL_EVENT_MOUSE_BUTTON_UP, 1, 280.125f, 330, {200, 150}, "", SDL_BUTTON_RIGHT);
